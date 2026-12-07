@@ -94,3 +94,12 @@ Create/identify the actual application Git repository and bring the remediated g
 - Next: Phase 1 remainder (MongoDB replica-set test env, auth/MFA, RBAC engine, audit, idempotency, outbox, uploads), then Phase 2 and 3 slices per the plan.
 - Honest limits: native builds, the GitHub Actions run, runtime conformance, role-action matrix tests, x-field-policy, typed settings, the 123 `pending-policy-matrix` scopes and TRACEABILITY regeneration are not done.
 
+## Update 2026-12-07 (night 2): PR #1 merged, CI green on GitHub, app id and decisions D-0044/45/46/48 settled
+- GitHub: PR #1 (scaffold) merged into main as 106e7ae. The ci workflow passed on the PR and on main: `verify` and `mobile` jobs, 0 failed steps (evidence/M4/github-actions-runs.txt). P1-016 is PASS. CI uses Node 22 only.
+- Owner answers: D-0044 and D-0045 accepted; D-0048 confirmed; application id delegated to Claude; FSSAI licence, MFA custodians and privacy-policy company facts deliberately left OPEN.
+- D-0046: application id is `com.kunalpoultryfarms.customer`. This is my pick under delegation, not an owner-supplied value. Domain ownership of kunalpoultryfarms.in and Play availability are unverified (SEC-026). Static consistency tests pass (P1-031); native builds with the new id were NOT run.
+- Tests (evidence/M4): 34 root tests, mobile Jest 1 test, web build OK, lint and format clean. TEST_MATRIX: 81 rows, 24 PASS, 57 NOT RUN.
+- Phase table is unchanged from the previous update: Phase 1 PARTIAL, Phases 2 to 8 NOT STARTED.
+- Phase 1 still missing: MongoDB replica-set test environment and transaction helper, auth/session, TOTP MFA, rolePermissionPolicies engine, audit store, idempotency store, optimistic concurrency, outbox, uploads, structured logging, runtime conformance harness, native Android/iOS builds.
+- Next: start Phase 1 remainder on a feature branch, beginning with the MongoDB test environment and the transaction/idempotency/audit primitives that every later slice depends on.
+

@@ -1,0 +1,5 @@
+# cmd: npm run -s policy:test-matrix
+# date: 2026-12-07T16:48:46Z  node: v22.23.5
+rows=81 PASS 24, NOT RUN 57
+PASS: test matrix gate
+exit=0

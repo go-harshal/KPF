@@ -1,4 +1,4 @@
-package invalid.kpf.customer
+package com.kunalpoultryfarms.customer
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

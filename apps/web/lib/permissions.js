@@ -88,7 +88,7 @@ export const MATRIX = Object.freeze({
 });
 
 // Visible unless the PRD cell is "No" or "No unless ...". Grants are the server's call.
-// ASSUMPTION (needs owner confirmation): the cell "No approval" (Assistant Manager, cash collection) means
+// Owner-confirmed 2026-12-07 (D-0048): the cell "No approval" (Assistant Manager, cash collection) means
 // the role may see cash requests but cannot approve them, so the module is shown.
 export function isVisible(role, key) {
   const cell = MATRIX[key]?.[role];

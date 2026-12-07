@@ -16,6 +16,6 @@ This package is NOT part of the root npm workspaces (React Native and hoisted `n
 - NOT verified: native Android build (needs the Android SDK, not present in the build environment), native iOS build (needs macOS and Xcode), any device or emulator run.
 
 ## Open items
-- `invalid.kpf.customer` is a placeholder Android applicationId and iOS bundle id. The real, permanent store identity must be chosen by the owner before the first store build.
+- `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046, chosen under owner delegation). It is permanent once the first Play or App Store Connect record exists. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first store upload.
 - `android/app/debug.keystore` is the public React Native debug key shipped by the template. Never commit a release keystore.
 - The screen is a scaffold. Screens M01 to M25 are not started.

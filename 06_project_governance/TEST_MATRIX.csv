@@ -64,7 +64,7 @@ P1-012,D-0010,OpenAPI v1.1,Spectral oas ruleset on v1.1,0 errors (warnings liste
 P1-013,D-0010,OpenAPI v1.1,"Contract invariant tests incl. owner decisions D-0041/42/43 (no SMS, audit SA-only, customer Collected), no v1.0 op dropped, metadata, idempotency headers, defect fixes",all pass,unit,PASS,evidence/M3/root-tests.txt
 P1-014,Phase1,API foundation,"Health envelope, problem+json 404 and 400, request-id handling, env validation",all pass,unit,PASS,evidence/M3/root-tests.txt
 P1-015,Phase1,Tooling,Clean npm ci and npm audit --omit=dev (root workspaces),install ok and 0 vulnerabilities at run time,static,PASS,evidence/M3/root-audit.txt
-P1-016,Phase1,CI,GitHub Actions workflow runs ci on a pushed branch,green run on GitHub,integration,NOT RUN,Needs a push and a run on GitHub
+P1-016,Phase1,CI,GitHub Actions workflow ci (verify and mobile jobs) runs green on a pull request and on main (Node 22 only),green runs on GitHub,integration,PASS,evidence/M4/github-actions-runs.txt
 P1-017,D-0010,OpenAPI v1.1,Runtime request/response conformance for every operation,no mismatches,integration,NOT RUN,Needs implemented modules
 P1-018,D-0011,Authorization,Role x action x object-scope x field-scope matrix tests,all denied cases denied,integration,NOT RUN,Needs rolePermissionPolicies engine
 P1-019,Phase1; CLAUDE.md,Tooling,JS-only guard passes on the tree (after a web build) and flags .ts/tsconfig/TS deps; generated .next output ignored; a git-tracked TS file is flagged,guard passes; 0 tracked TS files,static,PASS,evidence/M3/js-only.txt
@@ -79,3 +79,4 @@ P1-027,Phase1; D-0044,Mobile scaffold,Android debug APK builds with Gradle on a 
 P1-028,Phase1; D-0044,Mobile scaffold,"iOS app builds with Xcode (pod install, xcodebuild)",build succeeds,device,NOT RUN,No macOS/Xcode in this workspace
 P1-029,PRD 14; NFR,Design system,Noto Sans / Noto Sans Devanagari bundled on web and mobile; Hindi line breaks and glyphs correct,Hindi renders correctly on target devices,manual,NOT RUN,Fonts not yet bundled; Phase 2
 P1-030,Security baseline,Web scaffold,Full CSP with script-src/default-src (nonce or hash) and no inline-script violations,CSP enforced without console violations,integration,NOT RUN,"Current CSP is partial (frame-ancestors, base-uri, object-src, form-action only)"
+P1-031,D-0046,Mobile scaffold,"Android namespace, applicationId and iOS bundle ids are identical, valid, not reserved words and not the placeholder; Kotlin package matches its directory",3 static tests pass (does not prove a native build),unit,PASS,evidence/M4/root-tests.txt
