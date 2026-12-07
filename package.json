@@ -3,19 +3,38 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "contract:check": "node tools/contract/check.mjs",
+    "contract:check": "node tools/contract/check.mjs --v=1.0",
     "contract:build": "node tools/contract/build.mjs",
     "contract:build:write": "node tools/contract/build.mjs --write",
     "contract:lint": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml",
     "policy:js-only": "node tools/policy/check-js-only.mjs",
     "policy:test-matrix": "node tools/policy/check-test-matrix.mjs",
-    "test": "node --test \"tools/tests/*.test.mjs\"",
-    "verify": "npm run contract:check && npm run policy:js-only && npm run policy:test-matrix"
+    "test": "node --test \"tools/tests/*.test.mjs\" \"apps/api/test/*.test.js\" \"packages/shared/test/*.test.js\"",
+    "verify": "npm run contract:check && npm run contract:check:v1.1 && npm run policy:js-only && npm run policy:test-matrix",
+    "contract:check:v1.1": "node tools/contract/check.mjs --v=1.1",
+    "contract:build:v1.1": "node tools/contract/build.mjs --v=1.1",
+    "contract:build:v1.1:write": "node tools/contract/build.mjs --v=1.1 --write",
+    "contract:migrate:v1.1": "node tools/contract/migrate-v1.1.mjs",
+    "contract:lint:v1.1": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "ci": "npm run lint && npm run format:check && npm run verify && npm test"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@stoplight/spectral-cli": "6.17.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
     "yaml": "2.9.1"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

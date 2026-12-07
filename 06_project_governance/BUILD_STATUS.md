@@ -57,3 +57,20 @@ Create/identify the actual application Git repository and bring the remediated g
 - Tooling milestone M1 evidence: evidence/M1 (contract, JS-only, matrix gate, self-tests, Spectral baseline).
 - NOT done: OpenAPI v1.1, any application code, TRACEABILITY regeneration. New test rows P1-008..P1-010 are NOT RUN.
 - Open: FSSAI licence evidence, custodian names, legal entity facts, Hindi policy, SMS channel yes/no.
+
+
+## Update 2026-12-07 (night): Phase 0 closed, Phase 1 partly done
+| Phase | State | Evidence |
+|---|---|---|
+| 0 Planning | Closed. Gaps, decisions, errata, sign-off record (assumed), privacy review done | docs/, 06_project_governance/ |
+| 1 Foundation | PARTIAL. Monorepo, API skeleton, shared package, lint, format, CI workflow, OpenAPI v1.1 draft done. Web and mobile scaffolds, DB connection, auth, RBAC engine, audit, idempotency store, outbox, uploads NOT done | evidence/M2 |
+| 2 Design system | NOT STARTED | none |
+| 3 MongoDB and backend | NOT STARTED (only /health exists of 233 operations) | none |
+| 4 Business modules | NOT STARTED | none |
+| 5 Mobile app | NOT STARTED | none |
+| 6 Management web | NOT STARTED | none |
+| 7 Security and testing | NOT STARTED | none |
+| 8 Deployment and handover | NOT STARTED | none |
+- Contract: v1.1.0-draft.1, 233 operations. Open items: docs/OPENAPI_V1.1_CHANGELOG.md.
+- Tests: 22 automated tests pass locally (evidence/M2). The GitHub Actions run has not happened (P1-016 NOT RUN).
+- Privacy policy: draft v0.3.

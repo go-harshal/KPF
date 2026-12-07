@@ -1,6 +1,6 @@
 # KPF Release 1 — Revised Vertical-Slice Implementation Plan
 
-**Status:** Proposed implementation sequence aligned to PRD v2.0; Phase 1 not started.  
+**Status:** Phase 0 closed 2026-12-07 (owner-delegated decisions D-0025 to D-0040). Phase 1 is partly done; see BUILD_STATUS.md.  
 **Constraint:** JavaScript / JSX only. No TypeScript. No production changes without explicit release approvals.
 
 ## 1. Why the original phase order must change
@@ -76,3 +76,12 @@ Stop before production when any of the following is missing: formal PRD/architec
 2. Slice B (geography and serviceability) runs BEFORE Slice A (registration needs the State to PIN selector and the serviceability check).
 3. The coupon eligibility and price engine core moves from Slice G to before Slice E (order quote needs it). Slice G keeps campaigns, ads and CMS.
 4. Everything else keeps the order shown in section 3.
+
+## 7. Phase 1 exit checklist (what remains before Phase 2 may start)
+- [ ] Next.js (JavaScript) management web scaffold builds in CI.
+- [ ] React Native (JavaScript) customer app scaffold builds; verify the JS-only template first (TOOLCHAIN_VERIFICATION).
+- [ ] MongoDB replica-set test environment and connection module with transaction helper.
+- [ ] Auth/session, TOTP MFA and the rolePermissionPolicies engine from PRD 6.6 (needed to close the 123 pending-policy-matrix scopes).
+- [ ] Audit, idempotency store, optimistic concurrency, notification outbox, upload pipeline, structured logging.
+- [ ] Contract v1.1 open items closed, runtime conformance harness running.
+- [ ] CI green on GitHub.

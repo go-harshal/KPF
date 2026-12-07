@@ -1,0 +1,4 @@
+paths=197 operations=233 schemas=311 refs=290
+x- extension counts: x-permission-action=233/233 x-record-scope=233/233 x-field-policy=0/233 x-idempotency-required=51/233 x-audit-event=99/233
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+exit=0

@@ -1,0 +1,2 @@
+PASS: no TypeScript files, configs or dependencies
+exit=0
