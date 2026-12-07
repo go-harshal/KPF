@@ -1,0 +1,59 @@
+# cmd: npm test --workspace=@kpf/web
+# date: 2026-12-07T16:24:36Z  node: v22.23.5
+
+> @kpf/web@0.0.0 test
+> node --test "test/*.test.js"
+
+TAP version 13
+# Subtest: four fixed roles only
+ok 1 - four fixed roles only
+  ---
+  duration_ms: 0.897917
+  type: 'test'
+  ...
+# Subtest: every matrix row has a cell for every role
+ok 2 - every matrix row has a cell for every role
+  ---
+  duration_ms: 0.217216
+  type: 'test'
+  ...
+# Subtest: Super Admin sees every module
+ok 3 - Super Admin sees every module
+  ---
+  duration_ms: 1.030088
+  type: 'test'
+  ...
+# Subtest: General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+ok 4 - General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+  ---
+  duration_ms: 0.259704
+  type: 'test'
+  ...
+# Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 5 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+  ---
+  duration_ms: 0.183793
+  type: 'test'
+  ...
+# Subtest: Assistant Manager cannot see refunds, audit log or onboarding approval
+ok 6 - Assistant Manager cannot see refunds, audit log or onboarding approval
+  ---
+  duration_ms: 0.07781
+  type: 'test'
+  ...
+# Subtest: unknown role or module is hidden
+ok 7 - unknown role or module is hidden
+  ---
+  duration_ms: 0.098533
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 57.756602
+exit=0

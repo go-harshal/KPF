@@ -1,4 +1,10 @@
 node_modules/
+.next/
+*.log
 .env
 .env.*
-*.log
+!.env.example
+*.keystore
+!apps/mobile/android/app/debug.keystore
+*.jks
+local.properties

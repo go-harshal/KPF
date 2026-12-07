@@ -78,8 +78,8 @@ Stop before production when any of the following is missing: formal PRD/architec
 4. Everything else keeps the order shown in section 3.
 
 ## 7. Phase 1 exit checklist (what remains before Phase 2 may start)
-- [ ] Next.js (JavaScript) management web scaffold builds in CI.
-- [ ] React Native (JavaScript) customer app scaffold builds; verify the JS-only template first (TOOLCHAIN_VERIFICATION).
+- [x] Next.js (JavaScript) management web scaffold builds locally (evidence/M3/web-build.txt). The GitHub Actions run itself is still NOT RUN (P1-016).
+- [~] React Native (JavaScript) scaffold: lint, Jest and Metro bundles for both platforms pass (evidence/M3/mobile-ci.txt). Native Android/iOS builds NOT verified (P1-027, P1-028). The official template is TypeScript-only; see D-0044.
 - [ ] MongoDB replica-set test environment and connection module with transaction helper.
 - [ ] Auth/session, TOTP MFA and the rolePermissionPolicies engine from PRD 6.6 (needed to close the 123 pending-policy-matrix scopes).
 - [ ] Audit, idempotency store, optimistic concurrency, notification outbox, upload pipeline, structured logging.

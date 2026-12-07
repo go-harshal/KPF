@@ -13,17 +13,19 @@
     "contract:lint": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml",
     "policy:js-only": "node tools/policy/check-js-only.mjs",
     "policy:test-matrix": "node tools/policy/check-test-matrix.mjs",
-    "test": "node --test \"tools/tests/*.test.mjs\" \"apps/api/test/*.test.js\" \"packages/shared/test/*.test.js\"",
+    "test": "node --test \"tools/tests/*.test.mjs\" \"apps/api/test/*.test.js\" \"packages/shared/test/*.test.js\" \"apps/web/test/*.test.js\"",
     "verify": "npm run contract:check && npm run contract:check:v1.1 && npm run policy:js-only && npm run policy:test-matrix",
     "contract:check:v1.1": "node tools/contract/check.mjs --v=1.1",
     "contract:build:v1.1": "node tools/contract/build.mjs --v=1.1",
     "contract:build:v1.1:write": "node tools/contract/build.mjs --v=1.1 --write",
     "contract:migrate:v1.1": "node tools/contract/migrate-v1.1.mjs",
     "contract:lint:v1.1": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run lint --workspace=@kpf/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "ci": "npm run lint && npm run format:check && npm run verify && npm test"
+    "ci": "npm run lint && npm run format:check && npm run verify && npm test && npm run web:build",
+    "web:build": "npm run build --workspace=@kpf/web",
+    "mobile:ci": "npm ci --prefix apps/mobile && npm run lint --prefix apps/mobile && npm test --prefix apps/mobile -- --ci && npm run bundle:android --prefix apps/mobile && npm run bundle:ios --prefix apps/mobile"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -34,7 +36,8 @@
     "yaml": "2.9.1"
   },
   "workspaces": [
-    "apps/*",
+    "apps/api",
+    "apps/web",
     "packages/*"
   ]
 }

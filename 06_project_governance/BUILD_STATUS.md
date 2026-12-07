@@ -74,3 +74,23 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract: v1.1.0-draft.1, 233 operations. Open items: docs/OPENAPI_V1.1_CHANGELOG.md.
 - Tests: 22 automated tests pass locally (evidence/M2). The GitHub Actions run has not happened (P1-016 NOT RUN).
 - Privacy policy: draft v0.3.
+
+## Update 2026-12-07 (late): web and mobile scaffolds, owner decisions D-0041..D-0043 applied
+| Phase | State | Evidence |
+|---|---|---|
+| 0 Planning | Closed (sign-offs are ASSUMED, not signed) | docs/, 06_project_governance/ |
+| 1 Foundation | PARTIAL. Done: monorepo, API skeleton, shared package, lint, format, CI workflow, OpenAPI v1.1 draft (234 ops), Next.js web scaffold (build, tests, security headers), JS-only React Native scaffold (lint, Jest, Metro bundles). NOT done: DB connection and transaction helper, auth/session, TOTP MFA, rolePermissionPolicies engine, audit store, idempotency store, outbox, upload pipeline, GitHub Actions green run, native Android/iOS builds | evidence/M3 |
+| 2 Design system | NOT STARTED (web and mobile screens are placeholders; no tokens, no Noto fonts bundled) | none |
+| 3 MongoDB and backend | NOT STARTED (only GET /api/v1/health exists of 234 operations) | none |
+| 4 Business modules | NOT STARTED | none |
+| 5 Mobile app | NOT STARTED (one placeholder screen) | none |
+| 6 Management web | NOT STARTED (placeholder home and login page; no authentication) | none |
+| 7 Security and testing | NOT STARTED | none |
+| 8 Deployment and handover | NOT STARTED | none |
+- Contract: v1.1.0-draft.1, 234 operations. Owner decisions applied: no SMS (D-0041), audit log Super Admin only (D-0042; v1.0 was already SA-only, my earlier claim that it was wider was wrong), customer can mark Collected (D-0043).
+- Tests (evidence/M3): 31 root tests, 7 web tests, 1 mobile Jest test, Spectral 0 errors and 40 warnings, `npm run ci` exit 0 on Node 22.23.5. TEST_MATRIX: 80 rows, 22 PASS, 58 NOT RUN.
+- Fixed this session: JS-only guard falsely failed after `next build` because Next writes `.ts` helper files into git-ignored `.next/types`; guard now skips build output and separately fails on any git-tracked TS file.
+- Open owner inputs: real application id (D-0046), confirm D-0044, D-0045, D-0048; FSSAI licence evidence before the production build; MFA custodian names; privacy-policy facts; Hindi policy text.
+- Next: Phase 1 remainder (MongoDB replica-set test env, auth/MFA, RBAC engine, audit, idempotency, outbox, uploads), then Phase 2 and 3 slices per the plan.
+- Honest limits: native builds, the GitHub Actions run, runtime conformance, role-action matrix tests, x-field-policy, typed settings, the 123 `pending-policy-matrix` scopes and TRACEABILITY regeneration are not done.
+

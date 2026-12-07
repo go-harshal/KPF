@@ -1,0 +1,26 @@
+# cmd: next start -p 3917; curl -sI http://127.0.0.1:3917/ and /login
+# date: 2026-12-07T16:25:15Z  node: v22.23.5
+## GET /
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+(x-powered-by present: 0)
+## GET /login
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+(x-powered-by present: 0)
+## GET /does-not-exist
+HTTP/1.1 404 Not Found
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Permissions-Policy: camera=(self), geolocation=(self), microphone=()
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+(x-powered-by present: 0)
