@@ -1,0 +1,476 @@
+# source: GitHub Actions job log via REST (gh api), saved 2026-12-07T17:00:52Z
+# repo go-harshal/KPF run 47873176661 job 146817855832 (api-db) branch phase1/db-core commit 702f08b46487f0c84c93965ed84e23fd863becb2
+# MongoDB server in CI: mongo:8.0 container (8.0.38), single-node replica set rs0
+
+Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261111.635
+Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Build Date: 2026-11-11T01:49:01Z
+Worker ID: {3dd2e2c8-b69c-4304-bc85-eb0e174bf5c1}
+Region: centralus
+Cloud: Azure
+##[endgroup]
+##[group]Operating System
+Ubuntu
+26.04.1
+LTS
+##[endgroup]
+##[group]Runner Image
+Image: ubuntu-26.04
+Version: 20261129.15.1
+Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+Complete job name: api-db
+##[group]Run actions/checkout@v4
+with:
+  repository: go-harshal/KPF
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  KPF_REQUIRE_DB: 1
+  MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+##[endgroup]
+Syncing repository: go-harshal/KPF
+##[group]Getting Git version info
+Working directory is '/home/runner/work/KPF/KPF'
+[command]/usr/bin/git version
+git version 2.56.1
+##[endgroup]
+Temporarily overriding HOME='/home/runner/work/_temp/8c747439-ecdb-45fa-9091-611f73f4e551' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/KPF/KPF
+Deleting the contents of '/home/runner/work/KPF/KPF'
+##[group]Initializing the repository
+[command]/usr/bin/git init /home/runner/work/KPF/KPF
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /home/runner/work/KPF/KPF/.git/
+[command]/usr/bin/git remote add origin https://github.com/go-harshal/KPF
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +702f08b46487f0c84c93965ed84e23fd863becb2:refs/remotes/origin/phase1/db-core
+From https://github.com/go-harshal/KPF
+ * [new ref]         702f08b46487f0c84c93965ed84e23fd863becb2 -> origin/phase1/db-core
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/bin/git sparse-checkout disable
+[command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/bin/git checkout --progress --force -B phase1/db-core refs/remotes/origin/phase1/db-core
+Switched to a new branch 'phase1/db-core'
+branch 'phase1/db-core' set up to track 'origin/phase1/db-core'.
+##[endgroup]
+[command]/usr/bin/git log -1 --format=%H
+702f08b46487f0c84c93965ed84e23fd863becb2
+##[group]Run actions/setup-node@v4
+with:
+  node-version: 22
+  cache: npm
+  always-auth: false
+  check-latest: false
+  token: ***
+env:
+  KPF_REQUIRE_DB: 1
+  MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+##[endgroup]
+Found in cache @ /opt/hostedtoolcache/node/22.23.5/x64
+(node:2168) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+##[group]Environment details
+node: v22.23.5
+npm: 10.9.9
+yarn: 1.22.22
+##[endgroup]
+[command]/opt/hostedtoolcache/node/22.23.5/x64/bin/npm config get cache
+/home/runner/.npm
+npm cache is not found
+##[group]Run docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+for i in $(seq 1 30); do docker exec kpf-mongo mongosh --quiet --eval 'db.hello().ok' >/dev/null 2>&1 && break; sleep 2; done
+docker exec kpf-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+for i in $(seq 1 30); do [ "$(docker exec kpf-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 2; done
+docker exec kpf-mongo mongosh --quiet --eval 'db.version() + " primary=" + db.hello().isWritablePrimary'
+shell: /usr/bin/bash -e {0}
+env:
+  KPF_REQUIRE_DB: 1
+  MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+##[endgroup]
+Unable to find image 'mongo:8.0' locally
+8.0: Pulling from library/mongo
+856662c45ee5: Pulling fs layer
+392bb02cc30a: Pulling fs layer
+d3999283d686: Pulling fs layer
+7a725a572fd7: Pulling fs layer
+db3306244263: Pulling fs layer
+5ee1387f3b53: Pulling fs layer
+e6cadf764da0: Pulling fs layer
+245c91b0e5fd: Pulling fs layer
+856662c45ee5: Download complete
+392bb02cc30a: Download complete
+d3999283d686: Download complete
+e6cadf764da0: Download complete
+96d3e960c4fb: Download complete
+5ee1387f3b53: Download complete
+93951c278276: Download complete
+db3306244263: Download complete
+245c91b0e5fd: Download complete
+245c91b0e5fd: Pull complete
+7a725a572fd7: Download complete
+392bb02cc30a: Pull complete
+d3999283d686: Pull complete
+e6cadf764da0: Pull complete
+5ee1387f3b53: Pull complete
+db3306244263: Pull complete
+856662c45ee5: Pull complete
+7a725a572fd7: Pull complete
+Digest: sha256:9441accde1ef1963cd2c03f8b375d0e68fd0eec1ee087fb5735a4a688023e4f4
+Status: Downloaded newer image for mongo:8.0
+761dcee2cbb6e56f98cd424538334c66cd471814ac48fcb5de55f8de19ce144b
+{
+  ok: 1,
+  '$clusterTime': {
+    clusterTime: Timestamp({ t: 1796662778, i: 1 }),
+    signature: {
+      hash: Binary.createFromBase64('AAAAAAAAAAAAAAAAAAAAAAAAAAA=', 0),
+      keyId: Long('0')
+    }
+  },
+  operationTime: Timestamp({ t: 1796662778, i: 1 })
+}
+8.0.38 primary=true
+##[group]Run npm ci
+npm ci
+shell: /usr/bin/bash -e {0}
+env:
+  KPF_REQUIRE_DB: 1
+  MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+##[endgroup]
+npm warn deprecated sourcemap-codec@1.4.8: Please use @jridgewell/sourcemap-codec instead
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 563 packages, and audited 567 packages in 8s
+
+179 packages are looking for funding
+  run `npm fund` for details
+
+4 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+##[group]Run set +e
+set +e
+npm test --workspace=@kpf/api > api-test.tap 2>&1
+code=$?
+cat api-test.tap
+grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo)' api-test.tap | while read -r line; do echo "::notice title=api-db::$line"; done
+grep -E '^ok .*# SKIP' api-test.tap | while read -r line; do echo "::warning title=api-db skipped::$line"; done
+exit $code
+shell: /usr/bin/bash -e {0}
+env:
+  KPF_REQUIRE_DB: 1
+  MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+##[endgroup]
+
+> @kpf/api@0.0.0 test
+> node --test "test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 53.292393
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 12.14871
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 14.360185
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 4.941021
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 1.718081
+  type: 'test'
+  ...
+# Subtest: env: MONGODB settings are optional in development and never echoed in errors
+ok 6 - env: MONGODB settings are optional in development and never echoed in errors
+  ---
+  duration_ms: 1.377758
+  type: 'test'
+  ...
+# Subtest: env: staging and production require a TLS, non-local MONGODB_URI
+ok 7 - env: staging and production require a TLS, non-local MONGODB_URI
+  ---
+  duration_ms: 0.553104
+  type: 'test'
+  ...
+# Subtest: client: connection strings are redacted from messages
+ok 8 - client: connection strings are redacted from messages
+  ---
+  duration_ms: 0.347223
+  type: 'test'
+  ...
+# Subtest: transaction: passes majority/snapshot options, returns the work result and always ends the session
+ok 9 - transaction: passes majority/snapshot options, returns the work result and always ends the session
+  ---
+  duration_ms: 0.907349
+  type: 'test'
+  ...
+# Subtest: idempotency: key header validation
+ok 10 - idempotency: key header validation
+  ---
+  duration_ms: 0.315736
+  type: 'test'
+  ...
+# Subtest: idempotency: request hash ignores key order, notices every real difference
+ok 11 - idempotency: request hash ignores key order, notices every real difference
+  ---
+  duration_ms: 0.963964
+  type: 'test'
+  ...
+# Subtest: idempotency: classify an existing record
+ok 12 - idempotency: classify an existing record
+  ---
+  duration_ms: 0.187573
+  type: 'test'
+  ...
+# Subtest: idempotency: spec has a unique claim index and a TTL on expiresAt only
+ok 13 - idempotency: spec has a unique claim index and a TTL on expiresAt only
+  ---
+  duration_ms: 0.140592
+  type: 'test'
+  ...
+# Subtest: audit: required fields, secret refusal, system actor rule
+ok 14 - audit: required fields, secret refusal, system actor rule
+  ---
+  duration_ms: 2.023261
+  type: 'test'
+  ...
+# Subtest: audit: no update or delete path exists in the module or anywhere else in src
+ok 15 - audit: no update or delete path exists in the module or anywhere else in src
+  ---
+  duration_ms: 1.376967
+  type: 'test'
+  ...
+# Subtest: audit: spec has the Blueprint 5.4 indexes and no TTL
+ok 16 - audit: spec has the Blueprint 5.4 indexes and no TTL
+  ---
+  duration_ms: 0.190498
+  type: 'test'
+  ...
+# Subtest: version: If-Match parsing and ETag format
+ok 17 - version: If-Match parsing and ETag format
+  ---
+  duration_ms: 0.49754
+  type: 'test'
+  ...
+# Subtest: version: updateVersioned maps results and refuses unsafe updates
+ok 18 - version: updateVersioned maps results and refuses unsafe updates
+  ---
+  duration_ms: 0.691012
+  type: 'test'
+  ...
+# Subtest: indexes: every collection spec is well formed and names are unique
+ok 19 - indexes: every collection spec is well formed and names are unique
+  ---
+  duration_ms: 0.151989
+  type: 'test'
+  ...
+# Subtest: client: an unreachable server fails with a DbError that does not leak credentials
+ok 20 - client: an unreachable server fails with a DbError that does not leak credentials
+  ---
+  duration_ms: 5010.513832
+  type: 'test'
+  ...
+# Subtest: MongoDB core on a real replica set
+    # Subtest: ensureCollections is repeatable and installs validators and indexes
+    ok 1 - ensureCollections is repeatable and installs validators and indexes
+      ---
+      duration_ms: 15.376372
+      type: 'test'
+      ...
+    # Subtest: transaction: both writes commit, or neither does
+    ok 2 - transaction: both writes commit, or neither does
+      ---
+      duration_ms: 42.745039
+      type: 'test'
+      ...
+    # Subtest: stock race: 10 concurrent buyers, 3 units: exactly 3 succeed, never negative, one movement each
+    ok 3 - stock race: 10 concurrent buyers, 3 units: exactly 3 succeed, never negative, one movement each
+      ---
+      duration_ms: 56.402875
+      type: 'test'
+      ...
+    # Subtest: idempotency
+        # Subtest: runs once, then replays the stored response
+        ok 1 - runs once, then replays the stored response
+          ---
+          duration_ms: 8.273907
+          type: 'test'
+          ...
+        # Subtest: same key with a different request is refused with 422
+        ok 2 - same key with a different request is refused with 422
+          ---
+          duration_ms: 4.828121
+          type: 'test'
+          ...
+        # Subtest: another principal using the same key never sees the first principal response
+        ok 3 - another principal using the same key never sees the first principal response
+          ---
+          duration_ms: 6.591415
+          type: 'test'
+          ...
+        # Subtest: 5 concurrent identical requests: the work runs once, the rest get 409 or a replay
+        ok 4 - 5 concurrent identical requests: the work runs once, the rest get 409 or a replay
+          ---
+          duration_ms: 209.935187
+          type: 'test'
+          ...
+        # Subtest: a failed attempt rolls back, releases the key, and a retry runs again
+        ok 5 - a failed attempt rolls back, releases the key, and a retry runs again
+          ---
+          duration_ms: 19.392873
+          type: 'test'
+          ...
+        # Subtest: a crashed attempt is taken over after the timeout, and a fresh one is not
+        ok 6 - a crashed attempt is taken over after the timeout, and a fresh one is not
+          ---
+          duration_ms: 39.570336
+          type: 'test'
+          ...
+        # Subtest: a superseded attempt cannot commit its business change
+        ok 7 - a superseded attempt cannot commit its business change
+          ---
+          duration_ms: 5.611131
+          type: 'test'
+          ...
+        1..7
+    ok 4 - idempotency
+      ---
+      duration_ms: 298.715585
+      type: 'suite'
+      ...
+    # Subtest: audit: insert works, the validator rejects junk, duplicates are refused, and it rolls back with the change
+    ok 5 - audit: insert works, the validator rejects junk, duplicates are refused, and it rolls back with the change
+      ---
+      duration_ms: 33.764656
+      type: 'test'
+      ...
+    # Subtest: versioned update: success, 412 when stale, 404 when missing, and one winner among 5 racers
+    ok 6 - versioned update: success, 412 when stale, 404 when missing, and one winner among 5 racers
+      ---
+      duration_ms: 34.859017
+      type: 'test'
+      ...
+    1..6
+ok 21 - MongoDB core on a real replica set
+  ---
+  duration_ms: 807.545888
+  type: 'suite'
+  ...
+1..21
+# tests 32
+# suites 2
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5164.378768
+##[notice]# tests 32
+##[notice]# suites 2
+##[notice]# pass 32
+##[notice]# fail 0
+##[notice]# cancelled 0
+##[notice]# skipped 0
+##[notice]# todo 0
+Post job cleanup.
+(node:2738) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/KPF/KPF --files-from manifest.txt --use-compress-program zstdmt
+(node:2738) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+Sent 0 of 177296550 (0.0%), 0.0 MBs/sec
+Sent 177296550 of 177296550 (100.0%), 104.6 MBs/sec
+Cache saved with the key: node-cache-Linux-x64-npm-ce597571fdd4d4ec4f381eb358a0d80343e4f17e55bb8ad5433eb0f0df323712
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/864dad8a-84ba-4b96-b944-f3387bca7b2a' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/bin/git config --global --add safe.directory /home/runner/work/KPF/KPF
+[command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

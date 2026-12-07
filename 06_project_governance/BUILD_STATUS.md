@@ -103,3 +103,13 @@ Create/identify the actual application Git repository and bring the remediated g
 - Phase 1 still missing: MongoDB replica-set test environment and transaction helper, auth/session, TOTP MFA, rolePermissionPolicies engine, audit store, idempotency store, optimistic concurrency, outbox, uploads, structured logging, runtime conformance harness, native Android/iOS builds.
 - Next: start Phase 1 remainder on a feature branch, beginning with the MongoDB test environment and the transaction/idempotency/audit primitives that every later slice depends on.
 
+## Update 2026-12-07 (night 3): DB core slice (branch phase1/db-core)
+- Built in apps/api/src/db: connection with replica-set check and URI redaction, `runInTransaction`, idempotency store, insert-only audit writer, If-Match versioned updates, collection validators and indexes, `npm run db:ensure --workspace=@kpf/api`. Env now has MONGODB_URI and MONGODB_DB (TLS and non-local required in staging and production).
+- Verification: 15 unit tests pass locally. 12 integration tests need a real replica set; no mongod is reachable from the authoring workspace, so they SKIP locally. They ran in GitHub Actions job `api-db` on mongo:8.0.38 as a single-node replica set and passed on 3 consecutive attempts, 32 of 32 tests each with 0 skipped (evidence/M5). The job sets KPF_REQUIRE_DB=1, so a missing database fails the job instead of skipping.
+- The integration tests were NOT mutation-checked (P1-042) and TTL deletion was not observed (P1-041). The stock-race test proves a MongoDB primitive, not the order or payment flow, which does not exist yet.
+- Proposed decisions needing owner approval: D-0050 (new `idempotencyRecords` collection, not in the Blueprint collection map), D-0051 (error code names), D-0052 (transaction defaults; production MongoDB product and version OPEN), D-0054 (audit immutability is application-level only; DB grants open). D-0053 (CI also runs on phase1/** pushes) is applied and can be reverted.
+- Corrections: the first commit message of this branch says 14 integration tests; the correct number is 12.
+- Test matrix: 93 rows: 32 PASS, 60 NOT RUN, 1 BLOCKED (P1-043, production DB undecided).
+- Phase table unchanged: Phase 1 PARTIAL, Phases 2 to 8 NOT STARTED. Phase 1 still missing: auth/session, TOTP MFA, rolePermissionPolicies engine, notification outbox, upload pipeline, structured logging, runtime conformance harness, native Android/iOS builds, DB-level audit grants.
+- Next: rolePermissionPolicies engine (needed to close the 123 pending-policy-matrix scopes), then auth/session and MFA.
+

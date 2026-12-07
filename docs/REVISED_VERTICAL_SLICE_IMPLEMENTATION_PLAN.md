@@ -80,8 +80,8 @@ Stop before production when any of the following is missing: formal PRD/architec
 ## 7. Phase 1 exit checklist (what remains before Phase 2 may start)
 - [x] Next.js (JavaScript) management web scaffold builds locally and in GitHub Actions (evidence/M3/web-build.txt, evidence/M4/github-actions-runs.txt).
 - [~] React Native (JavaScript) scaffold: lint, Jest and Metro bundles for both platforms pass (evidence/M3/mobile-ci.txt). Native Android/iOS builds NOT verified (P1-027, P1-028). The official template is TypeScript-only; see D-0044.
-- [ ] MongoDB replica-set test environment and connection module with transaction helper.
+- [x] MongoDB replica-set test environment (CI container, mongo:8.0.38) and connection module with transaction helper (evidence/M5; production DB choice still open, D-0052).
 - [ ] Auth/session, TOTP MFA and the rolePermissionPolicies engine from PRD 6.6 (needed to close the 123 pending-policy-matrix scopes).
-- [ ] Audit, idempotency store, optimistic concurrency, notification outbox, upload pipeline, structured logging.
+- [~] Audit writer (insert-only), idempotency store and optimistic concurrency are done and proven on a real replica set (evidence/M5; D-0050, D-0054 proposed/partial). NOT done: notification outbox, upload pipeline, structured logging, DB-level audit grants.
 - [ ] Contract v1.1 open items closed, runtime conformance harness running.
 - [x] CI green on GitHub: `verify` and `mobile` jobs, on the PR and on main (P1-016). Node 22 only; Node 24 untested.
