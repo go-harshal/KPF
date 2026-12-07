@@ -2,7 +2,7 @@
 
 ## Kunal Poultry Farms -- Customer Mobile Application (Android and iOS)
 
-**Draft v0.3 (aligned with PRD v2.0, owner decisions D-0025 to D-0036 and the OpenAPI v1.1 draft, 2026-12-07; not approved for publication)**\
+**Draft v0.4 (aligned with PRD v2.0, owner decisions D-0025 to D-0043 and the OpenAPI v1.1 draft, 2026-12-07; not approved for publication)**\
 **Effective Date:** \[DD/MM/YYYY\]\
 **Last Updated:** \[DD/MM/YYYY\]
 
@@ -210,11 +210,11 @@ disclose your banking passwords or UPI PIN to us.
 
 ### 6.3 Technology and Infrastructure Providers
 
-We may use a provider to send transactional text messages (SMS), if we enable that channel. We never use SMS to log you in. We may also engage service providers for application hosting, database
+We do not send SMS text messages. We may engage service providers for application hosting, database
 infrastructure, email delivery, security, maintenance, and technical
 support.
 
-**Hosting:** Amazon Web Services, Mumbai region (planned) \[confirm\]. **Database, email, SMS, push-notification and other providers:** \[Insert actual provider names before publication.\]
+**Hosting:** Amazon Web Services, Mumbai region (planned) \[confirm\]. **Database, email, push-notification and other providers:** \[Insert actual provider names before publication.\]
 
 Such providers may process personal data on our behalf under appropriate
 contractual and security arrangements. The actual providers and their
@@ -485,7 +485,7 @@ customer-facing policy:
 -   [ ] Confirm the in-App screen name for Privacy Requests once the design is final (Release 1 includes access, correction, completion or update, erasure, consent withdrawal and nomination requests).
 -   [ ] Provide the approved Hindi version (the PRD requires English and Hindi access to customer notices).
 -   [ ] Confirm the service-area statement (Section 2 says Dewas district; the PRD only says configured serviceable PIN codes such as 455001).
--   [ ] Confirm whether SMS notifications will be used and, if so, the DLT-registered provider.
+
 -   [ ] Review the policy against the DPDP Act, the Rules and their
     phased commencement, and applicable Google Play requirements before
     release.

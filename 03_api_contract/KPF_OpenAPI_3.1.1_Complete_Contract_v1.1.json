@@ -17846,7 +17846,7 @@
         ],
         "operationId": "get_admin_audit_events",
         "summary": "Search/export audit log",
-        "description": "Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events.",
+        "description": "Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page. Sensitive fields are masked before serialization.",
@@ -20584,7 +20584,7 @@
         ],
         "operationId": "get_admin_audit_events_id",
         "summary": "Get  admin audit-events record",
-        "description": "Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -20733,7 +20733,7 @@
         ],
         "operationId": "post_admin_audit_events_export",
         "summary": "Post  admin audit-events export",
-        "description": "Post  admin audit-events export. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Post  admin audit-events export. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -25429,6 +25429,97 @@
         }
       }
     },
+    "/orders/{id}/collected": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "post_orders_id_collected",
+        "summary": "Customer confirms collection of own order",
+        "description": "Moves the caller's own order from READY_FOR_PICKUP to COLLECTED. Any other state returns 409. Staff can still record collection through the admin operation. Requires Idempotency-Key.",
+        "responses": {
+          "200": {
+            "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "description": "Precondition failed; `If-Match` version does not match current record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerOrderCollectedRequest"
+              }
+            }
+          }
+        },
+        "x-record-scope": "customer-owned",
+        "x-permission-action": "self:orders:collected",
+        "x-idempotency-required": true
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -29945,7 +30036,6 @@
             "enum": [
               "IN_APP",
               "PUSH",
-              "SMS",
               "EMAIL"
             ]
           },
@@ -34149,7 +34239,6 @@
             "enum": [
               "IN_APP",
               "PUSH",
-              "SMS",
               "EMAIL"
             ]
           },
@@ -34254,7 +34343,6 @@
                     "enum": [
                       "IN_APP",
                       "PUSH",
-                      "SMS",
                       "EMAIL"
                     ]
                   }
@@ -34302,7 +34390,6 @@
                     "enum": [
                       "IN_APP",
                       "PUSH",
-                      "SMS",
                       "EMAIL"
                     ]
                   }
@@ -34332,7 +34419,6 @@
             "type": "string",
             "enum": [
               "PUSH",
-              "SMS",
               "EMAIL"
             ]
           },
@@ -34474,6 +34560,20 @@
           }
         },
         "additionalProperties": false
+      },
+      "CustomerOrderCollectedRequest": {
+        "type": "object",
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false,
+        "description": "Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10)."
       },
       "HealthResource": {
         "type": "object",

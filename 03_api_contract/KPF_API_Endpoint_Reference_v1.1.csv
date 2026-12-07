@@ -231,4 +231,5 @@ GET,/admin/notification-routing,get_admin_notification_routing,Settings,Read eve
 PUT,/admin/notification-routing,put_admin_notification_routing,Settings,Replace event routing,NotificationRoutingPutRequest,NotificationRoutingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/notification-providers,get_admin_notification_providers,Settings,List provider settings,,NotificationProviderResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 PUT,/admin/notification-providers/{channel},put_admin_notification_providers_channel,Settings,Update provider settings,NotificationProviderPutRequest,NotificationProviderResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/orders/{id}/collected,post_orders_id_collected,Orders,Customer confirms collection of own order,CustomerOrderCollectedRequest,OrderResourceEnvelope,Bearer token,
 GET,/health,get_health,Platform,Liveness check,,HealthResourceEnvelope,Public / one-time token,

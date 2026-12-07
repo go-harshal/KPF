@@ -1329,6 +1329,40 @@ add({
   roles: SA,
 });
 
+// owner decision 2026-12-07 (D-0041): customer may mark their own order Collected
+defs({
+  CustomerOrderCollectedRequest: {
+    type: 'object',
+    required: ['expectedVersion'],
+    properties: { expectedVersion: ev },
+    additionalProperties: false,
+    description: 'Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).',
+  },
+});
+add({
+  method: 'post',
+  path: '/orders/{id}/collected',
+  id: 'post_orders_id_collected',
+  tag: 'Orders',
+  summary: 'Customer confirms collection of own order',
+  desc: "Moves the caller's own order from READY_FOR_PICKUP to COLLECTED. Any other state returns 409. Staff can still record collection through the admin operation. Requires Idempotency-Key.",
+  sec: 'cust',
+  req: 'CustomerOrderCollectedRequest',
+  res: orderRes,
+  params: ['id'],
+  ifMatch: true,
+  scope: 'customer-owned',
+});
+// owner decision 2026-12-07 (D-0042): audit log view and export are Super Admin only (PRD 6.6: others only by explicit grant)
+for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
+  const o = Object.values(d.paths)
+    .flatMap((i) => Object.values(i))
+    .find((x) => x.operationId === id);
+  must(o, id);
+  o['x-required-roles'] = ['SUPER_ADMIN'];
+  o.description +=
+    ' Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
+}
 // platform health (needed for load balancer checks; contract-first)
 defs({
   HealthResource: {
@@ -1352,7 +1386,7 @@ add({
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
+  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -1428,6 +1462,20 @@ for (const n of [
   'TicketThreadResourcePageEnvelope',
 ])
   delete S[n];
+// owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
+let smsRemoved = 0;
+(function strip(n) {
+  if (Array.isArray(n)) return n.forEach(strip);
+  if (n && typeof n === 'object') {
+    if (Array.isArray(n.enum) && n.enum.includes('SMS')) {
+      n.enum = n.enum.filter((x) => x !== 'SMS');
+      smsRemoved++;
+    }
+    for (const v of Object.values(n)) strip(v);
+  }
+})(d);
+must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsRemoved);
+note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
 d.info.description =
   (d.info.description || '') +
   '\n\n**v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items.';

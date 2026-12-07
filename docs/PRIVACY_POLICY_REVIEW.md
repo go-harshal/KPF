@@ -1,6 +1,6 @@
 # Privacy Policy Review (owner upload, 2026-12-07)
 
-Reviewed against PRD v2.0 only. This is a consistency review, **not legal advice**; counsel has not reviewed it. Corrected text is in `docs/legal/PRIVACY_POLICY_DRAFT_v0.3.md`.
+Reviewed against PRD v2.0 only. This is a consistency review, **not legal advice**; counsel has not reviewed it. Corrected text is in `docs/legal/PRIVACY_POLICY_DRAFT_v0.4.md`.
 
 ## Contradictions with the PRD (fixed in draft v0.2)
 | # | Policy said | PRD says | Fix |
@@ -31,3 +31,6 @@ Legal entity name, registered address, privacy and grievance email, grievance co
 ## v0.3 changes (2026-12-07, evening)
 Aligned the policy with decisions and the OpenAPI v1.1 draft: no OTP (D-0027; email link verification, password login), SMS only for transactional messages if enabled, staff MFA, favourites and assigned offers listed, device tokens removed on logout, in-App privacy requests with status (v1.1 customer privacy-request operations), separate consumer grievance path with acknowledgement and complaint copy, timelines left for counsel.
 Still not publishable: see "Still open" above.
+
+## v0.4 changes (2026-12-07, night)
+SMS removed entirely (owner decision D-0041): notifications are in-app, push and email. The policy now says we do not send SMS. The SMS/DLT checklist item is gone.

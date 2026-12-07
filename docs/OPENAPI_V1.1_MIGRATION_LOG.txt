@@ -12,10 +12,11 @@ D13 pricingClassId optional; D14 taxInclusive removed everywhere (GST-inclusive 
 D15 WEIGHING_SCALE removed
 D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
 N00 admin onboarding submit deprecated (BREAKING intent)
-M01 x-permission-action on all operations; x-idempotency-required on 51; x-audit-event on 99
+M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99
 M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix
 M03 x-field-policy NOT YET ADDED
-added operations: 46
+N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
+added operations: 47
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -61,4 +62,5 @@ get_admin_notification_routing
 put_admin_notification_routing
 get_admin_notification_providers
 put_admin_notification_providers_channel
+post_orders_id_collected
 get_health
