@@ -1,0 +1,47 @@
+# cmd: npm run -s contract:lint:v1.1
+# date: 2026-12-07T16:24:29Z  node: v22.23.5
+
+/home/claude/kpf/03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml
+    2:6    warning  info-contact           Info object must have "contact" object.          info
+ 16469:11  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.Money
+ 16923:19  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ReasonRequest
+ 17952:21  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.SuccessEnvelope
+ 17964:18  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.PageEnvelope
+ 18035:39  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CashCollectionConfirmationRequest
+ 18075:20  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CommandRequest
+ 19803:30  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ActionResultPageEnvelope
+ 19831:37  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AuthSessionResourcePageEnvelope
+ 19859:39  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AuthChallengeResourcePageEnvelope
+ 19887:45  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.RegistrationAcknowledgementPageEnvelope
+ 19904:29  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.SessionResourceEnvelope
+ 19988:27  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ActorResourceEnvelope
+ 19999:31  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ActorResourcePageEnvelope
+ 20100:37  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ApprovalHistoryResourceEnvelope
+ 20111:41  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ApprovalHistoryResourcePageEnvelope
+ 20156:29  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.VariantResourceEnvelope
+ 20167:33  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.VariantResourcePageEnvelope
+ 20240:32  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.PriceQuoteResourceEnvelope
+ 20251:36  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.PriceQuoteResourcePageEnvelope
+ 20268:38  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.InventoryBalanceResourceEnvelope
+ 20335:30  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CartResourcePageEnvelope
+ 20352:30  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CartLineResourceEnvelope
+ 20363:34  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CartLineResourcePageEnvelope
+ 20408:31  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.OrderLineResourceEnvelope
+ 20419:35  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.OrderLineResourcePageEnvelope
+ 20447:36  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.OrderQuoteResourcePageEnvelope
+ 20576:33  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.LedgerEntryResourceEnvelope
+ 20587:37  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.LedgerEntryResourcePageEnvelope
+ 20615:41  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.LedgerStatementResourcePageEnvelope
+ 20643:33  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.InvoiceResourcePageEnvelope
+ 20699:35  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.DashboardResourcePageEnvelope
+ 20716:25  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.KpiResourceEnvelope
+ 20727:29  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.KpiResourcePageEnvelope
+ 20811:29  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.CmsResourcePageEnvelope
+ 20856:34  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.NotificationResourceEnvelope
+ 20979:35  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ExportJobResourcePageEnvelope
+ 21007:37  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AssetUploadResourcePageEnvelope
+ 21325:43  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.OnboardingHandoffResourcePageEnvelope
+ 21353:34  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AdminLoginResultPageEnvelope
+
+✖ 40 problems (0 errors, 40 warnings, 0 infos, 0 hints)
+exit=0

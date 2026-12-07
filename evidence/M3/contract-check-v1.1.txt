@@ -1,0 +1,6 @@
+# cmd: npm run -s contract:check:v1.1
+# date: 2026-12-07T16:24:28Z  node: v22.23.5
+paths=198 operations=234 schemas=312 refs=291
+x- extension counts: x-permission-action=234/234 x-record-scope=234/234 x-field-policy=0/234 x-idempotency-required=52/234 x-audit-event=99/234
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+exit=0

@@ -1,0 +1,1484 @@
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.1
+// Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
+import fs from 'node:fs';
+import { parse, stringify } from 'yaml';
+
+const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
+const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
+const d = parse(fs.readFileSync(SRC, 'utf8'));
+const S = d.components.schemas;
+const log = [];
+const note = (m) => log.push(m);
+const ref = (n) => ({ $ref: `#/components/schemas/${n}` });
+const must = (c, m) => {
+  if (!c) throw new Error('migration precondition failed: ' + m);
+};
+
+d.info.version = '1.1.0-draft.1';
+
+// ---------------------------------------------------------------- defect fixes (spec section 4)
+// stock-count submit DTO
+S.StockCountSubmitRequest = {
+  type: 'object',
+  required: ['expectedVersion'],
+  properties: { expectedVersion: { type: 'integer', minimum: 1 }, note: { type: 'string', maxLength: 500 } },
+  additionalProperties: false,
+};
+d.paths['/admin/inventory/stock-counts/{id}/submit'].post.requestBody.content['application/json'].schema = ref('StockCountSubmitRequest');
+note('D01 StockCountSubmitRequest replaces OnboardingSubmitRequest on stock-count submit');
+
+// OrderActionRequest -> resource-specific DTOs
+const ev = { type: 'integer', minimum: 1 };
+const reasonReq = { type: 'string', minLength: 3, maxLength: 500 };
+const mk = (req, extra = {}) => ({
+  type: 'object',
+  required: req,
+  properties: { expectedVersion: ev, ...extra },
+  additionalProperties: false,
+});
+const notes = { type: 'string', maxLength: 500 };
+Object.assign(S, {
+  UserStatusChangeRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
+  CatalogueLifecycleRequest: mk(['expectedVersion'], { reason: reasonReq }),
+  InventoryAdjustmentApprovalRequest: mk(['expectedVersion'], { note: notes }),
+  StockCountReconcileRequest: mk(['expectedVersion'], { note: notes }),
+  CustomerOrderCancelRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
+  OrderApproveRequest: mk(['expectedVersion'], { notes }),
+  OrderRepriceRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq, notes }),
+  OrderTransitionRequest: mk(['expectedVersion'], { notes }),
+  OrderHoldRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
+  PaymentReconcileRequest: mk(['expectedVersion'], { note: notes }),
+  AdLifecycleRequest: mk(['expectedVersion'], { reason: reasonReq }),
+  CmsRestoreRequest: mk(['versionId', 'expectedVersion'], { versionId: { type: 'string', minLength: 1 }, reason: reasonReq }),
+});
+const actionMap = {
+  post_admin_users_id_deactivate: 'UserStatusChangeRequest',
+  post_admin_users_id_reactivate: 'UserStatusChangeRequest',
+  post_admin_catalogue_products_id_unpublish: 'CatalogueLifecycleRequest',
+  post_admin_catalogue_products_id_archive: 'CatalogueLifecycleRequest',
+  post_admin_catalogue_categories_id_archive: 'CatalogueLifecycleRequest',
+  post_admin_inventory_adjustments_id_approve: 'InventoryAdjustmentApprovalRequest',
+  post_admin_inventory_stock_counts_id_reconcile: 'StockCountReconcileRequest',
+  post_orders_id_cancel: 'CustomerOrderCancelRequest',
+  post_admin_orders_id_approve: 'OrderApproveRequest',
+  post_admin_orders_id_reprice: 'OrderRepriceRequest',
+  post_admin_orders_id_ready_for_pickup: 'OrderTransitionRequest',
+  post_admin_orders_id_collected: 'OrderTransitionRequest',
+  post_admin_orders_id_complete: 'OrderTransitionRequest',
+  post_admin_orders_id_processing: 'OrderTransitionRequest',
+  post_admin_orders_id_hold: 'OrderHoldRequest',
+  post_admin_payments_id_reconcile: 'PaymentReconcileRequest',
+  post_admin_ads_id_pause: 'AdLifecycleRequest',
+  post_admin_ads_id_archive: 'AdLifecycleRequest',
+  post_admin_cms_key_restore: 'CmsRestoreRequest',
+};
+let swapped = 0;
+for (const item of Object.values(d.paths))
+  for (const op of Object.values(item)) {
+    const t = actionMap[op.operationId];
+    if (t) {
+      must(op.requestBody.content['application/json'].schema.$ref.endsWith('OrderActionRequest'), op.operationId);
+      op.requestBody.content['application/json'].schema = ref(t);
+      swapped++;
+    }
+  }
+must(swapped === 19, `expected 19 OrderActionRequest swaps, got ${swapped}`);
+delete S.OrderActionRequest;
+note(
+  'D02 OrderActionRequest removed; 19 operations use resource-specific DTOs (BREAKING). CMS restore previously had no way to name the version; versionId added',
+);
+
+// product create must not carry list filters
+const pc = d.paths['/admin/catalogue/products'].post;
+pc.parameters = pc.parameters.filter((p) => !(p.in === 'query'));
+must(pc.parameters.length === 1, 'product create params');
+note('D03 query parameters removed from product create');
+
+// registration: businessName mandatory (PRD G-04), phone not locked to +91
+S.CustomerRegistrationRequest.required.push('businessName');
+const phone = {
+  type: 'string',
+  pattern: '^\\+?[0-9]{7,15}$',
+  description: 'Digits with optional leading +. No country restriction is imposed (PRD does not specify one).',
+};
+S.CustomerRegistrationRequest.properties.mobile = { ...phone };
+S.CustomerRegistrationRequest.properties.alternateMobile = { ...phone };
+S.AddressInput.properties.contactMobile = { ...phone };
+note(
+  'D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced',
+);
+
+// cash
+S.CashDecisionRequest.properties.reason = { type: 'string', minLength: 3, maxLength: 1000 };
+S.CashDecisionRequest.if = { properties: { decision: { const: 'REJECT' } }, required: ['decision'] };
+S.CashDecisionRequest.then = { required: ['reason'] };
+S.CashCollectionRequest.properties.note = { type: 'string', maxLength: 500 };
+note('D05 cash reject requires reason; D06 cash request note added');
+
+// settings: partial only
+S.SettingsPatchRequest.properties.value = {
+  type: 'object',
+  minProperties: 1,
+  additionalProperties: true,
+  'x-open-item': 'Typed discriminated config schemas per settings key are NOT yet defined (needs settings key inventory).',
+};
+note('D07 PARTIAL: settings value is now an object (was untyped); per-key typed schemas still open');
+
+delete S.PlaceOrderRequest.properties.customerNote;
+note('D08 customerNote removed (PRD G-23)');
+
+// financial export
+S.ExportRequest.properties.format = { type: 'string', enum: ['XLSX'], default: 'XLSX' };
+d.paths['/admin/exports'].post['x-required-roles'] = ['SUPER_ADMIN'];
+note('D09 exports XLSX only, Super Admin only');
+
+// enums
+S.OrderStatus.enum = S.OrderStatus.enum.filter((x) => x !== 'PARTIALLY_FULFILLED');
+S.OrderStatus.enum.splice(S.OrderStatus.enum.indexOf('PROCESSING') + 1, 0, 'ON_HOLD', 'STOCK_EXCEPTION');
+S.OrderStatus.description +=
+  ' ON_HOLD and STOCK_EXCEPTION added in v1.1. Partial fulfilment is a line-level outcome, not a top-level state.';
+S.AccountStatus.enum = ['DRAFT', 'PENDING_EMAIL_VERIFICATION', 'PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED', 'DEACTIVATED'];
+S.AccountStatus.description =
+  'Account lifecycle. Deletion is a separate controlled workflow (POST /admin/users/{id}/delete), not a status value.';
+note('D10 OrderStatus and D11 AccountStatus updated (BREAKING: DELETED and PARTIALLY_FULFILLED removed)');
+S.TicketResource.properties.status = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 50,
+  description: 'Value from the currently published ticket configuration. Not a fixed enum.',
+};
+note('D12 ticket status no longer a fixed enum');
+S.PriceRuleRequest.required = S.PriceRuleRequest.required.filter((x) => !['pricingClassId', 'taxInclusive'].includes(x));
+for (const n of ['PriceRuleRequest', 'PriceRuleResource']) {
+  delete S[n].properties.taxInclusive;
+  delete S[n].properties.gstRateBps;
+  if (S[n].required)
+    S[n].required = S[n].required.filter((x) => !['taxInclusive', 'gstRateBps', ...(n === 'PriceRuleRequest' ? [] : [])].includes(x));
+}
+for (const n of ['ProductMutationRequest', 'ProductResource']) {
+  delete S[n].properties.taxInclusive;
+  if (S[n].required) S[n].required = S[n].required.filter((x) => x !== 'taxInclusive');
+}
+if (S.PriceRuleResource.required) S.PriceRuleResource.required = S.PriceRuleResource.required.filter((x) => x !== 'pricingClassId');
+note(
+  'D13 pricingClassId optional; D14 taxInclusive removed everywhere (GST-inclusive invariant); gstRateBps lives on product/tax config and on immutable quote/order snapshots only',
+);
+S.ActualQuantityRequest.properties.measurementSource.enum = ['MANUAL'];
+note('D15 WEIGHING_SCALE removed');
+
+// customer catalogue GETs were secured with the admin cookie only; customers use bearer tokens
+for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/products/{id}', '/catalogue/products/{id}/price']) {
+  must(JSON.stringify(d.paths[p].get.security) === '[{"adminSession":[]}]', p + ' security');
+  d.paths[p].get.security = [{ bearerAuth: [] }, { adminSession: [] }];
+}
+note('D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session');
+// admin onboarding submit: staff must not submit or consent
+const adminSubmit = d.paths['/admin/onboarding/drafts/{id}/submit'].post;
+adminSubmit.deprecated = true;
+adminSubmit.description =
+  "DEPRECATED in v1.1. Staff cannot confirm consent or submit on a customer's behalf (PRD 7.3). Replaced by POST /handoff/submit performed by the customer. Kept only so v1.0 clients fail visibly; the server must reject it for staff roles.";
+note('N00 admin onboarding submit deprecated (BREAKING intent)');
+
+// ---------------------------------------------------------------- helpers for new operations
+const conflict = d.paths['/admin/cash-collections/{id}/reject'].post.responses['412'];
+const errs = (ifMatch, extra = []) => {
+  const r = {
+    400: { $ref: '#/components/responses/BadRequest' },
+    401: { $ref: '#/components/responses/Unauthorized' },
+    403: { $ref: '#/components/responses/Forbidden' },
+    404: { $ref: '#/components/responses/NotFound' },
+    409: { $ref: '#/components/responses/Conflict' },
+  };
+  if (ifMatch) {
+    r[412] = conflict;
+    r[428] = { $ref: '#/components/responses/PreconditionRequired' };
+  }
+  r[422] = { $ref: '#/components/responses/ValidationError' };
+  r[429] = { $ref: '#/components/responses/RateLimited' };
+  for (const c of extra) r[c] = { $ref: `#/components/responses/${{ 410: 'Gone', 423: 'Locked' }[c]}` };
+  r[500] = { $ref: '#/components/responses/InternalError' };
+  return Object.fromEntries(Object.entries(r).sort((a, b) => a[0] - b[0]));
+};
+const envelope = (n) => {
+  if (!S[n + 'Envelope'])
+    S[n + 'Envelope'] = {
+      type: 'object',
+      required: ['data', 'requestId'],
+      properties: { data: ref(n), requestId: { type: 'string' } },
+      additionalProperties: false,
+    };
+};
+const pageEnvelope = (n) => {
+  if (!S[n + 'PageEnvelope'])
+    S[n + 'PageEnvelope'] = {
+      type: 'object',
+      required: ['items', 'requestId'],
+      properties: { items: { type: 'array', items: ref(n) }, nextCursor: { type: ['string', 'null'] }, requestId: { type: 'string' } },
+      additionalProperties: false,
+    };
+};
+const idParam = (name = 'id') => ({ name, in: 'path', required: true, schema: { type: 'string', minLength: 1 } });
+const page = [
+  { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+  { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+];
+const added = [];
+const SEC = { cust: [{ bearerAuth: [] }], admin: [{ adminSession: [] }], pub: [], handoff: [{ handoffSession: [] }] };
+d.components.securitySchemes.handoffSession = {
+  type: 'http',
+  scheme: 'bearer',
+  description:
+    'Short-lived opaque token issued by POST /handoff/redeem. Bound to exactly one onboarding draft. Never logged. Not a login session.',
+};
+const add = ({
+  method,
+  path,
+  id,
+  tag,
+  summary,
+  desc,
+  sec,
+  req,
+  res,
+  status = '200',
+  list,
+  ifMatch,
+  roles,
+  params = [],
+  q = [],
+  extraErr = [],
+  scope,
+}) => {
+  if (!scope && sec === 'handoff') scope = 'handoff-session-bound';
+  must(!(d.paths[path] && d.paths[path][method]), `duplicate ${method} ${path}`);
+  const op = {
+    tags: [tag],
+    operationId: id,
+    summary,
+    description: desc,
+    responses: {
+      [status]: {
+        description: list
+          ? 'Filtered, permission-scoped page.'
+          : 'Operation completed. Response contains only fields visible to the authenticated principal.',
+        ...(res ? { content: { 'application/json': { schema: ref(list ? res + 'PageEnvelope' : res + 'Envelope') } } } : {}),
+      },
+      ...errs(ifMatch, extraErr),
+    },
+    security: SEC[sec],
+  };
+  if (status === '204') delete op.responses[status].content;
+  const ps = [...params.map(idParam), ...q, ...(list ? page : [])];
+  if (sec === 'admin' && method !== 'get') ps.push({ $ref: '#/components/parameters/CsrfToken' });
+  if (ps.length) op.parameters = ps;
+  if (req) op.requestBody = { required: true, content: { 'application/json': { schema: ref(req) } } };
+  if (roles) op['x-required-roles'] = roles;
+  if (scope) op['x-record-scope'] = scope;
+  (d.paths[path] ||= {})[method] = op;
+  added.push(id);
+};
+const defs = (o) => {
+  for (const [k, v] of Object.entries(o)) S[k] = v;
+};
+const str = (max = 200, min) => ({ type: 'string', ...(min ? { minLength: min } : {}), maxLength: max });
+const dt = { type: 'string', format: 'date-time' };
+const SA = ['SUPER_ADMIN'],
+  SAGM = ['SUPER_ADMIN', 'GENERAL_MANAGER'],
+  SAGMAM = ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'],
+  ALL4 = ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'];
+
+// ---------------------------------------------------------------- 1. customer hand-off
+defs({
+  HandoffRedeemRequest: {
+    type: 'object',
+    required: ['token'],
+    properties: { token: { type: 'string', minLength: 20, maxLength: 256, writeOnly: true } },
+    additionalProperties: false,
+  },
+  HandoffDraftResource: {
+    type: 'object',
+    required: ['id', 'status', 'version', 'expiresAt', 'emailVerified'],
+    properties: {
+      id: { type: 'string' },
+      status: { type: 'string', enum: ['DRAFT', 'SUBMITTED'] },
+      version: ev,
+      expiresAt: dt,
+      emailVerified: { type: 'boolean' },
+      fullName: { type: 'string' },
+      mobile: { type: 'string' },
+      alternateMobile: { type: 'string' },
+      email: { type: 'string', format: 'email' },
+      businessName: { type: 'string' },
+      customerTypesRequested: { type: 'array', items: ref('CustomerType') },
+      address: ref('AddressInput'),
+      gstin: { type: 'string' },
+      profileImageAssetId: { type: 'string' },
+      additionalInformation: { type: 'string' },
+    },
+    additionalProperties: false,
+  },
+  HandoffSessionResource: {
+    type: 'object',
+    required: ['sessionToken', 'expiresAt', 'draft'],
+    properties: {
+      sessionToken: { type: 'string', description: 'Returned once. Must not be logged.' },
+      expiresAt: dt,
+      draft: ref('HandoffDraftResource'),
+    },
+    additionalProperties: false,
+  },
+  HandoffDraftPatchRequest: {
+    type: 'object',
+    required: ['expectedVersion'],
+    minProperties: 2,
+    properties: {
+      expectedVersion: ev,
+      fullName: str(120, 2),
+      mobile: { ...phone },
+      alternateMobile: { ...phone },
+      email: { type: 'string', format: 'email' },
+      businessName: str(150, 2),
+      customerTypesRequested: { type: 'array', minItems: 1, uniqueItems: true, items: ref('CustomerType') },
+      address: ref('AddressInput'),
+      gstin: { type: 'string', pattern: '^[0-9A-Z]{15}$' },
+      profileImageAssetId: { type: 'string' },
+      additionalInformation: str(1000),
+    },
+    additionalProperties: false,
+  },
+  HandoffEmailVerifyRequest: {
+    type: 'object',
+    required: ['token'],
+    properties: { token: { type: 'string', minLength: 20, maxLength: 256, writeOnly: true } },
+    additionalProperties: false,
+  },
+  HandoffSubmitRequest: {
+    type: 'object',
+    required: ['password', 'consent', 'expectedVersion'],
+    properties: {
+      password: { type: 'string', minLength: 12, maxLength: 256, writeOnly: true },
+      consent: ref('ConsentInput'),
+      expectedVersion: ev,
+    },
+    additionalProperties: false,
+  },
+  HandoffStateResource: {
+    type: 'object',
+    required: ['draftId', 'state'],
+    properties: {
+      draftId: { type: 'string' },
+      state: { type: 'string', enum: ['NOT_ISSUED', 'ACTIVE', 'REDEEMED', 'EXPIRED', 'REVOKED', 'SUBMITTED'] },
+      issuedAt: dt,
+      expiresAt: dt,
+      redeemedAt: dt,
+      revokedAt: dt,
+    },
+    additionalProperties: false,
+    description: 'State only. The token is never returned after issue.',
+  },
+  HandoffRevokeRequest: { type: 'object', required: ['reason'], properties: { reason: reasonReq }, additionalProperties: false },
+});
+for (const n of ['HandoffDraftResource', 'HandoffSessionResource', 'HandoffStateResource']) envelope(n);
+envelope('OnboardingResource');
+add({
+  method: 'post',
+  path: '/handoff/redeem',
+  id: 'post_handoff_redeem',
+  tag: 'Onboarding',
+  summary: 'Redeem single-use hand-off token',
+  desc: 'Exchanges a single-use, time-limited staff-created token for a short-lived hand-off session bound to one draft. A second use, an expired or a revoked token returns 410. The token must not appear in logs.',
+  sec: 'pub',
+  req: 'HandoffRedeemRequest',
+  res: 'HandoffSessionResource',
+  extraErr: [410],
+});
+add({
+  method: 'get',
+  path: '/handoff/draft',
+  id: 'get_handoff_draft',
+  tag: 'Onboarding',
+  summary: 'Read the bound draft',
+  desc: 'Returns the minimal draft bound to the hand-off session. No staff-only fields, no password material.',
+  sec: 'handoff',
+  res: 'HandoffDraftResource',
+  extraErr: [410],
+});
+add({
+  method: 'patch',
+  path: '/handoff/draft',
+  id: 'patch_handoff_draft',
+  tag: 'Onboarding',
+  summary: 'Customer edits permitted profile fields',
+  desc: 'Customer corrects their own details. Changing email resets email verification. Requires expectedVersion.',
+  sec: 'handoff',
+  req: 'HandoffDraftPatchRequest',
+  res: 'HandoffDraftResource',
+  ifMatch: true,
+  extraErr: [410],
+});
+add({
+  method: 'post',
+  path: '/handoff/email/verify',
+  id: 'post_handoff_email_verify',
+  tag: 'Onboarding',
+  summary: 'Consume email verification link for the draft',
+  desc: 'Consumes a single-use email verification token for the email on the bound draft.',
+  sec: 'handoff',
+  req: 'HandoffEmailVerifyRequest',
+  res: 'HandoffDraftResource',
+  extraErr: [410],
+});
+add({
+  method: 'post',
+  path: '/handoff/submit',
+  id: 'post_handoff_submit',
+  tag: 'Onboarding',
+  summary: 'Customer sets password, records consent and submits',
+  desc: 'Only the customer can call this. Requires verified email, mandatory fields, versioned consent and Terms acceptance. Moves the record to PENDING_APPROVAL and consumes the hand-off. Requires Idempotency-Key.',
+  sec: 'handoff',
+  req: 'HandoffSubmitRequest',
+  res: 'OnboardingResource',
+  ifMatch: true,
+  extraErr: [410],
+});
+add({
+  method: 'get',
+  path: '/admin/onboarding/drafts/{id}/handoff',
+  id: 'get_admin_onboarding_drafts_id_handoff',
+  tag: 'Onboarding',
+  summary: 'Query hand-off state for a draft',
+  desc: 'State of the current hand-off for a draft. Never returns the token.',
+  sec: 'admin',
+  res: 'HandoffStateResource',
+  params: ['id'],
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+});
+add({
+  method: 'post',
+  path: '/admin/onboarding/drafts/{id}/handoff/revoke',
+  id: 'post_admin_onboarding_drafts_id_handoff_revoke',
+  tag: 'Onboarding',
+  summary: 'Revoke an active hand-off',
+  desc: 'Invalidates the token and any redeemed session for this draft. Reason is audited.',
+  sec: 'admin',
+  req: 'HandoffRevokeRequest',
+  res: 'HandoffStateResource',
+  params: ['id'],
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+});
+
+// ---------------------------------------------------------------- 2. customer app
+defs({
+  FavouriteResource: {
+    type: 'object',
+    required: ['productId', 'addedAt'],
+    properties: { productId: { type: 'string' }, addedAt: dt },
+    additionalProperties: false,
+  },
+  OfferResource: {
+    type: 'object',
+    required: ['couponId', 'title', 'eligibility'],
+    properties: {
+      couponId: { type: 'string' },
+      title: { type: 'string' },
+      description: { type: 'string' },
+      discountSummary: { type: 'string' },
+      assignedToMe: { type: 'boolean' },
+      validFrom: dt,
+      validTo: dt,
+      eligibility: {
+        type: 'object',
+        required: ['eligible'],
+        properties: { eligible: { type: 'boolean' }, reasons: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+    description: 'Display only. POST /orders/quote remains the authority for whether a coupon applies.',
+  },
+  DeviceRegistrationRequest: {
+    type: 'object',
+    required: ['platform', 'pushToken'],
+    properties: {
+      platform: { type: 'string', enum: ['ANDROID', 'IOS'] },
+      pushToken: { type: 'string', minLength: 10, maxLength: 4096, writeOnly: true },
+      appVersion: str(40),
+      locale: { type: 'string', enum: ['en', 'hi'] },
+    },
+    additionalProperties: false,
+  },
+  DeviceTokenRotateRequest: {
+    type: 'object',
+    required: ['pushToken'],
+    properties: { pushToken: { type: 'string', minLength: 10, maxLength: 4096, writeOnly: true } },
+    additionalProperties: false,
+  },
+  DeviceResource: {
+    type: 'object',
+    required: ['id', 'platform', 'registeredAt'],
+    properties: {
+      id: { type: 'string' },
+      platform: { type: 'string', enum: ['ANDROID', 'IOS'] },
+      appVersion: { type: 'string' },
+      registeredAt: dt,
+      lastRotatedAt: dt,
+    },
+    additionalProperties: false,
+  },
+  TicketThreadResource: {
+    type: 'object',
+    required: ['ticket', 'messages'],
+    properties: {
+      ticket: ref('TicketResource'),
+      messages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'authorType', 'body', 'createdAt'],
+          properties: {
+            id: { type: 'string' },
+            authorType: { type: 'string', enum: ['CUSTOMER', 'STAFF'] },
+            body: { type: 'string' },
+            attachmentAssetIds: { type: 'array', items: { type: 'string' } },
+            createdAt: dt,
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  PrivacyRequestCreateRequest: {
+    type: 'object',
+    required: ['requestType'],
+    properties: {
+      requestType: { type: 'string', enum: ['ACCESS', 'CORRECTION', 'COMPLETION_UPDATE', 'ERASURE', 'CONSENT_WITHDRAWAL', 'NOMINATION'] },
+      details: str(2000),
+      consentPurposeCodes: { type: 'array', items: { type: 'string' } },
+    },
+    additionalProperties: false,
+  },
+  PrivacyRequestResource: {
+    type: 'object',
+    required: ['id', 'requestType', 'status', 'receivedAt'],
+    properties: {
+      id: { type: 'string' },
+      requestType: { type: 'string' },
+      status: {
+        type: 'string',
+        enum: ['RECEIVED', 'IDENTITY_VERIFICATION', 'IN_PROGRESS', 'FULFILLED', 'PARTIALLY_FULFILLED', 'REJECTED', 'WITHDRAWN'],
+      },
+      receivedAt: dt,
+      dueAt: dt,
+      completedAt: dt,
+      outcomeSummary: { type: 'string' },
+      legalHoldApplied: { type: 'boolean' },
+      customerId: { type: 'string', description: 'Present on admin responses only.' },
+      version: ev,
+    },
+    additionalProperties: false,
+  },
+  PrivacyRequestProcessRequest: {
+    type: 'object',
+    required: ['action', 'expectedVersion'],
+    properties: {
+      action: { type: 'string', enum: ['VERIFY_IDENTITY', 'START', 'FULFIL', 'PARTIALLY_FULFIL', 'REJECT'] },
+      reason: reasonReq,
+      legalHoldReason: str(500),
+      outcomeSummary: str(1000),
+      expectedVersion: ev,
+    },
+    if: { properties: { action: { enum: ['REJECT', 'PARTIALLY_FULFIL'] } }, required: ['action'] },
+    then: { required: ['reason'] },
+    additionalProperties: false,
+  },
+});
+for (const n of ['FavouriteResource', 'OfferResource', 'DeviceResource', 'TicketThreadResource', 'PrivacyRequestResource']) {
+  envelope(n);
+  pageEnvelope(n);
+}
+add({
+  method: 'get',
+  path: '/customers/me/favourites',
+  id: 'get_customers_me_favourites',
+  tag: 'Customers',
+  summary: 'List my favourite products',
+  desc: 'Customer-owned list, newest first.',
+  sec: 'cust',
+  res: 'FavouriteResource',
+  list: true,
+  scope: 'customer-owned',
+});
+add({
+  method: 'put',
+  path: '/customers/me/favourites/{productId}',
+  id: 'put_customers_me_favourites_productId',
+  tag: 'Customers',
+  summary: 'Add a favourite (idempotent)',
+  desc: 'Idempotent by definition: repeating the call leaves one favourite. Product must be visible to the customer.',
+  sec: 'cust',
+  res: 'FavouriteResource',
+  params: ['productId'],
+  scope: 'customer-owned',
+});
+add({
+  method: 'delete',
+  path: '/customers/me/favourites/{productId}',
+  id: 'delete_customers_me_favourites_productId',
+  tag: 'Customers',
+  summary: 'Remove a favourite (idempotent)',
+  desc: 'Removing an absent favourite returns 204.',
+  sec: 'cust',
+  status: '204',
+  params: ['productId'],
+  scope: 'customer-owned',
+});
+add({
+  method: 'get',
+  path: '/offers',
+  id: 'get_offers',
+  tag: 'Promotions',
+  summary: 'List offers I may be eligible for',
+  desc: 'Offers with eligibility reasons for display. The quote is the authority.',
+  sec: 'cust',
+  res: 'OfferResource',
+  list: true,
+  scope: 'customer-owned',
+});
+add({
+  method: 'get',
+  path: '/customers/me/offers',
+  id: 'get_customers_me_offers',
+  tag: 'Promotions',
+  summary: 'List offers personally assigned to me',
+  desc: 'Only coupons assigned to the authenticated customer and not revoked.',
+  sec: 'cust',
+  res: 'OfferResource',
+  list: true,
+  scope: 'customer-owned',
+});
+add({
+  method: 'post',
+  path: '/customers/me/devices',
+  id: 'post_customers_me_devices',
+  tag: 'Notifications',
+  summary: 'Register a push device',
+  desc: 'Multiple devices per customer are allowed. The token is write-only and never returned. Revoked on logout.',
+  sec: 'cust',
+  req: 'DeviceRegistrationRequest',
+  res: 'DeviceResource',
+  status: '201',
+  scope: 'customer-owned',
+});
+add({
+  method: 'put',
+  path: '/customers/me/devices/{deviceId}',
+  id: 'put_customers_me_devices_deviceId',
+  tag: 'Notifications',
+  summary: 'Rotate a device push token',
+  desc: 'Replaces the token for an owned device.',
+  sec: 'cust',
+  req: 'DeviceTokenRotateRequest',
+  res: 'DeviceResource',
+  params: ['deviceId'],
+  scope: 'customer-owned',
+});
+add({
+  method: 'delete',
+  path: '/customers/me/devices/{deviceId}',
+  id: 'delete_customers_me_devices_deviceId',
+  tag: 'Notifications',
+  summary: 'Revoke a device',
+  desc: 'Stops push to that device. Idempotent.',
+  sec: 'cust',
+  status: '204',
+  params: ['deviceId'],
+  scope: 'customer-owned',
+});
+add({
+  method: 'get',
+  path: '/tickets/{id}',
+  id: 'get_tickets_id',
+  tag: 'Support',
+  summary: 'Read my ticket and its thread',
+  desc: 'Customer-owned ticket with message thread. Internal staff notes are never included.',
+  sec: 'cust',
+  res: 'TicketThreadResource',
+  params: ['id'],
+  scope: 'customer-owned',
+});
+add({
+  method: 'post',
+  path: '/customers/me/privacy-requests',
+  id: 'post_customers_me_privacy_requests',
+  tag: 'Customers',
+  summary: 'Submit a privacy / data-subject request',
+  desc: 'Covers access, correction, completion/update, erasure, consent withdrawal and nomination. Starts the statutory clock; dueAt is set from configuration. Requires Idempotency-Key.',
+  sec: 'cust',
+  req: 'PrivacyRequestCreateRequest',
+  res: 'PrivacyRequestResource',
+  status: '201',
+  scope: 'customer-owned',
+});
+add({
+  method: 'get',
+  path: '/customers/me/privacy-requests',
+  id: 'get_customers_me_privacy_requests',
+  tag: 'Customers',
+  summary: 'List my privacy requests',
+  desc: 'Status of requests I submitted.',
+  sec: 'cust',
+  res: 'PrivacyRequestResource',
+  list: true,
+  scope: 'customer-owned',
+});
+add({
+  method: 'get',
+  path: '/customers/me/privacy-requests/{id}',
+  id: 'get_customers_me_privacy_requests_id',
+  tag: 'Customers',
+  summary: 'Check one privacy request',
+  desc: 'Status and outcome of one request.',
+  sec: 'cust',
+  res: 'PrivacyRequestResource',
+  params: ['id'],
+  scope: 'customer-owned',
+});
+
+// ---------------------------------------------------------------- 3. admin / operations
+defs({
+  StockExceptionResource: {
+    type: 'object',
+    required: ['id', 'orderId', 'productId', 'requiredQuantity', 'availableQuantity', 'unitCode', 'status', 'createdAt'],
+    properties: {
+      id: { type: 'string' },
+      orderId: { type: 'string' },
+      orderLineId: { type: 'string' },
+      productId: { type: 'string' },
+      variantId: { type: 'string' },
+      requiredQuantity: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' },
+      availableQuantity: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' },
+      unitCode: { type: 'string' },
+      status: { type: 'string', enum: ['OPEN', 'RESOLVED'] },
+      resolution: { type: 'string', enum: ['FULFIL_PARTIAL', 'BACKORDER', 'CANCEL_LINE', 'ADJUST_AND_FULFIL'] },
+      createdAt: dt,
+      resolvedAt: dt,
+      version: ev,
+    },
+    additionalProperties: false,
+  },
+  StockExceptionResolveRequest: {
+    type: 'object',
+    required: ['resolution', 'expectedVersion'],
+    properties: {
+      resolution: { type: 'string', enum: ['FULFIL_PARTIAL', 'BACKORDER', 'CANCEL_LINE', 'ADJUST_AND_FULFIL'] },
+      fulfilQuantity: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' },
+      note: str(500),
+      expectedVersion: ev,
+    },
+    if: { properties: { resolution: { const: 'FULFIL_PARTIAL' } }, required: ['resolution'] },
+    then: { required: ['fulfilQuantity'] },
+    additionalProperties: false,
+  },
+  AdminOrderEditRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    minProperties: 3,
+    properties: {
+      reason: reasonReq,
+      expectedVersion: ev,
+      lines: {
+        type: 'array',
+        minItems: 1,
+        items: {
+          type: 'object',
+          required: ['orderLineId', 'quantity'],
+          properties: { orderLineId: { type: 'string' }, quantity: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' } },
+          additionalProperties: false,
+        },
+      },
+      customerConsentConfirmed: { type: 'boolean', description: 'Must be true once the order is paid (PRD 11).' },
+    },
+    additionalProperties: false,
+  },
+  AdminOrderCancelRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    properties: { reason: reasonReq, expectedVersion: ev, customerConsentConfirmed: { type: 'boolean' } },
+    additionalProperties: false,
+  },
+  CashDisputeRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    properties: { reason: reasonReq, expectedVersion: ev },
+    additionalProperties: false,
+  },
+  CashReversalRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    properties: { reason: reasonReq, expectedVersion: ev },
+    additionalProperties: false,
+  },
+  CashCorrectionRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    minProperties: 3,
+    properties: {
+      reason: reasonReq,
+      expectedVersion: ev,
+      amountPaise: { type: 'integer', minimum: 1 },
+      receiptReference: str(100),
+      note: str(500),
+      evidenceAssetIds: { type: 'array', items: { type: 'string' } },
+    },
+    additionalProperties: false,
+    description: 'Super Admin correction of a disputed or reversed collection. Posts a new ledger entry; never edits the original.',
+  },
+  CouponAssignmentResource: {
+    type: 'object',
+    required: ['id', 'couponId', 'customerId', 'status', 'assignedAt'],
+    properties: {
+      id: { type: 'string' },
+      couponId: { type: 'string' },
+      customerId: { type: 'string' },
+      assignedBy: ref('ActorResource'),
+      assignedAt: dt,
+      status: { type: 'string', enum: ['ACTIVE', 'REVOKED', 'REDEEMED', 'EXPIRED'] },
+      revokedAt: dt,
+      revokedBy: ref('ActorResource'),
+      revokeReason: { type: 'string' },
+    },
+    additionalProperties: false,
+  },
+  CouponAssignmentRevokeRequest: { type: 'object', required: ['reason'], properties: { reason: reasonReq }, additionalProperties: false },
+  TicketEscalateRequest: {
+    type: 'object',
+    required: ['toLevel', 'reason'],
+    properties: { toLevel: { type: 'integer', minimum: 2, maximum: 3 }, reason: reasonReq },
+    additionalProperties: false,
+  },
+});
+for (const n of ['StockExceptionResource', 'CouponAssignmentResource']) {
+  envelope(n);
+  pageEnvelope(n);
+}
+const orderRes = S.OrderResourceEnvelope
+  ? 'OrderResource'
+  : (Object.keys(S).find((k) => /^Order\w*ResourceEnvelope$/.test(k)) || '').replace('Envelope', '');
+must(orderRes, 'no order resource envelope found');
+add({
+  method: 'get',
+  path: '/admin/inventory/exceptions',
+  id: 'get_admin_inventory_exceptions',
+  tag: 'Inventory',
+  summary: 'List stock exceptions',
+  desc: 'Open and resolved stock exceptions raised when approved-and-paid orders cannot be fully served. Stable order: createdAt desc, id desc.',
+  sec: 'admin',
+  res: 'StockExceptionResource',
+  list: true,
+  roles: SAGMAM,
+  q: [{ name: 'status', in: 'query', required: false, schema: { type: 'string', enum: ['OPEN', 'RESOLVED'] } }],
+});
+add({
+  method: 'get',
+  path: '/admin/inventory/exceptions/{id}',
+  id: 'get_admin_inventory_exceptions_id',
+  tag: 'Inventory',
+  summary: 'Read one stock exception',
+  desc: 'Detail with order and line context.',
+  sec: 'admin',
+  res: 'StockExceptionResource',
+  params: ['id'],
+  roles: SAGMAM,
+});
+add({
+  method: 'post',
+  path: '/admin/inventory/exceptions/{id}/resolve',
+  id: 'post_admin_inventory_exceptions_id_resolve',
+  tag: 'Inventory',
+  summary: 'Resolve a stock exception',
+  desc: 'Partial fulfilment, backorder, line cancellation or adjust-and-fulfil. Atomic stock effect; audited. Requires Idempotency-Key.',
+  sec: 'admin',
+  req: 'StockExceptionResolveRequest',
+  res: 'StockExceptionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'patch',
+  path: '/admin/orders/{id}',
+  id: 'patch_admin_orders_id',
+  tag: 'Order administration',
+  summary: 'Management edit of an order',
+  desc: 'Reasoned edit with version check. After payment, customer consent must be recorded. Illegal in terminal states.',
+  sec: 'admin',
+  req: 'AdminOrderEditRequest',
+  res: orderRes,
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/orders/{id}/cancel',
+  id: 'post_admin_orders_id_cancel',
+  tag: 'Order administration',
+  summary: 'Management cancel of an order',
+  desc: 'Reasoned cancel with version check. Paid orders additionally require the refund path, which stays Super Admin only.',
+  sec: 'admin',
+  req: 'AdminOrderCancelRequest',
+  res: orderRes,
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/cash-collections/{id}/dispute',
+  id: 'post_admin_cash_collections_id_dispute',
+  tag: 'Cash collection administration',
+  summary: 'Mark a cash collection disputed',
+  desc: 'Explicit transition to DISPUTED. Ledger effect is deferred until resolution.',
+  sec: 'admin',
+  req: 'CashDisputeRequest',
+  res: 'CashCollectionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/cash-collections/{id}/reverse',
+  id: 'post_admin_cash_collections_id_reverse',
+  tag: 'Cash collection administration',
+  summary: 'Reverse an approved cash collection',
+  desc: 'Posts an immutable reversing ledger entry; never deletes the original.',
+  sec: 'admin',
+  req: 'CashReversalRequest',
+  res: 'CashCollectionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/cash-collections/{id}/correct',
+  id: 'post_admin_cash_collections_id_correct',
+  tag: 'Cash collection administration',
+  summary: 'Super Admin correction and resubmission',
+  desc: 'Corrects a disputed or reversed collection and resubmits it for approval. The approver cannot be the corrector.',
+  sec: 'admin',
+  req: 'CashCorrectionRequest',
+  res: 'CashCollectionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SA,
+});
+add({
+  method: 'get',
+  path: '/admin/coupons/{id}/assignments',
+  id: 'get_admin_coupons_id_assignments',
+  tag: 'Promotions',
+  summary: 'List assignments of a coupon',
+  desc: 'Assignment history including revoked entries.',
+  sec: 'admin',
+  res: 'CouponAssignmentResource',
+  list: true,
+  params: ['id'],
+  roles: ALL4,
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'global', ASSISTANT_MANAGER: 'global', MARKETING: 'marketing-owned-and-assigned-pin' },
+});
+add({
+  method: 'post',
+  path: '/admin/coupons/{id}/assignments/{assignmentId}/revoke',
+  id: 'post_admin_coupons_id_assignments_assignmentId_revoke',
+  tag: 'Promotions',
+  summary: 'Revoke a coupon assignment',
+  desc: 'Idempotent: revoking an already revoked assignment returns the stored result. Redeemed assignments cannot be revoked (409).',
+  sec: 'admin',
+  req: 'CouponAssignmentRevokeRequest',
+  res: 'CouponAssignmentResource',
+  params: ['id', 'assignmentId'],
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/tickets/{id}/escalate',
+  id: 'post_admin_tickets_id_escalate',
+  tag: 'Support administration',
+  summary: 'Escalate a ticket to L2 or L3',
+  desc: 'L1 Assistant Manager to L2 General Manager to L3 Super Admin (PRD 6.6). Reason audited.',
+  sec: 'admin',
+  req: 'TicketEscalateRequest',
+  res: 'TicketResource',
+  params: ['id'],
+  roles: SAGMAM,
+});
+
+// privacy admin
+add({
+  method: 'get',
+  path: '/admin/privacy-requests',
+  id: 'get_admin_privacy_requests',
+  tag: 'Administration',
+  summary: 'List privacy requests',
+  desc: 'Queue sorted by dueAt asc.',
+  sec: 'admin',
+  res: 'PrivacyRequestResource',
+  list: true,
+  roles: SAGMAM,
+  q: [{ name: 'status', in: 'query', required: false, schema: { type: 'string' } }],
+});
+add({
+  method: 'get',
+  path: '/admin/privacy-requests/{id}',
+  id: 'get_admin_privacy_requests_id',
+  tag: 'Administration',
+  summary: 'Read a privacy request',
+  desc: 'Detail including legal-hold flag.',
+  sec: 'admin',
+  res: 'PrivacyRequestResource',
+  params: ['id'],
+  roles: SAGMAM,
+});
+add({
+  method: 'post',
+  path: '/admin/privacy-requests/{id}/process',
+  id: 'post_admin_privacy_requests_id_process',
+  tag: 'Administration',
+  summary: 'Advance a privacy request',
+  desc: 'Identity verification, start, fulfil, partial fulfil or reject. Legal retention is applied before erasure. Audited. Requires Idempotency-Key.',
+  sec: 'admin',
+  req: 'PrivacyRequestProcessRequest',
+  res: 'PrivacyRequestResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+
+// grievance admin (statutory)
+Object.assign(S.GrievanceResource.properties, {
+  complaintCopyIssuedAt: dt,
+  escalationLevel: { type: 'integer', minimum: 1, maximum: 3 },
+  version: ev,
+});
+defs({
+  GrievanceAcknowledgeRequest: {
+    type: 'object',
+    required: ['expectedVersion'],
+    properties: { expectedVersion: ev, note: str(500) },
+    additionalProperties: false,
+  },
+  GrievanceResolveRequest: {
+    type: 'object',
+    required: ['resolution', 'expectedVersion'],
+    properties: { resolution: str(2000, 3), expectedVersion: ev },
+    additionalProperties: false,
+  },
+  GrievanceEscalateRequest: {
+    type: 'object',
+    required: ['reason', 'expectedVersion'],
+    properties: { reason: reasonReq, expectedVersion: ev },
+    additionalProperties: false,
+  },
+});
+pageEnvelope('GrievanceResource');
+envelope('GrievanceResource');
+add({
+  method: 'get',
+  path: '/admin/grievances',
+  id: 'get_admin_grievances',
+  tag: 'Support administration',
+  summary: 'List statutory grievances',
+  desc: 'Separate from tickets. Sorted by dueAt asc. Deadlines come from configuration; counsel confirms values.',
+  sec: 'admin',
+  res: 'GrievanceResource',
+  list: true,
+  roles: SAGMAM,
+});
+add({
+  method: 'get',
+  path: '/admin/grievances/{id}',
+  id: 'get_admin_grievances_id',
+  tag: 'Support administration',
+  summary: 'Read a grievance',
+  desc: 'Detail with acknowledgement and complaint-copy timestamps.',
+  sec: 'admin',
+  res: 'GrievanceResource',
+  params: ['id'],
+  roles: SAGMAM,
+});
+add({
+  method: 'post',
+  path: '/admin/grievances/{id}/acknowledge',
+  id: 'post_admin_grievances_id_acknowledge',
+  tag: 'Support administration',
+  summary: 'Acknowledge and issue complaint copy',
+  desc: 'Records acknowledgement time and issues the complaint copy to the complainant.',
+  sec: 'admin',
+  req: 'GrievanceAcknowledgeRequest',
+  res: 'GrievanceResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/grievances/{id}/resolve',
+  id: 'post_admin_grievances_id_resolve',
+  tag: 'Support administration',
+  summary: 'Resolve a grievance',
+  desc: 'Records the resolution text and time. Requires Idempotency-Key.',
+  sec: 'admin',
+  req: 'GrievanceResolveRequest',
+  res: 'GrievanceResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/grievances/{id}/escalate',
+  id: 'post_admin_grievances_id_escalate',
+  tag: 'Support administration',
+  summary: 'Escalate a grievance',
+  desc: 'Raises the escalation level with reason.',
+  sec: 'admin',
+  req: 'GrievanceEscalateRequest',
+  res: 'GrievanceResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SAGM,
+});
+
+// notification configuration (typed; no secrets in the API)
+defs({
+  NotificationTemplateResource: {
+    type: 'object',
+    required: ['key', 'channel', 'language', 'body', 'status', 'version'],
+    properties: {
+      key: { type: 'string' },
+      channel: { type: 'string', enum: ['IN_APP', 'PUSH', 'SMS', 'EMAIL'] },
+      language: { type: 'string', enum: ['en', 'hi'] },
+      subject: { type: 'string' },
+      body: { type: 'string' },
+      placeholders: { type: 'array', items: { type: 'string' } },
+      status: { type: 'string', enum: ['DRAFT', 'PUBLISHED'] },
+      version: ev,
+      updatedAt: dt,
+    },
+    additionalProperties: false,
+  },
+  NotificationTemplateUpsertRequest: {
+    type: 'object',
+    required: ['body', 'expectedVersion'],
+    properties: { subject: str(200), body: str(4000, 1), expectedVersion: { type: 'integer', minimum: 0 } },
+    additionalProperties: false,
+  },
+  NotificationTemplatePublishRequest: {
+    type: 'object',
+    required: ['expectedVersion'],
+    properties: { expectedVersion: ev },
+    additionalProperties: false,
+  },
+  NotificationRoutingResource: {
+    type: 'object',
+    required: ['routes', 'version'],
+    properties: {
+      routes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['event', 'channels', 'enabled'],
+          properties: {
+            event: { type: 'string' },
+            channels: { type: 'array', uniqueItems: true, items: { type: 'string', enum: ['IN_APP', 'PUSH', 'SMS', 'EMAIL'] } },
+            enabled: { type: 'boolean' },
+          },
+          additionalProperties: false,
+        },
+      },
+      version: ev,
+    },
+    additionalProperties: false,
+    description: 'In-app is the source of history; other channels are delivery channels.',
+  },
+  NotificationRoutingPutRequest: {
+    type: 'object',
+    required: ['routes', 'expectedVersion'],
+    properties: { routes: { type: 'array' }, expectedVersion: { type: 'integer', minimum: 0 } },
+    additionalProperties: false,
+  },
+  NotificationProviderResource: {
+    type: 'object',
+    required: ['channel', 'enabled'],
+    properties: {
+      channel: { type: 'string', enum: ['PUSH', 'SMS', 'EMAIL'] },
+      providerCode: { type: 'string' },
+      enabled: { type: 'boolean' },
+      senderIdRef: { type: 'string' },
+      healthy: { type: 'boolean' },
+      version: ev,
+    },
+    additionalProperties: false,
+    description: 'Non-secret settings only. Provider credentials live in the secret manager, never in this API.',
+  },
+  NotificationProviderPutRequest: {
+    type: 'object',
+    required: ['enabled', 'expectedVersion'],
+    properties: { enabled: { type: 'boolean' }, senderIdRef: str(100), expectedVersion: { type: 'integer', minimum: 0 } },
+    additionalProperties: false,
+  },
+});
+S.NotificationRoutingPutRequest.properties.routes = S.NotificationRoutingResource.properties.routes;
+for (const n of ['NotificationTemplateResource', 'NotificationRoutingResource', 'NotificationProviderResource']) {
+  envelope(n);
+  pageEnvelope(n);
+}
+add({
+  method: 'get',
+  path: '/admin/notification-templates',
+  id: 'get_admin_notification_templates',
+  tag: 'Settings',
+  summary: 'List notification templates',
+  desc: 'Draft and published templates per key, channel and language.',
+  sec: 'admin',
+  res: 'NotificationTemplateResource',
+  list: true,
+  roles: SAGMAM,
+});
+add({
+  method: 'put',
+  path: '/admin/notification-templates/{key}/{channel}/{language}',
+  id: 'put_admin_notification_templates_key_channel_language',
+  tag: 'Settings',
+  summary: 'Save a template draft',
+  desc: 'Restricted placeholders only; unknown placeholders are rejected. expectedVersion 0 creates.',
+  sec: 'admin',
+  req: 'NotificationTemplateUpsertRequest',
+  res: 'NotificationTemplateResource',
+  params: ['key', 'channel', 'language'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/admin/notification-templates/{key}/{channel}/{language}/publish',
+  id: 'post_admin_notification_templates_key_channel_language_publish',
+  tag: 'Settings',
+  summary: 'Publish a template draft',
+  desc: 'Publishes the current draft. Audited.',
+  sec: 'admin',
+  req: 'NotificationTemplatePublishRequest',
+  res: 'NotificationTemplateResource',
+  params: ['key', 'channel', 'language'],
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'get',
+  path: '/admin/notification-routing',
+  id: 'get_admin_notification_routing',
+  tag: 'Settings',
+  summary: 'Read event routing',
+  desc: 'Which events go to which channels.',
+  sec: 'admin',
+  res: 'NotificationRoutingResource',
+  roles: SAGMAM,
+});
+add({
+  method: 'put',
+  path: '/admin/notification-routing',
+  id: 'put_admin_notification_routing',
+  tag: 'Settings',
+  summary: 'Replace event routing',
+  desc: 'Replaces the routing table with version check.',
+  sec: 'admin',
+  req: 'NotificationRoutingPutRequest',
+  res: 'NotificationRoutingResource',
+  ifMatch: true,
+  roles: SAGM,
+});
+add({
+  method: 'get',
+  path: '/admin/notification-providers',
+  id: 'get_admin_notification_providers',
+  tag: 'Settings',
+  summary: 'List provider settings',
+  desc: 'Non-secret provider state per channel.',
+  sec: 'admin',
+  res: 'NotificationProviderResource',
+  list: true,
+  roles: SAGMAM,
+});
+add({
+  method: 'put',
+  path: '/admin/notification-providers/{channel}',
+  id: 'put_admin_notification_providers_channel',
+  tag: 'Settings',
+  summary: 'Update provider settings',
+  desc: 'Enable or disable a channel and set the sender reference. No credentials.',
+  sec: 'admin',
+  req: 'NotificationProviderPutRequest',
+  res: 'NotificationProviderResource',
+  params: ['channel'],
+  ifMatch: true,
+  roles: SA,
+});
+
+// owner decision 2026-12-07 (D-0041): customer may mark their own order Collected
+defs({
+  CustomerOrderCollectedRequest: {
+    type: 'object',
+    required: ['expectedVersion'],
+    properties: { expectedVersion: ev },
+    additionalProperties: false,
+    description: 'Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).',
+  },
+});
+add({
+  method: 'post',
+  path: '/orders/{id}/collected',
+  id: 'post_orders_id_collected',
+  tag: 'Orders',
+  summary: 'Customer confirms collection of own order',
+  desc: "Moves the caller's own order from READY_FOR_PICKUP to COLLECTED. Any other state returns 409. Staff can still record collection through the admin operation. Requires Idempotency-Key.",
+  sec: 'cust',
+  req: 'CustomerOrderCollectedRequest',
+  res: orderRes,
+  params: ['id'],
+  ifMatch: true,
+  scope: 'customer-owned',
+});
+// owner decision 2026-12-07 (D-0042): audit log view and export are Super Admin only (PRD 6.6: others only by explicit grant)
+for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
+  const o = Object.values(d.paths)
+    .flatMap((i) => Object.values(i))
+    .find((x) => x.operationId === id);
+  must(o, id);
+  o['x-required-roles'] = ['SUPER_ADMIN'];
+  o.description +=
+    ' Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
+}
+// platform health (needed for load balancer checks; contract-first)
+defs({
+  HealthResource: {
+    type: 'object',
+    required: ['status', 'time'],
+    properties: { status: { type: 'string', enum: ['ok'] }, version: { type: 'string' }, time: dt },
+    additionalProperties: false,
+  },
+});
+envelope('HealthResource');
+add({
+  method: 'get',
+  path: '/health',
+  id: 'get_health',
+  tag: 'Platform',
+  summary: 'Liveness check',
+  desc: 'Process liveness only. Reveals no configuration, dependency state or secrets.',
+  sec: 'pub',
+  res: 'HealthResource',
+});
+// ---------------------------------------------------------------- per-operation metadata for ALL operations
+const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
+const IDEM =
+  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
+const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
+let nIdem = 0,
+  nAudit = 0;
+for (const [path, item] of Object.entries(d.paths))
+  for (const m of METHODS) {
+    const op = item[m];
+    if (!op) continue;
+    const segs = path.split('/').filter(Boolean);
+    const staticSegs = segs.filter((s) => !s.startsWith('{'));
+    const lastStatic = staticSegs[staticSegs.length - 1];
+    const endsWithVar = segs[segs.length - 1].startsWith('{');
+    const isAdmin = segs[0] === 'admin';
+    const isActionPath =
+      !endsWithVar && m === 'post' && staticSegs.length > 1 && segs.length > 1 && (segs[segs.length - 2] || '').startsWith('{');
+    const resource = (isActionPath ? staticSegs[staticSegs.length - 2] : lastStatic) || 'root';
+    const verb = isActionPath
+      ? lastStatic
+      : m === 'get'
+        ? endsWithVar
+          ? 'read'
+          : 'list'
+        : m === 'post'
+          ? 'create'
+          : m === 'delete'
+            ? 'delete'
+            : 'update';
+    const ns = isAdmin ? '' : segs[0] === 'webhooks' ? 'webhook:' : op.security && op.security.length === 0 ? 'public:' : 'self:';
+    let action = `${ns}${resource.replace(/-/g, '_')}:${verb.replace(/-/g, '_')}`;
+    if (/^post_admin_exports$/.test(op.operationId)) action = 'reports:financial-export';
+    if (/^(post|patch)_admin_pricing_rules/.test(op.operationId))
+      action = 'pricing:base-price:' + (op.operationId.endsWith('publish') ? 'publish' : m === 'post' ? 'create' : 'update');
+    if (/^post_admin_cash_collections$/.test(op.operationId)) action = 'cash-collections:create';
+    if (/^post_admin_cash_collections_id_approve$/.test(op.operationId)) action = 'cash-collections:approve';
+    if (/^post_admin_onboarding_id_(approve|reject|override_approve)$/.test(op.operationId))
+      action = 'onboarding:review:' + verb.replace(/-/g, '_');
+    op['x-permission-action'] = action;
+    if (!op['x-record-scope']) {
+      const effSec = op.security ?? d.security ?? [];
+      if (effSec.length === 0) op['x-record-scope'] = 'public';
+      else if (segs[0] === 'auth') op['x-record-scope'] = 'own-account';
+      else if (!isAdmin && effSec[0]?.bearerAuth && segs[0] === 'catalogue')
+        op['x-record-scope'] = 'catalogue-filtered-by-customer-type-and-pin';
+      else if (!isAdmin && effSec[0]?.bearerAuth) op['x-record-scope'] = 'customer-owned';
+      else if (isAdmin && (op['x-required-roles'] || []).includes('MARKETING') && (op['x-required-roles'] || []).length === 1)
+        op['x-record-scope'] = 'marketing-owned-and-assigned-pin';
+      else if (isAdmin && op['x-required-roles']?.length === 1 && op['x-required-roles'][0] === 'SUPER_ADMIN')
+        op['x-record-scope'] = 'global';
+      else if (isAdmin) op['x-record-scope'] = 'pending-policy-matrix';
+    }
+    if (m === 'post' && IDEM.test(op.operationId)) {
+      op['x-idempotency-required'] = true;
+      nIdem++;
+      op.parameters ||= [];
+      if (!op.parameters.some((p) => p.$ref?.endsWith('IdempotencyKey')))
+        op.parameters.push({ $ref: '#/components/parameters/IdempotencyKey' });
+    }
+    if (m !== 'get' && isAdmin) {
+      op['x-audit-event'] = { name: action.replace(/:/g, '.'), fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
+      nAudit++;
+    }
+    if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
+  }
+note(`M01 x-permission-action on all operations; x-idempotency-required on ${nIdem}; x-audit-event on ${nAudit}`);
+note(
+  'M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix',
+);
+note('M03 x-field-policy NOT YET ADDED');
+
+for (const n of [
+  'DeviceResourcePageEnvelope',
+  'NotificationRoutingResourcePageEnvelope',
+  'OfferResourceEnvelope',
+  'TicketThreadResourcePageEnvelope',
+])
+  delete S[n];
+// owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
+let smsRemoved = 0;
+(function strip(n) {
+  if (Array.isArray(n)) return n.forEach(strip);
+  if (n && typeof n === 'object') {
+    if (Array.isArray(n.enum) && n.enum.includes('SMS')) {
+      n.enum = n.enum.filter((x) => x !== 'SMS');
+      smsRemoved++;
+    }
+    for (const v of Object.values(n)) strip(v);
+  }
+})(d);
+must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsRemoved);
+note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
+d.info.description =
+  (d.info.description || '') +
+  '\n\n**v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items.';
+fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
+fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
+console.log(`wrote ${OUT}; added ${added.length} operations`);

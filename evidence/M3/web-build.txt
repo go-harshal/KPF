@@ -1,0 +1,26 @@
+# cmd: npm run -s web:build
+# date: 2026-12-07T16:24:35Z  node: v22.23.5
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.mjs took 19ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 93ms
+  Running TypeScript ...
+  Finished TypeScript in 1ms ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/4) ...
+  Generating static pages using 1 worker (1/4) 
+  Generating static pages using 1 worker (2/4) 
+  Generating static pages using 1 worker (3/4) 
+✓ Generating static pages using 1 worker (4/4) in 144ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+└ ○ /login
+
+
+○  (Static)  prerendered as static content
+
+exit=0

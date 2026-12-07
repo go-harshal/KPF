@@ -1,0 +1,203 @@
+# cmd: npm test
+# date: 2026-12-07T16:24:33Z  node: v22.23.5
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js" "apps/web/test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 43.056664
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 7.970812
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 14.982129
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 5.224912
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 0.835268
+  type: 'test'
+  ...
+# Subtest: four fixed roles only
+ok 6 - four fixed roles only
+  ---
+  duration_ms: 1.229206
+  type: 'test'
+  ...
+# Subtest: every matrix row has a cell for every role
+ok 7 - every matrix row has a cell for every role
+  ---
+  duration_ms: 0.469724
+  type: 'test'
+  ...
+# Subtest: Super Admin sees every module
+ok 8 - Super Admin sees every module
+  ---
+  duration_ms: 1.405669
+  type: 'test'
+  ...
+# Subtest: General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+ok 9 - General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+  ---
+  duration_ms: 0.332275
+  type: 'test'
+  ...
+# Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 10 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+  ---
+  duration_ms: 0.241377
+  type: 'test'
+  ...
+# Subtest: Assistant Manager cannot see refunds, audit log or onboarding approval
+ok 11 - Assistant Manager cannot see refunds, audit log or onboarding approval
+  ---
+  duration_ms: 0.115953
+  type: 'test'
+  ...
+# Subtest: unknown role or module is hidden
+ok 12 - unknown role or module is hidden
+  ---
+  duration_ms: 0.124959
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 13 - formatPaise is exact
+  ---
+  duration_ms: 0.790346
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 14 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.428091
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 15 - problem body has the required contract fields
+  ---
+  duration_ms: 0.179359
+  type: 'test'
+  ...
+# Subtest: v1.1 is structurally valid and counts are as migrated
+ok 16 - v1.1 is structurally valid and counts are as migrated
+  ---
+  duration_ms: 14.513637
+  type: 'test'
+  ...
+# Subtest: no v1.0 operationId was dropped or re-pathed
+ok 17 - no v1.0 operationId was dropped or re-pathed
+  ---
+  duration_ms: 0.493476
+  type: 'test'
+  ...
+# Subtest: every operation carries x-permission-action and x-record-scope
+ok 18 - every operation carries x-permission-action and x-record-scope
+  ---
+  duration_ms: 0.23634
+  type: 'test'
+  ...
+# Subtest: every x-idempotency-required POST declares the Idempotency-Key header
+ok 19 - every x-idempotency-required POST declares the Idempotency-Key header
+  ---
+  duration_ms: 0.231047
+  type: 'test'
+  ...
+# Subtest: spec section 4 defects are corrected
+ok 20 - spec section 4 defects are corrected
+  ---
+  duration_ms: 6.185231
+  type: 'test'
+  ...
+# Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 21 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+  ---
+  duration_ms: 0.122622
+  type: 'test'
+  ...
+# Subtest: financial export is the only SA-only export action; refunds stay SA-only
+ok 22 - financial export is the only SA-only export action; refunds stay SA-only
+  ---
+  duration_ms: 0.148583
+  type: 'test'
+  ...
+# Subtest: new operations do not duplicate an existing method+path
+ok 23 - new operations do not duplicate an existing method+path
+  ---
+  duration_ms: 0.14179
+  type: 'test'
+  ...
+# Subtest: owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+ok 24 - owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+  ---
+  duration_ms: 3.72788
+  type: 'test'
+  ...
+# Subtest: structure: clean doc passes
+ok 25 - structure: clean doc passes
+  ---
+  duration_ms: 1.110681
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 26 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.347022
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 27 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.248066
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 28 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.303743
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 29 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.333142
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 30 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 4.232878
+  type: 'test'
+  ...
+# Subtest: js-only: ignores generated .next output but flags a tracked TS file inside it
+ok 31 - js-only: ignores generated .next output but flags a tracked TS file inside it
+  ---
+  duration_ms: 13.670626
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1197.336163
+exit=0

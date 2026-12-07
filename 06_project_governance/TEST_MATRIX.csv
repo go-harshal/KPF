@@ -58,4 +58,24 @@ GAP-20-01,NFR-01..10,Toolchain,"Verify Node LTS, Active React Native, Next.js/Ex
 GAP-21-01,NFR-01..10,Device support,Android 14/iOS17 minimum floor and Android API36 target,Minimum OS devices pass; Play target API36+; survey exclusions documented,device,NOT RUN,Pre-store submission
 P1-008,PRD 7.3; D-0004,Marketing web,"Marketing onboarding and cash collection on mobile Chrome: camera capture, GPS where captured, file upload, session handling",Works on the D-0031 baseline Android devices,device,NOT RUN,Before Slice A UI acceptance
 P1-009,PRD 19.3; D-0034,Privacy,"Published privacy policy matches actual app behaviour, permissions, SDKs and providers; Hindi version present",No unresolved placeholders; no statement contradicts the app,manual,NOT RUN,Before store submission
-P1-010,CERT-In; D-0028,Logging,"Server and access logs retained 180 days rolling in India; clocks NTP-synced; log export works",180-day retention shown with real log evidence,ops,NOT RUN,Before production
+P1-010,CERT-In; D-0028,Logging,Server and access logs retained 180 days rolling in India; clocks NTP-synced; log export works,180-day retention shown with real log evidence,ops,NOT RUN,Before production
+P1-011,D-0010,OpenAPI v1.1,"v1.1 YAML parses, 234 operations, refs resolve, mirror and CSV byte-identical",structure valid and mirrors reproducible,static,PASS,evidence/M3/contract-check-v1.1.txt
+P1-012,D-0010,OpenAPI v1.1,Spectral oas ruleset on v1.1,0 errors (warnings listed in file),static,PASS,evidence/M3/spectral-v1.1.txt
+P1-013,D-0010,OpenAPI v1.1,"Contract invariant tests incl. owner decisions D-0041/42/43 (no SMS, audit SA-only, customer Collected), no v1.0 op dropped, metadata, idempotency headers, defect fixes",all pass,unit,PASS,evidence/M3/root-tests.txt
+P1-014,Phase1,API foundation,"Health envelope, problem+json 404 and 400, request-id handling, env validation",all pass,unit,PASS,evidence/M3/root-tests.txt
+P1-015,Phase1,Tooling,Clean npm ci and npm audit --omit=dev (root workspaces),install ok and 0 vulnerabilities at run time,static,PASS,evidence/M3/root-audit.txt
+P1-016,Phase1,CI,GitHub Actions workflow runs ci on a pushed branch,green run on GitHub,integration,NOT RUN,Needs a push and a run on GitHub
+P1-017,D-0010,OpenAPI v1.1,Runtime request/response conformance for every operation,no mismatches,integration,NOT RUN,Needs implemented modules
+P1-018,D-0011,Authorization,Role x action x object-scope x field-scope matrix tests,all denied cases denied,integration,NOT RUN,Needs rolePermissionPolicies engine
+P1-019,Phase1; CLAUDE.md,Tooling,JS-only guard passes on the tree (after a web build) and flags .ts/tsconfig/TS deps; generated .next output ignored; a git-tracked TS file is flagged,guard passes; 0 tracked TS files,static,PASS,evidence/M3/js-only.txt
+P1-020,Phase1,Tooling,Root ESLint (flat) + web ESLint (next core-web-vitals) on a clean tree,0 errors,static,PASS,evidence/M3/lint.txt
+P1-021,Phase1,Tooling,Prettier format check across the repo (md/csv/yaml/json/docs/governance/mobile/.next ignored by design),all matched files formatted,static,PASS,evidence/M3/format-check.txt
+P1-022,Phase1; PRD 6.6,Web scaffold,Management web builds with next build; / /login /_not-found prerender; role-visibility unit tests (7) pass,build OK; 7/7 tests,unit,PASS,evidence/M3/web-build.txt
+P1-023,Phase1; PRD 6.6,Web scaffold,Role-visibility helper transcribes PRD 6.6 per role; unauthorised role hidden (UX only),7 tests pass; API remains authoritative,unit,PASS,evidence/M3/web-tests.txt
+P1-024,Security baseline,Web scaffold,"Security headers served at runtime: nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer, Permissions-Policy, partial CSP, no X-Powered-By",headers present on 200 and 404,integration,PASS,evidence/M3/web-headers.txt
+P1-025,Phase1; CLAUDE.md,Mobile scaffold,"JS-only React Native 0.88.2 app: npm ci, ESLint, Jest (1 test) and Metro bundle for Android and iOS succeed",all exit 0; bundles written,unit,PASS,evidence/M3/mobile-ci.txt
+P1-026,Phase1,Mobile scaffold,npm audit --omit=dev for apps/mobile,0 vulnerabilities at run time,static,PASS,evidence/M3/mobile-audit.txt
+P1-027,Phase1; D-0044,Mobile scaffold,Android debug APK builds with Gradle on a machine with Android SDK,assembleDebug succeeds,device,NOT RUN,No Android SDK/emulator in this workspace; JS bundle only proven
+P1-028,Phase1; D-0044,Mobile scaffold,"iOS app builds with Xcode (pod install, xcodebuild)",build succeeds,device,NOT RUN,No macOS/Xcode in this workspace
+P1-029,PRD 14; NFR,Design system,Noto Sans / Noto Sans Devanagari bundled on web and mobile; Hindi line breaks and glyphs correct,Hindi renders correctly on target devices,manual,NOT RUN,Fonts not yet bundled; Phase 2
+P1-030,Security baseline,Web scaffold,Full CSP with script-src/default-src (nonce or hash) and no inline-script violations,CSP enforced without console violations,integration,NOT RUN,"Current CSP is partial (frame-ancestors, base-uri, object-src, form-action only)"

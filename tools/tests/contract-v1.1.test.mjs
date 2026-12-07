@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadYaml, listOperations, structuralChecks } from '../contract/lib.mjs';
+
+const v10 = loadYaml('03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml');
+const v11 = loadYaml('03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml');
+const ops10 = listOperations(v10),
+  ops11 = listOperations(v11);
+const S = v11.components.schemas;
+const byId = Object.fromEntries(ops11.map((o) => [o.op.operationId, o]));
+
+test('v1.1 is structurally valid and counts are as migrated', () => {
+  const r = structuralChecks(v11);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.counts.operations, 234);
+  assert.equal(v11.info.version, '1.1.0-draft.1');
+});
+test('no v1.0 operationId was dropped or re-pathed', () => {
+  for (const o of ops10) {
+    const n = byId[o.op.operationId];
+    assert.ok(n, `missing ${o.op.operationId}`);
+    assert.equal(n.path, o.path);
+    assert.equal(n.method, o.method);
+  }
+});
+test('every operation carries x-permission-action and x-record-scope', () => {
+  for (const o of ops11) {
+    assert.ok(o.op['x-permission-action'], o.op.operationId);
+    assert.ok(o.op['x-record-scope'], o.op.operationId);
+  }
+});
+test('every x-idempotency-required POST declares the Idempotency-Key header', () => {
+  for (const o of ops11.filter((o) => o.op['x-idempotency-required'])) {
+    assert.equal(o.method, 'post', o.op.operationId);
+    assert.ok(JSON.stringify(o.op.parameters).includes('IdempotencyKey'), o.op.operationId);
+  }
+});
+test('spec section 4 defects are corrected', () => {
+  assert.equal(S.OrderActionRequest, undefined);
+  assert.ok(!JSON.stringify(v11).includes('OnboardingSubmitRequest') || byId.post_admin_onboarding_drafts_id_submit);
+  assert.equal(
+    byId.post_admin_inventory_stock_counts_id_submit.op.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/StockCountSubmitRequest',
+  );
+  assert.ok(!byId.post_admin_catalogue_products.op.parameters.some((p) => p.in === 'query'));
+  assert.ok(S.CustomerRegistrationRequest.required.includes('businessName'));
+  assert.deepEqual(S.ExportRequest.properties.format.enum, ['XLSX']);
+  assert.deepEqual(byId.post_admin_exports.op['x-required-roles'], ['SUPER_ADMIN']);
+  assert.ok(!JSON.stringify(S).includes('WEIGHING_SCALE'));
+  assert.ok(!JSON.stringify(S).includes('customerNote'));
+  assert.ok(!JSON.stringify(S).includes('\\+91'));
+  assert.ok(
+    !S.OrderStatus.enum.includes('PARTIALLY_FULFILLED') &&
+      S.OrderStatus.enum.includes('ON_HOLD') &&
+      S.OrderStatus.enum.includes('STOCK_EXCEPTION'),
+  );
+  assert.ok(!S.AccountStatus.enum.includes('DELETED'));
+  assert.ok(!S.PriceRuleRequest.required.includes('pricingClassId'));
+  assert.ok(!('taxInclusive' in S.PriceRuleRequest.properties));
+  assert.deepEqual(S.CashDecisionRequest.then, { required: ['reason'] });
+  assert.ok('note' in S.CashCollectionRequest.properties);
+  assert.equal(S.TicketResource.properties.status.enum, undefined);
+});
+test('staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only', () => {
+  assert.equal(byId.post_admin_onboarding_drafts_id_submit.op.deprecated, true);
+  assert.deepEqual(byId.post_handoff_submit.op.security, [{ handoffSession: [] }]);
+  assert.equal(byId.post_handoff_redeem.op.security.length, 0);
+});
+test('financial export is the only SA-only export action; refunds stay SA-only', () => {
+  assert.equal(byId.post_admin_exports.op['x-permission-action'], 'reports:financial-export');
+  assert.deepEqual(byId.post_admin_refunds.op['x-required-roles'], v10.paths['/admin/refunds'].post['x-required-roles']);
+});
+test('new operations do not duplicate an existing method+path', () => {
+  const seen = new Set();
+  for (const o of ops11) {
+    const k = o.method + ' ' + o.path;
+    assert.ok(!seen.has(k), k);
+    seen.add(k);
+  }
+});
+
+test('owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected', () => {
+  assert.ok(!JSON.stringify(v11).includes('SMS'));
+  for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
+    assert.deepEqual(byId[id].op['x-required-roles'], ['SUPER_ADMIN'], id);
+  }
+  const c = byId.post_orders_id_collected;
+  assert.equal(c.path, '/orders/{id}/collected');
+  assert.deepEqual(c.op.security, [{ bearerAuth: [] }]);
+  assert.equal(c.op['x-record-scope'], 'customer-owned');
+  assert.equal(c.op['x-idempotency-required'], true);
+  assert.deepEqual(S.NotificationTemplateResource.properties.channel.enum, ['IN_APP', 'PUSH', 'EMAIL']);
+});

@@ -1,0 +1,4 @@
+# cmd: npm audit --omit=dev
+# date: 2026-12-07T16:24:36Z  node: v22.23.5
+found 0 vulnerabilities
+exit=0

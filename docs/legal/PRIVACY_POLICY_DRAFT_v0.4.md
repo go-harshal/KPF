@@ -2,7 +2,7 @@
 
 ## Kunal Poultry Farms -- Customer Mobile Application (Android and iOS)
 
-**Draft v0.2 (reconciled with PRD v2.0 on 2026-12-07; not approved for publication)**\
+**Draft v0.4 (aligned with PRD v2.0, owner decisions D-0025 to D-0043 and the OpenAPI v1.1 draft, 2026-12-07; not approved for publication)**\
 **Effective Date:** \[DD/MM/YYYY\]\
 **Last Updated:** \[DD/MM/YYYY\]
 
@@ -89,6 +89,7 @@ When you browse products or place orders, we may collect:
 -   Payment method and transaction reference.
 -   Payment status and refund information.
 -   Relevant transaction records.
+-   Favourite products you save and offers assigned to you.
 
 ### 3.4 Customer Communication Information
 
@@ -102,7 +103,7 @@ information necessary for security, troubleshooting, and reliable
 service operation. This may include device or application diagnostics,
 access logs, error information, and security-related records.
 
-The App also stores your language preference, a device token if you allow push notifications, and records of which notice and Terms versions you accepted and when. We will not claim to collect precise device location, contacts, camera data, or other device information unless the relevant functionality is implemented and appropriately disclosed to you.
+The App also stores your language preference, a device token if you allow push notifications (removed when you log out or remove the device), and records of which notice and Terms versions you accepted and when. We will not claim to collect precise device location, contacts, camera data, or other device information unless the relevant functionality is implemented and appropriately disclosed to you.
 
 ## 4. Why We Collect and Use Your Information
 
@@ -135,7 +136,7 @@ law.
 
 ## 5. Customer Registration and Consent
 
-Customer registration is voluntary.
+Customer registration is voluntary. You sign in with your email or mobile number and a password. We do not use mobile one-time passwords (OTP) to log you in or verify your number. We verify your email address by a single-use link.
 
 Before collecting personal data through the registration process, we
 will provide a notice that clearly describes the personal data requested
@@ -209,11 +210,11 @@ disclose your banking passwords or UPI PIN to us.
 
 ### 6.3 Technology and Infrastructure Providers
 
-We may engage service providers for application hosting, database
+We do not send SMS text messages. We may engage service providers for application hosting, database
 infrastructure, email delivery, security, maintenance, and technical
 support.
 
-**Hosting:** Amazon Web Services, Mumbai region (planned) \[confirm\]. **Database, email, SMS, push-notification and other providers:** \[Insert actual provider names before publication.\]
+**Hosting:** Amazon Web Services, Mumbai region (planned) \[confirm\]. **Database, email, push-notification and other providers:** \[Insert actual provider names before publication.\]
 
 Such providers may process personal data on our behalf under appropriate
 contractual and security arrangements. The actual providers and their
@@ -269,7 +270,7 @@ safeguards may include:
 -   Secure communication channels.
 -   Appropriate protection of stored information, including encryption
     where appropriate.
--   Authentication and administrative security controls.
+-   Authentication and administrative security controls, including multi-factor authentication for staff accounts that can access customer data.
 -   Monitoring and review of security-related activities.
 -   Secure backups and recovery procedures.
 -   Appropriate contractual safeguards for service providers.
@@ -305,7 +306,7 @@ to:
 
 ### How to Exercise Your Rights
 
-You may submit a request through:
+You may submit a request in the Privacy Requests section of the App \[insert actual screen name once designed\], where you can see the status of each request, or through:
 
 -   **Privacy Email:** \[Insert official email address\]
 -   **In-App Facility:** \[Insert actual screen name or navigation path
@@ -322,8 +323,7 @@ You may withdraw consent at any time through the available in-App
 consent management facility or by contacting us using the privacy
 contact details in this Policy.
 
-The process for withdrawing consent must be as easy as the process by
-which consent was given.
+The process for withdrawing consent must be as easy as the process by which consent was given. You can submit a consent withdrawal request in the App and follow its status.
 
 Withdrawal of consent will not affect the lawfulness of processing
 carried out before the withdrawal.
@@ -437,8 +437,7 @@ position\]\
 **In-App Grievance Facility:** \[Insert actual screen name or navigation
 path once implemented\]
 
-We will acknowledge and address grievances within the applicable
-statutory timelines and our published grievance redressal process.
+We will acknowledge your grievance, give you a copy of your complaint, and address it within the applicable statutory timelines and our published grievance redressal process \[timelines to be confirmed by counsel before publication\]. Consumer grievances are handled separately from ordinary support tickets.
 
 If your grievance is not satisfactorily resolved, you may exercise the
 rights and remedies available under applicable law, including
@@ -483,9 +482,10 @@ customer-facing policy:
     Privacy Policy consent.
 -   [ ] Review the actual Android permissions and SDK data collection
     against this Policy.
+-   [ ] Confirm the in-App screen name for Privacy Requests once the design is final (Release 1 includes access, correction, completion or update, erasure, consent withdrawal and nomination requests).
 -   [ ] Provide the approved Hindi version (the PRD requires English and Hindi access to customer notices).
 -   [ ] Confirm the service-area statement (Section 2 says Dewas district; the PRD only says configured serviceable PIN codes such as 455001).
--   [ ] Confirm whether SMS notifications will be used and, if so, the DLT-registered provider.
+
 -   [ ] Review the policy against the DPDP Act, the Rules and their
     phased commencement, and applicable Google Play requirements before
     release.

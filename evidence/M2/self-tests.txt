@@ -1,0 +1,147 @@
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 28.206593
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 7.705718
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 15.042449
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 3.325846
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 2.084692
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 6 - formatPaise is exact
+  ---
+  duration_ms: 0.6105
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 7 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.286376
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 8 - problem body has the required contract fields
+  ---
+  duration_ms: 0.200698
+  type: 'test'
+  ...
+# Subtest: v1.1 is structurally valid and counts are as migrated
+ok 9 - v1.1 is structurally valid and counts are as migrated
+  ---
+  duration_ms: 15.836215
+  type: 'test'
+  ...
+# Subtest: no v1.0 operationId was dropped or re-pathed
+ok 10 - no v1.0 operationId was dropped or re-pathed
+  ---
+  duration_ms: 0.590802
+  type: 'test'
+  ...
+# Subtest: every operation carries x-permission-action and x-record-scope
+ok 11 - every operation carries x-permission-action and x-record-scope
+  ---
+  duration_ms: 0.497095
+  type: 'test'
+  ...
+# Subtest: every x-idempotency-required POST declares the Idempotency-Key header
+ok 12 - every x-idempotency-required POST declares the Idempotency-Key header
+  ---
+  duration_ms: 0.366043
+  type: 'test'
+  ...
+# Subtest: spec section 4 defects are corrected
+ok 13 - spec section 4 defects are corrected
+  ---
+  duration_ms: 8.147181
+  type: 'test'
+  ...
+# Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 14 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+  ---
+  duration_ms: 0.166792
+  type: 'test'
+  ...
+# Subtest: financial export is the only SA-only export action; refunds stay SA-only
+ok 15 - financial export is the only SA-only export action; refunds stay SA-only
+  ---
+  duration_ms: 0.200522
+  type: 'test'
+  ...
+# Subtest: new operations do not duplicate an existing method+path
+ok 16 - new operations do not duplicate an existing method+path
+  ---
+  duration_ms: 0.199186
+  type: 'test'
+  ...
+# Subtest: structure: clean doc passes
+ok 17 - structure: clean doc passes
+  ---
+  duration_ms: 1.194046
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 18 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.228782
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 19 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.295256
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 20 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.256258
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 21 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.41735
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 22 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 0.538233
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 988.57434
+exit=0

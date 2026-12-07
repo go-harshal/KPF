@@ -1,0 +1,66 @@
+D01 StockCountSubmitRequest replaces OnboardingSubmitRequest on stock-count submit
+D02 OrderActionRequest removed; 19 operations use resource-specific DTOs (BREAKING). CMS restore previously had no way to name the version; versionId added
+D03 query parameters removed from product create
+D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced
+D05 cash reject requires reason; D06 cash request note added
+D07 PARTIAL: settings value is now an object (was untyped); per-key typed schemas still open
+D08 customerNote removed (PRD G-23)
+D09 exports XLSX only, Super Admin only
+D10 OrderStatus and D11 AccountStatus updated (BREAKING: DELETED and PARTIALLY_FULFILLED removed)
+D12 ticket status no longer a fixed enum
+D13 pricingClassId optional; D14 taxInclusive removed everywhere (GST-inclusive invariant); gstRateBps lives on product/tax config and on immutable quote/order snapshots only
+D15 WEIGHING_SCALE removed
+D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
+N00 admin onboarding submit deprecated (BREAKING intent)
+M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99
+M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix
+M03 x-field-policy NOT YET ADDED
+N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
+added operations: 47
+post_handoff_redeem
+get_handoff_draft
+patch_handoff_draft
+post_handoff_email_verify
+post_handoff_submit
+get_admin_onboarding_drafts_id_handoff
+post_admin_onboarding_drafts_id_handoff_revoke
+get_customers_me_favourites
+put_customers_me_favourites_productId
+delete_customers_me_favourites_productId
+get_offers
+get_customers_me_offers
+post_customers_me_devices
+put_customers_me_devices_deviceId
+delete_customers_me_devices_deviceId
+get_tickets_id
+post_customers_me_privacy_requests
+get_customers_me_privacy_requests
+get_customers_me_privacy_requests_id
+get_admin_inventory_exceptions
+get_admin_inventory_exceptions_id
+post_admin_inventory_exceptions_id_resolve
+patch_admin_orders_id
+post_admin_orders_id_cancel
+post_admin_cash_collections_id_dispute
+post_admin_cash_collections_id_reverse
+post_admin_cash_collections_id_correct
+get_admin_coupons_id_assignments
+post_admin_coupons_id_assignments_assignmentId_revoke
+post_admin_tickets_id_escalate
+get_admin_privacy_requests
+get_admin_privacy_requests_id
+post_admin_privacy_requests_id_process
+get_admin_grievances
+get_admin_grievances_id
+post_admin_grievances_id_acknowledge
+post_admin_grievances_id_resolve
+post_admin_grievances_id_escalate
+get_admin_notification_templates
+put_admin_notification_templates_key_channel_language
+post_admin_notification_templates_key_channel_language_publish
+get_admin_notification_routing
+put_admin_notification_routing
+get_admin_notification_providers
+put_admin_notification_providers_channel
+post_orders_id_collected
+get_health
