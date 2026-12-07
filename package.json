@@ -1,0 +1,21 @@
+{
+  "name": "kpf-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "contract:check": "node tools/contract/check.mjs",
+    "contract:build": "node tools/contract/build.mjs",
+    "contract:build:write": "node tools/contract/build.mjs --write",
+    "contract:lint": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml",
+    "policy:js-only": "node tools/policy/check-js-only.mjs",
+    "policy:test-matrix": "node tools/policy/check-test-matrix.mjs",
+    "test": "node --test \"tools/tests/*.test.mjs\"",
+    "verify": "npm run contract:check && npm run policy:js-only && npm run policy:test-matrix"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1",
+    "yaml": "2.9.1"
+  }
+}

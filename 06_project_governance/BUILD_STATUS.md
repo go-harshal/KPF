@@ -1,0 +1,59 @@
+# Build Status — KPF Release 1
+
+- **Project:** Kunal Poultry Farms Release 1
+- **Updated:** 2026-12-07
+- **Current phase:** Phase 0 review/remediation design.
+- **Status:** Phase 0 gap resolution documents prepared. Phase 1 code foundation **not started**.
+- **Git:** No repository/branch/commit/remote was supplied or accessed in this review.
+- **Runtime:** No application code, MongoDB instance, Docker environment or deployment infrastructure was supplied for this task.
+
+## Completed in this review
+
+- Located and inspected the Phase 0 ZIP, original baseline gap report and PRD v2.0 in the prior-file Library.
+- Reviewed the applicable PRD clauses for RBAC, Marketing hand-off, actual weight, invoice/payment, cash, order states, exports, offers, advertising, privacy and platform requirements.
+- Reviewed the supplied Blueprint and OpenAPI artefacts sufficiently to define the remediation work order; note that the original report itself had selective Blueprint and design coverage.
+- Preserved `docs/BASELINE_GAP_REPORT.md` unchanged.
+- Added the gap resolution, API v1.1 remediation specification, vertical-slice plan, launch gates and source-verification notes.
+- Updated decisions and security risk register; added a full 180-ID group-only PRD register.
+- Expanded the test matrix. New test cases are **NOT RUN** until a code repository and CI/runtime exist.
+
+## PRD-resolved rules now reflected in the remediation specification
+
+- Super Admin alone records actual weight.
+- Finance exports are XLSX only and Super Admin only; customer-owned invoice/statement PDFs remain allowed.
+- Customer/staff may mark Collected; no pickup code or proof is required.
+- Returns workflow is not in Release 1; statutory grievance/remedy obligations are not waived.
+- GM/AM/Marketing privileges must be constrained by PRD §6.6; the current contract role lists are not authoritative.
+
+## Not completed / limitations
+
+- The canonical OpenAPI YAML/JSON v1.0.0 has **not** been edited to v1.1. The remediation specification is the work order.
+- OpenAPI lint, runtime schema validation, MongoDB tests, Docker tests, Git operations, app builds, mobile-device tests, UI visual review and penetration testing were not run here.
+- The source report inspected only four of fifty SVGs; Hindi copy and all design states are not fully reviewed.
+- No owner/role-owner signatures were added. PRD Appendix D / Blueprint §13.3 sign-offs remain pending.
+- No legal, FSSAI or accountant opinion has been obtained. External-source notes do not replace advice.
+- No repository URL, branch or credentials were supplied.
+
+## Current blockers
+
+1. Obtain formal scope/architecture/role-owner sign-off for the production baseline.
+2. Provide a Git repository/workspace for implementation; do not assume the ZIP is a source-code repository.
+3. Obtain accountant sign-off on invoice trigger, cancellation/credit-note treatment and cash workflow.
+4. Name Super Admin/GM recovery custodians and approve/rehearse the recovery procedure.
+5. Complete counsel/FSSAI/CERT-In/DPDP/consumer grievance applicability and evidence.
+6. Decide brand assets and complete light/dark/Hindi design review.
+7. Complete representative device survey/pilot and verify current toolchain at implementation freeze.
+
+## Next executable action
+
+Create/identify the actual application Git repository and bring the remediated governance documents into its root. Begin Phase 1 foundation only; keep all work non-production until approvals and compliance gates are closed. Implement and test OpenAPI v1.1 before business-slice coding depends on it.
+
+
+## Update 2026-12-07 (evening)
+- Owner delegated decisions; D-0004 to D-0021 accepted; D-0025 to D-0036 added.
+- Sign-off tables marked "approved by owner instruction (assumed; no signature)". See SIGNOFF_RECORD.md.
+- Privacy policy draft v0.2 and review added (docs/legal, docs/PRIVACY_POLICY_REVIEW.md).
+- Repository: https://github.com/go-harshal/KPF.git, empty. Not pushed (no credentials here).
+- Tooling milestone M1 evidence: evidence/M1 (contract, JS-only, matrix gate, self-tests, Spectral baseline).
+- NOT done: OpenAPI v1.1, any application code, TRACEABILITY regeneration. New test rows P1-008..P1-010 are NOT RUN.
+- Open: FSSAI licence evidence, custodian names, legal entity facts, Hindi policy, SMS channel yes/no.

@@ -1,0 +1,61 @@
+test_id,requirement_id,module,scenario,expected_result,test_type,status,evidence_path
+P0-001,Phase0,OpenAPI,YAML parses; openapi=3.1.1; 158 paths; 187 operations,Counts match Review Guide,static,PASS,python3 yaml.safe_load (session 2026-12-06)
+P0-002,Phase0,OpenAPI,operationId present and unique on all operations,"0 missing, 0 duplicate",static,PASS,python3 script
+P0-003,Phase0,OpenAPI,JSON mirror deep-equals parsed YAML,Equal,static,PASS,python3 y==j
+P0-004,Phase0,OpenAPI,Endpoint CSV operationIds == YAML operationIds,"187/187, no extras either side",static,PASS,python3 set comparison
+P0-005,Phase0,OpenAPI,All local $ref resolve (220 distinct); all path variables declared,0 unresolved; 0 undeclared,static,PASS,python3 script
+P0-006,Phase0,Package,FILE_MANIFEST_SHA256 hashes and sizes match files on disk,100/100 match; only manifest itself unlisted,integrity,PASS,python3 hashlib
+P0-007,Phase0,Package,No .ts/.tsx files in package,None found,static,PASS,find . -name *.ts -o -name *.tsx
+P0-008,Phase0,Package,Root CLAUDE.md identical to 05_claude_instructions/CLAUDE.md,No diff,static,PASS,diff
+P0-009,Phase0,Design,25 mobile + 25 admin SVGs present and match screen-manifest.csv,50/50,static,PASS,"ls + manifest read (only M20, M21, A17, A22 opened)"
+P0-010,Phase0,OpenAPI,Full OpenAPI standards lint (e.g. Spectral/Redocly),No errors,static,NOT RUN,No linter installed in this sandbox; required in CI (Phase 1)
+P0-011,Phase0,Toolchain,Verify React Native/Node LTS/Next.js/MongoDB driver/Razorpay SDK versions from official sources,Verified supported versions,static,NOT RUN,Deferred to Phase 1 per Master Prompt; PRD version claims unverified
+GAP-02-01,RBAC-01..12,RBAC,Role/action matrix: GM cannot delete users; AM read-only outside tickets; Marketing cannot publish/approve,All role×operation cases denied/allowed per PRD §6.6,integration,NOT RUN,Phase 1 authorization test suite
+GAP-02-02,RBAC-01..12,RBAC,Field/object/geographic scope enforced in repositories and response DTOs,"No cross-customer, cross-PIN or unauthorised field access",security,NOT RUN,Phase 1 authorization test suite
+GAP-03-01,AUTH/RBAC,Onboarding,"Replay, expiry and cross-draft handoff token tests","Token is single-use, time-limited, draft-bound; replay/expired/wrong-draft rejected",security,NOT RUN,Phase 1 handoff tests
+GAP-03-02,AUTH/RBAC,Onboarding,"Marketing cannot set password, verify email or submit consent for customer","Only customer device/session completes credential, verification, consent and submit",integration,NOT RUN,Phase 1 handoff tests
+GAP-04-01,CAT-01..12,Favourites,Customer favourite CRUD only affects own list and valid products,No cross-customer access; unavailable product handled safely,integration,NOT RUN,Phase 1 API/mobile tests
+GAP-04-02,PROMO-01..10,Offers,Customer offers API lists only eligible general and assigned offers,Server rechecks eligibility and amount on quote/checkout,integration,NOT RUN,Phase 1 promo tests
+GAP-04-03,NOTIF-01..06,Push,Device-token register/rotate/revoke and user/device isolation,Revoked token cannot receive future targeted notification,security,NOT RUN,Phase 1 notification tests
+GAP-04-04,INV-01..10,Stock exception,Stock exception queue list and resolve workflow,Only authorised roles resolve; quantities and reasons audited,integration,NOT RUN,Phase 1 inventory tests
+GAP-04-05,PAY-01..14,Cash,Disputed/Reversed/correct/resubmit cash workflows,"State changes are authorised, reasoned, idempotent and ledger-safe",integration,NOT RUN,Phase 1 cash tests
+GAP-04-06,TICKET-01..08,Tickets,Customer ticket detail and permitted escalation/reopen,Ticket scope and thread history are preserved,integration,NOT RUN,Phase 1 ticket tests
+GAP-04-07,DATA-01..08,Privacy,Consent withdrawal and access/correction/erasure requests,Request lifecycle audited; statutory retention/legal holds respected,security,NOT RUN,Phase 1 privacy tests
+GAP-05-01,INV-01..10,API schema,Stock count submit schema accepts stock fields and rejects onboarding-only fields,Dedicated StockCountSubmitRequest validates only stock-count inputs,contract,NOT RUN,OpenAPI v1.1 lint/schema tests
+GAP-05-02,AUTH-01..10,API schema,Type-specific mandatory businessName validation,Business/shop customers cannot submit without required businessName,contract,NOT RUN,OpenAPI v1.1 schema tests
+GAP-05-03,PAY-01..14,API schema,Rejected cash decision without reason is rejected,REJECTED decision requires non-empty reason,contract,NOT RUN,OpenAPI v1.1 schema tests
+GAP-05-04,PAY-01..14,API schema,Cash collection note is preserved,Cash request contains note and audit copy,contract,NOT RUN,OpenAPI v1.1 schema tests
+GAP-05-05,CMS-01..08,Settings,"Untyped settings payload cannot change tax, notification or invoice configuration",Only typed approved setting schema is accepted,security,NOT RUN,OpenAPI v1.1 schema tests
+GAP-06-01,ORD-01..16,Order,Order note is not accepted; On Hold supported; PARTIALLY_FULFILLED not an order status,Order enums and DTOs match PRD §12.3/G-23,contract,NOT RUN,OpenAPI v1.1 conformance
+GAP-06-02,AUTH-01..10,Account,Account states include Draft/Submitted/Pending Approval/Active/Rejected/Suspended/Deactivated,Transitions are valid; deleted is not an ordinary account status,contract,NOT RUN,OpenAPI v1.1 conformance
+GAP-06-03,TICKET-01..08,Tickets,Ticket states and SLA are loaded from published configuration,Changing published config changes workflow; no fixed business SLA enum,integration,NOT RUN,Phase 1 ticket tests
+GAP-06-04,PRICE-01..12,Pricing,GST-inclusive invariant cannot be false; optional pricing class can be omitted,No duplicate mutable tax truth; immutable order tax snapshot,contract,NOT RUN,OpenAPI v1.1 pricing tests
+GAP-06-05,PRICE-01..12,Pricing,Manual weight source only; no scale integration path,Only Super Admin can set measured quantity,security,NOT RUN,OpenAPI v1.1 and RBAC tests
+GAP-07-01,PRICE-11..12,Actual weight,GM/AM/Marketing attempt actual weight update,All denied; Super Admin allowed; event audited,security,NOT RUN,Phase 1 RBAC tests
+GAP-08-01,RBAC-01..12,Marketing web,Marketing role accesses responsive staff portal but not customer app modules,Management auth/scope applied; no customer-app privilege crossover,integration,NOT RUN,Phase 1 web/mobile tests
+GAP-09-01,PAY-01..14,Invoice,"Invoice/payment request cannot be created for unapproved, unweighed, unaccepted final amount",Invoice generation requires signed-off rule and accepted final price,integration,NOT RUN,After accountant sign-off
+GAP-09-02,PAY-01..14,Cash collection,Non-Marketing role attempts cash collect; Marketing attempts without invoice/customer confirmation,Denied or blocked; no ledger post before approval,security,NOT RUN,Phase 1 cash tests
+GAP-10-01,AUTH-01..10,MFA,"TOTP MFA, single-use recovery code, code replay, lockout and re-enrolment",No SMS-only bypass; recovery evidence and alert recorded,security,NOT RUN,Phase 1 MFA test suite
+GAP-11-01,RBAC-01..12,GM permissions,"GM edits self, SA, peer GM or grants beyond GM scope",All denied; allowed subordinate change requires fresh MFA and audit,security,NOT RUN,Phase 1 RBAC tests
+GAP-12-01,RBAC-01..12,Marketing scope,"Marketing queries own customer in assigned PIN, own customer outside assigned PIN, and another rep's customer in shared PIN",Only intersection predicate allowed; explicit SA exception separately audited,security,NOT RUN,Phase 1 data-scope tests
+GAP-13-01,CMS-01..08,Advertisement,Attempt to activate a second ad while one global ad active,Second ad rejected or first paused according to approved transition; never two active,integration,NOT RUN,Phase 1 CMS tests
+GAP-13-02,GEO-01..08,Geo deactivation,Deactivate PIN with active non-terminal orders and multi-address customer,Blocked until active orders resolved; customer multi-address review; soft state only,integration,NOT RUN,Phase 1 geography tests
+GAP-13-03,PROMO-01..10,Coupon reservation,Concurrent checkout at last campaign redemption slot; failed payment and successful cash,One reservation wins; failed/expired reservation releases; final redemption occurs once,concurrency,NOT RUN,Phase 1 promotion tests
+GAP-13-04,DATA-01..08,Exports,Customer downloads own invoice PDF; non-SA requests finance XLSX; SA exports report,Own PDF allowed; non-SA denied; SA XLSX includes watermark and audit,security,NOT RUN,Phase 1 export tests
+GAP-13-05,AUTH-01..10,Re-registration,Rejected user profile corrected by SA and resubmitted by customer,Customer reviews/corrects/consents and submits; Marketing cannot submit,integration,NOT RUN,Phase 1 onboarding tests
+GAP-14-01,TICKET-01..08,Consumer grievance,"Grievance acknowledgement, complaint copy, SLA deadline and escalation","Where applicable: 48-hour acknowledgement, complaint copy, one-month resolution; evidence retained",compliance,NOT RUN,Before public launch; counsel sign-off
+GAP-14-02,CAT-01..12,FSSAI publication gate,"Publish or sell when applicable licence absent, expired, suspended or cancelled",Publication/checkout blocked; valid licence evidence required,compliance,NOT RUN,Before food sales; adviser sign-off
+GAP-14-03,SEC-01..20,CERT-In readiness,"NTP, log retention location/period, POC and incident reporting simulation","Applicable six-hour process, India log retention and designated POC evidence exists",compliance,NOT RUN,Before production; counsel/security sign-off
+GAP-14-04,SEC-01..20,DPDP readiness,"Privacy notice, consent withdrawal, rights request and breach-response flows",Flows ready before applicable commencement; legal holds/retention respected,compliance,NOT RUN,Before public launch; counsel sign-off
+GAP-14-05,SEC-01..20,Security release,Critical/high findings and PRD security score,Zero open critical/high; score meets PRD threshold; pentest report or signed risk acceptance,security,NOT RUN,Pre-release gate
+GAP-15-01,NFR-01..10,Dark mode,"Contrast, focus, errors, disabled/selected states across dark mode",Dark mode present and accessible; only approved brand tokens in release,ui,NOT RUN,Design QA
+GAP-15-02,CAT/CMS,Demo data,Seed production without WELCOME/VOLUME sample coupons,No demo coupon or fake brand/legal data in production seed,static,NOT RUN,CI seed audit
+GAP-16-01,All groups,Traceability,All 180 requirement IDs have approved or labelled derived statements,No fabricated PRD statements; every derived ID cites a specific PRD section and reviewer,governance,NOT RUN,Phase 1 traceability review
+GAP-17-01,All slices,Delivery process,Build one feature slice end-to-end before moving to next,Each slice has API/data/RBAC/UI/test/audit evidence,process,NOT RUN,Sprint/release review
+GAP-18-01,PAY-01..14,Idempotency,Replay all durable state-changing POSTs with same key and different payload,Same payload returns stored result; different payload conflicts; only one side effect,concurrency,NOT RUN,Phase 1 API suite
+GAP-19-01,All operations,OpenAPI quality,"Operation summaries, examples, status codes, schema constraints and lint",Linter passes documented rules; no irrelevant statuses or placeholder summaries,contract,NOT RUN,OpenAPI v1.1 CI
+GAP-20-01,NFR-01..10,Toolchain,"Verify Node LTS, Active React Native, Next.js/Express/MongoDB/Razorpay versions; JS-only",Supported versions locked; no .ts/.tsx; reproducible build,static,NOT RUN,Phase 1 toolchain freeze
+GAP-21-01,NFR-01..10,Device support,Android 14/iOS17 minimum floor and Android API36 target,Minimum OS devices pass; Play target API36+; survey exclusions documented,device,NOT RUN,Pre-store submission
+P1-008,PRD 7.3; D-0004,Marketing web,"Marketing onboarding and cash collection on mobile Chrome: camera capture, GPS where captured, file upload, session handling",Works on the D-0031 baseline Android devices,device,NOT RUN,Before Slice A UI acceptance
+P1-009,PRD 19.3; D-0034,Privacy,"Published privacy policy matches actual app behaviour, permissions, SDKs and providers; Hindi version present",No unresolved placeholders; no statement contradicts the app,manual,NOT RUN,Before store submission
+P1-010,CERT-In; D-0028,Logging,"Server and access logs retained 180 days rolling in India; clocks NTP-synced; log export works",180-day retention shown with real log evidence,ops,NOT RUN,Before production

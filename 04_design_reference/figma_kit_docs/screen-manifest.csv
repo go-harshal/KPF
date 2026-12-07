@@ -1,0 +1,51 @@
+Application,Screen ID,Screen name,Frame size,File
+Customer mobile,M01,Splash / startup,390x844,mobile_screens/M01_splash_startup.svg
+Customer mobile,M02,Welcome / sign-in choice,390x844,mobile_screens/M02_welcome_sign-in_choice.svg
+Customer mobile,M03,Registration – profile,390x844,mobile_screens/M03_registration_-_profile.svg
+Customer mobile,M04,Service address hierarchy,390x844,mobile_screens/M04_service_address_hierarchy.svg
+Customer mobile,M05,"Terms, privacy and consent",390x844,"mobile_screens/M05_terms,_privacy_and_consent.svg"
+Customer mobile,M06,Verify email,390x844,mobile_screens/M06_verify_email.svg
+Customer mobile,M07,Pending approval / not activated,390x844,mobile_screens/M07_pending_approval_not_activated.svg
+Customer mobile,M08,Login / password reset,390x844,mobile_screens/M08_login_password_reset.svg
+Customer mobile,M09,Home,390x844,mobile_screens/M09_home.svg
+Customer mobile,M10,Catalogue / category / search,390x844,mobile_screens/M10_catalogue_category_search.svg
+Customer mobile,M11,Product detail / variants / quantity,390x844,mobile_screens/M11_product_detail_variants_quantity.svg
+Customer mobile,M12,Cart,390x844,mobile_screens/M12_cart.svg
+Customer mobile,M13,Checkout / confirm address and type,390x844,mobile_screens/M13_checkout_confirm_address_and_type.svg
+Customer mobile,M14,Order placed / pending approval,390x844,mobile_screens/M14_order_placed_pending_approval.svg
+Customer mobile,M15,Order details / status timeline,390x844,mobile_screens/M15_order_details_status_timeline.svg
+Customer mobile,M16,Final quantity / price acceptance,390x844,mobile_screens/M16_final_quantity_price_acceptance.svg
+Customer mobile,M17,Payment method / Razorpay,390x844,mobile_screens/M17_payment_method_razorpay.svg
+Customer mobile,M18,Payment result,390x844,mobile_screens/M18_payment_result.svg
+Customer mobile,M19,Cash collection confirmation,390x844,mobile_screens/M19_cash_collection_confirmation.svg
+Customer mobile,M20,Orders and favourites,390x844,mobile_screens/M20_orders_and_favourites.svg
+Customer mobile,M21,Offers / coupons,390x844,mobile_screens/M21_offers_coupons.svg
+Customer mobile,M22,Invoice / customer statement,390x844,mobile_screens/M22_invoice_customer_statement.svg
+Customer mobile,M23,Notifications,390x844,mobile_screens/M23_notifications.svg
+Customer mobile,M24,Support / statutory grievance,390x844,mobile_screens/M24_support_statutory_grievance.svg
+Customer mobile,M25,Account / addresses / language,390x844,mobile_screens/M25_account_addresses_language.svg
+Management web,A01,Management login and MFA,1440x1000,admin_web_screens/A01_management_login_and_mfa.svg
+Management web,A02,Role-specific dashboard,1440x1000,admin_web_screens/A02_role-specific_dashboard.svg
+Management web,A03,User management list,1440x1000,admin_web_screens/A03_user_management_list.svg
+Management web,A04,Customer onboarding approval queue,1440x1000,admin_web_screens/A04_customer_onboarding_approval_queue.svg
+Management web,A05,Customer detail and CRM,1440x1000,admin_web_screens/A05_customer_detail_and_crm.svg
+Management web,A06,Geography master,1440x1000,admin_web_screens/A06_geography_master.svg
+Management web,A07,Marketing PIN assignment,1440x1000,admin_web_screens/A07_marketing_pin_assignment.svg
+Management web,A08,Product catalogue list,1440x1000,admin_web_screens/A08_product_catalogue_list.svg
+Management web,A09,Product editor – bilingual and variants,1440x1000,admin_web_screens/A09_product_editor_-_bilingual_and_variants.svg
+Management web,A10,Price matrix editor,1440x1000,admin_web_screens/A10_price_matrix_editor.svg
+Management web,A11,Promotion and coupon builder,1440x1000,admin_web_screens/A11_promotion_and_coupon_builder.svg
+Management web,A12,Advertisement manager,1440x1000,admin_web_screens/A12_advertisement_manager.svg
+Management web,A13,CMS and brand settings,1440x1000,admin_web_screens/A13_cms_and_brand_settings.svg
+Management web,A14,Inventory overview – central stock,1440x1000,admin_web_screens/A14_inventory_overview_-_central_stock.svg
+Management web,A15,Order queue,1440x1000,admin_web_screens/A15_order_queue.svg
+Management web,A16,"Order detail, approval and pickup",1440x1000,"admin_web_screens/A16_order_detail,_approval_and_pickup.svg"
+Management web,A17,Payments and cash approvals,1440x1000,admin_web_screens/A17_payments_and_cash_approvals.svg
+Management web,A18,Refunds,1440x1000,admin_web_screens/A18_refunds.svg
+Management web,A19,Customer ledger and statements,1440x1000,admin_web_screens/A19_customer_ledger_and_statements.svg
+Management web,A20,Dashboard KPI library and reports,1440x1000,admin_web_screens/A20_dashboard_kpi_library_and_reports.svg
+Management web,A21,Tickets and escalation,1440x1000,admin_web_screens/A21_tickets_and_escalation.svg
+Management web,A22,Notification templates,1440x1000,admin_web_screens/A22_notification_templates.svg
+Management web,A23,Audit viewer,1440x1000,admin_web_screens/A23_audit_viewer.svg
+Management web,A24,Import and export centre,1440x1000,admin_web_screens/A24_import_and_export_centre.svg
+Management web,A25,Settings and policy controls,1440x1000,admin_web_screens/A25_settings_and_policy_controls.svg

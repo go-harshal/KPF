@@ -1,0 +1,49 @@
+{
+  "name": "KPF Operations UI - provisional design system",
+  "version": "1.0.0",
+  "status": "Provisional for owner review; logo and final brand colour require owner approval",
+  "colors": {
+    "canvas": "#F5F5F1",
+    "surface": "#FFFFFF",
+    "surface2": "#EEF1EC",
+    "ink": "#202B27",
+    "muted": "#66736D",
+    "line": "#D9DFD9",
+    "primary": "#1F4D40",
+    "primary2": "#E4EEE8",
+    "accent": "#C27A35",
+    "accent2": "#F7EBDD",
+    "success": "#24724A",
+    "successBg": "#E5F2E9",
+    "warning": "#8A5B10",
+    "warningBg": "#F7F0DB",
+    "danger": "#A63832",
+    "dangerBg": "#F8E9E7",
+    "info": "#285E82",
+    "infoBg": "#E7F0F6",
+    "nav": "#F8F9F6",
+    "white": "#FFFFFF",
+    "black": "#111816"
+  },
+  "typography": {
+    "english": "Noto Sans",
+    "hindi": "Noto Sans Devanagari",
+    "license": "SIL Open Font License 1.1 - obtain font files from official source and preserve license notice"
+  },
+  "layout": {
+    "spacingBase": 8,
+    "mobileFrame": "390x844",
+    "webFrame": "1440x1000",
+    "mobileMargin": 20,
+    "adminSidebar": 240,
+    "webContentMaxWidth": 1440,
+    "controlHeight": 48,
+    "radius": 8
+  },
+  "accessibility": {
+    "web": "WCAG 2.2 AA target",
+    "touchTarget": "minimum 44x44 pt; recommended 48 dp Android",
+    "normalTextContrast": "4.5:1",
+    "focusRing": "2px visible"
+  }
+}

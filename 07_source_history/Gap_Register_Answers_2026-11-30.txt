@@ -1,0 +1,116 @@
+# 23. Decision and Gap Register
+This is the single consolidated list of items that remain contradictory, incomplete, or need a specific business decision. The descriptions below are intentionally not repeated in earlier sections.
+
+| Gap ID | Topic | Recorded issue / decision required | Source references |
+|---|---|---|---|
+| G-01 | Mortality and flock scope | Round 1 excludes mortality/internal farm operations, but Q-030 later requires daily mortality records entered by Super Admin. Q-029 flock management has no answer. Decide whether standalone mortality entry is Release 1 or out of scope. | Q-008, Q-029, Q-030 | 
+Answer G-01: Not required.
+
+| G-02 | Product variants | Round 2 says Super Admin configures variants; Q-103 says “No Variations.” Confirm whether variants/options are supported or products have no variants. | Q-021, Q-103, Q-120 | 
+Answer G-02: Products have variants and Super Admin Manages it.
+
+| G-03 | Customer-specific pricing | Round 2 says same user-type/PIN base prices and customer-specific discounts via coupons; Q-107 later requires individual negotiated rates. Decide whether negotiated rates are a separate base-price override or coupon-only discounts. | Q-043A, Q-107 | 
+Answer G-03: Same user-type/PIN base prices and customer-specific discounts via coupons, don't override separate base price.
+
+| G-04 | Registration field matrix | Round 3 marks Business/Restaurant/Shop name optional; Q-076 says only alternate mobile and GSTIN are optional and “others” mandatory. Q-076 also mentions fields such as licence/contact person that are not in Q-050A. Approve one field-by-field matrix for self-registration and assisted onboarding. | Q-050A, Q-076 | 
+Answer G-04: Full name, Mobile number, User type, PIN code, Complete address, Email address, Business/Restaurant/Shop name. Optional: Alternate mobile number, GSTIN, Profile photograph, Additional information. 
+
+| G-05 | Mobile/email verification | Round 3 says OTP is not mandatory; Q-077 later says mobile and email verification are both required. Define whether signup verification is mandatory, whether OTP is required, and how this relates to OTP login. | Q-053A, Q-077, Q-089, Q-248 | 
+Answer G-05: Mobile OTP and OTP Login not required.
+
+| G-06 | Customer type taxonomy | Q-069 answers “No” to a double-part question asking whether the four types are the only types and whether Super Admin can add more. Q-070 refers to definitions in the basic brief, but the brief only names the types. Confirm whether exactly four types are fixed, define eligibility, and specify how an account with multiple user types selects the applicable type for each order and price lookup. | Q-069–Q-071 | 
+Answer G-06: The four types are fixed, Supur Admin do not add more. Super Admin manages an account with multiple user types selects the applicable type for each order and price lookup.
+
+| G-07 | Management profile permissions | Initial brief permits GM general profile editing; Q-051 says no profile fields can be edited without approval; Q-054 requires Super Admin approval for role/type/reporting/region/permission changes. Finalise field-by-field GM edit/approval rights. | Initial role brief, Q-051, Q-052, Q-054 | 
+Answer G-07: General Manager can edit profile and role/type/reporting/region/permission changes without Super Admin Approval.
+
+| G-08 | Marketing visibility and geography scope | Q-048 says internal users are not restricted by assigned farms/areas; Q-063 mixes “only own onboarded customers/assigned PIN codes” with “all customers, orders, ledger balances.” Define Marketing Team row/field/geography access and whether the team can see all customers or only assigned customers. | Q-048, Q-063, Q-206 |
+Answer G-08: The Marketing Team could “only own onboarded customers/assigned PIN codes with their own customers, orders, ledger balances.”
+
+| G-09 | Standard RBAC matrix | Q-060 confirms configurable module/action/record/field/geographic permissions, but Q-061 leaves the matrix open for review. Approve the exact permission matrix, including user creation, tickets, approvals, exports, cash, orders, inventory, and financial data. | Q-060–Q-064 | Answer G-09: Use the matrix stated at Q-060 confirms configurable module/action/record/field/geographic permissions including user creation, tickets, approvals, exports, cash, orders, inventory, and financial data.
+
+| G-10 | User deactivation/deletion and retention | “Lock everything” on deactivation and permanent user deletion while retaining business records/logs need precise account/session/task effects, personal-data handling, archival/anonymisation, and retained-record rules. | Q-055–Q-058, Q-263 | 
+Answer G-10: Lock Everything and Deactivate, while retaining business records/logs need precise account/session/task effects, personal-data handling, archival/anonymisation, and retained-record rules.
+
+| G-11 | Location deactivation cascade | “All gets Deactivated” is not specific about which customer, product, address, cart, or user records are deactivated when a PIN code/Taluka is disabled. Define exact effects; pending orders still need fulfilment and new orders are blocked. | Q-096 | 
+Answer G-11: Before deactivating, if there are pending orders, then refrain the Super Admin from Deactivating the Taluka/Pincode. If there are no pending orders, then Deactivating the Taluka/Pincode disable the End Customers, Marketing Team Users, Products available for the Pincode, Address, Cart and User Records.
+
+| G-12 | Minimum quantity rules | Initial answer requires minimum order quantities and quantity discounts; later answers say no minimum/maximum quantity and no minimum order quantity/value. Confirm whether there are no minimums but quantity-based price slabs, or whether minimums exist. | Q-047, Q-110, Q-122 | Answer G-12: There are no minimums but quantity-based price slabs.
+
+| G-13 | Pricing currency and weight calculation | Currency is not confirmed; example prices lack an approved unit basis. Define per-gram rate storage, actual weight capture and responsible role, precision/rounding, permitted variance, customer confirmation, and treatment of price changes at checkout and after order placement. | Q-023, Q-042A, Q-PR-001–Q-PR-007 | Answer G-13: There are no Defined per-gram rate storage, actual weight capture. Super Admin is the responsible role.
+
+| G-14 | Individual price plans and wholesale labels | Define wholesale/retail/contractual terminology and how it maps to the four end-user types, negotiated rates, and quantity slabs. | Q-049A, Q-107, Q-PR-010–Q-PR-011 | Answer G-14: Wholesale/retail/contractual terminology is independent and it independently maps to the four end-user types, negotiated rates, and quantity slabs.
+
+| G-15 | Tax and charge calculations | Define GST rates/tax code application, inclusive/exclusive display and calculation, delivery and packing charge formulas, and the exact meaning of the customer bearing delivery costs. | Q-048A/Q-048, Q-098, Q-109, Q-127, Q-PR-007–Q-PR-009 | Answer G-15: All rates are inclusive of GST Tax. No delivery and packing charge, and no customer bearing delivery costs.
+
+| G-16 | Exact stock display | “Exact Quantity Available/Unavailable” does not say whether the mobile app displays a numeric quantity or only an availability label. | Q-117 | Answer G-16: Availability Label.
+
+| G-17 | Reservation policy | Q-119 permits one-day reservations; Q-226 says no reservation. The inventory trigger is order paid and approved. Define reservation creation/expiry/release, order approval/payment sequence, and reserved-stock accounting. | Q-061A, Q-118, Q-119, Q-226 | Answer G-17: No reservations.
+
+| G-18 | Inventory location and farm stock | Q-219 says one stock location initially, while the business has four farms and orders may be assigned to multiple farms. Decide whether inventory is central, farm-wise, or both, and define receipt/transfer/allocation/reconciliation. | Q-011, R4-ORD-07, Q-219–Q-223, R4-INV-01–R4-INV-05 | Answer G-18: Inventory is central. Business has one farm only and all the orders will be managed from the single farm.
+
+| G-19 | Batch/expiry tracking | Q-025 is undecided; Q-101 includes shelf-life and Q-223 requires expiry alerts, while Q-220 says stock is per product. Define whether batch/lot/packing/expiry dates are captured and which products use them. | Q-025, Q-101, Q-220, Q-223 | Answer G-19: Batch/lot/packing/expiry dates are not required.
+
+| G-20 | Stock adjustment control | GM/Super Admin may create and approve adjustments, but the creator/approver split, required reason/evidence, negative-stock policy, and no-self-approval enforcement are not specified. | Q-059, Q-222 | Answer G-20: The creator/approver split, required reason/evidence, negative-stock policy, and no-self-approval enforcement are managed by Super Admin.
+
+| G-21 | Supplier accounts | Supplier ledger accounts are requested, but vendor management and procurement/purchase documents are marked not required. Confirm whether supplier ledgers are for historic/opening balances only or whether supplier records are required. | Q-212, Q-216, Q-224, Q-225 | Answer G-21: Supplier ledgers are for historic/opening balances only and supplier records are not required.
+
+| G-22 | Delivery mode conflict | Round 4 says own-vehicle delivery; Q-126 says Customer Pickup. Confirm the Release 1 fulfilment method(s). Vehicle/driver planning and GPS tracking were marked not required. | R4-ORD-06, Q-125–Q-127, Q-227–Q-228 | Answer G-22: Customer Pickup is confirmed.
+
+| G-23 | Checkout fields, notes, and time slots | Q-124 says no delivery time slots and Q-139 says no order notes, while Q-128 says all checkout fields including delivery slot and notes are required. Approve the final checkout field list and decide whether time slots/notes exist. | Q-124, Q-128, Q-139 | Answer G-23: No time slots/notes exist required.
+
+| G-24 | Advance orders and same-day scheduling | “Contact Management” is the answer for advance orders. Same-day orders are allowed and the business assigns schedules, but cut-off times, future-date workflow, closures, and scheduling notifications are not defined. | R4-ORD-03–05, Q-123–Q-124 | cut-off times, future-date workflow, closures, and scheduling notifications will be defined by Super Admin at the time of updating the Advance Orders and Same Day Scheduling Settings.
+
+| G-25 | Returns and returned status | Q-135 says returns/complaints/damaged goods/shortages/replacements are not supported, but “Returned” is a required order status and inventory returns are required. Define whether only customer returns are excluded while internal stock returns remain, and whether the Returned status is retained. | R4-ORD-02, Q-061A, Q-129, Q-135, Q-221 | Answer G-25:"Returned" order status not required. Inventory Returns not required.
+
+| G-26 | Order lifecycle details | Exact status transitions, partial/backorder selection, multi-shipment behaviour, customer choice during shortages, order creation on behalf of customer, farm allocation roles, per-farm visibility, consolidated status, cancellation fees, order documents beyond invoices, and order/ledger statement aggregation need final rules. | R4-ORD-09–R4-ORD-23, Q-130–Q-138 | Answer G-26: Super Admin setup the final rules.
+
+| G-27 | Cash receipt number and approval routing | Q-147 has no answer. Q-148 says “Yes” to a two-part question about notification recipients and assignment to a General Manager. Define receipt numbering/physical receipt, notification routing, and approver assignment. | Q-145–Q-154 | Answer G-27: General Manager/Super Admin Defines receipt numbering/physical receipt, notification routing, and approver assignment.
+
+| G-28 | Payment exception handling | Define exact handling for duplicate callbacks, chargebacks, webhook delays, reconciliation mismatches, and the three-business-day pending-payment check schedule. | Q-156–Q-158 | Answer G-28: 
+
+| G-29 | Credit limits vs no credit terms | Q-142 says no credit terms/partial payments, while Q-215 requires customer credit limits and outstanding-balance controls. Define whether credit limits only block orders/track exposure or permit postpaid credit. | Q-142, Q-212–Q-215 | Answer G-29: No Credit Terms. Credit Limits and outstanding-balance controls not required.
+
+| G-30 | Coupon redemption and campaign settings | “As per Super Admin decision” is the rule for campaign dates and limits; exact default settings, redemption lifecycle after cancel/refund, stacking priority, and behaviour when an assigned coupon is revoked after display need implementation values. | Q-159–Q-173 | Answer G-30: No hardcoded default settings.
+
+| G-31 | Advertisement image specification | Q-181 says “Yes” but provides no actual image dimensions/aspect ratio/file types/size limits/banner slot specs. | Q-174–Q-186 | Answer G-31: Display the size/dimensions of image to be uploaded according to the mobile app/ screen size and should be responsive for most of the devices. No hardcoded default values for the file size, aspect ratio, file types etc.
+
+| G-32 | Notification channels | Transactional notices are requested through “all channels”, with SMS/email required, but WhatsApp Business API was not required and click-to-chat alone was considered sufficient. Identify actual channels (in-app, push, SMS, email, WhatsApp), provider accounts, events, and language templates. | Q-187–Q-193 | Answer G-32: All the channels.
+
+| G-33 | Ticket SLA and workflow | Ticket escalation tiers are known, but exact states, response/resolution targets, escalation times, closure rules, and the meaning of the “Yes” response about reassignment/reopening need values. | Q-194–Q-201 | Answer G-33: No hardcoded rules for exact states, response/resolution targets, escalation times, closure rules. Reassignment and Reopening both are "Yes".
+
+| G-34 | Dashboard KPI definitions | Role-specific KPI themes and date filters are known, but exact KPI names, calculations, chart standards, comparison periods, and progress formulas are not. | Q-202–Q-211 | Answer G-34: Mention all the KPI's and the user selects the required KPI's by ticking the check boxes.
+
+| G-35 | Ledger/accounting definitions | “Indian Standard Rules” is not a precise debit/credit specification. Confirm transaction posting rules, opening balances, supplier account treatment, credit-control semantics, and whether a consolidated customer statement is required in addition to per-PIN ledgers. | Q-212–Q-218, R4-ORD-21 | Answer G-35: All precise rules are set by Super Admin. Super Admin manages transaction posting rules, opening balances, supplier account treatment, credit-control semantics, and whether a consolidated customer statement is required in addition to per-PIN ledgers.
+
+| G-36 | Font licensing/platform availability | Segoe UI and Nirmala UI are required, but the business cannot supply authorised font files/licensing evidence. Decide permitted font deployment/fallback behaviour for Android, iOS, and browsers. | UI brief, Q-235–Q-239 | Answer G-36: Use the best free fonts available for both English and Hindi, for which the font licensing is not required and it is open-source to use, yet simple and elegant in look.
+
+| G-37 | Mobile OS and browser versions | “Three years older” mobile compatibility and “not more than one year older” browser compatibility need explicit minimum OS/browser versions and a test matrix. | Q-240–Q-243, Q-283 | Answer G-37: Go through the Internet Search Engines and find out the “Three years older” mobile compatibility and “not more than one year older” browser versions.
+
+| G-38 | Web frontend framework | Node.js/Express.js is specified, but the browser UI framework/rendering implementation is not. Approve the Web Application frontend technology. | Technology brief, Q-243 | Answer G-38: React.Js Next.Js (Strictly Not the TypeScript)
+
+| G-39 | Login and Super Admin provisioning | Resolve the exact management/end-user login combinations, verification requirements, security-standard settings, owner email, first-login credential delivery, recovery, session duration, and role-based MFA beyond the two mandatory roles. | Q-248–Q-255 | Answer G-39: Create an Super Admin Account by default and email the credentials to the Super Admin Email Specified.
+
+| G-40 | Indian legal/privacy requirements | “Indian Standard” needs to be translated into approved privacy policy, Terms, consent evidence, invoice/legal text, retention periods, deletion/anonymisation rules, and data-processing responsibilities. | Q-260–Q-264 | Answer G-40: Draft the policies according to the Indian Standards.
+
+| G-41 | Ownership of service accounts | Developer Team is named as owner of cloud/domain/app-store/Razorpay/third-party accounts, while Business Owner owns cloud accounts, app-store listings, IP, and source/design assets. Define account registration, admin control, billing, credentials, and transfer/handover to the Business Owner. | Q-266, Q-285–Q-290 | Answer G-41: Account registration, admin control, billing, credentials, and transfer/handover to the Business Owner handled manually.
+
+| G-42 | Hosting operations | No uptime target, monitoring/alerting, incident escalation, or DR environment is requested; only daily backup is specified. Confirm backup retention/restore test, support monitoring, and whether these omissions are intentional. | Q-267–Q-270 | Answer G-42: Yes the omissions are intentional.
+
+| G-43 | Performance target | “Quickest” is not measurable. Approve response-time/load targets for login, catalogue, checkout, order placement, dashboard, and reports. | Q-271–Q-272 | Answer G-43: No hardcoded default values. As quick as possible.
+
+| G-44 | Security audit score | “International Standards” does not identify a specific standard, assessor, or scoring rubric for the ≥9/10 target. Independent penetration testing was answered “No”; confirm the audit scope and evidence that will determine the score. | Security brief, Q-274–Q-277 | Answer G-44: Use the best audit scope and evidence that will determine the score.
+
+| G-45 | Release testing sign-off | Development Team prepares Alpha cases and signs off modules/release, while Super Admin is Product Owner. Define whether Super Admin/business UAT approval is also required, defect severity thresholds, “Smallest Possible” release defect limit, and exact device/browser matrix. | Q-278–Q-285 | Answer G-45: UAT Approval Required.
+
+| G-46 | Migration scope and templates | CSV/Excel import is required, but data sets, volumes, mapping rules, historical periods, validation, rejected-row handling, and the sample import templates are not listed. | Q-256–Q-257 | Answer G-46: Sample Import Templates not available.
+
+| G-47 | Business scale and measurable targets | End-user counts, expected order volume, launch date, numeric success targets, and support service levels have not been provided. | Q-013–Q-017, Q-271, Q-273, Q-291 | Answer G-47: Data not available right now.
+
+| G-48 | Single-shot delivery plan | Single-shot delivery is requested, but acceptance milestones, dependencies, deployment approvals, app-store release ownership, training, and warranty/support inclusions are not scheduled or defined. | Q-288–Q-291 | Answer G-48: Defined manually.
+
+| G-49 | Management-user profile schema | Q-050 points to a “recorded answer for Mandatory Fields,” but the referenced mandatory/optional table is the end-user registration table. Confirm mandatory and optional fields for Super Admin, General Manager, Assistant Manager, and Marketing Team profiles. | Q-050 | Answer G-49: Same applies to the Management-User Profile schema.
+
+| G-50 | Marketing-assisted onboarding flow | The customer must have the mobile app, Marketing Team can save drafts, and customer consent is required, but the precise hand-off (customer's own device, assisted entry, invite/link/QR, who enters credentials, and how the customer confirms the submitted details) is not defined. | Q-053A, Q-076, Q-080–Q-081, R4-ONB-01 | Answer G-50: Precise hand-off not available right now. Take decisions according to the Standard Onboarding Flow.
+
+---

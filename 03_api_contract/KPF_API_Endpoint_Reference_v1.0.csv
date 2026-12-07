@@ -1,0 +1,188 @@
+﻿method,path,operationId,tag,summary,requestSchema,successResponseSchema,auth,eligibleRoles
+POST,/auth/customer/register,post_auth_customer_register,Authentication,Create customer account in Pending Email Verification / Approval workflow,CustomerRegistrationRequest,RegistrationAcknowledgementEnvelope,Public / one-time token,
+POST,/auth/email/verify,post_auth_email_verify,Authentication,Consume one-time email verification token,EmailTokenRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/email/resend,post_auth_email_resend,Authentication,Resend verification email,EmailAddressRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/login,post_auth_login,Authentication,Email + password login,LoginRequest,AuthSessionResourceEnvelope,Public / one-time token,
+POST,/auth/password/forgot,post_auth_password_forgot,Authentication,Start password reset,EmailAddressRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/password/reset,post_auth_password_reset,Authentication,Consume reset token and set new password,PasswordResetRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/refresh,post_auth_refresh,Authentication,Rotate refresh token,RefreshRequest,AuthSessionResourceEnvelope,Public / one-time token,
+POST,/auth/logout,post_auth_logout,Authentication,Revoke current session,,,Bearer token,
+POST,/auth/logout-all,post_auth_logout_all,Authentication,Revoke all sessions,,,Bearer token,
+POST,/auth/admin/mfa/enrol,post_auth_admin_mfa_enrol,Authentication,Start management MFA enrolment,MfaEnrollRequest,AuthChallengeResourceEnvelope,Admin session cookie,
+POST,/auth/admin/mfa/confirm,post_auth_admin_mfa_confirm,Authentication,Confirm TOTP/WebAuthn enrolment,MfaConfirmRequest,AuthChallengeResourceEnvelope,Admin session cookie,
+POST,/auth/admin/mfa/challenge,post_auth_admin_mfa_challenge,Authentication,Verify management MFA challenge,MfaChallengeRequest,AuthChallengeResourceEnvelope,Public / one-time token,
+GET,/me,get_me,Identity,"Current user profile, allowed type list and feature permissions",,UserResourceEnvelope,Bearer token,
+GET,/me/sessions,get_me_sessions,Identity,List current user's active sessions,,SessionResourcePageEnvelope,Bearer token,
+DELETE,/me/sessions/{sessionId},delete_me_sessions_sessionId,Identity,Revoke selected session,,,Bearer token,
+GET,/geo/states,get_geo_states,Geography,List active states,,GeoNodeResourcePageEnvelope,Public / one-time token,
+GET,/geo/districts,get_geo_districts,Geography,Active districts,,GeoNodeResourcePageEnvelope,Public / one-time token,
+GET,/geo/talukas,get_geo_talukas,Geography,Active talukas,,GeoNodeResourcePageEnvelope,Public / one-time token,
+GET,/geo/villages,get_geo_villages,Geography,Active village/city nodes,,GeoNodeResourcePageEnvelope,Public / one-time token,
+GET,/geo/pincodes,get_geo_pincodes,Geography,Active PIN codes,,GeoNodeResourcePageEnvelope,Public / one-time token,
+GET,/customers/me,get_customers_me,Customers,Own customer profile and approved types,,CustomerResourceEnvelope,Bearer token,
+PATCH,/customers/me,patch_customers_me,Customers,Customer self-edit allowed fields only,CustomerProfilePatch,CustomerResourceEnvelope,Bearer token,
+GET,/customers/me/addresses,get_customers_me_addresses,Customers,Own saved addresses,,AddressResourcePageEnvelope,Bearer token,
+POST,/customers/me/addresses,post_customers_me_addresses,Customers,Add address only within active service geography,AddressCreateRequest,AddressResourceEnvelope,Bearer token,
+PATCH,/customers/me/addresses/{id},patch_customers_me_addresses_id,Customers,Edit own address,AddressPatchRequest,AddressResourceEnvelope,Bearer token,
+DELETE,/customers/me/addresses/{id},delete_customers_me_addresses_id,Customers,Deactivate address (not physical delete if referenced),,,Bearer token,
+POST,/admin/onboarding/drafts,post_admin_onboarding_drafts,Onboarding,Save Marketing-assisted draft,OnboardingDraftRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/onboarding/drafts,get_admin_onboarding_drafts,Onboarding,Get  admin onboarding drafts,,OnboardingResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/onboarding/drafts/{id},patch_admin_onboarding_drafts_id,Onboarding,Update own draft only,OnboardingDraftRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/onboarding/drafts/{id}/handoff,post_admin_onboarding_drafts_id_handoff,Onboarding,Create secure customer hand-off link/session,HandoffRequest,OnboardingHandoffResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/onboarding/drafts/{id}/submit,post_admin_onboarding_drafts_id_submit,Onboarding,Customer confirms information/consent and submits,OnboardingSubmitRequest,OnboardingResourceEnvelope,Public / one-time token,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/onboarding,get_admin_onboarding,Onboarding,Approval queue,,OnboardingResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/onboarding/{id},get_admin_onboarding_id,Onboarding,View submitted profile,,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/onboarding/{id}/approve,post_admin_onboarding_id_approve,Onboarding,Activate account and approved type list,ApprovalRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/onboarding/{id}/reject,post_admin_onboarding_id_reject,Onboarding,Reject with mandatory reason,RejectRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/onboarding/{id}/override-approve,post_admin_onboarding_id_override_approve,Onboarding,Super Admin override of rejection,RejectRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/users,get_admin_users,User administration,Management/customer user search,,UserResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/users,post_admin_users,User administration,Create management user below GM or end user,UserCreateRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+PATCH,/admin/users/{id},patch_admin_users_id,User administration,Update allowed profile/status/role/scope fields,UserPatchRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+GET,/admin/users/{id},get_admin_users_id,User administration,Get  admin users record,,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/users/{id}/deactivate,post_admin_users_id_deactivate,User administration,"Deactivate account, revoke sessions, lock assigned actions",OrderActionRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/users/{id}/reactivate,post_admin_users_id_reactivate,User administration,Reactivate account,OrderActionRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/users/{id}/delete,post_admin_users_id_delete,User administration,Controlled deletion/anonymisation workflow,AdminDeleteRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+GET,/admin/geo/nodes,get_admin_geo_nodes,Geography administration,Search location master,,GeoNodeResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/geo/nodes,post_admin_geo_nodes,Geography administration,Create geo node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
+PATCH,/admin/geo/nodes/{id},patch_admin_geo_nodes_id,Geography administration,Update/activate/deactivate node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/marketing-pin-assignments,post_admin_marketing_pin_assignments,Administration,Assign PIN code(s) to Marketing user,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
+PATCH,/admin/marketing-pin-assignments/{id},patch_admin_marketing_pin_assignments_id,Administration,Update assigned PINs,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/catalogue/categories,get_catalogue_categories,Catalogue,Published bilingual category tree,,CategoryResourceEnvelope,Admin session cookie,
+GET,/catalogue/products,get_catalogue_products,Catalogue,Published products filtered by address/type,,ProductResourceEnvelope,Admin session cookie,
+GET,/catalogue/products/{id},get_catalogue_products_id,Catalogue,Published product detail,,ProductResourceEnvelope,Admin session cookie,
+GET,/catalogue/products/{id}/price,get_catalogue_products_id_price,Catalogue,Price quote for active customer address/type/qty,,ProductResourceEnvelope,Admin session cookie,
+GET,/admin/catalogue/products,get_admin_catalogue_products,Catalogue administration,Product list with drafts,,ProductResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/products,post_admin_catalogue_products,Catalogue administration,Create product draft,ProductMutationRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/catalogue/products/{id},patch_admin_catalogue_products_id,Catalogue administration,Edit product draft,ProductMutationRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/catalogue/products/{id},get_admin_catalogue_products_id,Catalogue administration,Get  admin catalogue products record,,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/products/{id}/variants,post_admin_catalogue_products_id_variants,Catalogue administration,Add/edit variants,VariantMutationRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/products/{id}/publish,post_admin_catalogue_products_id_publish,Catalogue administration,Publish immediately or schedule,PublishRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/products/{id}/unpublish,post_admin_catalogue_products_id_unpublish,Catalogue administration,Unpublish/hide,OrderActionRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/categories,post_admin_catalogue_categories,Catalogue administration,Create category,CategoryMutationRequest,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/catalogue/categories,get_admin_catalogue_categories,Catalogue administration,Get  admin catalogue categories,,CategoryResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/catalogue/categories/{id},patch_admin_catalogue_categories_id,Catalogue administration,Edit category,CategoryMutationRequest,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/catalogue/categories/{id},get_admin_catalogue_categories_id,Catalogue administration,Get  admin catalogue categories record,,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/categories/{id}/publish,post_admin_catalogue_categories_id_publish,Catalogue administration,Publish category,PublishRequest,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/pricing/rules,get_admin_pricing_rules,Pricing,Price matrix search,,PriceRuleResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/rules,post_admin_pricing_rules,Pricing,Create price rule,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
+PATCH,/admin/pricing/rules/{id},patch_admin_pricing_rules_id,Pricing,Edit draft/active rule; schedule future change,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/rules/{id}/publish,post_admin_pricing_rules_id_publish,Pricing,Publish/schedule price,PublishRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/pricing/history,get_admin_pricing_history,Pricing,Price history,,PriceRuleResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/inventory/balances,get_admin_inventory_balances,Inventory,Central stock levels,,InventoryBalanceResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/opening-balance,post_admin_inventory_opening_balance,Inventory,Opening stock import/post,InventoryReceiptRequest,InventoryMovementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/receipts,post_admin_inventory_receipts,Inventory,Record stock receipt,InventoryReceiptRequest,InventoryMovementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/adjustments,post_admin_inventory_adjustments,Inventory,Create adjustment draft,StockAdjustmentRequest,StockAdjustmentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+GET,/admin/inventory/adjustments,get_admin_inventory_adjustments,Inventory,Get  admin inventory adjustments,,StockAdjustmentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/adjustments/{id}/approve,post_admin_inventory_adjustments_id_approve,Inventory,Approve adjustment,OrderActionRequest,StockAdjustmentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+GET,/admin/inventory/movements,get_admin_inventory_movements,Inventory,Movement history,,InventoryMovementResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/stock-counts,post_admin_inventory_stock_counts,Inventory,Create stock-count session,StockCountRequest,StockCountResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+GET,/admin/inventory/stock-counts,get_admin_inventory_stock_counts,Inventory,Get  admin inventory stock-counts,,StockCountResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/stock-counts/{id}/submit,post_admin_inventory_stock_counts_id_submit,Inventory,Submit counted quantity,OnboardingSubmitRequest,StockCountResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+POST,/admin/inventory/stock-counts/{id}/reconcile,post_admin_inventory_stock_counts_id_reconcile,Inventory,Post variance movements,OrderActionRequest,StockCountResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+GET,/cart,get_cart,Cart,Current cart and live server quotes,,CartResourceEnvelope,Bearer token,
+PUT,/cart,put_cart,Cart,Replace cart items/address/type,CartUpdateRequest,CartResourceEnvelope,Bearer token,
+POST,/cart/coupons/validate,post_cart_coupons_validate,Cart,Validate assigned coupon(s) and stacking order,CouponValidationRequest,CartResourceEnvelope,Bearer token,
+POST,/orders/quote,post_orders_quote,Orders,"Server-side quote with current price, tax and discount",OrderQuoteRequest,OrderQuoteResourceEnvelope,Bearer token,
+POST,/orders,post_orders,Orders,Place order; state = Placed/Pending Approval,PlaceOrderRequest,OrderResourceEnvelope,Bearer token,
+GET,/orders,get_orders,Orders,Customer order history,,OrderResourcePageEnvelope,Bearer token,
+GET,/orders/{id},get_orders_id,Orders,Order detail/status/invoice reference,,OrderResourceEnvelope,Bearer token,
+PATCH,/orders/{id},patch_orders_id,Orders,Edit while unpaid only,OrderEditRequest,OrderResourceEnvelope,Bearer token,
+POST,/orders/{id}/cancel,post_orders_id_cancel,Orders,Cancel before payment; apply allowed state transition,OrderActionRequest,OrderResourceEnvelope,Bearer token,
+POST,/admin/orders/{id}/approve,post_admin_orders_id_approve,Order administration,Approve order,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/reject,post_admin_orders_id_reject,Order administration,Reject order with reason,RejectRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/reprice,post_admin_orders_id_reprice,Order administration,Recalculate using latest active price and tax/coupon rules,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/orders/{id}/price-acceptance,post_orders_id_price_acceptance,Orders,Customer accepts new order total,PriceAcceptanceRequest,OrderResourceEnvelope,Bearer token,
+POST,/admin/orders/{id}/set-actual-quantity,post_admin_orders_id_set_actual_quantity,Order administration,Enter actual measured quantity/weight,ActualQuantityRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/partial-fulfilment,post_admin_orders_id_partial_fulfilment,Order administration,Authorise partial line quantities/backorder,PartialFulfilmentRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/ready-for-pickup,post_admin_orders_id_ready_for_pickup,Order administration,Mark pickup ready,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/collected,post_admin_orders_id_collected,Order administration,Mark customer collected,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/complete,post_admin_orders_id_complete,Order administration,Complete order,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+GET,/admin/orders,get_admin_orders,Order administration,Search and filter order queues,,OrderResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/orders/{id},get_admin_orders_id,Order administration,Admin order detail,,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/orders/{id}/payments/razorpay,post_orders_id_payments_razorpay,Orders,Create provider order for exact server-calculated full amount,RazorpayCreateRequest,PaymentResourceEnvelope,Bearer token,
+GET,/payments/{id},get_payments_id,Payments,Fetch payment status,,PaymentResourceEnvelope,Bearer token,
+POST,/webhooks/razorpay,post_webhooks_razorpay,Payment webhooks,Receive provider webhooks,WebhookEvent,WebhookAcknowledgementEnvelope,Public / one-time token,
+POST,/admin/payments/{id}/reconcile,post_admin_payments_id_reconcile,Payment administration,Query Razorpay and reconcile state,OrderActionRequest,PaymentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/payments/reconciliation,get_admin_payments_reconciliation,Payment administration,Mismatch/pending reconciliation queue,,PaymentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/cash-collections,post_admin_cash_collections,Cash collection administration,Create cash collection request against invoice,CashCollectionRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/cash-collections,get_admin_cash_collections,Cash collection administration,Pending cash approval queue,,CashCollectionResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/cash-collections/{id}/customer-confirmation,post_cash_collections_id_customer_confirmation,Cash collection,Confirm exact cash amount in customer app,CashCustomerConfirmationRequest,CashCollectionResourceEnvelope,Bearer token,
+POST,/admin/cash-collections/{id}/approve,post_admin_cash_collections_id_approve,Cash collection administration,"Approve exact amount, no edit",CashDecisionRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/cash-collections/{id}/reject,post_admin_cash_collections_id_reject,Cash collection administration,Reject with mandatory reason,CashDecisionRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/refunds,post_admin_refunds,Refunds,Create refund request/execute Razorpay refund,RefundRequest,RefundResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/refunds,get_admin_refunds,Refunds,Refund history/queue,,RefundResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/customers/me/ledgers,get_customers_me_ledgers,Ledgers,List ledgers grouped by saved address/PIN,,LedgerAccountResourcePageEnvelope,Bearer token,
+GET,/customers/me/ledgers/{id}/statement,get_customers_me_ledgers_id_statement,Ledgers,Customer statement,,LedgerStatementResourceEnvelope,Bearer token,
+GET,/admin/ledgers,get_admin_ledgers,Ledgers,Search ledger accounts,,LedgerAccountResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/ledgers/{id}/statement,get_admin_ledgers_id_statement,Ledgers,Statement,,LedgerStatementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/ledgers/{id}/opening-balance,post_admin_ledgers_id_opening_balance,Ledgers,Add approved opening balance,OpeningBalanceRequest,LedgerAccountResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/ledger-adjustments,post_admin_ledger_adjustments,Administration,Create correction/adjustment,LedgerAdjustmentRequest,ActionResultEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/invoices/{id},get_invoices_id,Invoices,Get invoice metadata,,InvoiceResourceEnvelope,Bearer token,
+GET,/invoices/{id}/download,get_invoices_id_download,Invoices,Generate/download PDF invoice,,,Bearer token,
+GET,/admin/reports/sales/monthly,get_admin_reports_sales_monthly,Reports,Monthly sales report,,SalesReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/reports/sales/yearly,get_admin_reports_sales_yearly,Reports,Yearly sales report,,SalesReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/reports/kpi-catalogue,get_admin_reports_kpi_catalogue,Reports,List selectable KPI cards,,SalesReportResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/dashboard,get_admin_dashboard,Dashboard,Aggregated dashboard data for current role,,DashboardResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PUT,/admin/dashboard/preferences,put_admin_dashboard_preferences,Dashboard,Save selected KPI widgets,DashboardPreferencesRequest,DashboardResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/exports,post_admin_exports,Exports,Queue a permitted XLSX export,ExportRequest,ExportJobResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/exports/{id},get_admin_exports_id,Exports,Check job / fetch short-lived file,,ExportJobResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/coupons,get_admin_coupons,Promotions,Coupon list,,CouponResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/coupons,post_admin_coupons,Promotions,Create promotion/coupon,CouponMutationRequest,CouponResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/coupons/{id},patch_admin_coupons_id,Promotions,Edit draft,CouponMutationRequest,CouponResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/coupons/{id}/publish,post_admin_coupons_id_publish,Promotions,Publish after required config validation,PublishRequest,CouponResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/coupons/{id}/assign,post_admin_coupons_id_assign,Promotions,Assign to user/type,CouponAssignmentRequest,CouponResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/ads/active,get_ads_active,Advertisements,Resolve currently published banner,,AdvertisementResourceEnvelope,Bearer token,
+GET,/admin/ads,get_admin_ads,Advertisement administration,Manage ad campaigns,,AdvertisementResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/ads,post_admin_ads,Advertisement administration,Create/edit draft,AdMutationRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/ads/{id},patch_admin_ads_id,Advertisement administration,Create/edit draft,AdMutationRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/ads/{id}/publish,post_admin_ads_id_publish,Advertisement administration,Publish/schedule,PublishRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/cms/{key},get_cms_key,CMS,Fetch published bilingual content,,CmsResourceEnvelope,Public / one-time token,
+POST,/admin/cms/{key}/draft,post_admin_cms_key_draft,CMS administration,Save content draft,CmsDraftRequest,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/cms/{key}/publish,post_admin_cms_key_publish,CMS administration,Publish version,PublishRequest,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/tickets,post_tickets,Support,Customer ticket,TicketCreateRequest,TicketResourceEnvelope,Bearer token,
+GET,/tickets,get_tickets,Support,User's permitted tickets,,TicketResourcePageEnvelope,Bearer token,
+POST,/admin/tickets,post_admin_tickets,Support administration,Marketing/AM create escalation ticket,TicketCreateRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/tickets,get_admin_tickets,Support administration,Get  admin tickets,,TicketResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/tickets/{id}/messages,post_tickets_id_messages,Support,Add message,TicketMessageRequest,TicketResourceEnvelope,Bearer token,
+POST,/admin/tickets/{id}/assign,post_admin_tickets_id_assign,Support administration,Reassign/escalate,TicketAssignRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/tickets/{id}/reopen,post_admin_tickets_id_reopen,Support administration,Reopen,ReopenTicketRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/tickets/{id}/resolve,post_admin_tickets_id_resolve,Support administration,Resolve/close,ResolveTicketRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/notifications,get_notifications,Notifications,User notification inbox,,NotificationResourcePageEnvelope,Bearer token,
+POST,/notifications/{id}/read,post_notifications_id_read,Notifications,Mark read,,,Bearer token,
+GET,/admin/settings,get_admin_settings,Settings,Read allowed configuration,,SettingResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/settings/{key},patch_admin_settings_key,Settings,Update configurable settings,SettingsPatchRequest,SettingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/settings/{key},get_admin_settings_key,Settings,Get  admin settings {key},,SettingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/audit-events,get_admin_audit_events,Administration,Search/export audit log,,AuditEventResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/catalogue/categories/{id}/archive,post_admin_catalogue_categories_id_archive,Catalogue administration,Post  admin catalogue categories record archive,OrderActionRequest,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/products/{id}/archive,post_admin_catalogue_products_id_archive,Catalogue administration,Post  admin catalogue products record archive,OrderActionRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/catalogue/units,get_admin_catalogue_units,Catalogue administration,Get  admin catalogue units,,UnitResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/catalogue/units,post_admin_catalogue_units,Catalogue administration,Post  admin catalogue units,UnitMutationRequest,UnitResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/catalogue/units/{id},patch_admin_catalogue_units_id,Catalogue administration,Patch  admin catalogue units record,UnitMutationRequest,UnitResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/pricing/classes,get_admin_pricing_classes,Pricing,Get  admin pricing classes,,PricingClassResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/classes,post_admin_pricing_classes,Pricing,Post  admin pricing classes,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,SUPER_ADMIN
+PATCH,/admin/pricing/classes/{id},patch_admin_pricing_classes_id,Pricing,Patch  admin pricing classes record,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/ads/{id}/pause,post_admin_ads_id_pause,Advertisement administration,Post  admin ads record pause,OrderActionRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/ads/{id}/archive,post_admin_ads_id_archive,Advertisement administration,Post  admin ads record archive,OrderActionRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/cms/{key}/versions,get_admin_cms_key_versions,CMS administration,Get  admin cms {key} versions,,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/cms/{key}/restore,post_admin_cms_key_restore,CMS administration,Post  admin cms {key} restore,OrderActionRequest,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/orders/{id}/processing,post_admin_orders_id_processing,Order administration,Post  admin orders record processing,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/orders/{id}/hold,post_admin_orders_id_hold,Order administration,Post  admin orders record hold,OrderActionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+GET,/admin/tickets/{id},get_admin_tickets_id,Support administration,Get  admin tickets record,,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/customers,get_admin_customers,Administration,Get  admin customers,,CustomerResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/customers/{id},get_admin_customers_id,Administration,Get  admin customers record,,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+PATCH,/admin/customers/{id},patch_admin_customers_id,Administration,Patch  admin customers record,CustomerProfilePatch,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/auth/admin/login,post_auth_admin_login,Authentication,Post  auth admin login,AdminLoginRequest,AdminLoginResultEnvelope,Public / one-time token,
+POST,/admin/assets/upload-intents,post_admin_assets_upload_intents,Administration,Post  admin assets upload-intents,FileUploadIntentRequest,ActionResultEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/assets/upload-intents,post_assets_upload_intents,Platform,Post  assets upload-intents,FileUploadIntentRequest,AssetUploadResourceEnvelope,Bearer token,
+POST,/assets/{id}/complete,post_assets_id_complete,Platform,Post  assets record complete,AssetCompleteRequest,AssetUploadResourceEnvelope,Bearer token,
+GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/audit-events/export,post_admin_audit_events_export,Administration,Post  admin audit-events export,ExportRequest,ExportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/imports,get_admin_imports,Data import,Get  admin imports,,ImportJobResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/imports,post_admin_imports,Data import,Post  admin imports,ImportCreateRequest,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/imports/{id},get_admin_imports_id,Data import,Get  admin imports record,,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/imports/{id}/validate,post_admin_imports_id_validate,Data import,Post  admin imports record validate,ImportValidateRequest,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/imports/{id}/commit,post_admin_imports_id_commit,Data import,Post  admin imports record commit,ImportCommitRequest,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/customers/me/grievances,post_customers_me_grievances,Customers,Post  customers me grievances,TicketCreateRequest,GrievanceResourceEnvelope,Bearer token,
+GET,/customers/me/grievances,get_customers_me_grievances,Customers,Get  customers me grievances,,GrievanceResourcePageEnvelope,Bearer token,
+GET,/customers/me/grievances/{id},get_customers_me_grievances_id,Customers,Get  customers me grievances record,,GrievanceResourceEnvelope,Bearer token,
+POST,/auth/admin/bootstrap/claim,post_auth_admin_bootstrap_claim,Authentication,Claim the initial Super Admin account,BootstrapClaimRequest,AuthSessionResourceEnvelope,Public / one-time token,

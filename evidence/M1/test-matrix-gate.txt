@@ -1,0 +1,3 @@
+rows=60 PASS 9, NOT RUN 51
+PASS: test matrix gate
+exit=0

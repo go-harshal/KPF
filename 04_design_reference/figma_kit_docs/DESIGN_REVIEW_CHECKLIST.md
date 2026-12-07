@@ -1,0 +1,21 @@
+# Design review checklist
+
+- [ ] Brand name / logo lock-up and business contact details approved.
+- [ ] Primary and neutral colour tokens approved by Business Owner.
+- [ ] English labels approved.
+- [ ] Hindi translations reviewed by a human Hindi-language reviewer.
+- [ ] User type and approved type selection behave as the PRD states.
+- [ ] Non-activated customer screen blocks catalogue, cart, order and payment navigation.
+- [ ] Marketing view is limited to own customers and assigned PIN codes.
+- [ ] Assistant Manager view is read-only; sensitive-field masking is server-authoritative.
+- [ ] Super Admin-only base pricing, geography, audit, settings and deletion controls are visually signalled.
+- [ ] Management approval appears before payment.
+- [ ] Price changes at cart/checkout require customer acknowledgement when the total changes.
+- [ ] Stock availability displays labels only to customers.
+- [ ] Customer pickup replaces dispatch/delivery vehicle flows.
+- [ ] Cash collection shows collector identity and customer in-app confirmation.
+- [ ] Invoice language, GST particulars and business identity approved by Finance/Tax advisor.
+- [ ] Error, loading, empty, offline, validation, denied, stale-version, and expired-session states completed.
+- [ ] Keyboard, screen reader, focus order, contrast and touch target review completed.
+- [ ] Mobile frames reviewed at 360/390/430 px and web at 1366/1440/1920 px.
+- [ ] No real production data or secrets are present in design assets.

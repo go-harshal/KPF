@@ -1,0 +1,51 @@
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs"
+
+TAP version 13
+# Subtest: structure: clean doc passes
+ok 1 - structure: clean doc passes
+  ---
+  duration_ms: 1.132136
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 2 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.237005
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 3 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.355216
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 4 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.267573
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 5 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.422337
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 6 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 0.566231
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 70.684809
+exit=0

@@ -1,0 +1,301 @@
+requirement_id,requirement_summary,source_section,implementation_path,test_id,status,notes
+PRD-1,Executive summary,PRD v2.0 §1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-2,Business goals and success criteria,PRD v2.0 §2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-2.1,Business goals,PRD v2.0 §2.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-2.2,Intended business outcomes,PRD v2.0 §2.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-2.3,Measures,PRD v2.0 §2.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-3,Business profile and operating context,PRD v2.0 §3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-3.1,Farm and stock-location baseline,PRD v2.0 §3.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-4,Release 1 scope,PRD v2.0 §4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-4.1,Included,PRD v2.0 §4.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-4.2,Excluded from Release 1,PRD v2.0 §4.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-5,"User types, hierarchy and account model",PRD v2.0 §5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-5.1,Management hierarchy,PRD v2.0 §5.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-5.2,End-user types,PRD v2.0 §5.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-5.3,Reporting relationships,PRD v2.0 §5.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6,Role-based access control (RBAC),PRD v2.0 §6,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.1,RBAC principles,PRD v2.0 §6.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.2,Super Admin,PRD v2.0 §6.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.3,General Manager,PRD v2.0 §6.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.4,Assistant Manager,PRD v2.0 §6.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.5,Marketing Team,PRD v2.0 §6.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-6.6,Permission and approval matrix,PRD v2.0 §6.6,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7,"Customer onboarding, verification and account lifecycle",PRD v2.0 §7,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.1,Customer registration fields,PRD v2.0 §7.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.2,Verification and login constraints,PRD v2.0 §7.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.3,Standard self-registration and Marketing-assisted onboarding flow,PRD v2.0 §7.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.4,Customer statuses,PRD v2.0 §7.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.5,"Multiple user types, locations and profile updates",PRD v2.0 §7.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-7.6,"Deactivation, deletion and retention",PRD v2.0 §7.6,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-8,Geography and service-area management,PRD v2.0 §8,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-8.1,Geography master,PRD v2.0 §8.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-8.2,Serviceability and sales coverage,PRD v2.0 §8.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-8.3,Location deactivation guard,PRD v2.0 §8.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-9,"Product catalogue, variants and publishing",PRD v2.0 §9,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-9.1,Initial catalogue,PRD v2.0 §9.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-9.2,Product configuration,PRD v2.0 §9.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-9.3,Product visibility and stock availability,PRD v2.0 §9.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-9.4,"Draft, publish and scheduled publish",PRD v2.0 §9.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10,"Pricing, quantity slabs, taxes and charges",PRD v2.0 §10,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.1,Base price model,PRD v2.0 §10.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.2,Currency and price examples,PRD v2.0 §10.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.3,Quantity and price slabs,PRD v2.0 §10.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.4,Per-gram / actual-weight calculation,PRD v2.0 §10.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.5,Cart and unpaid-order repricing,PRD v2.0 §10.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11,Finished-product inventory,PRD v2.0 §11,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11.1,Inventory model,PRD v2.0 §11.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11.2,Inventory operations,PRD v2.0 §11.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11.3,Stock deduction trigger and concurrency protection,PRD v2.0 §11.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11.4,"Adjustments, alerts and approvals",PRD v2.0 §11.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12,"Cart, order lifecycle and fulfilment",PRD v2.0 §12,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12.3,Release 1 order statuses,PRD v2.0 §12.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12.4,"Order edits, partial fulfilment and backorders",PRD v2.0 §12.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13,"Payments, cash collection and refunds",PRD v2.0 §13,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13.3,Cash collection by Marketing Team,PRD v2.0 §13.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13.4,Refunds,PRD v2.0 §13.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-13.5,No credit terms / no credit limits,PRD v2.0 §13.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-14,Business transactions and ledgers,PRD v2.0 §14,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-14.1,Ledger categories,PRD v2.0 §14.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-14.2,Accounting depth,PRD v2.0 §14.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-14.3,Customer statements and exports,PRD v2.0 §14.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-15,Coupons and promotional offers,PRD v2.0 §15,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-15.1,Offer capability,PRD v2.0 §15.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-15.2,Coupon rules,PRD v2.0 §15.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-16,"Dashboard, KPIs and reports",PRD v2.0 §16,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-16.1,Role-oriented dashboards,PRD v2.0 §16.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-16.2,KPI library,PRD v2.0 §16.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-16.3,Date filters and visualisations,PRD v2.0 §16.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-16.4,Sales reports,PRD v2.0 §16.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17,"Advertisements, CMS, WhatsApp and communication",PRD v2.0 §17,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17.1,Advertisement management,PRD v2.0 §17.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17.2,CMS and branding,PRD v2.0 §17.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17.3,Language and translation,PRD v2.0 §17.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17.4,WhatsApp button,PRD v2.0 §17.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-17.5,Transactional notifications,PRD v2.0 §17.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-18,Support tickets and escalation,PRD v2.0 §18,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-18.1,Ticket creation and fields,PRD v2.0 §18.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-18.2,Escalation chain,PRD v2.0 §18.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-18.3,Configurable workflow and SLA,PRD v2.0 §18.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-19,"Data import, audit, privacy and legal requirements",PRD v2.0 §19,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-19.1,Data import,PRD v2.0 §19.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-19.2,Audit trail,PRD v2.0 §19.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-19.3,Indian privacy and legal basis,PRD v2.0 §19.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-19.4,Statutory financial retention,PRD v2.0 §19.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20,Technology and architecture requirements,PRD v2.0 §20,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20.1,Fixed stack,PRD v2.0 §20.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20.2,Mobile release targets and versions,PRD v2.0 §20.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20.3,Management browser support,PRD v2.0 §20.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20.4,UI/UX,PRD v2.0 §20.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-20.5,Data and infrastructure,PRD v2.0 §20.5,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-21,Security requirements and acceptance,PRD v2.0 §21,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-21.1,Standards and verification basis,PRD v2.0 §21.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-21.2,Minimum security controls,PRD v2.0 §21.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-21.3,Security score and release gate,PRD v2.0 §21.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-22,Performance and reliability acceptance targets,PRD v2.0 §22,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-23,"Testing, acceptance and release",PRD v2.0 §23,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-23.1,Required testing,PRD v2.0 §23.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-23.2,Test execution and sign-off,PRD v2.0 §23.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-23.3,Supported device/browser test matrix,PRD v2.0 §23.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-23.4,Production release gate,PRD v2.0 §23.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-24,"Deployment, ownership, support and handover",PRD v2.0 §24,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-24.1,Delivery approach,PRD v2.0 §24.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-24.2,Account ownership and access,PRD v2.0 §24.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-24.3,Required deliverables,PRD v2.0 §24.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-24.4,Warranty and support,PRD v2.0 §24.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-25,Configurable management settings,PRD v2.0 §25,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-26,Requirements traceability and acceptance IDs,PRD v2.0 §26,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+OP-post_auth_customer_register,Create customer account in Pending Email Verification / Approval workflow,OpenAPI v1.0.0: POST /auth/customer/register [Authentication],,,Not started,PRD mapping pending. GAP-05 (businessName not required; PRD 7.1 mandatory)
+OP-post_auth_email_verify,Consume one-time email verification token,OpenAPI v1.0.0: POST /auth/email/verify [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_email_resend,Resend verification email,OpenAPI v1.0.0: POST /auth/email/resend [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_login,Email + password login,OpenAPI v1.0.0: POST /auth/login [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_password_forgot,Start password reset,OpenAPI v1.0.0: POST /auth/password/forgot [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_password_reset,Consume reset token and set new password,OpenAPI v1.0.0: POST /auth/password/reset [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_refresh,Rotate refresh token,OpenAPI v1.0.0: POST /auth/refresh [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_logout,Revoke current session,OpenAPI v1.0.0: POST /auth/logout [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_logout_all,Revoke all sessions,OpenAPI v1.0.0: POST /auth/logout-all [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_admin_mfa_enrol,Start management MFA enrolment,OpenAPI v1.0.0: POST /auth/admin/mfa/enrol [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_admin_mfa_confirm,Confirm TOTP/WebAuthn enrolment,OpenAPI v1.0.0: POST /auth/admin/mfa/confirm [Authentication],,,Not started,PRD mapping pending.
+OP-post_auth_admin_mfa_challenge,Verify management MFA challenge,OpenAPI v1.0.0: POST /auth/admin/mfa/challenge [Authentication],,,Not started,PRD mapping pending.
+OP-get_me,"Current user profile, allowed type list and feature permissions",OpenAPI v1.0.0: GET /me [Identity],,,Not started,PRD mapping pending.
+OP-get_me_sessions,List current user's active sessions,OpenAPI v1.0.0: GET /me/sessions [Identity],,,Not started,PRD mapping pending.
+OP-delete_me_sessions_sessionId,Revoke selected session,OpenAPI v1.0.0: DELETE /me/sessions/{sessionId} [Identity],,,Not started,PRD mapping pending.
+OP-get_geo_states,List active states,OpenAPI v1.0.0: GET /geo/states [Geography],,,Not started,PRD mapping pending.
+OP-get_geo_districts,Active districts,OpenAPI v1.0.0: GET /geo/districts [Geography],,,Not started,PRD mapping pending.
+OP-get_geo_talukas,Active talukas,OpenAPI v1.0.0: GET /geo/talukas [Geography],,,Not started,PRD mapping pending.
+OP-get_geo_villages,Active village/city nodes,OpenAPI v1.0.0: GET /geo/villages [Geography],,,Not started,PRD mapping pending.
+OP-get_geo_pincodes,Active PIN codes,OpenAPI v1.0.0: GET /geo/pincodes [Geography],,,Not started,PRD mapping pending.
+OP-get_customers_me,Own customer profile and approved types,OpenAPI v1.0.0: GET /customers/me [Customers],,,Not started,PRD mapping pending.
+OP-patch_customers_me,Customer self-edit allowed fields only,OpenAPI v1.0.0: PATCH /customers/me [Customers],,,Not started,PRD mapping pending.
+OP-get_customers_me_addresses,Own saved addresses,OpenAPI v1.0.0: GET /customers/me/addresses [Customers],,,Not started,PRD mapping pending.
+OP-post_customers_me_addresses,Add address only within active service geography,OpenAPI v1.0.0: POST /customers/me/addresses [Customers],,,Not started,PRD mapping pending.
+OP-patch_customers_me_addresses_id,Edit own address,OpenAPI v1.0.0: PATCH /customers/me/addresses/{id} [Customers],,,Not started,PRD mapping pending.
+OP-delete_customers_me_addresses_id,Deactivate address (not physical delete if referenced),OpenAPI v1.0.0: DELETE /customers/me/addresses/{id} [Customers],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_drafts,Save Marketing-assisted draft,OpenAPI v1.0.0: POST /admin/onboarding/drafts [Onboarding],,,Not started,PRD mapping pending.
+OP-get_admin_onboarding_drafts,Get  admin onboarding drafts,OpenAPI v1.0.0: GET /admin/onboarding/drafts [Onboarding],,,Not started,PRD mapping pending.
+OP-patch_admin_onboarding_drafts_id,Update own draft only,OpenAPI v1.0.0: PATCH /admin/onboarding/drafts/{id} [Onboarding],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_drafts_id_handoff,Create secure customer hand-off link/session,OpenAPI v1.0.0: POST /admin/onboarding/drafts/{id}/handoff [Onboarding],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_drafts_id_submit,Customer confirms information/consent and submits,OpenAPI v1.0.0: POST /admin/onboarding/drafts/{id}/submit [Onboarding],,,Not started,PRD mapping pending. GAP-03 (public/unauthenticated in /admin namespace; no customer redeem endpoint)
+OP-get_admin_onboarding,Approval queue,OpenAPI v1.0.0: GET /admin/onboarding [Onboarding],,,Not started,PRD mapping pending.
+OP-get_admin_onboarding_id,View submitted profile,OpenAPI v1.0.0: GET /admin/onboarding/{id} [Onboarding],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_id_approve,Activate account and approved type list,OpenAPI v1.0.0: POST /admin/onboarding/{id}/approve [Onboarding],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_id_reject,Reject with mandatory reason,OpenAPI v1.0.0: POST /admin/onboarding/{id}/reject [Onboarding],,,Not started,PRD mapping pending.
+OP-post_admin_onboarding_id_override_approve,Super Admin override of rejection,OpenAPI v1.0.0: POST /admin/onboarding/{id}/override-approve [Onboarding],,,Not started,PRD mapping pending. GAP-02 (all 4 roles listed; PRD: Super Admin only)
+OP-get_admin_users,Management/customer user search,OpenAPI v1.0.0: GET /admin/users [User administration],,,Not started,PRD mapping pending.
+OP-post_admin_users,Create management user below GM or end user,OpenAPI v1.0.0: POST /admin/users [User administration],,,Not started,PRD mapping pending.
+OP-patch_admin_users_id,Update allowed profile/status/role/scope fields,OpenAPI v1.0.0: PATCH /admin/users/{id} [User administration],,,Not started,PRD mapping pending. GAP-11 (permissions/fieldMaskingPolicy writable by GM; self-escalation guard undefined)
+OP-get_admin_users_id,Get  admin users record,OpenAPI v1.0.0: GET /admin/users/{id} [User administration],,,Not started,PRD mapping pending.
+OP-post_admin_users_id_deactivate,"Deactivate account, revoke sessions, lock assigned actions",OpenAPI v1.0.0: POST /admin/users/{id}/deactivate [User administration],,,Not started,PRD mapping pending.
+OP-post_admin_users_id_reactivate,Reactivate account,OpenAPI v1.0.0: POST /admin/users/{id}/reactivate [User administration],,,Not started,PRD mapping pending.
+OP-post_admin_users_id_delete,Controlled deletion/anonymisation workflow,OpenAPI v1.0.0: POST /admin/users/{id}/delete [User administration],,,Not started,PRD mapping pending. GAP-02 (GM listed; PRD: GM cannot delete)
+OP-get_admin_geo_nodes,Search location master,OpenAPI v1.0.0: GET /admin/geo/nodes [Geography administration],,,Not started,PRD mapping pending.
+OP-post_admin_geo_nodes,Create geo node,OpenAPI v1.0.0: POST /admin/geo/nodes [Geography administration],,,Not started,PRD mapping pending.
+OP-patch_admin_geo_nodes_id,Update/activate/deactivate node,OpenAPI v1.0.0: PATCH /admin/geo/nodes/{id} [Geography administration],,,Not started,PRD mapping pending.
+OP-post_admin_marketing_pin_assignments,Assign PIN code(s) to Marketing user,OpenAPI v1.0.0: POST /admin/marketing-pin-assignments [Administration],,,Not started,PRD mapping pending.
+OP-patch_admin_marketing_pin_assignments_id,Update assigned PINs,OpenAPI v1.0.0: PATCH /admin/marketing-pin-assignments/{id} [Administration],,,Not started,PRD mapping pending.
+OP-get_catalogue_categories,Published bilingual category tree,OpenAPI v1.0.0: GET /catalogue/categories [Catalogue],,,Not started,PRD mapping pending.
+OP-get_catalogue_products,Published products filtered by address/type,OpenAPI v1.0.0: GET /catalogue/products [Catalogue],,,Not started,PRD mapping pending.
+OP-get_catalogue_products_id,Published product detail,OpenAPI v1.0.0: GET /catalogue/products/{id} [Catalogue],,,Not started,PRD mapping pending.
+OP-get_catalogue_products_id_price,Price quote for active customer address/type/qty,OpenAPI v1.0.0: GET /catalogue/products/{id}/price [Catalogue],,,Not started,PRD mapping pending.
+OP-get_admin_catalogue_products,Product list with drafts,OpenAPI v1.0.0: GET /admin/catalogue/products [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_products,Create product draft,OpenAPI v1.0.0: POST /admin/catalogue/products [Catalogue administration],,,Not started,PRD mapping pending.
+OP-patch_admin_catalogue_products_id,Edit product draft,OpenAPI v1.0.0: PATCH /admin/catalogue/products/{id} [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_catalogue_products_id,Get  admin catalogue products record,OpenAPI v1.0.0: GET /admin/catalogue/products/{id} [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_products_id_variants,Add/edit variants,OpenAPI v1.0.0: POST /admin/catalogue/products/{id}/variants [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_products_id_publish,Publish immediately or schedule,OpenAPI v1.0.0: POST /admin/catalogue/products/{id}/publish [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_products_id_unpublish,Unpublish/hide,OpenAPI v1.0.0: POST /admin/catalogue/products/{id}/unpublish [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_categories,Create category,OpenAPI v1.0.0: POST /admin/catalogue/categories [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_catalogue_categories,Get  admin catalogue categories,OpenAPI v1.0.0: GET /admin/catalogue/categories [Catalogue administration],,,Not started,PRD mapping pending.
+OP-patch_admin_catalogue_categories_id,Edit category,OpenAPI v1.0.0: PATCH /admin/catalogue/categories/{id} [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_catalogue_categories_id,Get  admin catalogue categories record,OpenAPI v1.0.0: GET /admin/catalogue/categories/{id} [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_categories_id_publish,Publish category,OpenAPI v1.0.0: POST /admin/catalogue/categories/{id}/publish [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_pricing_rules,Price matrix search,OpenAPI v1.0.0: GET /admin/pricing/rules [Pricing],,,Not started,PRD mapping pending.
+OP-post_admin_pricing_rules,Create price rule,OpenAPI v1.0.0: POST /admin/pricing/rules [Pricing],,,Not started,PRD mapping pending. GAP-06 (pricingClassId required; taxInclusive flag)
+OP-patch_admin_pricing_rules_id,Edit draft/active rule; schedule future change,OpenAPI v1.0.0: PATCH /admin/pricing/rules/{id} [Pricing],,,Not started,PRD mapping pending.
+OP-post_admin_pricing_rules_id_publish,Publish/schedule price,OpenAPI v1.0.0: POST /admin/pricing/rules/{id}/publish [Pricing],,,Not started,PRD mapping pending.
+OP-get_admin_pricing_history,Price history,OpenAPI v1.0.0: GET /admin/pricing/history [Pricing],,,Not started,PRD mapping pending.
+OP-get_admin_inventory_balances,Central stock levels,OpenAPI v1.0.0: GET /admin/inventory/balances [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_opening_balance,Opening stock import/post,OpenAPI v1.0.0: POST /admin/inventory/opening-balance [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_receipts,Record stock receipt,OpenAPI v1.0.0: POST /admin/inventory/receipts [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_adjustments,Create adjustment draft,OpenAPI v1.0.0: POST /admin/inventory/adjustments [Inventory],,,Not started,PRD mapping pending.
+OP-get_admin_inventory_adjustments,Get  admin inventory adjustments,OpenAPI v1.0.0: GET /admin/inventory/adjustments [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_adjustments_id_approve,Approve adjustment,OpenAPI v1.0.0: POST /admin/inventory/adjustments/{id}/approve [Inventory],,,Not started,PRD mapping pending.
+OP-get_admin_inventory_movements,Movement history,OpenAPI v1.0.0: GET /admin/inventory/movements [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_stock_counts,Create stock-count session,OpenAPI v1.0.0: POST /admin/inventory/stock-counts [Inventory],,,Not started,PRD mapping pending.
+OP-get_admin_inventory_stock_counts,Get  admin inventory stock-counts,OpenAPI v1.0.0: GET /admin/inventory/stock-counts [Inventory],,,Not started,PRD mapping pending.
+OP-post_admin_inventory_stock_counts_id_submit,Submit counted quantity,OpenAPI v1.0.0: POST /admin/inventory/stock-counts/{id}/submit [Inventory],,,Not started,PRD mapping pending. GAP-05 (uses OnboardingSubmitRequest)
+OP-post_admin_inventory_stock_counts_id_reconcile,Post variance movements,OpenAPI v1.0.0: POST /admin/inventory/stock-counts/{id}/reconcile [Inventory],,,Not started,PRD mapping pending.
+OP-get_cart,Current cart and live server quotes,OpenAPI v1.0.0: GET /cart [Cart],,,Not started,PRD mapping pending.
+OP-put_cart,Replace cart items/address/type,OpenAPI v1.0.0: PUT /cart [Cart],,,Not started,PRD mapping pending.
+OP-post_cart_coupons_validate,Validate assigned coupon(s) and stacking order,OpenAPI v1.0.0: POST /cart/coupons/validate [Cart],,,Not started,PRD mapping pending.
+OP-post_orders_quote,"Server-side quote with current price, tax and discount",OpenAPI v1.0.0: POST /orders/quote [Orders],,,Not started,PRD mapping pending.
+OP-post_orders,Place order; state = Placed/Pending Approval,OpenAPI v1.0.0: POST /orders [Orders],,,Not started,PRD mapping pending. GAP-06 (customerNote present; PRD G-23: no order notes)
+OP-get_orders,Customer order history,OpenAPI v1.0.0: GET /orders [Orders],,,Not started,PRD mapping pending.
+OP-get_orders_id,Order detail/status/invoice reference,OpenAPI v1.0.0: GET /orders/{id} [Orders],,,Not started,PRD mapping pending.
+OP-patch_orders_id,Edit while unpaid only,OpenAPI v1.0.0: PATCH /orders/{id} [Orders],,,Not started,PRD mapping pending.
+OP-post_orders_id_cancel,Cancel before payment; apply allowed state transition,OpenAPI v1.0.0: POST /orders/{id}/cancel [Orders],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_approve,Approve order,OpenAPI v1.0.0: POST /admin/orders/{id}/approve [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_reject,Reject order with reason,OpenAPI v1.0.0: POST /admin/orders/{id}/reject [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_reprice,Recalculate using latest active price and tax/coupon rules,OpenAPI v1.0.0: POST /admin/orders/{id}/reprice [Order administration],,,Not started,PRD mapping pending.
+OP-post_orders_id_price_acceptance,Customer accepts new order total,OpenAPI v1.0.0: POST /orders/{id}/price-acceptance [Orders],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_set_actual_quantity,Enter actual measured quantity/weight,OpenAPI v1.0.0: POST /admin/orders/{id}/set-actual-quantity [Order administration],,,Not started,PRD mapping pending. GAP-07 (PRD: Super Admin records weight; contract also lists GM)
+OP-post_admin_orders_id_partial_fulfilment,Authorise partial line quantities/backorder,OpenAPI v1.0.0: POST /admin/orders/{id}/partial-fulfilment [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_ready_for_pickup,Mark pickup ready,OpenAPI v1.0.0: POST /admin/orders/{id}/ready-for-pickup [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_collected,Mark customer collected,OpenAPI v1.0.0: POST /admin/orders/{id}/collected [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_complete,Complete order,OpenAPI v1.0.0: POST /admin/orders/{id}/complete [Order administration],,,Not started,PRD mapping pending.
+OP-get_admin_orders,Search and filter order queues,OpenAPI v1.0.0: GET /admin/orders [Order administration],,,Not started,PRD mapping pending.
+OP-get_admin_orders_id,Admin order detail,OpenAPI v1.0.0: GET /admin/orders/{id} [Order administration],,,Not started,PRD mapping pending.
+OP-post_orders_id_payments_razorpay,Create provider order for exact server-calculated full amount,OpenAPI v1.0.0: POST /orders/{id}/payments/razorpay [Orders],,,Not started,PRD mapping pending.
+OP-get_payments_id,Fetch payment status,OpenAPI v1.0.0: GET /payments/{id} [Payments],,,Not started,PRD mapping pending.
+OP-post_webhooks_razorpay,Receive provider webhooks,OpenAPI v1.0.0: POST /webhooks/razorpay [Payment webhooks],,,Not started,PRD mapping pending.
+OP-post_admin_payments_id_reconcile,Query Razorpay and reconcile state,OpenAPI v1.0.0: POST /admin/payments/{id}/reconcile [Payment administration],,,Not started,PRD mapping pending.
+OP-get_admin_payments_reconciliation,Mismatch/pending reconciliation queue,OpenAPI v1.0.0: GET /admin/payments/reconciliation [Payment administration],,,Not started,PRD mapping pending.
+OP-post_admin_cash_collections,Create cash collection request against invoice,OpenAPI v1.0.0: POST /admin/cash-collections [Cash collection administration],,,Not started,PRD mapping pending. GAP-09 (who collects cash at pickup; invoice timing)
+OP-get_admin_cash_collections,Pending cash approval queue,OpenAPI v1.0.0: GET /admin/cash-collections [Cash collection administration],,,Not started,PRD mapping pending.
+OP-post_cash_collections_id_customer_confirmation,Confirm exact cash amount in customer app,OpenAPI v1.0.0: POST /cash-collections/{id}/customer-confirmation [Cash collection],,,Not started,PRD mapping pending.
+OP-post_admin_cash_collections_id_approve,"Approve exact amount, no edit",OpenAPI v1.0.0: POST /admin/cash-collections/{id}/approve [Cash collection administration],,,Not started,PRD mapping pending.
+OP-post_admin_cash_collections_id_reject,Reject with mandatory reason,OpenAPI v1.0.0: POST /admin/cash-collections/{id}/reject [Cash collection administration],,,Not started,PRD mapping pending. GAP-05 (reason not schema-required)
+OP-post_admin_refunds,Create refund request/execute Razorpay refund,OpenAPI v1.0.0: POST /admin/refunds [Refunds],,,Not started,PRD mapping pending.
+OP-get_admin_refunds,Refund history/queue,OpenAPI v1.0.0: GET /admin/refunds [Refunds],,,Not started,PRD mapping pending.
+OP-get_customers_me_ledgers,List ledgers grouped by saved address/PIN,OpenAPI v1.0.0: GET /customers/me/ledgers [Ledgers],,,Not started,PRD mapping pending.
+OP-get_customers_me_ledgers_id_statement,Customer statement,OpenAPI v1.0.0: GET /customers/me/ledgers/{id}/statement [Ledgers],,,Not started,PRD mapping pending.
+OP-get_admin_ledgers,Search ledger accounts,OpenAPI v1.0.0: GET /admin/ledgers [Ledgers],,,Not started,PRD mapping pending.
+OP-get_admin_ledgers_id_statement,Statement,OpenAPI v1.0.0: GET /admin/ledgers/{id}/statement [Ledgers],,,Not started,PRD mapping pending.
+OP-post_admin_ledgers_id_opening_balance,Add approved opening balance,OpenAPI v1.0.0: POST /admin/ledgers/{id}/opening-balance [Ledgers],,,Not started,PRD mapping pending.
+OP-post_admin_ledger_adjustments,Create correction/adjustment,OpenAPI v1.0.0: POST /admin/ledger-adjustments [Administration],,,Not started,PRD mapping pending.
+OP-get_invoices_id,Get invoice metadata,OpenAPI v1.0.0: GET /invoices/{id} [Invoices],,,Not started,PRD mapping pending.
+OP-get_invoices_id_download,Generate/download PDF invoice,OpenAPI v1.0.0: GET /invoices/{id}/download [Invoices],,,Not started,PRD mapping pending.
+OP-get_admin_reports_sales_monthly,Monthly sales report,OpenAPI v1.0.0: GET /admin/reports/sales/monthly [Reports],,,Not started,PRD mapping pending.
+OP-get_admin_reports_sales_yearly,Yearly sales report,OpenAPI v1.0.0: GET /admin/reports/sales/yearly [Reports],,,Not started,PRD mapping pending.
+OP-get_admin_reports_kpi_catalogue,List selectable KPI cards,OpenAPI v1.0.0: GET /admin/reports/kpi-catalogue [Reports],,,Not started,PRD mapping pending.
+OP-get_admin_dashboard,Aggregated dashboard data for current role,OpenAPI v1.0.0: GET /admin/dashboard [Dashboard],,,Not started,PRD mapping pending.
+OP-put_admin_dashboard_preferences,Save selected KPI widgets,OpenAPI v1.0.0: PUT /admin/dashboard/preferences [Dashboard],,,Not started,PRD mapping pending.
+OP-post_admin_exports,Queue a permitted XLSX export,OpenAPI v1.0.0: POST /admin/exports [Exports],,,Not started,"PRD mapping pending. GAP-06 (CSV + LEDGER export + all roles listed; PRD: finance export Excel-only, Super Admin-only)"
+OP-get_admin_exports_id,Check job / fetch short-lived file,OpenAPI v1.0.0: GET /admin/exports/{id} [Exports],,,Not started,PRD mapping pending.
+OP-get_admin_coupons,Coupon list,OpenAPI v1.0.0: GET /admin/coupons [Promotions],,,Not started,PRD mapping pending.
+OP-post_admin_coupons,Create promotion/coupon,OpenAPI v1.0.0: POST /admin/coupons [Promotions],,,Not started,PRD mapping pending.
+OP-patch_admin_coupons_id,Edit draft,OpenAPI v1.0.0: PATCH /admin/coupons/{id} [Promotions],,,Not started,PRD mapping pending.
+OP-post_admin_coupons_id_publish,Publish after required config validation,OpenAPI v1.0.0: POST /admin/coupons/{id}/publish [Promotions],,,Not started,PRD mapping pending.
+OP-post_admin_coupons_id_assign,Assign to user/type,OpenAPI v1.0.0: POST /admin/coupons/{id}/assign [Promotions],,,Not started,PRD mapping pending.
+OP-get_ads_active,Resolve currently published banner,OpenAPI v1.0.0: GET /ads/active [Advertisements],,,Not started,PRD mapping pending.
+OP-get_admin_ads,Manage ad campaigns,OpenAPI v1.0.0: GET /admin/ads [Advertisement administration],,,Not started,PRD mapping pending.
+OP-post_admin_ads,Create/edit draft,OpenAPI v1.0.0: POST /admin/ads [Advertisement administration],,,Not started,PRD mapping pending.
+OP-patch_admin_ads_id,Create/edit draft,OpenAPI v1.0.0: PATCH /admin/ads/{id} [Advertisement administration],,,Not started,PRD mapping pending.
+OP-post_admin_ads_id_publish,Publish/schedule,OpenAPI v1.0.0: POST /admin/ads/{id}/publish [Advertisement administration],,,Not started,PRD mapping pending.
+OP-get_cms_key,Fetch published bilingual content,OpenAPI v1.0.0: GET /cms/{key} [CMS],,,Not started,PRD mapping pending.
+OP-post_admin_cms_key_draft,Save content draft,OpenAPI v1.0.0: POST /admin/cms/{key}/draft [CMS administration],,,Not started,PRD mapping pending.
+OP-post_admin_cms_key_publish,Publish version,OpenAPI v1.0.0: POST /admin/cms/{key}/publish [CMS administration],,,Not started,PRD mapping pending.
+OP-post_tickets,Customer ticket,OpenAPI v1.0.0: POST /tickets [Support],,,Not started,PRD mapping pending.
+OP-get_tickets,User's permitted tickets,OpenAPI v1.0.0: GET /tickets [Support],,,Not started,PRD mapping pending.
+OP-post_admin_tickets,Marketing/AM create escalation ticket,OpenAPI v1.0.0: POST /admin/tickets [Support administration],,,Not started,PRD mapping pending.
+OP-get_admin_tickets,Get  admin tickets,OpenAPI v1.0.0: GET /admin/tickets [Support administration],,,Not started,PRD mapping pending.
+OP-post_tickets_id_messages,Add message,OpenAPI v1.0.0: POST /tickets/{id}/messages [Support],,,Not started,PRD mapping pending.
+OP-post_admin_tickets_id_assign,Reassign/escalate,OpenAPI v1.0.0: POST /admin/tickets/{id}/assign [Support administration],,,Not started,PRD mapping pending.
+OP-post_admin_tickets_id_reopen,Reopen,OpenAPI v1.0.0: POST /admin/tickets/{id}/reopen [Support administration],,,Not started,PRD mapping pending.
+OP-post_admin_tickets_id_resolve,Resolve/close,OpenAPI v1.0.0: POST /admin/tickets/{id}/resolve [Support administration],,,Not started,PRD mapping pending.
+OP-get_notifications,User notification inbox,OpenAPI v1.0.0: GET /notifications [Notifications],,,Not started,PRD mapping pending.
+OP-post_notifications_id_read,Mark read,OpenAPI v1.0.0: POST /notifications/{id}/read [Notifications],,,Not started,PRD mapping pending.
+OP-get_admin_settings,Read allowed configuration,OpenAPI v1.0.0: GET /admin/settings [Settings],,,Not started,PRD mapping pending.
+OP-patch_admin_settings_key,Update configurable settings,OpenAPI v1.0.0: PATCH /admin/settings/{key} [Settings],,,Not started,PRD mapping pending. GAP-02/GAP-04 (untyped value; AM/Marketing listed)
+OP-get_admin_settings_key,Get  admin settings {key},OpenAPI v1.0.0: GET /admin/settings/{key} [Settings],,,Not started,PRD mapping pending.
+OP-get_admin_audit_events,Search/export audit log,OpenAPI v1.0.0: GET /admin/audit-events [Administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_categories_id_archive,Post  admin catalogue categories record archive,OpenAPI v1.0.0: POST /admin/catalogue/categories/{id}/archive [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_products_id_archive,Post  admin catalogue products record archive,OpenAPI v1.0.0: POST /admin/catalogue/products/{id}/archive [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_catalogue_units,Get  admin catalogue units,OpenAPI v1.0.0: GET /admin/catalogue/units [Catalogue administration],,,Not started,PRD mapping pending.
+OP-post_admin_catalogue_units,Post  admin catalogue units,OpenAPI v1.0.0: POST /admin/catalogue/units [Catalogue administration],,,Not started,PRD mapping pending.
+OP-patch_admin_catalogue_units_id,Patch  admin catalogue units record,OpenAPI v1.0.0: PATCH /admin/catalogue/units/{id} [Catalogue administration],,,Not started,PRD mapping pending.
+OP-get_admin_pricing_classes,Get  admin pricing classes,OpenAPI v1.0.0: GET /admin/pricing/classes [Pricing],,,Not started,PRD mapping pending.
+OP-post_admin_pricing_classes,Post  admin pricing classes,OpenAPI v1.0.0: POST /admin/pricing/classes [Pricing],,,Not started,PRD mapping pending.
+OP-patch_admin_pricing_classes_id,Patch  admin pricing classes record,OpenAPI v1.0.0: PATCH /admin/pricing/classes/{id} [Pricing],,,Not started,PRD mapping pending.
+OP-post_admin_ads_id_pause,Post  admin ads record pause,OpenAPI v1.0.0: POST /admin/ads/{id}/pause [Advertisement administration],,,Not started,PRD mapping pending.
+OP-post_admin_ads_id_archive,Post  admin ads record archive,OpenAPI v1.0.0: POST /admin/ads/{id}/archive [Advertisement administration],,,Not started,PRD mapping pending.
+OP-get_admin_cms_key_versions,Get  admin cms {key} versions,OpenAPI v1.0.0: GET /admin/cms/{key}/versions [CMS administration],,,Not started,PRD mapping pending.
+OP-post_admin_cms_key_restore,Post  admin cms {key} restore,OpenAPI v1.0.0: POST /admin/cms/{key}/restore [CMS administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_processing,Post  admin orders record processing,OpenAPI v1.0.0: POST /admin/orders/{id}/processing [Order administration],,,Not started,PRD mapping pending.
+OP-post_admin_orders_id_hold,Post  admin orders record hold,OpenAPI v1.0.0: POST /admin/orders/{id}/hold [Order administration],,,Not started,PRD mapping pending.
+OP-get_admin_tickets_id,Get  admin tickets record,OpenAPI v1.0.0: GET /admin/tickets/{id} [Support administration],,,Not started,PRD mapping pending.
+OP-get_admin_customers,Get  admin customers,OpenAPI v1.0.0: GET /admin/customers [Administration],,,Not started,PRD mapping pending.
+OP-get_admin_customers_id,Get  admin customers record,OpenAPI v1.0.0: GET /admin/customers/{id} [Administration],,,Not started,PRD mapping pending.
+OP-patch_admin_customers_id,Patch  admin customers record,OpenAPI v1.0.0: PATCH /admin/customers/{id} [Administration],,,Not started,PRD mapping pending.
+OP-post_auth_admin_login,Post  auth admin login,OpenAPI v1.0.0: POST /auth/admin/login [Authentication],,,Not started,PRD mapping pending.
+OP-post_admin_assets_upload_intents,Post  admin assets upload-intents,OpenAPI v1.0.0: POST /admin/assets/upload-intents [Administration],,,Not started,PRD mapping pending.
+OP-post_assets_upload_intents,Post  assets upload-intents,OpenAPI v1.0.0: POST /assets/upload-intents [Platform],,,Not started,PRD mapping pending.
+OP-post_assets_id_complete,Post  assets record complete,OpenAPI v1.0.0: POST /assets/{id}/complete [Platform],,,Not started,PRD mapping pending.
+OP-get_admin_audit_events_id,Get  admin audit-events record,OpenAPI v1.0.0: GET /admin/audit-events/{id} [Administration],,,Not started,PRD mapping pending.
+OP-post_admin_audit_events_export,Post  admin audit-events export,OpenAPI v1.0.0: POST /admin/audit-events/export [Administration],,,Not started,PRD mapping pending.
+OP-get_admin_imports,Get  admin imports,OpenAPI v1.0.0: GET /admin/imports [Data import],,,Not started,PRD mapping pending.
+OP-post_admin_imports,Post  admin imports,OpenAPI v1.0.0: POST /admin/imports [Data import],,,Not started,PRD mapping pending.
+OP-get_admin_imports_id,Get  admin imports record,OpenAPI v1.0.0: GET /admin/imports/{id} [Data import],,,Not started,PRD mapping pending.
+OP-post_admin_imports_id_validate,Post  admin imports record validate,OpenAPI v1.0.0: POST /admin/imports/{id}/validate [Data import],,,Not started,PRD mapping pending.
+OP-post_admin_imports_id_commit,Post  admin imports record commit,OpenAPI v1.0.0: POST /admin/imports/{id}/commit [Data import],,,Not started,PRD mapping pending.
+OP-post_customers_me_grievances,Post  customers me grievances,OpenAPI v1.0.0: POST /customers/me/grievances [Customers],,,Not started,PRD mapping pending. GAP-14 (generic TicketCreateRequest; statutory 48h/1-month clocks not modelled)
+OP-get_customers_me_grievances,Get  customers me grievances,OpenAPI v1.0.0: GET /customers/me/grievances [Customers],,,Not started,PRD mapping pending.
+OP-get_customers_me_grievances_id,Get  customers me grievances record,OpenAPI v1.0.0: GET /customers/me/grievances/{id} [Customers],,,Not started,PRD mapping pending.
+OP-post_auth_admin_bootstrap_claim,Claim the initial Super Admin account,OpenAPI v1.0.0: POST /auth/admin/bootstrap/claim [Authentication],,,Not started,PRD mapping pending.
