@@ -1,0 +1,19 @@
+import { idempotencySpec } from './idempotency.js';
+import { auditSpec } from './audit.js';
+
+// Each module owns its collection spec; later modules add theirs here. Explicit and repeatable:
+// run it on purpose (npm run db:ensure), never implicitly at API start-up.
+export const COLLECTION_SPECS = Object.freeze([idempotencySpec, auditSpec]);
+
+export async function ensureCollections(db, specs = COLLECTION_SPECS) {
+  const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
+  const done = [];
+  for (const spec of specs) {
+    const options = { validator: spec.validator, validationLevel: 'strict', validationAction: 'error' };
+    if (existing.has(spec.name)) await db.command({ collMod: spec.name, ...options });
+    else await db.createCollection(spec.name, options);
+    await db.collection(spec.name).createIndexes(spec.indexes.map((i) => ({ key: i.key, ...i.options })));
+    done.push(spec.name);
+  }
+  return done;
+}
