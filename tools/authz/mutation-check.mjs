@@ -31,6 +31,13 @@ const UPLOAD_POLICY_FILE = 'packages/shared/src/security/upload-policy.js';
 const JOBS_FILE = 'apps/api/src/worker/jobs.js';
 const UPLOAD_TESTS = ['apps/api/test/uploads.test.js'];
 const UPLOAD_POLICY_TESTS = ['packages/shared/test/upload-policy.test.js', 'apps/api/test/uploads.test.js'];
+const GEO_FILE = 'packages/shared/src/geography/geo-rules.js';
+const GEO_TESTS = ['packages/shared/test/geo-rules.test.js'];
+const GEO_SERVICE_FILE = 'apps/api/src/services/geography-service.js';
+const GEO_HANDLERS_FILE = 'apps/api/src/handlers/geography-handlers.js';
+const GEO_DB_FILE = 'apps/api/src/db/geo.js';
+const GEO_CLI_FILE = 'apps/api/scripts/import-geography.js';
+const GEO_API_TESTS = ['apps/api/test/geography.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -458,14 +465,238 @@ const MUTANTS = [
     UPLOAD_TESTS,
   ],
   ['wrong body media type accepted', 'if (!rule.mediaTypes.length || !req.is(rule.mediaTypes))', 'if (false)', ROUTER_FILE, ROUTER_TESTS],
+
+  // ---- location master (D-0103): the pure rules in the shared package, the chain check, the handlers, the stored document and the tool
+  ['geo: PIN code may start with 0', '/^[1-9][0-9]{5}$/', '/^[0-9][0-9]{5}$/', GEO_FILE, GEO_TESTS],
+  ['geo: PIN code may be seven digits', '/^[1-9][0-9]{5}$/', '/^[1-9][0-9]{5,6}$/', GEO_FILE, GEO_TESTS],
+  ['geo: code may start with a dash', '/^[A-Z0-9][A-Z0-9_-]{0,19}$/', '/^[A-Z0-9_-][A-Z0-9_-]{0,19}$/', GEO_FILE, GEO_TESTS],
+  ['geo: code may be 21 characters', '{0,19}$/', '{0,20}$/', GEO_FILE, GEO_TESTS],
+  ['geo: code is not upper-cased', 'raw.trim().toUpperCase()', 'raw.trim()', GEO_FILE, GEO_TESTS],
+  ['geo: name is not Unicode-normalised', "raw.normalize('NFC').replace", 'raw.replace', GEO_FILE, GEO_TESTS],
+  [
+    'geo: name white space is not collapsed',
+    ".normalize('NFC').replace(/\\s+/gu, ' ').trim()",
+    ".normalize('NFC').trim()",
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  ['geo: name edges are not trimmed', "' ').trim();", "' ');", GEO_FILE, GEO_TESTS],
+  ['geo: empty name accepted', "if (s === '' || Array.from(s)", 'if (Array.from(s)', GEO_FILE, GEO_TESTS],
+  ['geo: name may be 151 characters', 'Array.from(s).length > NAME_MAX', 'Array.from(s).length > NAME_MAX + 1', GEO_FILE, GEO_TESTS],
+  ['geo: name length counted in UTF-16 units', 'Array.from(s).length > NAME_MAX', 's.length > NAME_MAX', GEO_FILE, GEO_TESTS],
+  ['geo: hidden characters in names accepted', ' || BAD_NAME_CHARS.test(s)', '', GEO_FILE, GEO_TESTS],
+  [
+    'geo: control characters in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: private-use characters in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: unassigned code points in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: lone surrogates in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: zero-width space in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: left-to-right mark in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: right-to-left mark in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: bidirectional overrides in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: word joiner and isolates in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: Arabic letter mark in names accepted',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  [
+    'geo: zero-width joiner refused (Hindi needs it)',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    '[\\p{Cc}\\p{Co}\\p{Cn}\\p{Cs}\\u200B\\u200D\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\u061C]',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  ['geo: unknown level accepted', "typeof level !== 'string' || !GEO_LEVELS.includes(level)", 'false', GEO_FILE, GEO_TESTS],
+  ['geo: unknown status accepted', '!GEO_STATUSES.includes(input.status)', 'false', GEO_FILE, GEO_TESTS],
+  ['geo: fractional sort order accepted', '!Number.isInteger(sortOrder) || ', '', GEO_FILE, GEO_TESTS],
+  ['geo: negative sort order accepted', 'sortOrder < 0', 'sortOrder < -1', GEO_FILE, GEO_TESTS],
+  ['geo: sort order may exceed the maximum', 'sortOrder > SORT_ORDER_MAX', 'sortOrder > SORT_ORDER_MAX + 1', GEO_FILE, GEO_TESTS],
+  ['geo: every node is active', "active: input.status === 'ACTIVE'", 'active: true', GEO_FILE, GEO_TESTS],
+  ['geo: nested names ignored', 'input.name?.en ?? input.nameEn', 'input.nameEn', GEO_FILE, GEO_TESTS],
+  ['csv: byte order mark kept', 'input.charCodeAt(0) === 0xfeff ? input.slice(1) : input', 'input', GEO_FILE, GEO_TESTS],
+  ['csv: leading = not neutralised', '/^[=+\\-@\\t\\r]/', '/^[+\\-@\\t\\r]/', GEO_FILE, GEO_TESTS],
+  ['csv: leading - not neutralised', '/^[=+\\-@\\t\\r]/', '/^[=+@\\t\\r]/', GEO_FILE, GEO_TESTS],
+  ['csv: leading @ not neutralised', '/^[=+\\-@\\t\\r]/', '/^[=+\\-\\t\\r]/', GEO_FILE, GEO_TESTS],
+  ['csv: cells with commas or quotes not quoted', '/[",\\r\\n]/.test(s)', '/[\\r\\n]/.test(s)', GEO_FILE, GEO_TESTS],
+  ['csv: quotes not doubled', 's.replace(/"/g, \'""\')', 's', GEO_FILE, GEO_TESTS],
+  ['csv: unknown column accepted', 'if (!known.includes(name))', 'if (false)', GEO_FILE, GEO_TESTS],
+  ['csv: repeated column accepted', 'if (seen.has(name))', 'if (false)', GEO_FILE, GEO_TESTS],
+  ['csv: missing column accepted', 'GEO_CSV_REQUIRED_COLUMNS.some((name) => !seen.has(name))', 'false', GEO_FILE, GEO_TESTS],
+  ['csv: row limit off by one', 'body.length > IMPORT_MAX_ROWS', 'body.length > IMPORT_MAX_ROWS + 1', GEO_FILE, GEO_TESTS],
+  ['csv: wrong cell count accepted', 'rec.cells.length !== header.length', 'false', GEO_FILE, GEO_TESTS],
+  ['plan: a state may have a parent', "if (parentRaw !== '') {", 'if (false) {', GEO_FILE, GEO_TESTS],
+  ['plan: a child may have no parent', "if (parentRaw === '') {", 'if (false) {', GEO_FILE, GEO_TESTS],
+  ['plan: parent code not checked', 'if (!codeIsValid(PARENT_LEVEL[level], parentCode)) {', 'if (false) {', GEO_FILE, GEO_TESTS],
+  ['plan: repeated rows both kept', 'if (occurrences.get(item.key) > 1) {', 'if (occurrences.get(item.key) > 2) {', GEO_FILE, GEO_TESTS],
+  ['plan: parents not created first', 'LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || ', '', GEO_FILE, GEO_TESTS],
+  ['plan: rows under a refused row accepted', 'if (refusedKeys.has(parentKey)) {', 'if (false) {', GEO_FILE, GEO_TESTS],
+  ['plan: a place may move', 'if (!sameParent) {', 'if (false) {', GEO_FILE, GEO_TESTS],
+  ['plan: a Hindi name without Devanagari not warned (new place)', 'if (!hasDevanagari(item.nameHi))', 'if (false)', GEO_FILE, GEO_TESTS],
+  ['plan: reason echo not shortened', '.slice(0, 40)', '.slice(0, 41)', GEO_FILE, GEO_TESTS],
+  ['plan: unchanged places not counted', '} else unchanged += 1;', '} else unchanged += 0;', GEO_FILE, GEO_TESTS],
+  ['plan: status difference not reported', "if (existing.active !== (item.status === 'ACTIVE'))", 'if (false)', GEO_FILE, GEO_TESTS],
+  [
+    'plan: sort order change ignored',
+    'if (existing.sortOrder !== item.sortOrder) changes.sortOrder = item.sortOrder;',
+    '',
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  ['plan: name change ignored', 'if (existing.nameEn !== item.nameEn) changes.nameEn = item.nameEn;', '', GEO_FILE, GEO_TESTS],
+  [
+    'reject file: columns in the wrong order',
+    "[...header, 'reject_reason', 'source_line']",
+    "[...header, 'source_line', 'reject_reason']",
+    GEO_FILE,
+    GEO_TESTS,
+  ],
+  ['geo: lookup limit changed', 'get_geo_states: perAddress(300),', 'get_geo_states: perAddress(301),', GEO_FILE, GEO_API_TESTS],
+  ['geo: lookup limit keyed by user', "key: 'ip', max, windowSeconds", "key: 'user', max, windowSeconds", GEO_FILE, GEO_API_TESTS],
+  ['geo service: missing address ids accepted', 'ids.some((i) => i === null) || ', '', GEO_SERVICE_FILE, GEO_API_TESTS],
+  [
+    'geo service: the same place twice accepted',
+    'new Set(ids.map(String)).size !== ID_KEYS.length',
+    'false',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  ['geo service: unknown places accepted', 'if (docs.length !== ID_KEYS.length) return false;', '', GEO_SERVICE_FILE, GEO_API_TESTS],
+  ['geo service: wrong level accepted', 'd.type !== rules.GEO_LEVELS[i] || ', '', GEO_SERVICE_FILE, GEO_API_TESTS],
+  [
+    'geo service: inactive place accepted',
+    'd.type !== rules.GEO_LEVELS[i] || !d.active',
+    'd.type !== rules.GEO_LEVELS[i] || false',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo service: broken chain accepted',
+    "if ((d.parentId ? String(d.parentId) : '') !== (above ? String(above._id) : '')) return false;",
+    '',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  ['geo service: public resource shows the version', 'if (detail) {', 'if (true) {', GEO_SERVICE_FILE, GEO_API_TESTS],
+  ['geo service: a state shows a parent', 'if (doc.parentId) out.parentId', 'if (true) out.parentId', GEO_SERVICE_FILE, GEO_API_TESTS],
+  [
+    'geo handlers: public picker not limited per address',
+    'rateLimit: (_req, { ip }) => ({ ip }),',
+    'rateLimit: () => ({}),',
+    GEO_HANDLERS_FILE,
+    GEO_API_TESTS,
+  ],
+  ['geo handlers: ETag not sent', 'headers: { ETag: etagFor(doc.version) }', 'headers: {}', GEO_HANDLERS_FILE, GEO_API_TESTS],
+  ['geo handlers: If-Match not passed on', "ifMatch: req.get('If-Match'),", 'ifMatch: undefined,', GEO_HANDLERS_FILE, GEO_API_TESTS],
+  [
+    'geo handlers: wrong parent query for talukas',
+    "get_geo_talukas: lookup('TALUKA', 'districtId'),",
+    "get_geo_talukas: lookup('TALUKA', 'stateId'),",
+    GEO_HANDLERS_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo db: a PIN code may start with 0 in the database',
+    "const PIN_PATTERN = '^[1-9][0-9]{5}$';",
+    "const PIN_PATTERN = '^[0-9][0-9]{5}$';",
+    GEO_DB_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo db: level and code not unique',
+    "name: 'type_code_unique', unique: true",
+    "name: 'type_code_unique', unique: false",
+    GEO_DB_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo db: a state may have a parent in the database',
+    "parentId: bson('null'), code: bson('string', { pattern: CODE_PATTERN })",
+    "parentId: bson('objectId'), code: bson('string', { pattern: CODE_PATTERN })",
+    GEO_DB_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo cli: a flag without a value is taken for the default',
+    "if (flag(name) && (value === undefined || value.startsWith('--'))) usage();",
+    'if (false) usage();',
+    GEO_CLI_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo cli: oversize file accepted',
+    'if (size > rules.IMPORT_MAX_BYTES) {',
+    'if (size > rules.IMPORT_MAX_BYTES + 1) {',
+    GEO_CLI_FILE,
+    GEO_API_TESTS,
+  ],
+  ['geo cli: file in an old code page accepted', '{ fatal: true }', '{ fatal: false }', GEO_CLI_FILE, GEO_API_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
 const originals = Object.fromEntries(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));
+// MUTANT_FILTER=<text> runs only the mutants whose name contains the text (for development; the CI-style run uses all of them).
+const only = process.env.MUTANT_FILTER;
 let survived = 0;
 const rows = [];
 try {
   for (const [name, from, to, file = FILE, tests = TESTS] of MUTANTS) {
+    if (only && !name.includes(only)) continue;
     const original = originals[file];
     if (!original.includes(from)) throw new Error(`mutation target not found (${file} changed?): ${name}`);
     fs.writeFileSync(file, original.replace(from, to));
@@ -480,9 +711,13 @@ try {
   for (const f of files) fs.writeFileSync(f, originals[f]);
 }
 console.log(rows.join('\n'));
-console.log(`\n${MUTANTS.length - survived}/${MUTANTS.length} mutants killed, ${survived} survived`);
-const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS, ...AUTH_TESTS, ...ROUTER_TESTS], {
-  encoding: 'utf8',
-});
+console.log(`\n${rows.length - survived}/${rows.length} mutants killed, ${survived} survived${only ? ` (filter: ${only})` : ''}`);
+const clean = spawnSync(
+  process.execPath,
+  ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS, ...AUTH_TESTS, ...ROUTER_TESTS, ...GEO_TESTS, ...GEO_API_TESTS],
+  {
+    encoding: 'utf8',
+  },
+);
 console.log(`unmutated sources: tests ${clean.status === 0 ? 'pass' : 'FAIL'}`);
 process.exit(survived === 0 && clean.status === 0 ? 0 : 1);

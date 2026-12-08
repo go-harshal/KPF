@@ -27,6 +27,7 @@ N03 draft.10: POST /admin/users/{id}/mfa/reset added (Super Admin only, critical
 N04 draft.11: CashCollectionResource declares version (the server returns it; the next bank-number change needs it as expectedVersion)
 N05 draft.12: LoginRequest takes identifier (email or Indian mobile number) in place of email; management sign-in unchanged (email only); no operation added or removed
 N06 draft.13: PUT /assets/{id}/content added (raw bytes; X-Upload-Token header; 413/415/410/403 UPLOAD_TOKEN_INVALID); upload intents answer AssetUploadResource (the management intent answered ActionResult, which cannot carry uploadUrl); complete and intent refusals described (422 UPLOAD_REJECTED meta.reason, 409 UPLOAD_NOT_RECEIVED, 503 SCANNER_UNAVAILABLE); token carried in requiredHeaders
+N07 draft.14: GeoNodeResource.level PINCODE -> PIN_CODE (matches the request and the Blueprint); GeoNodeResource gains sortOrder and version; GeoNodeRequest gains sortOrder and length limits (code 1-20, names 1-150); the list filters removed from POST and PATCH; ETag documented on create and update; refusals described; registration accepts an address only when its five places form an active chain
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 50
 post_handoff_redeem

@@ -8,3 +8,6 @@ node_modules/
 !apps/mobile/android/app/debug.keystore
 *.jks
 local.properties
+
+# Reports written by the location-master import tool (apps/api/scripts/import-geography.js)
+data/geography/reports/

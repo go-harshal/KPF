@@ -54,7 +54,7 @@ export function createPublicAccountService({ db, config, clock = () => new Date(
         'Password not accepted',
         `Choose a longer, less common password (${pw.problems.join(', ')}).`,
       );
-    if (!(await geography.isServiceablePin(body.address.pinCodeId)))
+    if (!(await geography.isServiceableAddress(body.address)))
       throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
     const language = body.consent.language;
     const passwordHash = await hashPassword(body.password); // same work on both paths below

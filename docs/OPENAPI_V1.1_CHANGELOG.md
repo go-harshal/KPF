@@ -1,8 +1,16 @@
-# OpenAPI v1.1.0-draft.13 changelog
+# OpenAPI v1.1.0-draft.14 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.14 (2026-12-08, the location master; D-0103)
+Defects found in the contract while building the geography master (none was in the Blueprint's list of defects):
+- **`GeoNodeResource.level` said `PINCODE`**, while the request and the Blueprint say `PIN_CODE`. The resource enum is now STATE, DISTRICT, TALUKA, VILLAGE_CITY, PIN_CODE.
+- **The resource had no `version`, although PATCH needs If-Match**, and no `sortOrder`. Both added; the quoted version is also returned in the `ETag` header of create and update. The public pickers leave out `version`, `createdAt` and `updatedAt`.
+- **`POST /admin/geo/nodes` and `PATCH /admin/geo/nodes/{id}` carried the list filters** (`level`, `parentId`, `status`) as query parameters, which mean nothing for a write. Removed from both.
+- **No limits and no refusals were described.** `GeoNodeRequest` now has `sortOrder` (0 to 99999, optional), code 1 to 20 characters, names 1 to 150 characters (both names required), and the descriptions of all eight geography operations list the fixed refusal codes (for example `PARENT_CANNOT_CHANGE`, `GEO_NODE_EXISTS`, `GEO_AREA_HAS_PENDING_ORDERS`). `POST /auth/customer/register` states that an address is accepted only when its five places exist, form one chain and are all ACTIVE, so an empty master answers 422 `PIN_NOT_SERVICEABLE`.
+- No operation, path or schema added or removed: 237 operations, 201 paths, 322 schemas. Lint: 0 errors, 40 warnings. The limits (150, 20, 99999) and the 300-a-minute limit on the public pickers are proposals, not owner-approved. The migration script's note N07 carries the same list.
 
 ## draft.13 (2026-12-08, the private upload pipeline; D-0102)
 Four gaps found in the contract while building uploads (none was in the Blueprint's list of defects):

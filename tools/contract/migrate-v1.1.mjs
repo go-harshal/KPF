@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.13
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.14
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.13';
+d.info.version = '1.1.0-draft.14';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1899,6 +1899,80 @@ d.components.parameters.UploadToken = {
 note(
   'N06 draft.13: PUT /assets/{id}/content added (raw bytes; X-Upload-Token header; 413/415/410/403 UPLOAD_TOKEN_INVALID); upload intents answer AssetUploadResource (the management intent answered ActionResult, which cannot carry uploadUrl); complete and intent refusals described (422 UPLOAD_REJECTED meta.reason, 409 UPLOAD_NOT_RECEIVED, 503 SCANNER_UNAVAILABLE); token carried in requiredHeaders',
 );
+// ---------------------------------------------------------------- draft.14: the location master (D-0103)
+// Found while building it: (1) GeoNodeResource.level said PINCODE but the request and the Blueprint say PIN_CODE, (2) the resource had
+// no version although PATCH needs If-Match, and no sortOrder, (3) POST and PATCH carried list filters (level, parentId, status) as
+// query parameters that mean nothing for a write, (4) no limits on code or names, (5) nothing said what is refused.
+S.GeoNodeResource.properties.level.enum = ['STATE', 'DISTRICT', 'TALUKA', 'VILLAGE_CITY', 'PIN_CODE'];
+S.GeoNodeResource.properties.sortOrder = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 99999,
+  description: 'Position among the places with the same parent: lower numbers first, then by code. 0 when none was set.',
+};
+S.GeoNodeResource.properties.version = {
+  type: 'integer',
+  minimum: 1,
+  description:
+    'Send it in If-Match (as a quoted number, for example "3") when changing the place; the ETag header carries the same number. Shown to management only: the public pickers leave it out, and createdAt and updatedAt with it.',
+};
+S.GeoNodeResource.properties.parentId.description =
+  'The place directly above (State has none, so the field is left out). A PIN code is a child of a Village/City.';
+S.GeoNodeRequest.description =
+  'One shape for creating and for changing a place. Create: level, code and parentId set the place for good; a State has parentId null, every other level needs the id of a place one level up. Change (PATCH): level, code and parentId must equal what is stored (a place never moves and never changes its code); name, status and sortOrder may change. A PIN code is six digits that do not start with 0; every other code is 1 to 20 letters, digits, hyphens or underscores (letters are stored in capitals). A code is unique within its level, so a PIN code appears once in the whole master.';
+S.GeoNodeRequest.properties.level.description = 'STATE, DISTRICT, TALUKA, VILLAGE_CITY or PIN_CODE, each below the one before.';
+S.GeoNodeRequest.properties.code = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 20,
+  description: 'PIN_CODE: six digits, not starting with 0. Other levels: 1 to 20 letters, digits, hyphens or underscores.',
+};
+S.GeoNodeRequest.properties.name.properties.en = { type: 'string', minLength: 1, maxLength: 150 };
+S.GeoNodeRequest.properties.name.properties.hi = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 150,
+  description: 'Hindi name in Devanagari. Both names are required.',
+};
+S.GeoNodeRequest.properties.parentId.description = 'Id of the place one level up; null for a State.';
+S.GeoNodeRequest.properties.status.description =
+  'ACTIVE or INACTIVE. A place is usable only while it and every place above it are ACTIVE; switching a place off hides what is below it without changing the status stored there, and switching it on again brings it back.';
+S.GeoNodeRequest.properties.sortOrder = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 99999,
+  description: 'Optional. On create, 0 when left out. On change, left out means unchanged.',
+};
+for (const [pth, method] of [
+  ['/admin/geo/nodes', 'post'],
+  ['/admin/geo/nodes/{id}', 'patch'],
+]) {
+  const op = d.paths[pth][method];
+  op.parameters = op.parameters.filter((x) => x.in !== 'query');
+  op.responses['200'].headers = {
+    ETag: { schema: { type: 'string' }, description: 'The version of the place after this call, quoted, for the next If-Match.' },
+  };
+}
+{
+  const list =
+    ' Only places that are ACTIVE are listed, and only while every place above them is ACTIVE too. Sorted by sortOrder, then code. The query value naming the place above must be an id (422 VALIDATION_ERROR otherwise); an id that is unknown, belongs to another level or is switched off gives an empty list, the same answer in every case. Public: no sign-in. Limited to 300 requests a minute for each address (429).';
+  d.paths['/geo/states'].get.description += ' The top of the pickers.' + list;
+  d.paths['/geo/districts'].get.description += list;
+  d.paths['/geo/talukas'].get.description += list;
+  d.paths['/geo/villages'].get.description += list;
+  d.paths['/geo/pincodes'].get.description += list;
+  d.paths['/admin/geo/nodes'].get.description +=
+    ' Lists places of every status for the people who maintain the master (Super Admin, General Manager, Assistant Manager). Filters: level (a level name), parentId (an id) and status (ACTIVE or INACTIVE); a value that is not one of those is 422 VALIDATION_ERROR. Sorted by sortOrder, then code, then level. Each item carries version, createdAt and updatedAt.';
+  d.paths['/admin/geo/nodes'].post.description +=
+    ' Super Admin only (PRD 8.1). 422 VALIDATION_ERROR with meta.errors[{path, message}] where message is a fixed code: LEVEL_NOT_VALID, CODE_NOT_VALID, PIN_CODE_NOT_VALID, NAME_NOT_VALID, STATUS_NOT_VALID, SORT_ORDER_NOT_VALID, PARENT_NOT_ALLOWED (a State with a parent), PARENT_REQUIRED, PARENT_NOT_FOUND (no such place, or not one level up). 409 GEO_NODE_EXISTS when the level and code are already used. Answers the place with its ETag. The change and its audit event are saved together.';
+  d.paths['/admin/geo/nodes/{id}'].patch.description +=
+    ' Super Admin only. Needs If-Match with the version you loaded (428 without it, 412 VERSION_MISMATCH when the place changed meanwhile). The body is the same as for create; level, code and parentId must equal the stored values (422 LEVEL_CANNOT_CHANGE, CODE_CANNOT_CHANGE, PARENT_CANNOT_CHANGE), the rest are the codes listed for create. If nothing changes the answer is the stored place and no new version is made. Switching a place off is refused with 409 GEO_AREA_HAS_PENDING_ORDERS while orders for it are pending (PRD 8.3; until the orders module exists no order can be pending, so nothing is refused yet). Unknown or malformed id: 404.';
+  d.paths['/auth/customer/register'].post.description +=
+    ' The address names five places (stateId, districtId, talukaId, villageCityId, pinCodeId). It is accepted only when all five exist, each is a child of the one before and all are ACTIVE; anything else, including an empty master, answers 422 PIN_NOT_SERVICEABLE.';
+}
+note(
+  'N07 draft.14: GeoNodeResource.level PINCODE -> PIN_CODE (matches the request and the Blueprint); GeoNodeResource gains sortOrder and version; GeoNodeRequest gains sortOrder and length limits (code 1-20, names 1-150); the list filters removed from POST and PATCH; ETag documented on create and update; refusals described; registration accepts an address only when its five places form an active chain',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1916,7 +1990,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.13:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.14:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

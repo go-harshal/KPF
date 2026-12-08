@@ -47,7 +47,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-accounts' });
     await ensureCollections(ctx.db);
     env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
-    const geography = { isServiceablePin: async (id) => id === 'pin-ok' };
+    const geography = { isServiceableAddress: async (address) => address.pinCodeId === 'pin-ok' };
     const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');

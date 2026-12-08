@@ -10,7 +10,8 @@
     "db:ensure": "node scripts/ensure-collections.js",
     "worker": "node src/worker/run.js",
     "bootstrap:claim": "node scripts/create-bootstrap-claim.js",
-    "mfa:reset": "node scripts/reset-management-mfa.js"
+    "mfa:reset": "node scripts/reset-management-mfa.js",
+    "geo:import": "node scripts/import-geography.js"
   },
   "dependencies": {
     "@kpf/shared": "*",
