@@ -77,15 +77,15 @@ export const POLICY = Object.freeze({
         ['read', 'create', 'write', 'decide'],
         'ALL',
         OWN,
-        'Q-02 (2026-12-08): Super Admin creates, edits and alone publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner',
+        'Q-02 (2026-12-08): Super Admin creates, edits and publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner',
       ),
     ],
     GENERAL_MANAGER: [
       g(
-        ['read', 'create', 'write'],
+        ['read', 'create', 'write', 'decide'],
         'ALL',
         OWN,
-        'Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Publish is NOT in the owner list, so it stays with Super Admin (my reading, D-0067)',
+        'Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Owner, 2026-12-08 16:29 IST: General Manager publishes base prices too (decide level, D-0073)',
       ),
     ],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 base price row; Q-02 Assistant Manager reads what General Manager reads')],
@@ -303,8 +303,8 @@ export const NON_GRANTABLE = Object.freeze([
   {
     fn: 'basePrice',
     levels: ['decide'],
-    onlyRoles: ['SUPER_ADMIN'],
-    src: 'Q-02 reading (D-0067): publishing a base price stays with Super Admin; the owner list for General Manager is create/edit/view/read',
+    onlyRoles: ['SUPER_ADMIN', 'GENERAL_MANAGER'],
+    src: 'Owner 2026-12-08 16:29 IST (D-0073): only Super Admin and General Manager publish base prices; no per-user grant can add anyone else',
   },
   {
     fn: 'refunds',

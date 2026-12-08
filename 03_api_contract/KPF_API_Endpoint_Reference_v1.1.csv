@@ -67,7 +67,7 @@ POST,/admin/catalogue/categories/{id}/publish,post_admin_catalogue_categories_id
 GET,/admin/pricing/rules,get_admin_pricing_rules,Pricing,Price matrix search,,PriceRuleResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/pricing/rules,post_admin_pricing_rules,Pricing,Create price rule,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 PATCH,/admin/pricing/rules/{id},patch_admin_pricing_rules_id,Pricing,Edit draft/active rule; schedule future change,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
-POST,/admin/pricing/rules/{id}/publish,post_admin_pricing_rules_id_publish,Pricing,Publish/schedule price,PublishRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/rules/{id}/publish,post_admin_pricing_rules_id_publish,Pricing,Publish/schedule price,PublishRequest,PriceRuleResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/pricing/history,get_admin_pricing_history,Pricing,Price history,,PriceRuleResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 GET,/admin/inventory/balances,get_admin_inventory_balances,Inventory,Central stock levels,,InventoryBalanceResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/inventory/opening-balance,post_admin_inventory_opening_balance,Inventory,Opening stock import/post,InventoryReceiptRequest,InventoryMovementResourceEnvelope,Admin session cookie,SUPER_ADMIN

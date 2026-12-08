@@ -213,20 +213,20 @@ test('mutating management operations carry an audit event and idempotency where 
   }
 });
 
-test('base-price text in the contract agrees with the owner decision Q-02 (General Manager edits, Super Admin alone publishes)', () => {
+test('base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)', () => {
   const pricing = ops.filter((o) => /^(get|post|patch)_admin_pricing_/.test(o.op.operationId));
   assert.ok(pricing.length >= 8);
   for (const o of pricing) {
     const scope = o.op['x-data-scope'] ?? '';
     assert.doesNotMatch(scope, /no GM base-price modification/, o.op.operationId);
     const roles = o.op['x-required-roles'];
-    if (/_publish$/.test(o.op.operationId)) assert.deepEqual(roles, ['SUPER_ADMIN']);
-    else if (/^(post|patch)_/.test(o.op.operationId)) assert.deepEqual(roles, ['SUPER_ADMIN', 'GENERAL_MANAGER']);
+    if (/^(post|patch)_/.test(o.op.operationId))
+      assert.deepEqual(roles, ['SUPER_ADMIN', 'GENERAL_MANAGER']); // publish included (D-0073)
     else assert.deepEqual(roles, ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']);
   }
   const rules = doc['x-contract-notes'].commercialRules.join(' | ');
   assert.doesNotMatch(rules, /only Super Admin manages base prices/);
-  assert.match(rules, /only Super Admin publishes/);
+  assert.match(rules, /create, edit and publish base prices/);
 });
 
 test('counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema', () => {

@@ -10,9 +10,10 @@ test('Super Admin sees every module', () => assert.equal(visibleModules('SUPER_A
 test('General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)', () => {
   assert.equal(isVisible('GENERAL_MANAGER', 'refunds'), false);
   for (const k of ['basePrice', 'areaPin', 'auditLog']) assert.equal(isVisible('GENERAL_MANAGER', k), true, k);
-  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /^Create\/edit/); // owner Q-02: General Manager creates and edits base prices
-  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /Super Admin publishes/);
-  assert.match(MATRIX.basePrice.SUPER_ADMIN, /alone publishes/);
+  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /^Create\/edit\/publish/); // owner Q-02 and 2026-12-08 16:29 IST: General Manager creates, edits and publishes
+  assert.match(MATRIX.basePrice.SUPER_ADMIN, /create, edit and publish/);
+  assert.match(MATRIX.basePrice.ASSISTANT_MANAGER, /^Read-only/);
+  assert.equal(isVisible('MARKETING', 'basePrice'), false);
 });
 test('Assistant Manager and General Manager see the same read-only modules (owner parity)', () => {
   const am = new Set(visibleModules('ASSISTANT_MANAGER'));

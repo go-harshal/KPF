@@ -24,7 +24,7 @@ export const OWNER_ANSWERS = [
     'Q-02',
     'Base price visibility',
     'First answer: "GM can create/edit/view/read. AM reads what GM reads." Confirmed the same day: "PRD Should change, GM can create/edit/view/read base prices."',
-    'Applied: General Manager reads, creates and edits base prices; Assistant Manager reads them; Super Admin keeps read, create, edit and publish. Publishing a base price (the decide level) stays Super Admin only: that is my reading, see OPEN-10. PRD 6.3, 6.4, 6.6 and related text were edited (D-0067).',
+    'Applied: General Manager reads, creates and edits base prices; Assistant Manager reads them; Super Admin keeps read, create, edit and publish. I first kept publishing (the decide level) with Super Admin only; the owner then answered "General Manager should publish too the base prices" (2026-12-08 16:29 IST), so General Manager publishes as well. Nobody else can hold or be granted create, edit or publish. PRD 6.3, 6.4, 6.6 and related text were edited (D-0067, D-0073).',
   ],
   [
     'Q-03',
@@ -90,7 +90,7 @@ export const OWNER_ANSWERS = [
     'Q-13',
     'Re-authentication window',
     '"Confirm, Default Time Window is 24 Hours. Deletion count is critical."',
-    'Confirmed 2026-12-08: allowed window range 60 to 86400 seconds; the owner left the definition of the critical setting to me. Applied: STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours) and is bounded 60..86400. A second, shorter window STEP_UP_CRITICAL_MAX_AGE_SECONDS (default 900 seconds, bounded 60..86400, never above the standard window) applies to 20 critical operations (my security judgement, OPEN-11): management account create, reactivate and delete; base-price publish; opening balances; refunds; ledger adjustments; exports; settings changes; archive of products, categories and advertisements; audit export; import commit; cash reversal and correction; notification provider configuration; MFA enrol and confirm; and any permission change (ctx.sensitive). Only logout-all and onboarding override approval use the standard window.',
+    'Confirmed 2026-12-08: allowed window range 60 to 86400 seconds; the owner left the definition of the critical setting to me and, on seeing my proposal, answered "Do the recommended" (16:29 IST), so the 15 minutes and the list below stand as owner-accepted. Applied: STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours) and is bounded 60..86400. A second, shorter window STEP_UP_CRITICAL_MAX_AGE_SECONDS (default 900 seconds, bounded 60..86400, never above the standard window) applies to 20 critical operations (my proposal, accepted by the owner): management account create, reactivate and delete; base-price publish; opening balances; refunds; ledger adjustments; exports; settings changes; archive of products, categories and advertisements; audit export; import commit; cash reversal and correction; notification provider configuration; MFA enrol and confirm; and any permission change (ctx.sensitive). Only logout-all and onboarding override approval use the standard window.',
   ],
   [
     'Q-14',
@@ -138,19 +138,14 @@ export const STILL_OPEN = [
     'Still on the strictest reading: no session and no operations. The PRD does not define them.',
   ],
   [
-    'OPEN-10',
-    'General Manager and publishing base prices',
-    'The owner said General Manager may create, edit, view and read base prices. I kept the publish step (level decide) with Super Admin only, so General Manager prepares and Super Admin releases a price. If General Manager may also publish, say so; it is one grant and one non-grantable rule to change.',
-  ],
-  [
-    'OPEN-11',
-    'Critical re-authentication list and window',
-    'The owner asked me to define the critical setting. The 15 minute default and the list of 20 operations are my security judgement, not a PRD rule. Both are adjustable: the window by STEP_UP_CRITICAL_MAX_AGE_SECONDS (60 to 86400, never above the standard window) and the list by the operation map.',
-  ],
-  [
     'OPEN-12',
     'Customer price-quote operation has no input parameters',
-    'The v1.0 contract describes a price quote for a customer type and PIN, but get_catalogue_products_id_price carries no such parameters for a customer, so a customer cannot ask for a specific type or PIN. Found, recorded as defect D18, not changed: the customer app needs the contract to say which of the customer approved types and PIN the price is for.',
+    'The v1.0 contract describes a price quote for a customer type and address, but get_catalogue_products_id_price carries no input parameters for a customer (variant, quantity, unit, address or customer type), and its response schema is the product resource rather than the price-quote resource. Found, recorded as D-0072, not changed. The owner answered that Super Admin defines these input parameters in the web application. That does not say which values the customer sends, so the contract is unchanged until the owner confirms the reading in D-0072.',
+  ],
+  [
+    'OPEN-13',
+    'Counter cash reconciliation',
+    'Counter cash entered by Super Admin needs no approval (owner ruling). Nothing designed yet reconciles it against cash banked, and nobody else sees it before it takes effect except through the audit log and the customer confirmation. The owner has not answered how this should be reconciled.',
   ],
 ];
 export const OPEN_QUESTIONS = [...OWNER_ANSWERS.map((x) => [x[0], x[1], `${x[2]} ${x[3]}`]), ...STILL_OPEN];

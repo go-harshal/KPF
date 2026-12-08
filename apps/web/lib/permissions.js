@@ -28,8 +28,8 @@ export const MATRIX = Object.freeze({
   },
   basePrice: {
     label: 'Base prices',
-    SUPER_ADMIN: 'Yes; alone publishes a price (owner Q-02)',
-    GENERAL_MANAGER: 'Create/edit/view/read; Super Admin publishes (owner Q-02)',
+    SUPER_ADMIN: 'Yes; create, edit and publish (owner Q-02)',
+    GENERAL_MANAGER: 'Create/edit/publish/view/read (owner Q-02)',
     ASSISTANT_MANAGER: 'Read-only',
     MARKETING: 'No',
   },

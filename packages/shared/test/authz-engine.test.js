@@ -174,7 +174,7 @@ test('6.6 end users, onboarding drafts and onboarding approval', () => {
   no(az.authorize(GM, 'post_admin_onboarding_id_approve'), 'RESOURCE_REQUIRED');
 });
 
-test('base prices (Q-02, PRD amended 2026-12-08): Super Admin and General Manager create/edit, only Super Admin publishes, nobody else can be granted it', () => {
+test('base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it', () => {
   ok(az.authorize(SA, 'post_admin_pricing_rules'));
   ok(az.authorize(SA, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: 'someone-else' } }));
   ok(az.authorize(SA, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: SA.id } })); // no maker-checker flag: Super Admin may publish its own draft
@@ -182,7 +182,14 @@ test('base prices (Q-02, PRD amended 2026-12-08): Super Admin and General Manage
   ok(az.authorize(GM, 'patch_admin_pricing_rules_id', { resource: {} }));
   ok(az.authorize(GM, 'post_admin_pricing_classes'));
   ok(az.authorize(GM, 'get_admin_pricing_history'));
-  no(az.authorize(GM, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT'); // publish is Super Admin only (D-0067)
+  ok(az.authorize(GM, 'post_admin_pricing_rules_id_publish', { resource: {} })); // owner 2026-12-08 16:29 IST: General Manager publishes too (D-0073)
+  ok(az.authorize(GM, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: GM.id } })); // no maker-checker: the owner chose it, SEC-038
+  no(az.authorize(AM, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
+  no(az.authorize(MK, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
+  no(
+    az.authorize({ ...GM, recentAuthAt: NOW - (CRITICAL + 30) * 1000 }, 'post_admin_pricing_rules_id_publish', { resource: {} }),
+    'STEP_UP_REQUIRED',
+  ); // critical tier applies to General Manager too
   no(az.authorize(AM, 'post_admin_pricing_rules'), 'NO_GRANT');
   no(az.authorize(AM, 'patch_admin_pricing_rules_id', { resource: {} }), 'NO_GRANT');
   no(az.authorize(MK, 'get_admin_pricing_rules'), 'NO_GRANT');
@@ -197,8 +204,8 @@ test('base prices (Q-02, PRD amended 2026-12-08): Super Admin and General Manage
   };
   no(az.authorize(withGrant, 'post_admin_pricing_rules'), 'NO_GRANT'); // per-user grants cannot widen base-price editing
   no(az.authorize(withGrant, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
-  const gmGrantsPublish = { ...GM, grants: [{ fn: 'basePrice', level: 'decide', scope: 'ALL' }] };
-  no(az.authorize(gmGrantsPublish, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
+  const mkGrantsPublish = { ...MK, grants: [{ fn: 'basePrice', level: 'decide', scope: 'ALL' }] };
+  no(az.authorize(mkGrantsPublish, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
   assert.equal(az.authorize(withGrant, 'get_admin_orders').allow, true);
   // price publication needs fresh authentication (Blueprint 7.x)
   no(az.authorize({ ...SA, recentAuthAt: NOW - 3_600_000 }, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'STEP_UP_REQUIRED');
@@ -642,7 +649,8 @@ test('canGrant: Super Admin and General Manager only, never above own rights, ne
   ok(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'read')));
   assert.equal(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'read')).stepUpRequired, true);
   ok(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'write'))); // GM holds it by role since Q-02
-  no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'decide')), 'NO_GRANT'); // publish is Super Admin only
+  ok(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'decide'))); // General Manager holds publish by role since D-0073
+  no(az.canGrant(SA, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('basePrice', 'decide')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('basePrice', 'write')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('refunds', 'decide')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'delete')), 'NO_GRANT');
@@ -710,7 +718,7 @@ test('Assistant Manager and General Manager have identical read grants for every
 
 test('policy invariants from the PRD hold for every grant in the table', () => {
   const levelsOf = (fn, role) => (POLICY[fn]?.[role] || []).flatMap((g) => g.levels);
-  assert.deepEqual(levelsOf('basePrice', 'GENERAL_MANAGER'), ['read', 'create', 'write']);
+  assert.deepEqual(levelsOf('basePrice', 'GENERAL_MANAGER'), ['read', 'create', 'write', 'decide']);
   assert.ok(levelsOf('basePrice', 'SUPER_ADMIN').includes('decide'));
   for (const role of ROLES.filter((r) => r !== 'SUPER_ADMIN')) {
     for (const rule of NON_GRANTABLE) {

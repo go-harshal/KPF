@@ -5217,7 +5217,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: rules:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -5310,7 +5310,7 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: pricing:base-price:create
       x-record-scope: role-policy
       x-audit-event:
@@ -5419,7 +5419,7 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: pricing:base-price:update
       x-record-scope: role-policy
       x-audit-event:
@@ -5506,10 +5506,11 @@ paths:
               $ref: "#/components/schemas/PublishRequest"
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: "Super Admin only: publishing a base price to customers (owner Q-02, D-0067)."
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: pricing:base-price:publish
-      x-record-scope: global
+      x-record-scope: role-policy
       x-audit-event:
         name: pricing.base-price.publish
         fields:
@@ -5526,6 +5527,7 @@ paths:
       x-authz-level: decide
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/history:
     get:
       tags:
@@ -5606,7 +5608,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: history:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -13124,7 +13126,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: classes:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -13197,7 +13199,7 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: classes:create
       x-record-scope: role-policy
       x-audit-event:
@@ -13286,7 +13288,7 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).
       x-permission-action: classes:update
       x-record-scope: role-policy
       x-audit-event:
@@ -24176,7 +24178,7 @@ x-contract-notes:
     - "Super Admin: single account; audit events cannot be edited or deleted"
   commercialRules:
     - price lookup = product + approved customer type + PIN + pricing class + quantity slab
-    - Super Admin and General Manager create and edit base prices; only Super Admin publishes them (owner Q-02)
+    - Super Admin and General Manager create, edit and publish base prices (owner Q-02)
     - all listed product prices are GST-inclusive
     - no delivery or packing charges
     - no credit terms or customer-specific base-price overrides; coupon discounts only

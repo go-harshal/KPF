@@ -1520,22 +1520,20 @@ note(
 note('M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)');
 note('M03 x-field-policy NOT YET ADDED');
 
-// Owner Q-02 (2026-12-08): General Manager creates and edits base prices; Super Admin alone publishes. The v1.0 text said the opposite.
+// Owner Q-02 (2026-12-08, 16:29 IST): Super Admin and General Manager create, edit and publish base prices. The v1.0 text said the opposite.
 {
   const STALE_SCOPE = 'Super Admin only; no GM base-price modification.';
   let n = 0;
   for (const item of Object.values(d.paths))
     for (const op of Object.values(item)) {
       if (!op || typeof op !== 'object' || op['x-data-scope'] !== STALE_SCOPE) continue;
-      op['x-data-scope'] = /_publish$/.test(op.operationId)
-        ? 'Super Admin only: publishing a base price to customers (owner Q-02, D-0067).'
-        : 'Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).';
+      op['x-data-scope'] = 'Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).';
       n++;
     }
   const rules = d['x-contract-notes'].commercialRules;
   const i = rules.indexOf('only Super Admin manages base prices');
   must(i >= 0, 'commercialRules base price line');
-  rules[i] = 'Super Admin and General Manager create and edit base prices; only Super Admin publishes them (owner Q-02)';
+  rules[i] = 'Super Admin and General Manager create, edit and publish base prices (owner Q-02)';
   note(
     `M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on ${n} pricing operations and in x-contract-notes.commercialRules`,
   );

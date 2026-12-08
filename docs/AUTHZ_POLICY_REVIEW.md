@@ -40,8 +40,8 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | catalogue | SA | read,create,write,delete | ALL |  | PRD | 6.6 catalogue row |
 | catalogue | GM | read,create,write | ALL |  | PRD | 6.6 catalogue row; price is the separate basePrice function |
 | catalogue | AM | read | ALL |  | PRD | 6.6 catalogue row |
-| basePrice | SA | read,create,write,decide | ALL |  | OWNER | Q-02 (2026-12-08): Super Admin creates, edits and alone publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner |
-| basePrice | GM | read,create,write | ALL |  | OWNER | Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Publish is NOT in the owner list, so it stays with Super Admin (my reading, D-0067) |
+| basePrice | SA | read,create,write,decide | ALL |  | OWNER | Q-02 (2026-12-08): Super Admin creates, edits and publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner |
+| basePrice | GM | read,create,write,decide | ALL |  | OWNER | Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Owner, 2026-12-08 16:29 IST: General Manager publishes base prices too (decide level, D-0073) |
 | basePrice | AM | read | ALL |  | PRD | 6.6 base price row; Q-02 Assistant Manager reads what General Manager reads |
 | coupons | SA | read,create,write,delete | ALL |  | PRD | 6.6 coupons row |
 | coupons | GM | read,create,write | ALL |  | PRD | 6.6 coupons row; 6.3 |
@@ -112,7 +112,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 
 Functions with no row for a role deny that role. `auditLog` has no General Manager row on purpose (PRD 6.6: "No unless explicitly granted"): a Super Admin grant adds it.
 
-Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
+Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
 
 Upload purposes (management): PRODUCT_IMAGE -> needs create on catalogue; AD_BANNER -> needs create on advertisements; PROFILE_IMAGE -> needs create on endUsers or onboardingDrafts or managementAccounts; TICKET_ATTACHMENT -> needs create on tickets; IMPORT_FILE -> needs create on imports; INVOICE -> needs create on invoices.
 
@@ -144,8 +144,8 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | managementAccounts | GM | create,write | ALL | Q-08, Q-18: General Manager creates, changes and deactivates users whose role is below General Manager only (6.3; 6.6 row 1) |
 | endUsers | GM | read,create,write | ALL | Q-01: no regional or customer scope for General Manager (6.6 row 2) |
 | areaPin | GM | read | ALL | Owner parity ruling (2026-12-08): Assistant Manager and General Manager read equal data in every respect; 6.6 area/PIN row amended |
-| basePrice | SA | read,create,write,decide | ALL | Q-02 (2026-12-08): Super Admin creates, edits and alone publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner |
-| basePrice | GM | read,create,write | ALL | Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Publish is NOT in the owner list, so it stays with Super Admin (my reading, D-0067) |
+| basePrice | SA | read,create,write,decide | ALL | Q-02 (2026-12-08): Super Admin creates, edits and publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner |
+| basePrice | GM | read,create,write,decide | ALL | Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Owner, 2026-12-08 16:29 IST: General Manager publishes base prices too (decide level, D-0073) |
 | coupons | MK | read | ALL | Q-15: Marketing may read offers created by Super Admin or General Manager so it can assign them |
 | couponAssignments | MK | create | MARKETING_SCOPE | Q-15 widens 6.6 coupons row ("GM-created offer only") to offers created by Super Admin or General Manager; 6.5 own customers only |
 | cms | GM | read,create,write | ALL | Q-06: General Manager edits, publishes and restores all CMS content including legal pages (6.6) |
@@ -172,7 +172,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 ### 4a. Answers applied
 
 - **Q-01 General Manager scope.** Owner: "No. GM can create/edit/view/read. No regional or customer scope for GM." Applied: General Manager scope is ALL for end users, ledgers and dashboard (basis OWNER). No regional scope exists.
-- **Q-02 Base price visibility.** Owner: First answer: "GM can create/edit/view/read. AM reads what GM reads." Confirmed the same day: "PRD Should change, GM can create/edit/view/read base prices." Applied: General Manager reads, creates and edits base prices; Assistant Manager reads them; Super Admin keeps read, create, edit and publish. Publishing a base price (the decide level) stays Super Admin only: that is my reading, see OPEN-10. PRD 6.3, 6.4, 6.6 and related text were edited (D-0067).
+- **Q-02 Base price visibility.** Owner: First answer: "GM can create/edit/view/read. AM reads what GM reads." Confirmed the same day: "PRD Should change, GM can create/edit/view/read base prices." Applied: General Manager reads, creates and edits base prices; Assistant Manager reads them; Super Admin keeps read, create, edit and publish. I first kept publishing (the decide level) with Super Admin only; the owner then answered "General Manager should publish too the base prices" (2026-12-08 16:29 IST), so General Manager publishes as well. Nobody else can hold or be granted create, edit or publish. PRD 6.3, 6.4, 6.6 and related text were edited (D-0067, D-0073).
 - **Q-03 Who records cash at the farm counter.** Owner: "Super Admin." Applied: Super Admin may create cash collections. Revised later the same day: "Counter cash entered by Super Admin needs no approval." A counter-cash record entered by Super Admin takes effect without an approval step (decision flag approvalWaived). Cash entered by anyone else still needs approval, and nobody approves their own record.
 - **Q-04 Inventory: Super Admin create/write.** Owner: "Super Admin handle All." Applied: Super Admin holds create and write on inventory in addition to configure and approve.
 - **Q-05 Archive means delete.** Owner: "Yes, confirm. Super Admin has delete operation for products, categories or advertisements." Applied: archive of products, categories and advertisements is a delete-level operation, Super Admin only (unchanged), and now needs step-up (see Q-13).
@@ -183,7 +183,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 - **Q-10 Settings, notification config, imports.** Owner: "No, Only Super Admin has any access." Applied: unchanged. Only Super Admin has any access to settings, notification configuration, provider configuration and imports.
 - **Q-11 Six customer operations also allow an admin session.** Owner: First answer: "Confirm, The engine denies management users there." Revised the same day: "Confirm, do not remove adminSession from those six customer operations." Then asked me to define the behaviour: "Define the behaviour according to the best of your knowledge." Applied (my definition, D-0067): adminSession stays on the six operations. A management user gets a customer-view preview of the catalogue (Super Admin, General Manager and Assistant Manager; Marketing has no catalogue grant), a base-price preview with explicit previewCustomerType and previewPin (roles that may read base prices), and the normal admin upload rules for uploads (for example Marketing may upload a profile image or a ticket attachment but not a product image). Marketing has no catalogue or base-price grant, so it is denied those reads. Every other customer operation still denies management users.
 - **Q-12 Invoice uploads.** Owner: "Confirm. No uploader, Super Admin can upload." Applied as read; the owner confirmed this reading on 2026-12-08: only Super Admin may upload invoice files; no other role and no customer.
-- **Q-13 Re-authentication window.** Owner: "Confirm, Default Time Window is 24 Hours. Deletion count is critical." Confirmed 2026-12-08: allowed window range 60 to 86400 seconds; the owner left the definition of the critical setting to me. Applied: STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours) and is bounded 60..86400. A second, shorter window STEP_UP_CRITICAL_MAX_AGE_SECONDS (default 900 seconds, bounded 60..86400, never above the standard window) applies to 20 critical operations (my security judgement, OPEN-11): management account create, reactivate and delete; base-price publish; opening balances; refunds; ledger adjustments; exports; settings changes; archive of products, categories and advertisements; audit export; import commit; cash reversal and correction; notification provider configuration; MFA enrol and confirm; and any permission change (ctx.sensitive). Only logout-all and onboarding override approval use the standard window.
+- **Q-13 Re-authentication window.** Owner: "Confirm, Default Time Window is 24 Hours. Deletion count is critical." Confirmed 2026-12-08: allowed window range 60 to 86400 seconds; the owner left the definition of the critical setting to me and, on seeing my proposal, answered "Do the recommended" (16:29 IST), so the 15 minutes and the list below stand as owner-accepted. Applied: STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours) and is bounded 60..86400. A second, shorter window STEP_UP_CRITICAL_MAX_AGE_SECONDS (default 900 seconds, bounded 60..86400, never above the standard window) applies to 20 critical operations (my proposal, accepted by the owner): management account create, reactivate and delete; base-price publish; opening balances; refunds; ledger adjustments; exports; settings changes; archive of products, categories and advertisements; audit export; import commit; cash reversal and correction; notification provider configuration; MFA enrol and confirm; and any permission change (ctx.sensitive). Only logout-all and onboarding override approval use the standard window.
 - **Q-14 Refund and no self-approval.** Owner: "Accept." Applied: unchanged. Super Admin alone creates and executes refunds; no second approver.
 - **Q-15 Marketing and coupons.** Owner: "Marketing may assign both Super Admin/GM-created offers." Applied: Marketing may list and assign offers created by Super Admin or General Manager, for its own customers only. This widens the earlier PRD 6.6 wording ("GM-created offer only"); PRD 6.6 was edited to match (D-0067).
 - **Q-16 Marketing onboarding PINs.** Owner: "Yes, A Marketing user can create or edit a draft only when the address PIN is one of their assigned PINs." Applied: unchanged (intersection rule, GAP-12).
@@ -194,9 +194,8 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 ### 4b. Still open: need your yes or no
 
 - **OPEN-8 Draft and Pending-email customer accounts.** Still on the strictest reading: no session and no operations. The PRD does not define them.
-- **OPEN-10 General Manager and publishing base prices.** The owner said General Manager may create, edit, view and read base prices. I kept the publish step (level decide) with Super Admin only, so General Manager prepares and Super Admin releases a price. If General Manager may also publish, say so; it is one grant and one non-grantable rule to change.
-- **OPEN-11 Critical re-authentication list and window.** The owner asked me to define the critical setting. The 15 minute default and the list of 20 operations are my security judgement, not a PRD rule. Both are adjustable: the window by STEP_UP_CRITICAL_MAX_AGE_SECONDS (60 to 86400, never above the standard window) and the list by the operation map.
-- **OPEN-12 Customer price-quote operation has no input parameters.** The v1.0 contract describes a price quote for a customer type and PIN, but get_catalogue_products_id_price carries no such parameters for a customer, so a customer cannot ask for a specific type or PIN. Found, recorded as defect D18, not changed: the customer app needs the contract to say which of the customer approved types and PIN the price is for.
+- **OPEN-12 Customer price-quote operation has no input parameters.** The v1.0 contract describes a price quote for a customer type and address, but get_catalogue_products_id_price carries no input parameters for a customer (variant, quantity, unit, address or customer type), and its response schema is the product resource rather than the price-quote resource. Found, recorded as D-0072, not changed. The owner answered that Super Admin defines these input parameters in the web application. That does not say which values the customer sends, so the contract is unchanged until the owner confirms the reading in D-0072.
+- **OPEN-13 Counter cash reconciliation.** Counter cash entered by Super Admin needs no approval (owner ruling). Nothing designed yet reconciles it against cash banked, and nobody else sees it before it takes effect except through the audit log and the customer confirmation. The owner has not answered how this should be reconciled.
 
 ## 5. Contract role lists that disagreed with the PRD
 
@@ -230,6 +229,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_pricing_rules | SA | SA GM AM | too narrow: GM AM |
 | post_admin_pricing_rules | SA | SA GM | too narrow: GM |
 | patch_admin_pricing_rules_id | SA | SA GM | too narrow: GM |
+| post_admin_pricing_rules_id_publish | SA | SA GM | too narrow: GM |
 | get_admin_pricing_history | SA | SA GM AM | too narrow: GM AM |
 | post_admin_inventory_opening_balance | SA GM AM | SA | too wide: GM AM |
 | post_admin_inventory_receipts | SA GM AM | SA GM | too wide: AM |
@@ -286,7 +286,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | put_admin_notification_routing | SA GM | SA | too wide: GM |
 | get_admin_notification_providers | SA GM AM | SA | too wide: GM AM |
 
-81 of 150 management operations differ: 67 had a role the PRD does not give, 14 lacked a role the PRD gives.
+82 of 150 management operations differ: 67 had a role the PRD does not give, 15 lacked a role the PRD gives.
 
 ## 6. Operation matrix
 
@@ -360,7 +360,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_pricing_rules | management | basePrice.read | SA GM AM |  |
 | post_admin_pricing_rules | management | basePrice.create | SA GM |  |
 | patch_admin_pricing_rules_id | management | basePrice.write | SA GM |  |
-| post_admin_pricing_rules_id_publish | management | basePrice.decide | SA | step-up |
+| post_admin_pricing_rules_id_publish | management | basePrice.decide | SA GM | step-up |
 | get_admin_pricing_history | management | basePrice.read | SA GM AM |  |
 | get_admin_inventory_balances | management | inventory.read | SA GM AM |  |
 | post_admin_inventory_opening_balance | management | inventory.configure | SA | step-up |

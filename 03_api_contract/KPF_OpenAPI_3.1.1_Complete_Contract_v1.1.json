@@ -7874,7 +7874,7 @@
           "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "rules:list",
         "x-record-scope": "role-policy",
         "x-authz-kind": "management",
@@ -8017,7 +8017,7 @@
           "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "pricing:base-price:create",
         "x-record-scope": "role-policy",
         "x-audit-event": {
@@ -8184,7 +8184,7 @@
           "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "pricing:base-price:update",
         "x-record-scope": "role-policy",
         "x-audit-event": {
@@ -8315,12 +8315,13 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin only: publishing a base price to customers (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "pricing:base-price:publish",
-        "x-record-scope": "global",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "pricing.base-price.publish",
           "fields": [
@@ -8338,7 +8339,8 @@
         "x-authz-function": "basePrice",
         "x-authz-level": "decide",
         "x-authz-scope": {
-          "SUPER_ADMIN": "ALL"
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -8463,7 +8465,7 @@
           "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "history:list",
         "x-record-scope": "role-policy",
         "x-authz-kind": "management",
@@ -19841,7 +19843,7 @@
           "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "classes:list",
         "x-record-scope": "role-policy",
         "x-authz-kind": "management",
@@ -19952,7 +19954,7 @@
           "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "classes:create",
         "x-record-scope": "role-policy",
         "x-audit-event": {
@@ -20087,7 +20089,7 @@
           "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
-        "x-data-scope": "Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).",
+        "x-data-scope": "Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).",
         "x-permission-action": "classes:update",
         "x-record-scope": "role-policy",
         "x-audit-event": {
@@ -36529,7 +36531,7 @@
     ],
     "commercialRules": [
       "price lookup = product + approved customer type + PIN + pricing class + quantity slab",
-      "Super Admin and General Manager create and edit base prices; only Super Admin publishes them (owner Q-02)",
+      "Super Admin and General Manager create, edit and publish base prices (owner Q-02)",
       "all listed product prices are GST-inclusive",
       "no delivery or packing charges",
       "no credit terms or customer-specific base-price overrides; coupon discounts only"

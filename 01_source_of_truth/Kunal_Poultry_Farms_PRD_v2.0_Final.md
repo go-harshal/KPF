@@ -20,7 +20,7 @@ Kunal Poultry Farms requires a hybrid mobile application and a browser-based man
 
 The end-user mobile application will be developed in React Native using JavaScript only. The management web application will use React.js / Next.js with JavaScript only. The backend will use Node.js and Express.js with JavaScript only. TypeScript is prohibited throughout the mobile, web and backend codebases. MongoDB is the database and Razorpay is the payment gateway.
 
-The application supports four fixed end-user types: Trader, Restaurant, Shop Owner and Customer. Pricing and product eligibility are determined by product, the customer's approved/selected user type, the applicable pricing class or quantity slab where configured, and the selected registered PIN code. Super Admin controls the product catalogue and publishes base prices; General Manager may also create and edit base prices (amendment Q-02, Appendix E). General Manager controls user approvals, promotions and advertisements, subject to the permissions in this PRD.
+The application supports four fixed end-user types: Trader, Restaurant, Shop Owner and Customer. Pricing and product eligibility are determined by product, the customer's approved/selected user type, the applicable pricing class or quantity slab where configured, and the selected registered PIN code. Super Admin controls the product catalogue; Super Admin and General Manager create, edit and publish base prices (amendment Q-02, Appendix E). General Manager controls user approvals, promotions and advertisements, subject to the permissions in this PRD.
 
 Customers may submit orders at any time, every day. Orders are not auto-accepted. Super Admin or General Manager must approve them. Online payment is due after order confirmation. The latest configured price applies until the order is paid; price changes must be shown and accepted before payment. Release 1 fulfilment is **customer pickup** from the configured central farm/stock location. Same-day orders are permitted. Super Admin controls advance-order and same-day settings.
 
@@ -207,14 +207,14 @@ General Manager can:
 - Approve/reject new customer onboarding; approve/reject order operations; create and manage promotions/coupons; create, edit, publish, preview and pause advertisements; edit CMS content.
 - Manage permitted inventory adjustments and thresholds.
 - Deactivate/reactivate users below General Manager (Q-18).
-- Create, edit, view and read base prices and pricing classes (Q-02). Publishing a base price to customers stays with Super Admin (**Recommended baseline**: the owner answer lists create, edit, view and read and does not mention publication; confirmation pending, review item OPEN-10).
+- Create, edit, publish, view and read base prices and pricing classes (Q-02; publication confirmed by the owner on 8 December 2026, 16:29 IST).
 - Approve cash requests and handle tickets.
 - Read and handle customer grievances; read privacy/data-protection requests (Q-09).
 - Edit all CMS content and publish or restore legal pages (Q-06).
 - View data within the General Manager permission scope. That scope is the whole business: it is not limited by region or by customer (Q-01).
 - View audit-log entries (read only, no export) and the area/PIN master, because General Manager and Assistant Manager read equal data in every respect (owner ruling, 8 December 2026).
 
-**Base pricing rule (amended 8 December 2026, Q-02):** Super Admin and General Manager may create and edit base product prices. Assistant Manager may view them. Marketing Team may not see or change them. Publishing a base price to customers is held by Super Admin only (**Recommended baseline**, review item OPEN-10). Pricing classes and quantity slabs belong to the same record set and follow the same permissions. General Manager also manages promotions/coupons. No role may set an individual customer's base-price override; special customer benefit is still given only through coupons.
+**Base pricing rule (amended 8 December 2026, Q-02):** Super Admin and General Manager may create, edit and publish base product prices. Assistant Manager may view them. Marketing Team may not see or change them. No second person is required to publish a price a user created (no maker-checker step); price history and the audit log record who changed and published every price. Pricing classes and quantity slabs belong to the same record set and follow the same permissions. General Manager also manages promotions/coupons. No role may set an individual customer's base-price override; special customer benefit is still given only through coupons.
 
 ### 6.4 Assistant Manager
 
@@ -246,7 +246,7 @@ Marketing Team may:
 | Create/edit/delete management accounts | Full; one Super Admin account | Create users below GM; edit and deactivate/reactivate permitted users below GM only; change permissions only within what GM holds, never its own; no delete (Q-08, Q-18) | Read-only | No |
 | Create/edit end users | Full | Create/edit within scope | Read-only | Create draft and submit; no edits after submit |
 | Approve end-user onboarding | Yes; can override rejection | Yes | No | No |
-| Base product price create/edit/publish | Yes; alone publishes | Create/edit/view/read; Super Admin publishes (Q-02) | Read-only | No |
+| Base product price create/edit/publish | Yes | Create/edit/publish/view/read (Q-02) | Read-only | No |
 | Product/catalogue configuration | Full including archive/delete (Q-05) | Permitted product management except price; no archive/delete | Read-only | No |
 | Coupons/promotions | Full | Create/edit/publish/disable | Read-only | Assign/use Super Admin- or GM-created offer only (Q-15) |
 | Advertisement | Full including delete | Create/edit/publish/pause; no delete | Read-only | No |
@@ -296,7 +296,7 @@ The same mandatory/optional field scheme applies to management-user profiles per
 - First-signup credentials/setup instructions are delivered to the registered email. The recommended secure implementation is an expiring one-time activation link to set the password, not a reusable plaintext password sent by email.
 - Forgotten-password reset uses a single-use, expiring reset link to the verified email. Recovery and any change of email/mobile require security checks and audit records.
 - MFA is mandatory for Super Admin and General Manager. MFA for Assistant Manager and Marketing Team can be enabled by Super Admin.
-- Re-authentication for sensitive management actions: the allowed age of the last authentication is configurable between 60 and 86,400 seconds and defaults to 24 hours (Q-13). Actions that move money, change access or touch audit evidence (refunds, ledger adjustments, opening balances, exports, settings, archive/delete, cash reversal and correction, permission changes, price publication, MFA enrolment) use a shorter critical window, default 15 minutes, with the same configurable bounds. The critical window and the list of critical actions are a **Recommended baseline** chosen under the owner's instruction to define them (review item OPEN-11).
+- Re-authentication for sensitive management actions: the allowed age of the last authentication is configurable between 60 and 86,400 seconds and defaults to 24 hours (Q-13). Actions that move money, change access or touch audit evidence (refunds, ledger adjustments, opening balances, exports, settings, archive/delete, cash reversal and correction, permission changes, price publication, MFA enrolment) use a shorter critical window, default 15 minutes, with the same configurable bounds. The critical window and the list of critical actions are a **Recommended baseline** that the owner asked the development team to define and then accepted ("Do the recommended", 8 December 2026, 16:29 IST).
 - Users can see and terminate their active sessions/devices.
 
 ### 7.3 Standard self-registration and Marketing-assisted onboarding flow
@@ -430,7 +430,7 @@ The base price lookup is:
 
 - The four user types are fixed.
 - Wholesale, retail and contractual pricing are independent pricing classifications; they are not additional user types. Super Admin manages classification eligibility and the applicable price/slab setup.
-- Super Admin and General Manager create and modify base prices (Q-02, amended 8 December 2026); Super Admin alone publishes a price to customers (**Recommended baseline**, OPEN-10). Assistant Manager may view base prices. Marketing Team cannot see or change them. No role may override a base price for an individual customer.
+- Super Admin and General Manager create, modify and publish base prices (Q-02, amended 8 December 2026). Assistant Manager may view base prices. Marketing Team cannot see or change them. No role may override a base price for an individual customer.
 - Two customers with the same approved user type and PIN code see the same base price under the same product/pricing-class/quantity conditions.
 - Individual customer negotiated base-price overrides are not used. Customer-specific benefits are delivered through coupon/promotion assignment.
 - Prices can take effect immediately or from a scheduled future date/time.
@@ -1070,7 +1070,7 @@ The following values are configured by Super Admin or General Manager through th
 | Settings domain | Configuration owner |
 |---|---|
 | Product catalogue, categories, variants, units, availability and publishing | Super Admin |
-| Base price matrix, pricing class, quantity slabs and price schedule | General Manager / Super Admin create and edit; Super Admin publishes (Q-02) |
+| Base price matrix, pricing class, quantity slabs and price schedule | General Manager / Super Admin create, edit and publish (Q-02) |
 | Taxes | Super Admin |
 | User type assignment on customer accounts | Super Admin |
 | State/District/Taluka/Village/PIN service-area records | Super Admin |
@@ -1242,12 +1242,12 @@ The following sources were checked on **30 November 2026** to establish the stan
 
 ## Appendix E – Owner amendment log, 8 December 2026
 
-Source: the owner's written answers of 8 December 2026 (14:30 and 15:58 IST) to the permission question list Q-01 to Q-19 and to six follow-up questions. The owner instructed that this PRD be edited wherever necessary. Where the owner delegated a detail ("define according to the best of your knowledge") the resulting text is marked **Recommended baseline**; it is not a statement of owner fact until the owner confirms it. Under the source-of-truth order this PRD outranks the Technical Blueprint, the OpenAPI contract v1.0 and the design SVGs, which still show the earlier rules until they are regenerated.
+Source: the owner's written answers of 8 December 2026 (14:30, 15:58 and 16:29 IST) to the permission question list Q-01 to Q-19, to six follow-up questions and to the review points that followed. The owner instructed that this PRD be edited wherever necessary. Where the owner delegated a detail ("define according to the best of your knowledge") the resulting text is marked **Recommended baseline**; it is not a statement of owner fact until the owner confirms it (the critical re-authentication window was confirmed at 16:29 IST; the customer's in-app confirmation of counter cash is still unconfirmed). Under the source-of-truth order this PRD outranks the Technical Blueprint, the OpenAPI contract v1.0 and the design SVGs, which still show the earlier rules until they are regenerated.
 
 | ID | Owner answer (short) | PRD sections changed |
 |---|---|---|
 | Q-01 | General Manager has no regional or customer scope. | 6.3 |
-| Q-02 | General Manager creates, edits, views and reads base prices; Assistant Manager reads what General Manager reads. The PRD was to change. Publication stays with Super Admin (**Recommended baseline**, OPEN-10). | 1, 6.3, 6.4, 6.6, 10.1, settings table, G-03 note |
+| Q-02 | General Manager creates, edits, views and reads base prices; Assistant Manager reads what General Manager reads. The PRD was to change. Same day, 16:29 IST: General Manager publishes base prices too. | 1, 6.3, 6.4, 6.6, 10.1, settings table, G-03 note |
 | Q-03 | Super Admin records cash received at the farm counter; later ruling: it needs no approval. | 6.6, 13.3 |
 | Q-04 | Super Admin may create and write inventory. | 6.6 |
 | Q-05 | Archive means delete; Super Admin only. | 6.6, 9.4 |
@@ -1258,7 +1258,7 @@ Source: the owner's written answers of 8 December 2026 (14:30 and 15:58 IST) to 
 | Q-10 | Settings, notification and provider configuration and imports: Super Admin only. | 6.6 |
 | Q-11 | Admin session stays on six customer operations; behaviour defined by the development team (API contract only, no PRD text). | none |
 | Q-12 | Invoice file upload: Super Admin only (reading confirmed). | 6.6 |
-| Q-13 | Re-authentication window default 24 hours, bounded 60 to 86,400 seconds; a shorter critical window and the critical action list are a **Recommended baseline** (OPEN-11). | 7.2 |
+| Q-13 | Re-authentication window default 24 hours, bounded 60 to 86,400 seconds. The owner left the critical window and the critical action list to the development team and accepted the proposal ("Do the recommended", 16:29 IST): 15 minutes and the list in 7.2. | 7.2 |
 | Q-14 | Refunds unchanged: Super Admin alone, no second approver. | none |
 | Q-15 | Marketing may assign offers created by Super Admin or General Manager. | 6.5, 6.6 |
 | Q-16 | Marketing may create or edit a draft only for an assigned PIN code. | 6.5 |
@@ -1269,5 +1269,6 @@ Source: the owner's written answers of 8 December 2026 (14:30 and 15:58 IST) to 
 
 Consequences the owner should be aware of, recorded rather than decided:
 - Counter cash recorded by Super Admin has no second person approving it. The control that remains is the customer's in-app confirmation (**Recommended baseline**) and the audit entry that records the waiver.
-- Pricing classes and quantity slabs are part of the base price record set in the authorisation model, so General Manager can create and edit them as well (OPEN-10).
+- Pricing classes and quantity slabs are part of the base price record set in the authorisation model, so General Manager can create, edit and publish them as well.
+- General Manager can create and publish a base price with no second person involved (the same is true of Super Admin). A wrong price reaches customers once published; the controls that remain are the critical re-authentication window, mandatory General Manager MFA, permanent price history and the audit log.
 - The Technical Blueprint, the OpenAPI contract v1.0, the design SVGs, the project instruction file and the KPF skill text still contain the earlier rules ("Super Admin alone edits base prices", "GM cannot modify base prices", audit log restricted). They need regeneration or editing; they are not edited in this change.
