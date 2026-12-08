@@ -284,7 +284,7 @@ The final G-04 field matrix is:
 | Profile photograph | Optional |
 | Additional information | Optional |
 
-The same mandatory/optional field scheme applies to management-user profiles per G-49. For management users, User Type means the fixed management role. The application must validate the data type/format, prevent duplicate mobile numbers and email addresses, and record the assigned Marketing Team user where applicable.
+The same mandatory/optional field scheme applies to management-user profiles per G-49. For management users, User Type means the fixed management role. The application must validate the data type/format, prevent duplicate mobile numbers and email addresses, and record the assigned Marketing Team user where applicable. Mobile numbers are Indian numbers only: 10 digits, optionally written with +91 in front, with no spaces or dashes; other countries and other lengths are refused (owner, 8 December 2026, 17:57 IST). The duplicate check applies to the main mobile number only and compares the 10 digits, so a number with and without +91 is the same number; the alternate mobile number is not compared with any other account.
 
 ### 7.2 Verification and login constraints
 
@@ -1278,8 +1278,11 @@ Source: the owner's written answers of 8 December 2026 (14:30, 15:58, 16:29 and 
 | R5-2 | A bank transaction number can be used once; a repeat is refused. | 13.3 |
 | R5-3 | No duplicate mobile numbers may be registered. | 7.4 |
 | R5-4 | Privacy and grievance contact: wait for the owner to supply the route. | none |
+| R6-1 | The app is for Indian numbers only (+91, 10 digits); mobile numbers are compared on the 10 digits (8 December 2026, 17:57 IST). | 7.1 |
+| R6-2 | The alternate mobile number is not checked against other accounts; only the main mobile number is. | 7.1 |
 
 Consequences the owner should be aware of, recorded rather than decided:
+- Because only the main mobile number is compared, a person can enter another account's main number as their alternate mobile number, and the system will not flag it. The check also tests the length and the optional +91, not whether the first digit is one an Indian mobile number starts with; the owner did not state that rule, so it is not enforced.
 - Counter cash recorded by Super Admin has no second person approving it. The controls that remain are the customer's in-app confirmation (**Recommended baseline**), the audit entry that records the waiver, and the bank transaction number the Super Admin types later. That number is typed by the same person who entered the cash, is refused if it was used before, and is not checked against the bank, so it makes an unbanked entry visible; it does not prove the money was banked. Matching against bank statements is not designed.
 - Pricing classes and quantity slabs are part of the base price record set in the authorisation model, so General Manager can create, edit and publish them as well.
 - General Manager can create and publish a base price with no second person involved (the same is true of Super Admin). A wrong price reaches customers once published; the controls that remain are the critical re-authentication window, mandatory General Manager MFA, permanent price history and the audit log.

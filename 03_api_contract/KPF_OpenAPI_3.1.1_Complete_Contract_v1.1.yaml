@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.7
+  version: 1.1.0-draft.8
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.7:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.8:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -79,7 +79,7 @@ paths:
         - Authentication
       operationId: post_auth_customer_register
       summary: Create customer account in Pending Email Verification / Approval workflow
-      description: "Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. Duplicate rule (owner 2026-12-08 17:46 IST: no duplicate mobile numbers; the same holds for email addresses): a mobile number or email address that already belongs to an account creates no new account. The HTTP answer is still the identical 202 so it cannot be used to find out who is registered; the person is told by email at the address entered that the details are already in use. Residual risk (SEC-044): a caller who owns a mailbox can still learn from that email whether a number is registered; the per-IP and per-email limits slow this down but do not stop it."
+      description: "Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. Duplicate rule (owner 2026-12-08 17:46 IST: no duplicate mobile numbers; the same holds for email addresses): a main mobile number (compared on its 10 digits, with or without +91; the app is for Indian numbers only) or an email address that already belongs to an account creates no new account. Only the main mobile is checked: alternateMobile is not compared with any other account (owner 2026-12-08 17:57 IST, D-0086, D-0087). The HTTP answer is still the identical 202 so it cannot be used to find out who is registered; the person is told by email at the address entered that the details are already in use. Residual risk (SEC-044): a caller who owns a mailbox can still learn from that email whether a number is registered; the per-IP and per-email limits slow this down but do not stop it."
       responses:
         "202":
           description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
@@ -18091,8 +18091,8 @@ components:
           maxLength: 100
         contactMobile:
           type: string
-          pattern: ^\+?[0-9]{7,15}$
-          description: Digits with optional leading +. No country restriction is imposed (PRD does not specify one).
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits."
       additionalProperties: false
     ConsentInput:
       type: object
@@ -18140,12 +18140,12 @@ components:
           maxLength: 120
         mobile:
           type: string
-          pattern: ^\+?[0-9]{7,15}$
-          description: Digits with optional leading +. No country restriction is imposed (PRD does not specify one).
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
         alternateMobile:
           type: string
-          pattern: ^\+?[0-9]{7,15}$
-          description: Digits with optional leading +. No country restriction is imposed (PRD does not specify one).
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
         email:
           type: string
           format: email
@@ -18298,6 +18298,8 @@ components:
           maxLength: 120
         alternateMobile:
           type: string
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
         gstin:
           type: string
         profileImageAssetId:
@@ -18329,6 +18331,8 @@ components:
           maxLength: 100
         contactMobile:
           type: string
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits."
         isDefault:
           type: boolean
       additionalProperties: false
@@ -18443,6 +18447,8 @@ components:
           format: email
         mobile:
           type: string
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
         role:
           $ref: "#/components/schemas/ManagementRole"
         reportsToUserId:
@@ -18468,6 +18474,8 @@ components:
           type: string
         mobile:
           type: string
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
         email:
           type: string
           format: email
@@ -23206,12 +23214,12 @@ components:
           maxLength: 120
         mobile:
           type: string
-          pattern: ^\+?[0-9]{7,15}$
-          description: Digits with optional leading +. No country restriction is imposed (PRD does not specify one).
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
         alternateMobile:
           type: string
-          pattern: ^\+?[0-9]{7,15}$
-          description: Digits with optional leading +. No country restriction is imposed (PRD does not specify one).
+          pattern: ^(\+91)?[0-9]{10}$
+          description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
         email:
           type: string
           format: email

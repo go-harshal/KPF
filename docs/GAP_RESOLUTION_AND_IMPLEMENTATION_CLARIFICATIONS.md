@@ -116,6 +116,7 @@ Apply the following exact corrections:
 - GST-inclusive pricing is an invariant under PRD G-15. Do not allow `taxInclusive=false`. Avoid duplicating mutable tax truth on both product and price rule; define one authoritative tax configuration and store immutable tax snapshots on the order/invoice.
 - Remove `WEIGHING_SCALE` integration as a measurement source; actual weight is entered manually by Super Admin.
 - Do not regex-lock all mobile numbers to Indian `+91` unless a separate approved India-only requirement is added. Validate and store internationally formatted numbers consistently; default the UI country selection to India without rejecting other valid numbers solely because of country code.
+  - **Superseded 2026-12-08 17:57 IST (D-0086):** the owner added exactly that requirement ("The app is for Indian numbers only (+91, 10 digits)"). Mobile numbers are now 10 digits with an optional +91, and other countries are refused. Read the line above as the earlier position.
 
 ### GAP-07 — Who records actual weight
 

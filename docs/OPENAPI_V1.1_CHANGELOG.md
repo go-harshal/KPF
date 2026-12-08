@@ -1,8 +1,12 @@
-# OpenAPI v1.1.0-draft.7 changelog
+# OpenAPI v1.1.0-draft.8 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 235 operations (187 existing + 48 new), 199 paths, 317 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.8 (2026-12-08, 17:57 IST owner answers)
+- Mobile numbers are Indian only (D-0086): every mobile input (registration mobile and alternate, hand-off draft patch, address create and patch, customer profile patch alternate, management user create and patch) takes 10 digits with an optional `+91`, pattern `^(\+91)?[0-9]{10}$`. The last four inputs took any string before. Spaces, dashes, other countries and other lengths are refused. **This reverses the draft.1 to draft.7 rule below ("Mobile number pattern no longer forces +91"), which is superseded.**
+- Registration: only the main mobile is checked for duplicates, compared on the 10 digits; `alternateMobile` is not compared with any other account (D-0087). No operation added or removed (235).
 
 ## draft.7 (2026-12-08, 17:46 IST owner answers)
 - Bank transaction number: a number can be used once (D-0083). `post_admin_cash_collections_id_bank_transaction_number` now says a number already recorded on any entry, including a replaced one, is refused with 409, numbers differing only in case, spaces or separators are the same, and fewer than 4 letters or digits gives 422. The earlier text that accepted repeats is gone.
@@ -24,7 +28,7 @@ DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediatio
 - `ExportRequest.format` is `XLSX` only; `POST /admin/exports` is Super Admin only.
 - `POST /admin/onboarding/drafts/{id}/submit` is deprecated: staff cannot consent or submit for a customer.
 - `Idempotency-Key` header is now required on 52 state-changing POST operations.
-- Mobile number pattern no longer forces +91. `customerNote` and `WEIGHING_SCALE` removed. `taxInclusive` removed (GST-inclusive invariant); `gstRateBps` removed from price rules.
+- Mobile number pattern no longer forces +91 (superseded in draft.8: Indian numbers only). `customerNote` and `WEIGHING_SCALE` removed. `taxInclusive` removed (GST-inclusive invariant); `gstRateBps` removed from price rules.
 - `businessName` is required at registration for every customer type.
 
 ## Defect list from the spec (section 4) and how each was handled

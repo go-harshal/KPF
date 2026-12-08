@@ -1,18 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mobileKey, bankNumberKey, BANK_NUMBER_PATTERN } from '../src/security/uniqueness-keys.js';
+import { mobileKey, MOBILE_PATTERN, bankNumberKey, BANK_NUMBER_PATTERN } from '../src/security/uniqueness-keys.js';
 
-test('mobile key: a leading plus does not make a different number; spaces and letters are not numbers', () => {
-  assert.equal(mobileKey('+919876543210'), '919876543210');
-  assert.equal(mobileKey('919876543210'), '919876543210');
+test('mobile key: Indian numbers only; the key is the 10 digits, with or without +91', () => {
   assert.equal(mobileKey('9876543210'), '9876543210');
+  assert.equal(mobileKey('+919876543210'), '9876543210');
+  assert.equal(mobileKey('9876543210'), mobileKey('+919876543210'));
+  assert.notEqual(mobileKey('9876543211'), mobileKey('9876543210'));
   for (const bad of [
     '',
-    '123456',
-    '1234567890123456',
+    '987654321',
+    '98765432101',
+    '919876543210',
+    '+449876543210',
+    '+11234567890',
+    '+91987654321',
+    '+9198765432101',
     '98765 43210',
+    '98765 4321',
+    ' 987654321',
+    '987654321 ',
+    '+91 9876543210',
     '98765-43210',
     '++919876543210',
+    '+9876543210',
     'abcdefghij',
     null,
     undefined,
@@ -21,8 +32,11 @@ test('mobile key: a leading plus does not make a different number; spaces and le
     assert.equal(mobileKey(bad), null, String(bad));
 });
 
-test('mobile key: the same number with and without its country code is NOT caught (OPEN-17, no country rule in the PRD)', () => {
-  assert.notEqual(mobileKey('9876543210'), mobileKey('+919876543210'));
+test('mobile pattern matches what the key accepts', () => {
+  const re = new RegExp(MOBILE_PATTERN);
+  for (const good of ['9876543210', '+919876543210']) assert.ok(re.test(good), good);
+  for (const bad of ['987654321', '919876543210', '+449876543210', '98765 43210', '+91987654321', ''])
+    assert.equal(re.test(bad), false, bad);
 });
 
 test('bank number key: case, spaces and separators do not make a different number', () => {

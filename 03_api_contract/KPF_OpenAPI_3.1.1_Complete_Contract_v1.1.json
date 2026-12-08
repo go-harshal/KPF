@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.7",
+    "version": "1.1.0-draft.8",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.7:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.8:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -139,7 +139,7 @@
         ],
         "operationId": "post_auth_customer_register",
         "summary": "Create customer account in Pending Email Verification / Approval workflow",
-        "description": "Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. Duplicate rule (owner 2026-12-08 17:46 IST: no duplicate mobile numbers; the same holds for email addresses): a mobile number or email address that already belongs to an account creates no new account. The HTTP answer is still the identical 202 so it cannot be used to find out who is registered; the person is told by email at the address entered that the details are already in use. Residual risk (SEC-044): a caller who owns a mailbox can still learn from that email whether a number is registered; the per-IP and per-email limits slow this down but do not stop it.",
+        "description": "Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. Duplicate rule (owner 2026-12-08 17:46 IST: no duplicate mobile numbers; the same holds for email addresses): a main mobile number (compared on its 10 digits, with or without +91; the app is for Indian numbers only) or an email address that already belongs to an account creates no new account. Only the main mobile is checked: alternateMobile is not compared with any other account (owner 2026-12-08 17:57 IST, D-0086, D-0087). The HTTP answer is still the identical 202 so it cannot be used to find out who is registered; the person is told by email at the address entered that the details are already in use. Residual risk (SEC-044): a caller who owns a mailbox can still learn from that email whether a number is registered; the per-IP and per-email limits slow this down but do not stop it.",
         "responses": {
           "202": {
             "description": "Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.",
@@ -27610,8 +27610,8 @@
           },
           "contactMobile": {
             "type": "string",
-            "pattern": "^\\+?[0-9]{7,15}$",
-            "description": "Digits with optional leading +. No country restriction is imposed (PRD does not specify one)."
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits."
           }
         },
         "additionalProperties": false
@@ -27674,13 +27674,13 @@
           },
           "mobile": {
             "type": "string",
-            "pattern": "^\\+?[0-9]{7,15}$",
-            "description": "Digits with optional leading +. No country restriction is imposed (PRD does not specify one)."
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
           },
           "alternateMobile": {
             "type": "string",
-            "pattern": "^\\+?[0-9]{7,15}$",
-            "description": "Digits with optional leading +. No country restriction is imposed (PRD does not specify one)."
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
           },
           "email": {
             "type": "string",
@@ -27886,7 +27886,9 @@
             "maxLength": 120
           },
           "alternateMobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
           },
           "gstin": {
             "type": "string"
@@ -27932,7 +27934,9 @@
             "maxLength": 100
           },
           "contactMobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits."
           },
           "isDefault": {
             "type": "boolean"
@@ -28090,7 +28094,9 @@
             "format": "email"
           },
           "mobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
           },
           "role": {
             "$ref": "#/components/schemas/ManagementRole"
@@ -28126,7 +28132,9 @@
             "type": "string"
           },
           "mobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
           },
           "email": {
             "type": "string",
@@ -34950,13 +34958,13 @@
           },
           "mobile": {
             "type": "string",
-            "pattern": "^\\+?[0-9]{7,15}$",
-            "description": "Digits with optional leading +. No country restriction is imposed (PRD does not specify one)."
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
           },
           "alternateMobile": {
             "type": "string",
-            "pattern": "^\\+?[0-9]{7,15}$",
-            "description": "Digits with optional leading +. No country restriction is imposed (PRD does not specify one)."
+            "pattern": "^(\\+91)?[0-9]{10}$",
+            "description": "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
           },
           "email": {
             "type": "string",

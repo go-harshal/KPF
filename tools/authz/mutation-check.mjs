@@ -159,8 +159,11 @@ const MUTANTS = [
   ['bank number key is case sensitive', 'raw.toUpperCase().replace', 'raw.replace', UNIQ_FILE, UNIQ_TESTS],
   ['bank number key keeps separators', "replace(/[^A-Z0-9]/g, '')", "replace(/[ ]/g, '')", UNIQ_FILE, UNIQ_TESTS],
   ['bank number key accepts fewer than 4 letters or digits', 'key.length >= 4 ? key : null', 'key', UNIQ_FILE, UNIQ_TESTS],
-  ['mobile key keeps the leading plus', 'return m ? m[1] : null;', 'return m ? raw : null;', UNIQ_FILE, UNIQ_TESTS],
-  ['mobile key accepts spaces', '/^\\+?([0-9]{7,15})$/', '/^\\+?([0-9 ]{7,15})$/', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key keeps the +91 prefix', 'return m ? m[1] : null;', 'return m ? raw : null;', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key accepts spaces', '/^(?:\\+91)?([0-9]{10})$/', '/^(?:\\+91)?([0-9 ]{10})$/', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key accepts a bare 91 prefix', '/^(?:\\+91)?([0-9]{10})$/', '/^(?:\\+?91)?([0-9]{10})$/', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key accepts other lengths', '/^(?:\\+91)?([0-9]{10})$/', '/^(?:\\+91)?([0-9]{7,15})$/', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile pattern accepts other lengths', "'^(\\\\+91)?[0-9]{10}$'", "'^(\\\\+91)?[0-9]{7,15}$'", UNIQ_FILE, UNIQ_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];

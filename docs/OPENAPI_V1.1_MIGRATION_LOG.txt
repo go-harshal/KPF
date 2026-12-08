@@ -1,7 +1,7 @@
 D01 StockCountSubmitRequest replaces OnboardingSubmitRequest on stock-count submit
 D02 OrderActionRequest removed; 19 operations use resource-specific DTOs (BREAKING). CMS restore previously had no way to name the version; versionId added
 D03 query parameters removed from product create
-D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced
+D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 revisited: mobile pattern is Indian only, 10 digits with optional +91 (owner 17:57 IST, D-0086)
 D05 cash reject requires reason; D06 cash request note added
 D19 cash: counter cash entered by Super Admin needs no approval (CashApprovalMode, owner 2026-12-08)
 D20 cash: bank transaction number recorded by Super Admin against counter cash (owner 2026-12-08 17:08 IST, OPEN-13)

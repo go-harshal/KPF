@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 235);
-  assert.equal(v11.info.version, '1.1.0-draft.7');
+  assert.equal(v11.info.version, '1.1.0-draft.8');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -48,7 +48,8 @@ test('spec section 4 defects are corrected', () => {
   assert.deepEqual(byId.post_admin_exports.op['x-required-roles'], ['SUPER_ADMIN']);
   assert.ok(!JSON.stringify(S).includes('WEIGHING_SCALE'));
   assert.ok(!JSON.stringify(S).includes('customerNote'));
-  assert.ok(!JSON.stringify(S).includes('\\+91'));
+  // Indian numbers only (owner 2026-12-08 17:57 IST, D-0086): the old open pattern is gone; see the dedicated test below.
+  assert.ok(!JSON.stringify(S).includes('{7,15}'));
   assert.ok(
     !S.OrderStatus.enum.includes('PARTIALLY_FULFILLED') &&
       S.OrderStatus.enum.includes('ON_HOLD') &&
@@ -105,4 +106,28 @@ test('customer price quote takes the customer selection and returns the price qu
   assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/PriceQuoteResourceEnvelope');
   assert.match(op.description, /409 with no price fields/);
   assert.match(op.description, /never returned/);
+});
+
+test('v1.1 contract: every mobile number input is Indian only (10 digits, optional +91); only the main mobile is checked for duplicates', () => {
+  const S = v11.components.schemas;
+  const INDIAN = '^(\\+91)?[0-9]{10}$';
+  const inputs = [
+    ['CustomerRegistrationRequest', 'mobile'],
+    ['CustomerRegistrationRequest', 'alternateMobile'],
+    ['AddressInput', 'contactMobile'],
+    ['HandoffDraftPatchRequest', 'mobile'],
+    ['HandoffDraftPatchRequest', 'alternateMobile'],
+    ['CustomerProfilePatch', 'alternateMobile'],
+    ['AddressPatchRequest', 'contactMobile'],
+    ['UserCreateRequest', 'mobile'],
+    ['UserPatchRequest', 'mobile'],
+  ];
+  for (const [schema, field] of inputs) assert.equal(S[schema].properties[field].pattern, INDIAN, `${schema}.${field}`);
+  for (const [schema, field] of inputs.filter(([, f]) => f === 'alternateMobile'))
+    assert.match(S[schema].properties[field].description, /Not compared with any other account/, `${schema}.${field}`);
+  for (const [schema, field] of inputs.filter(([, f]) => f === 'mobile'))
+    assert.match(S[schema].properties[field].description, /must not already belong to another account/, `${schema}.${field}`);
+  const reg = v11.paths['/auth/customer/register'].post.description;
+  assert.match(reg, /Only the main mobile is checked/);
+  assert.match(reg, /alternateMobile is not compared/);
 });

@@ -194,6 +194,18 @@ export const OWNER_ANSWERS = [
     '"Wait for the route for now."',
     'Applied: nothing changes. The placeholders stay and the route stays unnamed until the owner supplies it (OPEN-15).',
   ],
+  [
+    'R6-1',
+    'Which mobile numbers count as the same (was OPEN-17, part 1)',
+    '"The app is for Indian numbers only (+91, 10 digits), so compare on the 10 digits."',
+    'Applied in contract draft.8 (D-0086): every mobile input accepts 10 digits with an optional +91 and nothing else (no spaces, no other countries, no other lengths), and numbers are compared on the 10 digits, so "9876543210" and "+919876543210" are one number. This reverses the draft.1 to draft.7 rule "no country restriction", which had itself replaced the v1.0 pattern that forced +91. Not enforced, because you did not say it: that the first digit is 6 to 9.',
+  ],
+  [
+    'R6-2',
+    'Alternate mobile number (was OPEN-17, part 2)',
+    '"No. Check only the main mobile number."',
+    "Applied (D-0087): the alternate mobile number is not compared with any other account. Consequence, recorded: a person can enter another account's main number as their alternate number without any flag.",
+  ],
 ];
 
 // Items the owner answers did not settle, or where my reading needs a yes or no.
@@ -202,11 +214,6 @@ export const STILL_OPEN = [
     'OPEN-15',
     'Privacy and grievance contact',
     'The owner will supply the contact and said to wait; the placeholders stay. Until then, a person in Draft or Pending-email status has no named route to their rights. This is a business input, not a build decision.',
-  ],
-  [
-    'OPEN-17',
-    'What counts as the same mobile number',
-    'The PRD sets no country rule, so the same number typed with and without its country code ("9876543210" and "919876543210") is not caught as a duplicate. If the app is for Indian numbers only (+91 and 10 digits), say so and I will compare on the 10 digits. Also say whether the alternate mobile number is checked against other accounts: today only the main mobile number is.',
   ],
 ];
 export const OPEN_QUESTIONS = [...OWNER_ANSWERS.map((x) => [x[0], x[1], `${x[2]} ${x[3]}`]), ...STILL_OPEN];

@@ -1,9 +1,10 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.7
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.8
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { annotateAuthz } from './authz-annotate.mjs';
 import { annotatePublicRoutes } from './public-route-annotate.mjs';
+import { uniquenessKeys } from '../../packages/shared/src/index.js';
 
 const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
 const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
@@ -16,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.7';
+d.info.version = '1.1.0-draft.8';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -96,18 +97,36 @@ pc.parameters = pc.parameters.filter((p) => !(p.in === 'query'));
 must(pc.parameters.length === 1, 'product create params');
 note('D03 query parameters removed from product create');
 
-// registration: businessName mandatory (PRD G-04), phone not locked to +91
+// registration: businessName mandatory (PRD G-04). Mobile numbers are Indian only: owner 2026-12-08 17:57 IST (D-0086), 10 digits with an
+// optional +91. This reverses the v1.1 draft.1..7 rule "no country restriction" (which had itself replaced the v1.0 pattern ^\+91[0-9]{10}$).
 S.CustomerRegistrationRequest.required.push('businessName');
 const phone = {
   type: 'string',
-  pattern: '^\\+?[0-9]{7,15}$',
-  description: 'Digits with optional leading +. No country restriction is imposed (PRD does not specify one).',
+  pattern: uniquenessKeys.MOBILE_PATTERN,
+  description:
+    'Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits.',
 };
-S.CustomerRegistrationRequest.properties.mobile = { ...phone };
-S.CustomerRegistrationRequest.properties.alternateMobile = { ...phone };
+// The main mobile must not belong to another account (PRD 7.4; owner 17:46 IST). The alternate mobile is NOT compared with any other account (owner 17:57 IST, D-0087).
+const mainPhone = { ...phone, description: `${phone.description} It must not already belong to another account.` };
+const altPhone = {
+  ...phone,
+  description: `${phone.description} Optional. Not compared with any other account (owner 2026-12-08 17:57 IST).`,
+};
+S.CustomerRegistrationRequest.properties.mobile = { ...mainPhone };
+S.CustomerRegistrationRequest.properties.alternateMobile = { ...altPhone };
 S.AddressInput.properties.contactMobile = { ...phone };
+// Input schemas that took any string until now get the same Indian-only pattern, so one rule holds for every mobile number sent to the API.
+for (const [schema, field, def] of [
+  ['CustomerProfilePatch', 'alternateMobile', altPhone],
+  ['AddressPatchRequest', 'contactMobile', phone],
+  ['UserCreateRequest', 'mobile', mainPhone],
+  ['UserPatchRequest', 'mobile', mainPhone],
+]) {
+  must(S[schema]?.properties?.[field]?.type === 'string', `${schema}.${field} exists as a plain string`);
+  S[schema].properties[field] = { ...def };
+}
 note(
-  'D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced',
+  'D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 revisited: mobile pattern is Indian only, 10 digits with optional +91 (owner 17:57 IST, D-0086)',
 );
 
 // cash
@@ -477,8 +496,8 @@ defs({
     properties: {
       expectedVersion: ev,
       fullName: str(120, 2),
-      mobile: { ...phone },
-      alternateMobile: { ...phone },
+      mobile: { ...mainPhone },
+      alternateMobile: { ...altPhone },
       email: { type: 'string', format: 'email' },
       businessName: str(150, 2),
       customerTypesRequested: { type: 'array', minItems: 1, uniqueItems: true, items: ref('CustomerType') },
@@ -1700,7 +1719,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.7:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.8:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

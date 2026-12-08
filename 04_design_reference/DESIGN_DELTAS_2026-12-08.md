@@ -16,6 +16,7 @@ The SVGs are visual references, not an approved design (CLAUDE.md). On 8 Decembe
 - A23: General Manager and Assistant Manager see the viewer without the export button.
 - Role chips drawn as "Super Admin" in the screen headers are sample data and were left as drawn.
 - A01 and the mobile registration screens: the public routes answer the same whether or not an account exists, so no screen may say "this email is already registered".
+- M03 registration and every screen with a mobile field: the mock shows "+91 98XXX XXXXX" with spaces. Owner ruling 17:57 IST: Indian numbers only, 10 digits. Show "+91" as a fixed prefix beside a 10-digit field, group digits for display only, and send the 10 digits without spaces (the API refuses spaces). The alternate mobile field gets no duplicate-number message, because that number is not compared with other accounts.
 
 ## Not regenerated
 - The PNG contact sheets in `overview/` were rendered before these edits and still show the old sentences. They need re-rendering from the SVGs.
