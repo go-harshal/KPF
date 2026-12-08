@@ -25,8 +25,7 @@ export function createOutbox({ db, clock = () => new Date() }) {
   };
 }
 
-// Transports. `capture` keeps messages in memory for tests and local work. SES is NOT BUILT: it needs an AWS account, a verified
-// sending domain and production access, none of which exist yet. Selecting it makes the worker refuse to start (see worker/run.js).
+// Transports. `capture` keeps messages in memory for tests and local work. The real one is smtp-transport.js (any SMTP provider).
 export function createCaptureTransport() {
   const sent = [];
   return { name: 'capture', sent, send: async (message) => void sent.push(message) };

@@ -12,6 +12,8 @@ import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
 import { createBootstrapClaim } from '../src/services/bootstrap-service.js';
+import { createMfaResetService } from '../src/services/mfa-reset-service.js';
+import { hashPassword } from '../src/security/passwords.js';
 import { createCaptureTransport } from '../src/email/outbox.js';
 import { purgeUnverifiedRegistrations, sendQueuedEmails } from '../src/worker/jobs.js';
 
@@ -293,6 +295,100 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     });
   });
 
+  describe('my sessions (list and end), customers', () => {
+    const register = async () => {
+      const a = registration();
+      await call('POST', '/auth/customer/register', { body: a });
+      await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(a.email)) } });
+      return a;
+    };
+    const signIn = async (a, deviceName) => {
+      const r = await call('POST', '/auth/login', { body: { email: a.email, password: PASSWORD, deviceName } });
+      assert.equal(r.status, 200);
+      return r.json.data.accessToken;
+    };
+
+    test('a person lists only their own sessions, the calling one is marked, and no secret is shown', async () => {
+      const mine = await register();
+      const theirs = await register();
+      const phone1 = await signIn(mine, 'phone-1');
+      const phone2 = await signIn(mine, 'phone-2');
+      const stranger = await signIn(theirs, 'stranger-phone');
+      const list = await call('GET', '/me/sessions', { token: phone2 });
+      assert.equal(list.status, 200);
+      assert.deepEqual(Object.keys(list.json).sort(), ['items', 'nextCursor', 'requestId']);
+      assert.equal(list.json.items.length, 2);
+      assert.deepEqual(list.json.items.map((i) => i.deviceName).sort(), ['phone-1', 'phone-2']);
+      const current = list.json.items.filter((i) => i.current);
+      assert.equal(current.length, 1);
+      assert.equal(current[0].deviceName, 'phone-2');
+      const text = JSON.stringify(list.json);
+      for (const secret of [phone1, phone2, stranger, 'stranger-phone', 'Hash', 'refresh'])
+        assert.ok(!text.includes(secret), `the list must not contain ${secret.slice(0, 8)}`);
+      for (const item of list.json.items)
+        assert.deepEqual(Object.keys(item).sort(), ['createdAt', 'current', 'deviceName', 'expiresAt', 'id', 'lastSeenAt']);
+    });
+
+    test('paging walks every session once, newest first, and bad paging values are refused', async () => {
+      const a = await register();
+      const tokens = [];
+      for (let i = 0; i < 3; i++) tokens.push(await signIn(a, `device-${i}`));
+      const seen = [];
+      let cursor;
+      for (let guard = 0; guard < 5; guard++) {
+        const r = await call('GET', `/me/sessions?limit=1${cursor ? `&cursor=${cursor}` : ''}`, { token: tokens[2] });
+        assert.equal(r.status, 200);
+        assert.equal(r.json.items.length, 1);
+        seen.push(r.json.items[0].deviceName);
+        cursor = r.json.nextCursor;
+        if (!cursor) break;
+      }
+      assert.deepEqual(seen, ['device-2', 'device-1', 'device-0']);
+      for (const bad of ['limit=0', 'limit=101', 'limit=abc', 'limit=1&limit=2'])
+        assert.equal((await call('GET', `/me/sessions?${bad}`, { token: tokens[0] })).status, 422, bad);
+      assert.equal((await call('GET', '/me/sessions?cursor=garbage', { token: tokens[0] })).status, 400);
+      assert.equal((await call('GET', '/me/sessions')).status, 401);
+    });
+
+    test("ending a session stops that device at once; another person's session cannot be touched and looks missing", async () => {
+      const mine = await register();
+      const theirs = await register();
+      const phone1 = await signIn(mine, 'phone-1');
+      const phone2 = await signIn(mine, 'phone-2');
+      const strangerToken = await signIn(theirs, 'stranger-phone');
+      const own = await call('GET', '/me/sessions', { token: phone2 });
+      const phone1Id = own.json.items.find((i) => i.deviceName === 'phone-1').id;
+      const strangerId = (await call('GET', '/me/sessions', { token: strangerToken })).json.items[0].id;
+
+      const touch = await call('DELETE', `/me/sessions/${strangerId}`, { token: phone2 });
+      assert.equal(touch.status, 404);
+      assert.equal((await call('GET', '/me/sessions', { token: strangerToken })).status, 200, 'their session is untouched');
+      assert.equal((await call('DELETE', '/me/sessions/not-an-id', { token: phone2 })).status, 404);
+      assert.equal((await call('DELETE', `/me/sessions/${new ObjectId()}`, { token: phone2 })).status, 404);
+      assert.equal((await call('DELETE', `/me/sessions/${phone1Id}`)).status, 401);
+
+      assert.equal((await call('DELETE', `/me/sessions/${phone1Id}`, { token: phone2 })).status, 204);
+      assert.equal((await call('GET', '/me/sessions', { token: phone1 })).status, 401, 'the ended device is signed out');
+      assert.equal((await call('DELETE', `/me/sessions/${phone1Id}`, { token: phone2 })).status, 204, 'ending it again is harmless');
+      const after = await call('GET', '/me/sessions', { token: phone2 });
+      assert.deepEqual(
+        after.json.items.map((i) => i.deviceName),
+        ['phone-2'],
+      );
+
+      const audit = await ctx.db
+        .collection('auditEvents')
+        .find({ action: 'auth.session.revoked_by_owner', targetId: String((await users().findOne({ emailKey: mine.email }))._id) })
+        .toArray();
+      assert.equal(audit.length, 1, 'one audit event for the one real change');
+      assert.equal(JSON.stringify(audit[0]).includes(phone1), false);
+      // a person may end the session they are using, which is the same as signing out
+      const self = await call('GET', '/me/sessions', { token: phone2 });
+      assert.equal((await call('DELETE', `/me/sessions/${self.json.items[0].id}`, { token: phone2 })).status, 204);
+      assert.equal((await call('GET', '/me/sessions', { token: phone2 })).status, 401);
+    });
+  });
+
   describe('Super Admin bootstrap, MFA and the bank transaction number', () => {
     const adminEmail = `owner-${crypto.randomBytes(4).toString('hex')}@example.test`;
     const adminPassword = 'a much longer admin passphrase 2026';
@@ -302,7 +398,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     const cash = () => ctx.db.collection('cashCollectionRequests');
     const bank = (id, body, extra = {}) =>
       call('POST', `/admin/cash-collections/${id}/bank-transaction-number`, {
-        token,
+        token: extra.token ?? token,
         headers: { 'Idempotency-Key': extra.key ?? crypto.randomUUID() },
         body,
       });
@@ -469,6 +565,216 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       ]);
       assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
       assert.equal(await ctx.db.collection('bankNumberReservations').countDocuments({ _id: 'RACE2026ZZ99' }), 1);
+    });
+
+    // ---- MFA reset (owner 2026-12-08 19:08 IST, OPEN-18): Super Admin is the custodian ----
+    const GM_PASSWORD = 'general manager pass 4455';
+    async function makeManager(role = 'GENERAL_MANAGER') {
+      const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+      const { insertedId } = await users().insertOne({
+        principalType: 'MANAGEMENT',
+        fullName: 'Test Manager',
+        email,
+        emailKey: email,
+        emailVerifiedAt: new Date(),
+        passwordHash: await hashPassword(GM_PASSWORD),
+        managementRole: role,
+        accountStatus: 'ACTIVE',
+        failedLoginCount: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        authVersion: 1,
+        mfaRequired: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      return { id: String(insertedId), email };
+    }
+    // Sign in with the password only (no authenticator yet), set one up, and return a fully privileged token and the seed.
+    async function enrolManager(m) {
+      const login = await call('POST', '/auth/admin/login', { body: { email: m.email, password: GM_PASSWORD, deviceName: 'office pc' } });
+      assert.equal(login.status, 200, JSON.stringify(login.json));
+      assert.equal(login.json.data.resultType, 'AUTHENTICATED');
+      assert.equal(login.json.data.session.activationOnly, true, 'no authenticator yet: a session that can only enrol');
+      const t = login.json.data.session.accessToken;
+      const enrol = await call('POST', '/auth/admin/mfa/enrol', { token: t, body: { factor: 'TOTP' } });
+      assert.equal(enrol.status, 200, JSON.stringify(enrol.json));
+      const seed = enrol.json.data.provisioning.secret;
+      const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+        token: t,
+        body: { challengeId: enrol.json.data.challengeId, code: totp.totp(seed, Date.now()) },
+      });
+      assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+      return { token: t, seed, recoveryCodes: confirm.json.data.recoveryCodes };
+    }
+    const resetCall = (id, body, extra = {}) =>
+      call('POST', `/admin/users/${id}/mfa/reset`, {
+        token: extra.token ?? token,
+        headers: extra.noKey ? {} : { 'Idempotency-Key': extra.key ?? crypto.randomUUID() },
+        body,
+      });
+
+    test('Super Admin resets a manager: authenticator, recovery codes and sessions go, the password stays, one audit event, one notice, replay is safe', async () => {
+      const gm = await makeManager();
+      const first = await enrolManager(gm);
+      assert.equal((await call('GET', '/me/sessions', { token: first.token })).status, 200);
+      assert.equal(await ctx.db.collection('mfaRecoveryCodes').countDocuments({ userId: new ObjectId(gm.id) }), 10);
+
+      const key = crypto.randomUUID();
+      const r = await resetCall(gm.id, { reason: 'phone lost' }, { key });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.id, gm.id);
+      assert.equal(r.json.data.managementRole, 'GENERAL_MANAGER');
+      assert.ok(!JSON.stringify(r.json).includes('passwordHash'));
+      const uid = new ObjectId(gm.id);
+      assert.equal(await ctx.db.collection('mfaFactors').countDocuments({ userId: uid }), 0);
+      assert.equal(await ctx.db.collection('mfaRecoveryCodes').countDocuments({ userId: uid }), 0);
+      assert.equal((await call('GET', '/me/sessions', { token: first.token })).status, 401, 'every session of that user ended');
+      assert.equal((await users().findOne({ _id: uid })).authVersion, 2);
+
+      // replay: same answer, nothing done twice
+      const replay = await resetCall(gm.id, { reason: 'phone lost' }, { key });
+      assert.equal(replay.status, 200);
+      assert.deepEqual(replay.json.data, r.json.data);
+      const audits = await ctx.db.collection('auditEvents').find({ action: 'auth.admin.mfa.reset', targetId: gm.id }).toArray();
+      assert.equal(audits.length, 1);
+      assert.equal(audits[0].reason, 'phone lost');
+      assert.equal(audits[0].before.unusedRecoveryCodes, 10);
+      assert.equal(audits[0].after.via, 'API');
+      assert.equal(audits[0].actorRole, 'SUPER_ADMIN');
+      const auditText = JSON.stringify(audits[0]);
+      for (const c of first.recoveryCodes) assert.ok(!auditText.includes(c.replace('-', '')), 'no recovery code in the audit event');
+      assert.ok(!auditText.includes(first.seed), 'no seed in the audit event');
+      const notices = await ctx.db.collection('emailOutbox').find({ to: gm.email, template: 'mfa_reset_notice' }).toArray();
+      assert.equal(notices.length, 1, 'one notice, not two, after a replay');
+      const other = await resetCall(gm.id, { reason: 'a different reason' }, { key });
+      assert.equal(other.status, 422);
+      assert.equal(other.json.code, 'IDEMPOTENCY_KEY_REUSED');
+
+      // the password still works and leads to a fresh enrolment, not to a session with access
+      const second = await enrolManager(gm);
+      assert.notEqual(second.seed, first.seed, 'a new authenticator seed');
+      assert.equal((await call('GET', '/me/sessions', { token: second.token })).status, 200);
+      // the person just reset cannot use the old codes
+      const oldLogin = await call('POST', '/auth/admin/login', { body: { email: gm.email, password: GM_PASSWORD } });
+      assert.equal(oldLogin.json.data.resultType, 'MFA_CHALLENGE');
+      const oldRecovery = await call('POST', '/auth/admin/mfa/challenge', {
+        body: { challengeId: oldLogin.json.data.challenge.challengeId, code: first.recoveryCodes[0] },
+      });
+      assert.equal(oldRecovery.status, 401, 'old recovery codes are dead');
+    });
+
+    test('refusals: yourself, nothing to reset, not a manager, not Super Admin, no key, bad body, no session', async () => {
+      const sa = await users().findOne({ managementRole: 'SUPER_ADMIN' });
+      const self = await resetCall(String(sa._id), { reason: 'testing' });
+      assert.equal(self.status, 403);
+      assert.equal(self.json.code, 'SELF_MFA_RESET_REFUSED');
+      assert.equal(await ctx.db.collection('mfaFactors').countDocuments({ userId: sa._id, status: 'ACTIVE' }), 1, 'untouched');
+
+      const fresh = await makeManager('ASSISTANT_MANAGER'); // never enrolled
+      const none = await resetCall(fresh.id, { reason: 'nothing there' });
+      assert.equal(none.status, 409);
+      assert.equal(none.json.code, 'MFA_NOT_ENROLLED');
+
+      const buyer = registration();
+      await call('POST', '/auth/customer/register', { body: buyer });
+      await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(buyer.email)) } });
+      const buyerLogin = await call('POST', '/auth/login', { body: { email: buyer.email, password: PASSWORD } });
+      assert.equal(buyerLogin.status, 200);
+      const buyerRow = await users().findOne({ emailKey: buyer.email });
+      assert.equal((await resetCall(String(buyerRow._id), { reason: 'not a manager' })).status, 404, 'a customer id is not a manager');
+      assert.equal((await resetCall('not-an-id', { reason: 'bad id' })).status, 404);
+      assert.equal((await resetCall(String(new ObjectId()), { reason: 'no such user' })).status, 404);
+
+      const gm = await makeManager();
+      const gmSession = await enrolManager(gm);
+      const target = await makeManager('MARKETING');
+      assert.equal(
+        (await resetCall(target.id, { reason: 'a manager may not' }, { token: gmSession.token })).status,
+        403,
+        'General Manager is not the custodian',
+      );
+      assert.equal((await resetCall(target.id, { reason: 'a customer may not' }, { token: buyerLogin.json.data.accessToken })).status, 403);
+
+      assert.equal((await resetCall(target.id, { reason: 'x' })).status, 422, 'reason must be at least 3 characters');
+      assert.equal((await resetCall(target.id, {})).status, 422);
+      assert.equal((await resetCall(target.id, { reason: 'extra field', role: 'SUPER_ADMIN' })).status, 422);
+      assert.equal((await resetCall(target.id, { reason: 'no key here' }, { noKey: true })).status, 400);
+      assert.equal((await resetCall(target.id, { reason: 'no session' }, { token: '' })).status, 401);
+    });
+
+    test('a stale re-authentication is refused for this action (critical window) and the person must re-authenticate', async () => {
+      const sa = await users().findOne({ managementRole: 'SUPER_ADMIN' });
+      const gm = await makeManager();
+      await enrolManager(gm);
+      await ctx.db
+        .collection('authSessions')
+        .updateMany({ userId: sa._id }, { $set: { recentAuthAt: new Date(Date.now() - 3 * 3600_000) } });
+      try {
+        const r = await resetCall(gm.id, { reason: 'stale session' });
+        assert.equal(r.json.code, 'STEP_UP_REQUIRED', JSON.stringify(r.json));
+        assert.equal(await ctx.db.collection('mfaFactors').countDocuments({ userId: new ObjectId(gm.id) }), 1, 'nothing was reset');
+      } finally {
+        await ctx.db.collection('authSessions').updateMany({ userId: sa._id }, { $set: { recentAuthAt: new Date() } });
+      }
+    });
+
+    test("operator script path: dry run changes nothing; with confirmation it resets, audits the operator, and works for the Super Admin's own loss", async () => {
+      const svc = createMfaResetService({ client: ctx.client, db: ctx.db });
+      const gm = await makeManager();
+      const enrolled = await enrolManager(gm);
+      const dry = await svc.resetByOperator({ email: gm.email, reason: 'dry run check', operator: 'A. Operator' });
+      assert.deepEqual({ ...dry, userId: undefined }, { userId: undefined, role: 'GENERAL_MANAGER', mfaEnrolled: true, changed: false });
+      assert.equal((await call('GET', '/me/sessions', { token: enrolled.token })).status, 200, 'a dry run ends nothing');
+      await assert.rejects(
+        svc.resetByOperator({ email: 'nobody@example.test', reason: 'no such', operator: 'A. Operator' }),
+        /no management user/,
+      );
+      await assert.rejects(svc.resetByOperator({ email: gm.email, reason: 'x', operator: 'A. Operator' }), /reason/);
+      await assert.rejects(svc.resetByOperator({ email: gm.email, reason: 'fine reason', operator: '' }), /operator/);
+      const customer = registration();
+      await call('POST', '/auth/customer/register', { body: customer });
+      await assert.rejects(
+        svc.resetByOperator({ email: customer.email, reason: 'not a manager', operator: 'A. Operator' }),
+        /no management user/,
+      );
+
+      const done = await svc.resetByOperator({
+        email: gm.email,
+        reason: 'lost phone, verified in person',
+        operator: 'A. Operator',
+        dryRun: false,
+      });
+      assert.equal(done.changed, true);
+      assert.equal((await call('GET', '/me/sessions', { token: enrolled.token })).status, 401);
+      const audit = await ctx.db.collection('auditEvents').findOne({ action: 'auth.admin.mfa.reset', targetId: gm.id });
+      assert.equal(audit.actorRole, 'SYSTEM');
+      assert.equal(audit.actorUserId, null);
+      assert.match(audit.actorName, /A\. Operator/);
+      assert.equal(audit.after.via, 'OPERATOR_SCRIPT');
+      assert.equal(audit.reason, 'lost phone, verified in person');
+      await assert.rejects(
+        svc.resetByOperator({ email: gm.email, reason: 'again', operator: 'A. Operator', dryRun: false }),
+        /nothing to reset|MFA_NOT_ENROLLED|set up two-step/i,
+      );
+
+      // the Super Admin lost their own authenticator: the only way is this script, and the password is still needed afterwards
+      const sa = await users().findOne({ managementRole: 'SUPER_ADMIN' });
+      await svc.resetByOperator({ email: sa.email, reason: 'Super Admin lost the phone', operator: 'A. Operator', dryRun: false });
+      assert.equal((await call('GET', '/me/sessions', { token })).status, 401, 'the old Super Admin session is gone');
+      const wrongPw = await call('POST', '/auth/admin/login', { body: { email: sa.email, password: 'not the password 12345' } });
+      assert.equal(wrongPw.status, 401);
+      const login = await call('POST', '/auth/admin/login', {
+        body: { email: sa.email, password: adminPassword, deviceName: 'new phone' },
+      });
+      assert.equal(login.status, 200);
+      assert.equal(login.json.data.session.activationOnly, true, 'password alone gives only an enrolment-only session');
+      const early = await bank(
+        new ObjectId(),
+        { bankTransactionNumber: 'UTR999911112', expectedVersion: 1 },
+        { token: login.json.data.session.accessToken },
+      );
+      assert.equal(early.status, 403, 'nothing privileged until a new authenticator is confirmed');
     });
   });
 

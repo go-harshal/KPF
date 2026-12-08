@@ -105,6 +105,8 @@ export function buildOperationRouter({
       const status = out?.status ?? 200;
       if (out?.headers) res.set(out.headers);
       if (status === 204) return res.status(204).end();
+      // A list answers with the contract's page envelope (items, nextCursor, requestId) instead of { data }.
+      if (out?.page) return res.status(status).json({ items: out.page.items, nextCursor: out.page.nextCursor ?? null, requestId: req.id });
       return res.status(status).json({ data: out?.data, requestId: req.id });
     };
     gate.operationId = operationId;

@@ -192,6 +192,19 @@ export const POLICY = Object.freeze({
       ),
     ],
   },
+  // Resetting another management user's two-step verification (a lost authenticator). Super Admin is the custodian (owner,
+  // 2026-12-08 19:08 IST, OPEN-18). General Manager can edit lower roles under managementAccounts, so this is its own function:
+  // that way "may edit a lower user" never includes "may remove that user's second factor".
+  managementMfaReset: {
+    SUPER_ADMIN: [
+      g(
+        ['write'],
+        'ALL',
+        OWN,
+        "Owner 2026-12-08 19:08 IST (OPEN-18): Super Admin is the custodian who resets a management user's MFA; no per-user grant can add anyone else",
+      ),
+    ],
+  },
   refunds: {
     SUPER_ADMIN: [g(['read', 'decide'], 'ALL', PRD, '6.6 refund row; 13 "Super Admin alone approves and executes"')],
   },
@@ -323,6 +336,12 @@ export const NON_GRANTABLE = Object.freeze([
     levels: ['create', 'write', 'decide', 'override'],
     onlyRoles: ['SUPER_ADMIN'],
     src: 'Owner 2026-12-08 (OPEN-13): only Super Admin enters the bank transaction number against counter cash; no per-user grant can add anyone else',
+  },
+  {
+    fn: 'managementMfaReset',
+    levels: ['create', 'write', 'decide', 'override'],
+    onlyRoles: ['SUPER_ADMIN'],
+    src: "Owner 2026-12-08 19:08 IST (OPEN-18): only Super Admin resets a management user's MFA; no per-user grant can add anyone else",
   },
   {
     fn: 'refunds',

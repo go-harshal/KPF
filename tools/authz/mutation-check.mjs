@@ -118,6 +118,25 @@ const MUTANTS = [
     "    fn: 'cashBankReference-mutant',\n    levels: ['create', 'write', 'decide', 'override'],",
     POLICY_FILE,
   ],
+  // MFA reset (owner 2026-12-08 19:08 IST, OPEN-18)
+  [
+    'General Manager given the right to reset a management user MFA',
+    '  managementMfaReset: {\n    SUPER_ADMIN: [',
+    "  managementMfaReset: {\n    GENERAL_MANAGER: [g(['write'], 'ALL', OWN, 'mutant')],\n    SUPER_ADMIN: [",
+    POLICY_FILE,
+  ],
+  [
+    'MFA reset rule removed from the non-grantable list',
+    "    fn: 'managementMfaReset',\n    levels: ['create', 'write', 'decide', 'override'],",
+    "    fn: 'managementMfaReset-mutant',\n    levels: ['create', 'write', 'decide', 'override'],",
+    POLICY_FILE,
+  ],
+  [
+    'MFA reset needs no critical re-authentication',
+    "    stepUp: 'critical', // removing a second factor",
+    "    // stepUp: 'critical', // removing a second factor",
+    OPS_FILE,
+  ],
   [
     'bank transaction number needs no re-authentication',
     '    stepUp: true, // standard window; my choice',

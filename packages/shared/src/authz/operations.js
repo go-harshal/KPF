@@ -200,6 +200,14 @@ export const OPERATIONS = Object.freeze({
     level: 'delete',
     stepUp: 'critical',
   },
+  post_admin_users_id_mfa_reset: {
+    m: 'POST',
+    p: '/admin/users/{id}/mfa/reset',
+    kind: 'management',
+    fn: 'managementMfaReset',
+    level: 'write',
+    stepUp: 'critical', // removing a second factor is as serious as reactivating or deleting an account (D-0066)
+  },
   get_admin_geo_nodes: { m: 'GET', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'read' },
   post_admin_geo_nodes: { m: 'POST', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'create' },
   patch_admin_geo_nodes_id: { m: 'PATCH', p: '/admin/geo/nodes/{id}', kind: 'management', fn: 'areaPin', level: 'write' },

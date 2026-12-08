@@ -3,22 +3,30 @@ import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
 import { ensureCollections } from '../db/indexes.js';
 import { createCaptureTransport } from '../email/outbox.js';
+import { createSmtpTransport } from '../email/smtp-transport.js';
 import { purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
 
 const env = loadEnv();
 const log = (level, o) => process.stderr.write(JSON.stringify({ level, time: new Date().toISOString(), ...o }) + '\n');
 
-// SES is NOT BUILT. It needs an AWS account, a verified sending domain and production sending access. Until the owner provides
-// those, staging and production cannot send email, and this process says so instead of pretending.
-if (env.emailTransport !== 'capture') {
-  log('error', { message: 'EMAIL_TRANSPORT=ses is not implemented yet; the worker will not start' });
-  process.exit(1);
+// Email transport. smtp sends through whatever provider or relay the owner names at deployment time (settings: SMTP_*, the
+// password comes from a secrets manager). capture keeps messages in memory and is for development and test only.
+let transport;
+if (env.emailTransport === 'smtp') {
+  transport = createSmtpTransport({ ...env.smtp, from: env.emailFromAddress });
+  const check = await transport.verify();
+  // Not fatal: the provider may be briefly down, and queued messages are retried. The log carries a short code only.
+  log(check.ok ? 'info' : 'warn', {
+    message: check.ok ? 'smtp server accepted the connection' : 'smtp server check failed',
+    code: check.code,
+  });
+} else {
+  if (env.nodeEnv !== 'development' && env.nodeEnv !== 'test') {
+    log('error', { message: 'the capture email transport only keeps messages in memory and is for development and test only' });
+    process.exit(1);
+  }
+  transport = createCaptureTransport();
 }
-if (env.nodeEnv !== 'development' && env.nodeEnv !== 'test') {
-  log('error', { message: 'the capture email transport only keeps messages in memory and is for development and test only' });
-  process.exit(1);
-}
-const transport = createCaptureTransport();
 const { db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-worker' });
 await ensureCollections(db);
 
@@ -48,6 +56,7 @@ purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays }).
 for (const sig of ['SIGTERM', 'SIGINT'])
   process.on(sig, async () => {
     timers.forEach(clearInterval);
+    transport.close?.();
     await close();
     process.exit(0);
   });

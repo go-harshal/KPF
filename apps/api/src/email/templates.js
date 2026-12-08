@@ -1,6 +1,9 @@
 // Email text, English and Hindi. DRAFT WORDING: written by me for the owner's approval before launch (the Blueprint says templates
 // must be approved before testing with real recipients; the owner approved "all the suggestions" on 2026-12-08 18:25 IST, which
-// covers drafting, not final wording). A native Hindi reader should review the Hindi text. Plain text only, no tracking.
+// covers drafting, not final wording). Hindi: the owner (2026-12-08 19:08 IST) waived a native-reader review and told me to "suggest the
+// best you could and proceed", so this wording is my best draft and has NOT been read by a native speaker (PRD 776: an authorised
+// editor still approves translations before publication). Terms follow common Indian-app usage: लॉग इन / लॉग आउट, पासवर्ड, ईमेल,
+// डिवाइस, लिंक; the brand name stays in Latin letters because no official Devanagari spelling has been given. Plain text only, no tracking.
 // The company legal name, address and grievance contact are NOT in these texts: they are not supplied yet (OPEN-15) and are
 // not guessed. Never put a password in an email.
 const BRAND = 'Kunal Poultry Farms';
@@ -15,7 +18,7 @@ const T = {
     hi: {
       subject: `${BRAND}: अपना ईमेल पता सत्यापित करें`,
       body: ({ link, expiresText }) =>
-        `नमस्कार,\n\n${BRAND} में पंजीकरण पूरा करने के लिए कृपया अपना ईमेल पता सत्यापित करें।\n\n${link}\n\nयह लिंक केवल एक बार काम करता है और ${expiresText} में समाप्त हो जाता है। सत्यापन के बाद आपका खाता हमारी टीम की स्वीकृति के लिए जाएगा। स्वीकृति होने पर आपको सूचित किया जाएगा।\n\nयदि आपने पंजीकरण नहीं किया है तो इस संदेश को अनदेखा करें; कुछ नहीं होगा।\n`,
+        `नमस्कार,\n\n${BRAND} में पंजीकरण पूरा करने के लिए कृपया अपना ईमेल पता सत्यापित करें।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है। इसे ${expiresText} के भीतर खोलें; उसके बाद यह काम नहीं करेगा। सत्यापन के बाद आपका खाता हमारी टीम को स्वीकृति के लिए भेजा जाएगा। स्वीकृति मिलने पर आपको सूचित किया जाएगा।\n\nयदि आपने पंजीकरण नहीं किया है, तो इस ईमेल को अनदेखा कर दें। कोई बदलाव नहीं होगा।\n`,
     },
   },
   details_in_use: {
@@ -27,7 +30,7 @@ const T = {
     hi: {
       subject: `${BRAND}: यह ईमेल पता या मोबाइल नंबर पहले से पंजीकृत है`,
       body: () =>
-        `नमस्कार,\n\nकिसी ने इस ईमेल पते से, या ऐसे मोबाइल नंबर से पंजीकरण का प्रयास किया जो ${BRAND} में पहले से किसी खाते का है, इसलिए नया खाता नहीं बनाया गया।\n\nयदि यह आप थे, तो अपने मौजूदा खाते से साइन इन करें, या पासवर्ड याद न होने पर "पासवर्ड भूल गए" का उपयोग करें। यदि यह आप नहीं थे, तो इस संदेश को अनदेखा करें।\n`,
+        `नमस्कार,\n\nइस ईमेल पते से, या ऐसे मोबाइल नंबर से, पंजीकरण का प्रयास हुआ जो ${BRAND} में पहले से किसी खाते से जुड़ा है, इसलिए नया खाता नहीं बनाया गया।\n\nयदि यह प्रयास आपका था, तो अपने मौजूदा खाते से लॉग इन करें। पासवर्ड याद न हो, तो "पासवर्ड भूल गए" का उपयोग करें। यदि यह प्रयास आपका नहीं था, तो इस ईमेल को अनदेखा कर दें।\n`,
     },
   },
   password_reset: {
@@ -39,7 +42,19 @@ const T = {
     hi: {
       subject: `${BRAND}: अपना पासवर्ड रीसेट करें`,
       body: ({ link, expiresText }) =>
-        `नमस्कार,\n\nहमें आपके ${BRAND} पासवर्ड को रीसेट करने का अनुरोध मिला है।\n\n${link}\n\nयह लिंक केवल एक बार काम करता है और ${expiresText} में समाप्त हो जाता है। आपकी सुरक्षा के लिए, रीसेट करने पर आप सभी उपकरणों से साइन आउट हो जाएँगे।\n\nयदि आपने यह अनुरोध नहीं किया है, तो इस संदेश को अनदेखा करें; आपका पासवर्ड वैसा ही रहेगा।\n`,
+        `नमस्कार,\n\nहमें आपके ${BRAND} खाते का पासवर्ड रीसेट करने का अनुरोध मिला है।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है। इसे ${expiresText} के भीतर खोलें; उसके बाद यह काम नहीं करेगा। आपकी सुरक्षा के लिए, पासवर्ड रीसेट होते ही आप सभी डिवाइस से लॉग आउट हो जाएँगे।\n\nयदि आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा कर दें। आपका पासवर्ड नहीं बदलेगा।\n`,
+    },
+  },
+  mfa_reset_notice: {
+    en: {
+      subject: `${BRAND}: your two-step verification was reset`,
+      body: () =>
+        `Hello,\n\nThe Super Admin reset the two-step verification (authenticator app) on your ${BRAND} management account, and you were signed out everywhere.\n\nWhen you next sign in, use your password as usual; you will then be asked to set up two-step verification again.\n\nIf you were not expecting this, tell the Super Admin straight away.\n`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका टू-स्टेप वेरिफिकेशन रीसेट किया गया है`,
+      body: () =>
+        `नमस्कार,\n\nसुपर एडमिन ने आपके ${BRAND} मैनेजमेंट खाते का टू-स्टेप वेरिफिकेशन (ऑथेंटिकेटर ऐप) रीसेट कर दिया है, और आप सभी डिवाइस से लॉग आउट हो गए हैं।\n\nअगली बार लॉग इन करते समय अपने पासवर्ड का उपयोग सामान्य रूप से करें; इसके बाद आपसे टू-स्टेप वेरिफिकेशन दोबारा सेट करने को कहा जाएगा।\n\nयदि आपको इसकी अपेक्षा नहीं थी, तो तुरंत सुपर एडमिन को बताएँ।\n`,
     },
   },
 };

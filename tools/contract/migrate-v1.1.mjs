@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.9
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.10
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.9';
+d.info.version = '1.1.0-draft.10';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1175,6 +1175,32 @@ add({
   ifMatch: true,
   roles: SA,
 });
+defs({
+  MfaResetRequest: {
+    type: 'object',
+    required: ['reason'],
+    properties: {
+      reason: {
+        ...reasonReq,
+        description: 'Why the authenticator is being reset (for example: phone lost). Kept in the audit event; not sent to the person.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/users/{id}/mfa/reset',
+  id: 'post_admin_users_id_mfa_reset',
+  tag: 'User administration',
+  summary: "Reset a management user's two-step verification",
+  desc: "Super Admin resets another management user's two-step verification when that person lost their authenticator (owner 2026-12-08 19:08 IST, OPEN-18). Removes the authenticator and the recovery codes, ends every session of that user and writes an audit event with the reason. The password is not changed or bypassed: at the next sign-in the person proves the password and must set up a new authenticator before doing anything else; a short notice email is queued to them. 404 when the id is not a management user. 403 SELF_MFA_RESET_REFUSED when the target is the caller: the Super Admin's own reset is an operator action that needs database access (apps/api/scripts/reset-management-mfa.js), so a stolen Super Admin session cannot remove its own second factor. 409 MFA_NOT_ENROLLED when there is nothing to reset. Requires Idempotency-Key and a recent critical re-authentication.",
+  sec: 'admin',
+  req: 'MfaResetRequest',
+  res: 'UserResource',
+  params: ['id'],
+  roles: SA,
+});
 add({
   method: 'get',
   path: '/admin/coupons/{id}/assignments',
@@ -1589,7 +1615,7 @@ add({
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
+  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -1622,6 +1648,7 @@ for (const [path, item] of Object.entries(d.paths))
     if (/^(post|patch)_admin_pricing_rules/.test(op.operationId))
       action = 'pricing:base-price:' + (op.operationId.endsWith('publish') ? 'publish' : m === 'post' ? 'create' : 'update');
     if (/^post_admin_cash_collections$/.test(op.operationId)) action = 'cash-collections:create';
+    if (/^post_admin_users_id_mfa_reset$/.test(op.operationId)) action = 'users:mfa_reset';
     if (/^post_admin_cash_collections_id_approve$/.test(op.operationId)) action = 'cash-collections:approve';
     if (/^post_admin_onboarding_id_(approve|reject|override_approve)$/.test(op.operationId))
       action = 'onboarding:review:' + verb.replace(/-/g, '_');
@@ -1648,6 +1675,7 @@ for (const [path, item] of Object.entries(d.paths))
     }
     if (m !== 'get' && isAdmin) {
       op['x-audit-event'] = { name: action.replace(/:/g, '.'), fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
+      if (op.operationId === 'post_admin_users_id_mfa_reset') op['x-audit-event'].name = 'auth.admin.mfa.reset'; // the name the server writes
       nAudit++;
     }
     if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
@@ -1772,6 +1800,10 @@ note(
   'N02 draft.9: opaque access tokens (not JWT); MfaEnrolResource and MfaConfirmResource carry the seed and recovery codes once; mfa/challenge also re-authenticates with challengeId "reauth"; bank-number 412 refers to expectedVersion; registration 422 cases described',
 );
 
+// ---------------------------------------------------------------- draft.10: MFA reset custodian (owner 2026-12-08 19:08 IST, OPEN-18)
+note(
+  'N03 draft.10: POST /admin/users/{id}/mfa/reset added (Super Admin only, critical step-up, Idempotency-Key); my-sessions operations are served as written',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1789,7 +1821,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.9:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.10:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

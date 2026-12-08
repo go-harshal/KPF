@@ -840,6 +840,36 @@ test('exhaustive: Marketing is never allowed an item operation on a foreign reco
   assert.ok(checked > 80);
 });
 
+// ---- MFA reset (owner 2026-12-08 19:08 IST, OPEN-18) ------------------------------------------------------------------------
+test('MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts', () => {
+  const id = 'post_admin_users_id_mfa_reset';
+  assert.equal(OPERATIONS[id].fn, 'managementMfaReset');
+  assert.equal(OPERATIONS[id].stepUp, 'critical');
+  ok(az.authorize(SA, id, { resource: {} }));
+  for (const [who, role] of [
+    [GM, 'GENERAL_MANAGER'],
+    [AM, 'ASSISTANT_MANAGER'],
+    [MK, 'MARKETING'],
+  ])
+    no(az.authorize(who, id, { resource: {} }), 'NO_GRANT', role);
+  // General Manager really can edit a lower user: that right must not carry over
+  ok(az.authorize(GM, 'post_admin_users_id_deactivate', { resource: { role: 'MARKETING' } }));
+  no(az.authorize(customer(), id), 'WRONG_PRINCIPAL');
+  no(az.authorize(undefined, id), 'UNAUTHENTICATED');
+  const stale = { ...SA, recentAuthAt: NOW - (CRITICAL + 30) * 1000 };
+  const d = az.authorize(stale, id, { resource: {} });
+  assert.equal(d.code, 'STEP_UP_REQUIRED');
+  assert.equal(d.stepUpTier, 'critical');
+  for (const level of ['create', 'write', 'decide', 'override'])
+    for (const target of [
+      { id: 'u-gm', role: 'GENERAL_MANAGER' },
+      { id: 'u-am', role: 'ASSISTANT_MANAGER' },
+      { id: 'u-mk', role: 'MARKETING' },
+    ])
+      no(az.canGrant(SA, target, { fn: 'managementMfaReset', level, scope: 'ALL' }), 'NO_GRANT', `${target.role} ${level}`);
+  assert.ok(NON_GRANTABLE.some((r) => r.fn === 'managementMfaReset' && r.onlyRoles.length === 1 && r.onlyRoles[0] === 'SUPER_ADMIN'));
+});
+
 // ---- counter cash: bank transaction number (owner 2026-12-08 17:08 IST, OPEN-13) --------------------------------------------
 test('bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else', () => {
   const id = 'post_admin_cash_collections_id_bank_transaction_number';

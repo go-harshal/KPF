@@ -1,6 +1,7 @@
 // Environment validation. Fail fast with a clear message. No secrets have defaults.
 import crypto from 'node:crypto';
 import { publicRoutes, sessionPolicy } from '@kpf/shared';
+import { SMTP_TLS_MODES } from '../email/smtp-modes.js';
 import { parseKey } from '../security/seal.js';
 
 export function loadEnv(source = process.env) {
@@ -90,12 +91,32 @@ export function loadEnv(source = process.env) {
   const hopsRaw = source.TRUST_PROXY_HOPS ?? '0';
   const trustProxyHops = Number(hopsRaw);
   if (!/^\d+$/.test(String(hopsRaw)) || trustProxyHops > 5) errors.push('TRUST_PROXY_HOPS must be an integer from 0 to 5');
+  // Email. capture = keep messages in memory (development and test only). smtp = any provider or relay that speaks SMTP; the
+  // host is not fixed (owner 2026-12-08 19:08 IST), so nothing here names a vendor. The password is read from the environment
+  // (a secrets manager fills it in) and is never put in an error message.
   const emailTransport = source.EMAIL_TRANSPORT ?? 'capture';
-  if (!['capture', 'ses'].includes(emailTransport)) errors.push('EMAIL_TRANSPORT must be capture or ses');
-  if (protectedEnv && emailTransport !== 'ses') errors.push('EMAIL_TRANSPORT must be ses in staging and production');
+  if (!['capture', 'smtp'].includes(emailTransport)) errors.push('EMAIL_TRANSPORT must be capture or smtp');
+  if (protectedEnv && emailTransport !== 'smtp') errors.push('EMAIL_TRANSPORT must be smtp in staging and production');
   const emailFromAddress = source.EMAIL_FROM_ADDRESS ?? '';
-  if (emailTransport === 'ses' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFromAddress))
-    errors.push('EMAIL_FROM_ADDRESS must be an email address when EMAIL_TRANSPORT is ses');
+  let smtp = null;
+  if (emailTransport === 'smtp') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFromAddress))
+      errors.push('EMAIL_FROM_ADDRESS must be an email address when EMAIL_TRANSPORT is smtp');
+    const host = (source.SMTP_HOST ?? '').trim();
+    if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(host)) errors.push('SMTP_HOST must be a host name or address');
+    else if (protectedEnv && /(^|\.)(localhost|example(\.[a-z]+)?|invalid)$/i.test(host))
+      errors.push('SMTP_HOST must be a real host in staging and production');
+    const tls = source.SMTP_TLS ?? 'starttls';
+    if (!SMTP_TLS_MODES.includes(tls)) errors.push('SMTP_TLS must be implicit, starttls or none');
+    else if (protectedEnv && tls === 'none') errors.push('SMTP_TLS must be implicit or starttls in staging and production');
+    const portRaw = source.SMTP_PORT ?? (tls === 'implicit' ? '465' : '587');
+    const smtpPort = Number(portRaw);
+    if (!/^\d+$/.test(String(portRaw)) || smtpPort < 1 || smtpPort > 65535) errors.push('SMTP_PORT must be an integer from 1 to 65535');
+    const user = source.SMTP_USER ?? '';
+    const password = source.SMTP_PASSWORD ?? '';
+    if (Boolean(user) !== Boolean(password)) errors.push('SMTP_USER and SMTP_PASSWORD must be set together or both left empty');
+    smtp = { host, port: smtpPort, tls, user, password };
+  }
   if (errors.length) throw new Error('Invalid environment:\n- ' + errors.join('\n- '));
   return Object.freeze({
     nodeEnv,
@@ -114,6 +135,7 @@ export function loadEnv(source = process.env) {
     publicWebBaseUrl,
     emailTransport,
     emailFromAddress,
+    smtp,
     trustProxyHops,
   });
 }

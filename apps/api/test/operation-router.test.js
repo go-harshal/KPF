@@ -62,7 +62,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
   const router = buildOperationRouter({ handlers: {}, authorizer, resolvePrincipal, validators });
   const routes = router.stack.filter((l) => l.route).map((l) => l.route);
   assert.equal(routes.length, Object.keys(authz.OPERATIONS).length);
-  assert.equal(routes.length, 235);
+  assert.equal(routes.length, 236);
   const seen = new Set();
   for (const [id, op] of Object.entries(authz.OPERATIONS)) {
     const r = routes.find((x) => x.path === toExpressPath(op.p) && x.methods[op.m.toLowerCase()]);
@@ -76,7 +76,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
 
 test('conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each', () => {
   const ids = [...validators.keys()];
-  assert.equal(ids.length, 235);
+  assert.equal(ids.length, 236);
   for (const id of ids) assert.ok(authz.OPERATIONS[id], `${id} missing from the authorisation map`);
 });
 
@@ -220,6 +220,28 @@ test('handler path: a handler that loads a record has it judged by the engine (o
     const res = await send('GET', path, { principal: { kind: 'customer', id: 'c1', status: 'ACTIVE' } });
     assert.equal(res.status, 404);
     assert.equal(ran, false);
+  } finally {
+    await stop();
+  }
+});
+
+test('handler path: a list answers with the contract page envelope (items, nextCursor, requestId), not { data }', async () => {
+  await start({
+    get_me_sessions: { handle: async () => ({ status: 200, page: { items: [{ id: 'a' }], nextCursor: undefined } }) },
+    delete_me_sessions_sessionId: { load: async () => ({ resource: { ownerId: 'c1' } }), handle: async () => ({ status: 204 }) },
+  });
+  try {
+    const customer = { kind: 'customer', id: 'c1', status: 'PENDING_APPROVAL' };
+    const res = await send('GET', '/me/sessions', { principal: customer });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(Object.keys(body).sort(), ['items', 'nextCursor', 'requestId']);
+    assert.deepEqual(body.items, [{ id: 'a' }]);
+    assert.equal(body.nextCursor, null, 'a last page says so explicitly');
+    assert.equal((await send('DELETE', '/me/sessions/abc', { principal: customer })).status, 204);
+    // another person's session id: 404, the handler never runs
+    assert.equal((await send('DELETE', '/me/sessions/abc', { principal: { ...customer, id: 'c2' } })).status, 404);
+    assert.equal((await send('GET', '/me/sessions')).status, 401);
   } finally {
     await stop();
   }

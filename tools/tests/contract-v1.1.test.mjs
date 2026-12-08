@@ -12,8 +12,8 @@ const byId = Object.fromEntries(ops11.map((o) => [o.op.operationId, o]));
 test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
-  assert.equal(r.counts.operations, 235);
-  assert.equal(v11.info.version, '1.1.0-draft.9');
+  assert.equal(r.counts.operations, 236);
+  assert.equal(v11.info.version, '1.1.0-draft.10');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {

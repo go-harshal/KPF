@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 19, self 8, customer 51, management 152, deprecated 1, handoff 4. Policy grants by basis: PRD 54, OWNER 26, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 19, self 8, customer 51, management 153, deprecated 1, handoff 4. Policy grants by basis: PRD 54, OWNER 27, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -74,6 +74,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | cashCollection | MK | read | MARKETING_SCOPE |  | OWNER | Q-19: Marketing reads cash requests for its own customers in its assigned PINs only (6.5) |
 | cashCollection | MK | create | MARKETING_SCOPE |  | PRD | 6.6 cash row "Collect and submit request"; 6.5 "collect cash only against an invoice" |
 | cashBankReference | SA | write | ALL |  | OWNER | Owner 2026-12-08 17:08 IST (OPEN-13): Super Admin enters the bank transaction number against counter cash by hand; it is a record, not a bank check |
+| managementMfaReset | SA | write | ALL |  | OWNER | Owner 2026-12-08 19:08 IST (OPEN-18): Super Admin is the custodian who resets a management user's MFA; no per-user grant can add anyone else |
 | refunds | SA | read,decide | ALL |  | PRD | 6.6 refund row; 13 "Super Admin alone approves and executes" |
 | payments | SA | read,decide | ALL |  | PRD | 6.2 "payment reconciliation" |
 | payments | GM | read | ALL |  | INFERRED | 6.3 "view data within the General Manager permission scope" |
@@ -113,7 +114,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 
 Functions with no row for a role deny that role. `auditLog` has no General Manager row on purpose (PRD 6.6: "No unless explicitly granted"): a Super Admin grant adds it.
 
-Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; cashBankReference.create/write/decide/override only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
+Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; cashBankReference.create/write/decide/override only for SA; managementMfaReset.create/write/decide/override only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
 
 Upload purposes (management): PRODUCT_IMAGE -> needs create on catalogue; AD_BANNER -> needs create on advertisements; PROFILE_IMAGE -> needs create on endUsers or onboardingDrafts or managementAccounts; TICKET_ATTACHMENT -> needs create on tickets; IMPORT_FILE -> needs create on imports; INVOICE -> needs create on invoices.
 
@@ -155,6 +156,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | cashCollection | AM | read | ALL | D-0048 (owner, 2026-12-07): 6.6 "No approval" means may see cash requests, cannot approve |
 | cashCollection | MK | read | MARKETING_SCOPE | Q-19: Marketing reads cash requests for its own customers in its assigned PINs only (6.5) |
 | cashBankReference | SA | write | ALL | Owner 2026-12-08 17:08 IST (OPEN-13): Super Admin enters the bank transaction number against counter cash by hand; it is a record, not a bank check |
+| managementMfaReset | SA | write | ALL | Owner 2026-12-08 19:08 IST (OPEN-18): Super Admin is the custodian who resets a management user's MFA; no per-user grant can add anyone else |
 | ledgers | GM | read | ALL | Q-01: no scope limit for General Manager (6.3) |
 | ledgers | AM | read | ALL | Q-02: Assistant Manager reads what General Manager reads (6.4) |
 | dashboard | GM | read | ALL | Q-01: no scope limit for General Manager; 16.1 "Work Progress" |
@@ -349,6 +351,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_users_id_deactivate | management | managementAccounts.write | SA GM |  |
 | post_admin_users_id_reactivate | management | managementAccounts.write | SA GM | step-up |
 | post_admin_users_id_delete | management | managementAccounts.delete | SA | step-up |
+| post_admin_users_id_mfa_reset | management | managementMfaReset.write | SA | step-up |
 | get_admin_geo_nodes | management | areaPin.read | SA GM AM |  |
 | post_admin_geo_nodes | management | areaPin.create | SA |  |
 | patch_admin_geo_nodes_id | management | areaPin.write | SA |  |

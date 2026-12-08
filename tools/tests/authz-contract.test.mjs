@@ -22,7 +22,7 @@ const DUAL_AUTH_SIX = [
 ];
 
 test('every contract operation has exactly one authz map entry and the map lists nothing else', () => {
-  assert.equal(ops.length, 235);
+  assert.equal(ops.length, 236);
   const contractIds = ops.map((o) => o.op.operationId).sort();
   assert.deepEqual(Object.keys(OPERATIONS).sort(), contractIds);
   for (const o of ops) {
@@ -185,6 +185,7 @@ test('step-up operations: critical tier (D-0066) and standard tier, in both the 
     'post_admin_refunds',
     'post_admin_users',
     'post_admin_users_id_delete',
+    'post_admin_users_id_mfa_reset',
     'post_admin_users_id_reactivate',
     'post_auth_admin_mfa_confirm',
     'post_auth_admin_mfa_enrol',
@@ -243,6 +244,26 @@ test('counter cash waiver (owner 2026-12-08): the contract and the engine agree 
   assert.deepEqual(others, []);
   assert.deepEqual(doc.components.schemas.CashApprovalMode.enum, ['APPROVER_REQUIRED', 'WAIVED_SUPER_ADMIN_COUNTER']);
   assert.equal(doc.components.schemas.CashCollectionResource.properties.approvalMode.$ref, '#/components/schemas/CashApprovalMode');
+});
+
+test('MFA reset (owner 2026-12-08 19:08 IST, OPEN-18): operation, request, rights and idempotency match the engine', () => {
+  const id = 'post_admin_users_id_mfa_reset';
+  const o = byId[id];
+  assert.equal(o.path, '/admin/users/{id}/mfa/reset');
+  assert.equal(o.method, 'post');
+  assert.deepEqual(o.op['x-required-roles'], ['SUPER_ADMIN']);
+  assert.equal(o.op['x-authz-function'], 'managementMfaReset');
+  assert.equal(o.op['x-authz-level'], 'write');
+  assert.equal(o.op['x-authz-step-up-tier'], 'critical');
+  assert.equal(o.op['x-idempotency-required'], true);
+  assert.equal(o.op['x-audit-event'].name, 'auth.admin.mfa.reset');
+  const S = doc.components.schemas;
+  assert.equal(S.MfaResetRequest.additionalProperties, false);
+  assert.deepEqual(S.MfaResetRequest.required, ['reason']);
+  assert.equal(S.MfaResetRequest.properties.reason.minLength, 3);
+  assert.equal(o.op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/MfaResetRequest');
+  for (const code of ['200', '403', '404', '409', '422']) assert.ok(o.op.responses[code], code);
+  assert.match(o.op.description, /operator action/i, 'says how the Super Admin resets their own');
 });
 
 test('counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine', () => {

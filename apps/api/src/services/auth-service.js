@@ -205,7 +205,7 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
         db,
         {
           actorUserId: String(user._id),
-          actorRole: user.managementRole ?? 'UNKNOWN',
+          actorRole: user.managementRole ?? (user.principalType === 'CUSTOMER' ? 'CUSTOMER' : 'UNKNOWN'),
           actorName: user.fullName ?? null,
           action,
           module: 'auth',

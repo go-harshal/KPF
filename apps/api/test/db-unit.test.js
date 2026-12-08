@@ -38,8 +38,9 @@ const PROTECTED_BASE = {
   SESSION_HMAC_SECRET: 'x'.repeat(40),
   MFA_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   PUBLIC_WEB_BASE_URL: 'https://web.dummy-host.net',
-  EMAIL_TRANSPORT: 'ses',
-  EMAIL_FROM_ADDRESS: 'no-reply@example.net',
+  EMAIL_TRANSPORT: 'smtp',
+  EMAIL_FROM_ADDRESS: 'no-reply@dummy-host.net',
+  SMTP_HOST: 'smtp.dummy-host.net',
 };
 
 test('env: staging and production require a TLS, non-local MONGODB_URI', () => {
@@ -274,7 +275,7 @@ test('client: an unreachable server fails with a DbError that does not leak cred
   await assert.rejects(connect({ uri: '', dbName: 'x' }), (e) => e.code === 'DB_NOT_CONFIGURED');
 });
 
-test('env: staging and production refuse to start without their own secrets, a real https web address and the ses email transport', () => {
+test('env: staging and production refuse to start without their own secrets, a real https web address and the smtp email transport', () => {
   const uri = 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true';
   for (const NODE_ENV of ['staging', 'production']) {
     for (const [name, bad] of [
@@ -285,6 +286,12 @@ test('env: staging and production refuse to start without their own secrets, a r
       ['PUBLIC_WEB_BASE_URL', { PUBLIC_WEB_BASE_URL: 'http://app.example.net' }],
       ['PUBLIC_WEB_BASE_URL', { PUBLIC_WEB_BASE_URL: 'https://localhost' }],
       ['EMAIL_TRANSPORT', { EMAIL_TRANSPORT: 'capture' }],
+      ['EMAIL_TRANSPORT', { EMAIL_TRANSPORT: 'ses' }],
+      ['SMTP_HOST', { SMTP_HOST: '' }],
+      ['SMTP_HOST', { SMTP_HOST: 'mail.example.com' }],
+      ['SMTP_HOST', { SMTP_HOST: 'localhost' }],
+      ['SMTP_TLS', { SMTP_TLS: 'none' }],
+      ['EMAIL_FROM_ADDRESS', { EMAIL_FROM_ADDRESS: '' }],
     ]) {
       assert.throws(() => loadEnv({ NODE_ENV, MONGODB_URI: uri, ...PROTECTED_BASE, ...bad }), new RegExp(name), `${NODE_ENV} ${name}`);
     }
@@ -302,4 +309,34 @@ test('env: development and test get throw-away secrets, and the proxy and sessio
   assert.throws(() => loadEnv({ TRUST_PROXY_HOPS: '-1' }), /TRUST_PROXY_HOPS/);
   assert.throws(() => loadEnv({ ACCESS_TOKEN_TTL_SECONDS: '5' }), /ACCESS_TOKEN_TTL_SECONDS/);
   assert.throws(() => loadEnv({ PUBLIC_WEB_BASE_URL: 'http://localhost:3001/path' }), /PUBLIC_WEB_BASE_URL/);
+});
+
+test('env: smtp settings have safe defaults, are checked, and the password never appears in an error', () => {
+  const dev = loadEnv({ EMAIL_TRANSPORT: 'smtp', EMAIL_FROM_ADDRESS: 'no-reply@dummy-host.net', SMTP_HOST: 'smtp.dummy-host.net' });
+  assert.deepEqual(dev.smtp, { host: 'smtp.dummy-host.net', port: 587, tls: 'starttls', user: '', password: '' });
+  const implicit = loadEnv({
+    EMAIL_TRANSPORT: 'smtp',
+    EMAIL_FROM_ADDRESS: 'a@dummy-host.net',
+    SMTP_HOST: 'smtp.dummy-host.net',
+    SMTP_TLS: 'implicit',
+  });
+  assert.equal(implicit.smtp.port, 465);
+  assert.equal(loadEnv({}).smtp, null, 'capture mode carries no smtp settings');
+  const smtpDev = { EMAIL_TRANSPORT: 'smtp', EMAIL_FROM_ADDRESS: 'a@dummy-host.net', SMTP_HOST: 'smtp.dummy-host.net' };
+  assert.throws(() => loadEnv({ ...smtpDev, SMTP_USER: 'u' }), /SMTP_USER and SMTP_PASSWORD/);
+  assert.throws(
+    () => loadEnv({ ...smtpDev, SMTP_PASSWORD: 'Hunter2-secret' }),
+    (e) => /SMTP_USER and SMTP_PASSWORD/.test(e.message) && !e.message.includes('Hunter2-secret'),
+  );
+  assert.throws(() => loadEnv({ ...smtpDev, SMTP_PORT: '0' }), /SMTP_PORT/);
+  assert.throws(() => loadEnv({ ...smtpDev, SMTP_TLS: 'ssl' }), /SMTP_TLS/);
+  assert.throws(() => loadEnv({ ...smtpDev, SMTP_HOST: 'bad host!' }), /SMTP_HOST/);
+  // plain text is allowed only outside staging and production (a local test server)
+  assert.equal(loadEnv({ ...smtpDev, SMTP_TLS: 'none' }).smtp.tls, 'none');
+  const uri = 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true';
+  for (const NODE_ENV of ['staging', 'production']) {
+    const ok = loadEnv({ NODE_ENV, MONGODB_URI: uri, ...PROTECTED_BASE, SMTP_USER: 'u', SMTP_PASSWORD: 'p' });
+    assert.equal(ok.smtp.tls, 'starttls');
+    assert.equal(ok.smtp.user, 'u');
+  }
 });
