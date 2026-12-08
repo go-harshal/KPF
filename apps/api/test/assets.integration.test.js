@@ -271,12 +271,17 @@ describe('private uploads on a real replica set', { skip: URI ? false : 'MONGODB
     const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n');
     const ticket = await startUpload(me, pdf, { purpose: 'TICKET_ATTACHMENT', fileName: 'bill.pdf', contentType: 'application/pdf' });
     assert.equal(ticket.status, 200, JSON.stringify(ticket.json));
-    // body checks come from the contract: an unknown field, a missing field
+    // body checks come from the contract: an unknown field, a missing field (the purpose is read first, see below)
     assert.equal(
       (await call('POST', '/assets/upload-intents', { token: me.token, body: { ...intentBody(buffer), extra: 1 } })).status,
       422,
     );
-    assert.equal((await call('POST', '/assets/upload-intents', { token: me.token, body: { fileName: 'a.jpg' } })).status, 422);
+    assert.equal(
+      (await call('POST', '/assets/upload-intents', { token: me.token, body: { purpose: 'PROFILE_IMAGE', fileName: 'a.jpg' } })).status,
+      422,
+    );
+    // Without a purpose nothing says what the upload is for, and authorisation needs the purpose before the body is validated: 403.
+    assert.equal((await call('POST', '/assets/upload-intents', { token: me.token, body: { fileName: 'a.jpg' } })).status, 403);
   });
 
   test('the bytes must have the declared type and size; JSON is never accepted as a file; a cap breach ends the upload', async () => {
