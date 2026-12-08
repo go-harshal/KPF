@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.4
+  version: 1.1.0-draft.5
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.4:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.5:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -3997,14 +3997,14 @@ paths:
         - Catalogue
       operationId: get_catalogue_products_id_price
       summary: Price quote for active customer address/type/qty
-      description: "Price quote for active customer address/type/qty. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) get a BASE PRICE PREVIEW: previewCustomerType and previewPin are both required, and the answer is the base price for that user type and PIN only, never a coupon, customer benefit, cart or order figure. Allowed for roles that can read base prices (x-authz-management). A customer session must not send either preview parameter (400)."
+      description: "Price quote for active customer address/type/qty. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) get a BASE PRICE PREVIEW: previewCustomerType and previewPin are both required, and the answer is the base price for that user type and PIN only, never a coupon, customer benefit, cart or order figure. Allowed for roles that can read base prices (x-authz-management). A customer session must not send either preview parameter (400). Customer session: send quantity, unitCode, addressId and customerType (and variantId when the product has variants); the server prices for that approved type and the PIN of that saved address, applies the pricing class or quantity slab, and returns the price quote for this customer only. A customer must not send previewCustomerType or previewPin. If no price is configured for the combination the server returns 409 with no price fields (the app shows Contact Us); an assumed or fallback price is never returned (PRD 9.3). The response is the price quote (PriceQuoteResource), not the product."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProductResourceEnvelope"
+                $ref: "#/components/schemas/PriceQuoteResourceEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4058,6 +4058,40 @@ paths:
           schema:
             type: string
             pattern: ^[0-9]{6}$
+        - name: variantId
+          in: query
+          required: false
+          description: Variant of the product. Required when the product has variants. Must be a variant Super Admin has configured for the product.
+          schema:
+            type: string
+            minLength: 1
+        - name: quantity
+          in: query
+          required: false
+          description: Quantity as a decimal string in unitCode. Required for a customer session; optional for a management preview (needed only when a quantity slab applies).
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: unitCode
+          in: query
+          required: false
+          description: Unit of the quantity. Required for a customer session; must be a unit Super Admin has configured for the product or variant.
+          schema:
+            type: string
+            minLength: 1
+        - name: addressId
+          in: query
+          required: false
+          description: One of the calling customer's saved addresses. Required for a customer session. The PIN code of this address selects the price (PRD 7.5). An address that is not the caller's is answered as not found. A management session must not send it (400).
+          schema:
+            type: string
+            minLength: 1
+        - name: customerType
+          in: query
+          required: false
+          description: The customer type to price for. Required for a customer session and must be one of the account's approved types (PRD 7.5); any other value is refused (403). A management session must not send it (400); it uses previewCustomerType.
+          schema:
+            $ref: "#/components/schemas/CustomerType"
       x-permission-action: self:price:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer

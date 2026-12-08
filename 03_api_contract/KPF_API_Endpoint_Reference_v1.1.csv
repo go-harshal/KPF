@@ -51,7 +51,7 @@ PATCH,/admin/marketing-pin-assignments/{id},patch_admin_marketing_pin_assignment
 GET,/catalogue/categories,get_catalogue_categories,Catalogue,Published bilingual category tree,,CategoryResourceEnvelope,Bearer token,
 GET,/catalogue/products,get_catalogue_products,Catalogue,Published products filtered by address/type,,ProductResourceEnvelope,Bearer token,
 GET,/catalogue/products/{id},get_catalogue_products_id,Catalogue,Published product detail,,ProductResourceEnvelope,Bearer token,
-GET,/catalogue/products/{id}/price,get_catalogue_products_id_price,Catalogue,Price quote for active customer address/type/qty,,ProductResourceEnvelope,Bearer token,
+GET,/catalogue/products/{id}/price,get_catalogue_products_id_price,Catalogue,Price quote for active customer address/type/qty,,PriceQuoteResourceEnvelope,Bearer token,
 GET,/admin/catalogue/products,get_admin_catalogue_products,Catalogue administration,Product list with drafts,,ProductResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/catalogue/products,post_admin_catalogue_products,Catalogue administration,Create product draft,ProductMutationRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 PATCH,/admin/catalogue/products/{id},patch_admin_catalogue_products_id,Catalogue administration,Edit product draft,ProductMutationRequest,ProductResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

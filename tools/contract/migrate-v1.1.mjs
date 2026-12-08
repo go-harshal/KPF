@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.4
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.5
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -15,7 +15,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.4';
+d.info.version = '1.1.0-draft.5';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -221,8 +221,61 @@ d.paths['/catalogue/products/{id}/price'].get.parameters.push(
 );
 d.paths['/assets/upload-intents'].post.description += mgmtText.intents;
 d.paths['/assets/{id}/complete'].post.description += mgmtText.complete;
+// D-0072 / OPEN-12 (owner confirmed the reading 2026-12-08 16:42 IST): the customer price quote takes the customer's own selection, which comes
+// from PRD 7.5 (the order stores the selected type; an order is only for a saved address) and 10.1 (product x variant x type x PIN x class/slab).
+// Super Admin defines in the web application which variants, units, types and addresses/PINs exist; the customer only picks among them.
+// The customer never sends a PIN: the PIN comes from the saved address, so a customer cannot probe prices for PIN codes outside their addresses.
+{
+  const q = d.paths['/catalogue/products/{id}/price'].get;
+  const dec = { type: 'string', pattern: '^\\d+(\\.\\d+)?$' };
+  q.parameters.push(
+    {
+      name: 'variantId',
+      in: 'query',
+      required: false,
+      description:
+        'Variant of the product. Required when the product has variants. Must be a variant Super Admin has configured for the product.',
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'quantity',
+      in: 'query',
+      required: false,
+      description:
+        'Quantity as a decimal string in unitCode. Required for a customer session; optional for a management preview (needed only when a quantity slab applies).',
+      schema: dec,
+    },
+    {
+      name: 'unitCode',
+      in: 'query',
+      required: false,
+      description:
+        'Unit of the quantity. Required for a customer session; must be a unit Super Admin has configured for the product or variant.',
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'addressId',
+      in: 'query',
+      required: false,
+      description:
+        "One of the calling customer's saved addresses. Required for a customer session. The PIN code of this address selects the price (PRD 7.5). An address that is not the caller's is answered as not found. A management session must not send it (400).",
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'customerType',
+      in: 'query',
+      required: false,
+      description:
+        "The customer type to price for. Required for a customer session and must be one of the account's approved types (PRD 7.5); any other value is refused (403). A management session must not send it (400); it uses previewCustomerType.",
+      schema: { $ref: '#/components/schemas/CustomerType' },
+    },
+  );
+  q.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/PriceQuoteResourceEnvelope' };
+  q.description +=
+    ' Customer session: send quantity, unitCode, addressId and customerType (and variantId when the product has variants); the server prices for that approved type and the PIN of that saved address, applies the pricing class or quantity slab, and returns the price quote for this customer only. A customer must not send previewCustomerType or previewPin. If no price is configured for the combination the server returns 409 with no price fields (the app shows Contact Us); an assumed or fallback price is never returned (PRD 9.3). The response is the price quote (PriceQuoteResource), not the product.';
+}
 note(
-  'D18 NEW DEFECT FOUND (not fixed): the customer price-quote operation lists no input parameters for quantity, variant, unit, address or user type although its description says it quotes for them. Only the management preview parameters were added; the customer inputs need a design decision',
+  'D18 FIXED (owner confirmed 2026-12-08 16:42 IST): customer price quote now takes variantId, quantity, unitCode, addressId and customerType; response is PriceQuoteResourceEnvelope (was ProductResourceEnvelope); management preview may also send variantId, quantity and unitCode; no-price case is 409 (my mapping, D-0076)',
 );
 note(
   'M-Q11 owner asked 2026-12-08 to define management behaviour on the six dual-auth operations; defined in D-0067 (preview, same upload rules)',
@@ -1562,7 +1615,7 @@ must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsR
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
 d.info.description =
   (d.info.description || '') +
-  '\n\n**v1.1.0-draft.4:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.5:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

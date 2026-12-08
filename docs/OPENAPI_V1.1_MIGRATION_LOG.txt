@@ -12,7 +12,7 @@ D12 ticket status no longer a fixed enum
 D13 pricingClassId optional; D14 taxInclusive removed everywhere (GST-inclusive invariant); gstRateBps lives on product/tax config and on immutable quote/order snapshots only
 D15 WEIGHING_SCALE removed
 D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
-D18 NEW DEFECT FOUND (not fixed): the customer price-quote operation lists no input parameters for quantity, variant, unit, address or user type although its description says it quotes for them. Only the management preview parameters were added; the customer inputs need a design decision
+D18 FIXED (owner confirmed 2026-12-08 16:42 IST): customer price quote now takes variantId, quantity, unitCode, addressId and customerType; response is PriceQuoteResourceEnvelope (was ProductResourceEnvelope); management preview may also send variantId, quantity and unitCode; no-price case is 409 (my mapping, D-0076)
 M-Q11 owner asked 2026-12-08 to define management behaviour on the six dual-auth operations; defined in D-0067 (preview, same upload rules)
 N00 admin onboarding submit deprecated (BREAKING intent)
 M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99

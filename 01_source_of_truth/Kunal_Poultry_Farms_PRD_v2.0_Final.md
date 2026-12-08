@@ -332,7 +332,7 @@ Supported customer account states:
 - Suspended
 - Deactivated
 
-Only approved Active users may order. Pending users can see only the Not Activated profile view. Pending, Rejected and Suspended users keep access to grievance and privacy-request functions (Q-07, reading confirmed by the owner on 8 December 2026); catalogue, cart and orders stay Active-only. Deactivated users have no access. Rejected users must see the rejection reason and the available re-submission route; corrections to a rejected profile are performed by Super Admin. The transition graph and actions must be recorded in the audit log.
+Only approved Active users may order. Pending users can see only the Not Activated profile view. Pending, Rejected and Suspended users keep access to grievance and privacy-request functions (Q-07, reading confirmed by the owner on 8 December 2026); catalogue, cart and orders stay Active-only. Deactivated users have no access. Draft and Pending-email-verification records have no customer session and no customer operations (**Recommended baseline**: the owner asked on 8 December 2026 for the best secure practice). A Marketing-assisted draft is completed only through the single-use hand-off link (7.3). A self-registered account has no session until its email-verification link is used. Verification, resend and password-reset requests are public, rate-limited and answer the same way whether or not an account exists, so they cannot be used to find out who is registered. A person in either state who wants to exercise a privacy or grievance right uses the privacy/grievance contact published in the privacy notice, handled manually after checking the registered details; the business still has to supply that contact. A registration that is never verified is purged after a configurable period that the business has not yet set. Rejected users must see the rejection reason and the available re-submission route; corrections to a rejected profile are performed by Super Admin. The transition graph and actions must be recorded in the audit log.
 
 ### 7.5 Multiple user types, locations and profile updates
 
@@ -1242,7 +1242,7 @@ The following sources were checked on **30 November 2026** to establish the stan
 
 ## Appendix E – Owner amendment log, 8 December 2026
 
-Source: the owner's written answers of 8 December 2026 (14:30, 15:58 and 16:29 IST) to the permission question list Q-01 to Q-19, to six follow-up questions and to the review points that followed. The owner instructed that this PRD be edited wherever necessary. Where the owner delegated a detail ("define according to the best of your knowledge") the resulting text is marked **Recommended baseline**; it is not a statement of owner fact until the owner confirms it (the critical re-authentication window was confirmed at 16:29 IST; the customer's in-app confirmation of counter cash is still unconfirmed). Under the source-of-truth order this PRD outranks the Technical Blueprint, the OpenAPI contract v1.0 and the design SVGs, which still show the earlier rules until they are regenerated.
+Source: the owner's written answers of 8 December 2026 (14:30, 15:58, 16:29 and 16:42 IST) to the permission question list Q-01 to Q-19, to six follow-up questions and to the review points that followed. The owner instructed that this PRD be edited wherever necessary. Where the owner delegated a detail ("define according to the best of your knowledge") the resulting text is marked **Recommended baseline**; it is not a statement of owner fact until the owner confirms it (the critical re-authentication window was confirmed at 16:29 IST; the customer's in-app confirmation of counter cash is still unconfirmed). Under the source-of-truth order this PRD outranks the Technical Blueprint, the OpenAPI contract v1.0 and the design SVGs, which still show the earlier rules until they are regenerated.
 
 | ID | Owner answer (short) | PRD sections changed |
 |---|---|---|
@@ -1266,6 +1266,8 @@ Source: the owner's written answers of 8 December 2026 (14:30, 15:58 and 16:29 I
 | Q-18 | General Manager deactivates and reactivates only users below General Manager. | 6.3, 7.6 |
 | Q-19 | Marketing sees cash requests only for customers inside its scope. | 6.5 |
 | Parity | General Manager and Assistant Manager read equal data in every respect (audit log, area/PIN master, base prices). | 6.3, 6.4, 6.6 |
+| Draft / Pending-email | The owner asked for the recommended secure handling of Draft and Pending-email-verification accounts; recorded as a **Recommended baseline**: no session, public verification routes, manual privacy route. | 7.4 |
+| Price quote | Customer price quote takes the customer's own selection (variant, quantity, unit, saved address, approved customer type); the owner confirmed the reading (API contract only, no PRD text). | none |
 
 Consequences the owner should be aware of, recorded rather than decided:
 - Counter cash recorded by Super Admin has no second person approving it. The control that remains is the customer's in-app confirmation (**Recommended baseline**) and the audit entry that records the waiver.

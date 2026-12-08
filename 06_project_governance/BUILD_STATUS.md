@@ -148,3 +148,9 @@ Create/identify the actual application Git repository and bring the remediated g
 - Open: OPEN-8 (Draft and Pending-email accounts), OPEN-12 (customer price-quote inputs), OPEN-13 (counter cash reconciliation). SEC-038: one General Manager can now create and publish a price alone. Still stale and not edited: `.claude/skills/kpf-nextjs-admin/SKILL.md`, Blueprint v1.0, OpenAPI v1.0, design SVGs (SEC-039).
 - Unchanged: engine wired into no route (SEC-030); no auth/session or TOTP MFA; Phases 2 to 8 NOT STARTED.
 
+## Update 2026-12-08 (16:42 IST answers): skill edited, price-quote inputs, Draft/Pending-email (branch phase1/authz-owner-answers-2)
+- Owner answers: edit the skill (D-0078); price-quote reading confirmed (D-0072, D-0076); Draft and Pending-email accounts: do the recommended (D-0077).
+- Built: `kpf-nextjs-admin` skill edited; contract 1.1.0-draft.5 gives the customer price quote variantId, quantity, unitCode, addressId and customerType and returns the price-quote resource (the response was the product resource before); Draft and Pending-email accounts keep no session and no customer operation, now pinned by an exhaustive test and two more mutants (37 in all); PRD 7.4 and Appendix E updated.
+- Open: OPEN-13 (counter cash reconciliation). Purge period for unverified registrations and the privacy/grievance contact are not supplied by the business (SEC-041). The price-quote handler checks (address owned, type approved, no price gives 409) and the uniform public-route answers do not exist yet (P1-078, P1-079). Still stale and not edited: the kpf-payment-ledger cash line, Blueprint v1.0, OpenAPI v1.0, design SVGs (SEC-039).
+- Unchanged: engine wired into no route (SEC-030); no auth/session or TOTP MFA; Phases 2 to 8 NOT STARTED.
+

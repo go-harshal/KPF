@@ -480,6 +480,33 @@ test('customer account status gates (PRD 7.4, 7.6)', () => {
   no(az.authorize(customer(), 'delete_me_sessions_sessionId', { resource: { ownerId: 'c-2' } }), 'OBJECT_NOT_OWNED');
 });
 
+test('Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only', () => {
+  for (const status of ['DRAFT', 'PENDING_EMAIL_VERIFICATION']) {
+    const c = customer(status);
+    for (const [id, o] of Object.entries(OPERATIONS)) {
+      if (o.kind !== 'customer' && o.kind !== 'self') continue;
+      assert.equal(
+        az.authorize(c, id, { resource: { ownerId: c.id }, purpose: 'PROFILE_IMAGE' }).allow,
+        false,
+        `${status} must not use ${id}`,
+      );
+    }
+  }
+  // the routes such a person does have need no customer session
+  const anon = { kind: 'anonymous' };
+  for (const id of [
+    'post_auth_customer_register',
+    'post_auth_email_verify',
+    'post_auth_email_resend',
+    'post_auth_password_forgot',
+    'post_auth_password_reset',
+    'post_handoff_redeem',
+  ])
+    ok(az.authorize(anon, id), id);
+  // a hand-off session reaches the hand-off operations only (checked more fully below)
+  no(az.authorize({ kind: 'handoff', id: 'h1', draftId: 'd1' }, 'get_customers_me'), 'WRONG_PRINCIPAL');
+});
+
 test('a customer operation that admits management but defines no management behaviour is denied (defence in depth)', () => {
   const ops = {
     get_x_misconfigured: { m: 'GET', p: '/x', kind: 'customer', gate: 'active', principals: ['customer', 'management'] },

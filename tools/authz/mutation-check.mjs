@@ -78,6 +78,16 @@ const MUTANTS = [
     '',
   ],
   [
+    'Draft accounts given customer access (OPEN-8)',
+    'DRAFT: Object.freeze([]),',
+    "DRAFT: Object.freeze(['profile', 'session', 'rights', 'active']),",
+  ],
+  [
+    'Pending-email accounts given customer access (OPEN-8)',
+    'PENDING_EMAIL_VERIFICATION: Object.freeze([]),',
+    "PENDING_EMAIL_VERIFICATION: Object.freeze(['profile', 'session', 'rights', 'active']),",
+  ],
+  [
     'approval ops no longer need the record',
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL' || isApproval;",
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL';",

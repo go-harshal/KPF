@@ -128,20 +128,22 @@ export const OWNER_ANSWERS = [
     '"Confirm."',
     'Applied: Marketing reads cash requests only for customers inside its scope (own customers AND assigned PINs).',
   ],
+  [
+    'R3-1',
+    'Draft and Pending-email customer accounts (was OPEN-8)',
+    '"Do the recommended as per the best of your knowledge and security measures." (2026-12-08 16:42 IST)',
+    'Recommended and applied (D-0077): both stay with no customer session and no customer operation of any kind. A Draft is completed only through the single-use hand-off link; a Pending-email account has no session until its verification link is used; verification, resend and password reset are public operations. Privacy and grievance requests from such a person go through the published privacy contact, handled manually (the business has not supplied that contact yet). A test covers every customer operation for both statuses and two mutants pin it.',
+  ],
+  [
+    'R3-2',
+    'Customer price-quote inputs (was OPEN-12)',
+    '"Confirmed." to my reading that Super Admin configures the variants, units, types and addresses in the web application and the customer picks among them (2026-12-08 16:42 IST)',
+    'Applied in contract draft.5 (D-0072, D-0076): the customer sends variantId, quantity, unitCode, addressId and customerType; the PIN comes from the saved address, the type must be one the account holds, and the response is the price quote. Management preview may also send variantId, quantity and unitCode. The server-side checks (address owned by the caller, type approved, no price gives 409) are handler duties that do not exist yet.',
+  ],
 ];
 
 // Items the owner answers did not settle, or where my reading needs a yes or no.
 export const STILL_OPEN = [
-  [
-    'OPEN-8',
-    'Draft and Pending-email customer accounts',
-    'Still on the strictest reading: no session and no operations. The PRD does not define them.',
-  ],
-  [
-    'OPEN-12',
-    'Customer price-quote operation has no input parameters',
-    'The v1.0 contract describes a price quote for a customer type and address, but get_catalogue_products_id_price carries no input parameters for a customer (variant, quantity, unit, address or customer type), and its response schema is the product resource rather than the price-quote resource. Found, recorded as D-0072, not changed. The owner answered that Super Admin defines these input parameters in the web application. That does not say which values the customer sends, so the contract is unchanged until the owner confirms the reading in D-0072.',
-  ],
   [
     'OPEN-13',
     'Counter cash reconciliation',

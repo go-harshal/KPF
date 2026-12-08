@@ -1,4 +1,4 @@
-# OpenAPI v1.1.0-draft.4 changelog
+# OpenAPI v1.1.0-draft.5 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
 Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
@@ -65,6 +65,12 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - `x-self-approval-policy: false` now on 16 operations (was 9): adds onboarding reject, order reject, inventory exception resolve, cash reject, dispute, reverse and correct.
 - DEFECT FIXED: `post_admin_onboarding_drafts_id_submit` was declared public (`security: []`) with all four roles. Now adminSession, no roles, `deprecated-disabled`.
 - The six customer operations that still list adminSession: behaviour defined in draft.4 (see below).
+
+## draft.5 changes (2026-12-08, owner answers of 16:29 and 16:42 IST)
+- `post_admin_pricing_rules_id_publish` roles are `SUPER_ADMIN, GENERAL_MANAGER` (the General Manager publishes base prices too, D-0073); the eight base-price `x-data-scope` strings and the `commercialRules` note say so.
+- `get_catalogue_products_id_price` (D-0072 fixed, D-0076): new query parameters `variantId`, `quantity` (decimal string), `unitCode`, `addressId`, `customerType`; the 200 response is `PriceQuoteResourceEnvelope` (was `ProductResourceEnvelope`). A customer sends the selection and never a PIN; the PIN comes from the saved address. A management preview may also send `variantId`, `quantity` and `unitCode`. No configured price answers 409 with no price fields (my mapping). Existing preview parameters unchanged.
+- No change to Draft and Pending-email handling in the contract (D-0077): no customer session; the public and hand-off routes already exist.
+- Version is `1.1.0-draft.5`. Still draft: `x-field-policy`, typed settings and runtime conformance are open. `npm run contract:lint:v1.1`: 0 errors (39 unused-component warnings).
 
 ## draft.4 changes (2026-12-08, owner second round)
 - Base prices (owner Q-02, PRD amended): `x-required-roles` now `SUPER_ADMIN, GENERAL_MANAGER` on `post_admin_pricing_rules`, `patch_admin_pricing_rules_id`, `post_admin_pricing_classes`, `patch_admin_pricing_classes_id`. Publishing (`post_admin_pricing_rules_id_publish`) is `SUPER_ADMIN, GENERAL_MANAGER` (owner, 2026-12-08 16:29 IST, D-0073) and stays a critical step-up operation. Eight `x-data-scope` strings that said "Super Admin only; no GM base-price modification" and the `commercialRules` note "only Super Admin manages base prices" were rewritten (migration step M-Q02).

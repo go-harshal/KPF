@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 234);
-  assert.equal(v11.info.version, '1.1.0-draft.4');
+  assert.equal(v11.info.version, '1.1.0-draft.5');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -91,4 +91,18 @@ test('owner decisions: SMS dropped, audit log read by Super Admin, General Manag
   assert.equal(c.op['x-record-scope'], 'customer-owned');
   assert.equal(c.op['x-idempotency-required'], true);
   assert.deepEqual(S.NotificationTemplateResource.properties.channel.enum, ['IN_APP', 'PUSH', 'EMAIL']);
+});
+
+test('customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)', () => {
+  const op = v11.paths['/catalogue/products/{id}/price'].get;
+  const names = op.parameters.map((p) => p.name).sort();
+  assert.deepEqual(names, ['addressId', 'customerType', 'id', 'previewCustomerType', 'previewPin', 'quantity', 'unitCode', 'variantId']);
+  // a customer never sends a PIN: the PIN comes from the saved address
+  assert.ok(!names.includes('pin') && !names.includes('pinCode'));
+  const byName = Object.fromEntries(op.parameters.map((p) => [p.name, p]));
+  assert.equal(byName.customerType.schema.$ref, '#/components/schemas/CustomerType');
+  assert.equal(byName.quantity.schema.pattern, '^\\d+(\\.\\d+)?$');
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/PriceQuoteResourceEnvelope');
+  assert.match(op.description, /409 with no price fields/);
+  assert.match(op.description, /never returned/);
 });

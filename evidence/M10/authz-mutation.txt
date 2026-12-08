@@ -1,0 +1,42 @@
+# mutation check, 2026-12-08T11:16:26Z
+KILLED    self-approval check removed
+KILLED    Marketing intersection becomes union
+KILLED    customer ownership check removed
+KILLED    step-up window ignored
+KILLED    step-up accepts timestamps from the future
+KILLED    mandatory MFA ignored
+KILLED    non-grantable rule ignored
+KILLED    explicit deny ignored
+KILLED    customer status gate removed
+KILLED    inactive management account allowed
+KILLED    deprecated operation allowed
+KILLED    conditions not evaluated
+KILLED    hand-off draft binding removed
+KILLED    OWN_CREATED scope always true
+KILLED    customer upload purposes unchecked
+KILLED    canGrant allows escalation beyond own rights
+KILLED    canGrant allows granting to self
+KILLED    level algebra accepts any level
+KILLED    principal kind not checked
+KILLED    Marketing list filter drops the PIN predicate
+KILLED    offer condition accepts any creator (Q-15)
+KILLED    offer condition drops Super Admin offers (Q-15)
+KILLED    rights gate opened to Deactivated customers (Q-07)
+KILLED    rights gate removed from Pending customers (Q-07)
+KILLED    critical tier uses the standard window
+KILLED    permission changes (ctx.sensitive) no longer critical
+KILLED    critical operations skip step-up
+KILLED    standard step-up operations skip step-up
+KILLED    counter-cash approval waiver given to every role
+KILLED    management preview filter dropped
+KILLED    base-price preview returns more than base prices
+KILLED    upload completion not limited to the uploader
+KILLED    upload completion ignores the role upload right
+KILLED    management calls to a customer operation without a definition allowed
+KILLED    Draft accounts given customer access (OPEN-8)
+KILLED    Pending-email accounts given customer access (OPEN-8)
+KILLED    approval ops no longer need the record
+
+37/37 mutants killed, 0 survived
+unmutated engine: tests pass
+exit=0
