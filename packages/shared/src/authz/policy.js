@@ -53,6 +53,14 @@ export const POLICY = Object.freeze({
   },
   areaPin: {
     SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 area/PIN row; 8')],
+    GENERAL_MANAGER: [
+      g(
+        ['read'],
+        'ALL',
+        OWN,
+        'Owner parity ruling (2026-12-08): Assistant Manager and General Manager read equal data in every respect; 6.6 area/PIN row amended',
+      ),
+    ],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 area/PIN row')],
   },
   pinAssignments: {
@@ -64,13 +72,20 @@ export const POLICY = Object.freeze({
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 catalogue row')],
   },
   basePrice: {
-    SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 base price row; 6.3 exclusive pricing rule')],
-    GENERAL_MANAGER: [
+    SUPER_ADMIN: [
       g(
-        ['read'],
+        ['read', 'create', 'write', 'decide'],
         'ALL',
         OWN,
-        'Q-02: General Manager reads base prices. Create/edit stays Super Admin only (6.3, 6.6, CLAUDE.md): the owner wording "create/edit/view/read" contradicts that and is unresolved (D-0060)',
+        'Q-02 (2026-12-08): Super Admin creates, edits and alone publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner',
+      ),
+    ],
+    GENERAL_MANAGER: [
+      g(
+        ['read', 'create', 'write'],
+        'ALL',
+        OWN,
+        'Q-02 (2026-12-08): the owner confirmed General Manager creates, edits, views and reads base prices; PRD 6.3, 6.6, 10.1 amended. Publish is NOT in the owner list, so it stays with Super Admin (my reading, D-0067)',
       ),
     ],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 base price row; Q-02 Assistant Manager reads what General Manager reads')],
@@ -153,7 +168,7 @@ export const POLICY = Object.freeze({
         ['create'],
         'ALL',
         OWN,
-        'Q-03: Super Admin records cash received at the farm counter; approval by another person (no self-approval)',
+        'Q-03 + owner counter-cash ruling (2026-12-08): Super Admin records counter cash received at the farm and it needs no approval (operation flag approvalWaivedFor); the customer in-app confirmation is not waived',
       ),
     ],
     GENERAL_MANAGER: [g(['read', 'decide'], 'ALL', PRD, '6.6 cash row "Approve"; 6.3')],
@@ -203,7 +218,15 @@ export const POLICY = Object.freeze({
         'Q-17: owner changed the 6.6 audit-log cell for Assistant Manager from "No" to "Yes" (read only; export stays Super Admin)',
       ),
     ],
-    // General Manager: "No unless explicitly granted" -> no default grant (unchanged). Marketing: No.
+    GENERAL_MANAGER: [
+      g(
+        ['read'],
+        'ALL',
+        OWN,
+        'Owner parity ruling (2026-12-08): Assistant Manager and General Manager read equal data in every respect, so General Manager reads the audit log like Assistant Manager (Q-17); 6.6 audit row amended. No export',
+      ),
+    ],
+    // Marketing: No.
   },
   tickets: {
     SUPER_ADMIN: [g(['read', 'create', 'write', 'decide'], 'ALL', PRD, '18.2 L3; 6.6 ticket row')],
@@ -273,9 +296,15 @@ export const UPLOAD_PURPOSE_FUNCTIONS = Object.freeze({
 export const NON_GRANTABLE = Object.freeze([
   {
     fn: 'basePrice',
-    levels: ['create', 'write', 'decide'],
+    levels: ['create', 'write'],
+    onlyRoles: ['SUPER_ADMIN', 'GENERAL_MANAGER'],
+    src: '6.3, 6.6, 10.1 as amended 2026-12-08 (Q-02): only Super Admin and General Manager create or edit base prices; no per-user grant can add anyone else',
+  },
+  {
+    fn: 'basePrice',
+    levels: ['decide'],
     onlyRoles: ['SUPER_ADMIN'],
-    src: '6.3 exclusive pricing rule; CLAUDE.md "Super Admin alone edits base prices"',
+    src: 'Q-02 reading (D-0067): publishing a base price stays with Super Admin; the owner list for General Manager is create/edit/view/read',
   },
   {
     fn: 'refunds',

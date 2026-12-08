@@ -16,9 +16,10 @@ const {
 } = authz;
 
 // 300 s is a TEST value only. Production must supply a configured value (D-0055).
-const STEP_UP = 300;
+const STEP_UP = 300; // standard window used by the tests (the owner default is 86400 s)
+const CRITICAL = 120; // critical window used by the tests (default 900 s)
 const NOW = 1_800_000_000_000;
-const az = createAuthorizer({ stepUpMaxAgeSeconds: STEP_UP, clock: () => NOW });
+const az = createAuthorizer({ stepUpMaxAgeSeconds: STEP_UP, criticalStepUpMaxAgeSeconds: CRITICAL, clock: () => NOW });
 
 const mgmt = (role, extra = {}) => ({
   kind: 'management',
@@ -46,6 +47,11 @@ test('createAuthorizer refuses to run without a configured step-up window (no in
   assert.throws(() => createAuthorizer({}), /stepUpMaxAgeSeconds/);
   assert.throws(() => createAuthorizer({ stepUpMaxAgeSeconds: 0 }), /stepUpMaxAgeSeconds/);
   assert.throws(() => createAuthorizer({ stepUpMaxAgeSeconds: 1.5 }), /stepUpMaxAgeSeconds/);
+  // the critical window has no default either, and may not be longer than the standard one (D-0066)
+  assert.throws(() => createAuthorizer({ stepUpMaxAgeSeconds: 300 }), /criticalStepUpMaxAgeSeconds/);
+  assert.throws(() => createAuthorizer({ stepUpMaxAgeSeconds: 300, criticalStepUpMaxAgeSeconds: 301 }), /criticalStepUpMaxAgeSeconds/);
+  assert.throws(() => createAuthorizer({ stepUpMaxAgeSeconds: 300, criticalStepUpMaxAgeSeconds: 0 }), /criticalStepUpMaxAgeSeconds/);
+  assert.doesNotThrow(() => createAuthorizer({ stepUpMaxAgeSeconds: 300, criticalStepUpMaxAgeSeconds: 300 }));
 });
 
 test('deny by default: unknown, deprecated, anonymous and wrong principal', () => {
@@ -75,10 +81,40 @@ test('management session gates: inactive account, MFA, step-up', () => {
   const refundCtx = {};
   ok(az.authorize(SA, 'post_admin_refunds', refundCtx));
   no(az.authorize({ ...SA, recentAuthAt: undefined }, 'post_admin_refunds'), 'STEP_UP_REQUIRED');
-  no(az.authorize({ ...SA, recentAuthAt: NOW - (STEP_UP + 1) * 1000 }, 'post_admin_refunds'), 'STEP_UP_REQUIRED');
+  no(az.authorize({ ...SA, recentAuthAt: NOW - (CRITICAL + 1) * 1000 }, 'post_admin_refunds'), 'STEP_UP_REQUIRED');
   no(az.authorize({ ...SA, recentAuthAt: NOW + 60_000 }, 'post_admin_refunds'), 'STEP_UP_REQUIRED'); // clock in the future is not "recent"
-  ok(az.authorize({ ...SA, recentAuthAt: NOW - STEP_UP * 1000 }, 'post_admin_refunds'));
+  ok(az.authorize({ ...SA, recentAuthAt: NOW - CRITICAL * 1000 }, 'post_admin_refunds'));
   no(az.authorize({ ...SA, recentAuthAt: undefined }, 'get_admin_orders', { sensitive: true }), 'STEP_UP_REQUIRED');
+});
+
+test('re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical', () => {
+  const between = { ...SA, recentAuthAt: NOW - (CRITICAL + 30) * 1000 }; // older than critical, newer than standard
+  const stale = { ...SA, recentAuthAt: NOW - (STEP_UP + 30) * 1000 }; // older than both
+  const critical = Object.entries(OPERATIONS).filter(([, o]) => o.kind === 'management' && o.stepUp === 'critical');
+  assert.ok(critical.length >= 15, 'the critical list should not silently shrink');
+  for (const [id, o] of critical) {
+    const ctx = o.approval ? { resource: { createdBy: 'someone-else' } } : { resource: {} };
+    const d = az.authorize(between, id, ctx);
+    assert.equal(d.code, 'STEP_UP_REQUIRED', `${id} must refuse an authentication older than the critical window`);
+    assert.equal(d.stepUpTier, 'critical', id);
+  }
+  // standard tier: the long window still applies
+  ok(az.authorize(between, 'post_admin_onboarding_id_override_approve', { resource: { createdBy: 'someone-else' } }));
+  const d = az.authorize(stale, 'post_admin_onboarding_id_override_approve', { resource: { createdBy: 'someone-else' } });
+  assert.equal(d.code, 'STEP_UP_REQUIRED');
+  assert.equal(d.stepUpTier, 'standard');
+  // a permission change flagged sensitive is critical even on an ordinary read operation
+  assert.equal(az.authorize(between, 'get_admin_orders', { sensitive: true }).code, 'STEP_UP_REQUIRED');
+  assert.equal(
+    az.canGrant(between, { id: 'u-gm', role: 'GENERAL_MANAGER' }, { fn: 'auditLog', level: 'read', scope: 'ALL' }).code,
+    'STEP_UP_REQUIRED',
+  );
+  // every delete-level, export and money-out operation is critical
+  for (const [id, o] of Object.entries(OPERATIONS)) {
+    if (o.kind !== 'management') continue;
+    if (o.level === 'delete' || o.level === 'export' || id === 'post_admin_refunds' || id === 'post_admin_exports')
+      assert.equal(o.stepUp, 'critical', `${id} should be critical`);
+  }
 });
 
 // ---- PRD 6.6 matrix, row by row -------------------------------------------------------------------------------
@@ -138,22 +174,31 @@ test('6.6 end users, onboarding drafts and onboarding approval', () => {
   no(az.authorize(GM, 'post_admin_onboarding_id_approve'), 'RESOURCE_REQUIRED');
 });
 
-test('6.6 base prices: Super Admin alone writes; nobody can be granted it', () => {
+test('base prices (Q-02, PRD amended 2026-12-08): Super Admin and General Manager create/edit, only Super Admin publishes, nobody else can be granted it', () => {
   ok(az.authorize(SA, 'post_admin_pricing_rules'));
-  ok(az.authorize(SA, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: 'x' } }));
-  no(az.authorize(GM, 'post_admin_pricing_rules'), 'NO_GRANT');
-  no(az.authorize(GM, 'patch_admin_pricing_rules_id', { resource: {} }), 'NO_GRANT');
+  ok(az.authorize(SA, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: 'someone-else' } }));
+  ok(az.authorize(SA, 'post_admin_pricing_rules_id_publish', { resource: { createdBy: SA.id } })); // no maker-checker flag: Super Admin may publish its own draft
+  ok(az.authorize(GM, 'post_admin_pricing_rules'));
+  ok(az.authorize(GM, 'patch_admin_pricing_rules_id', { resource: {} }));
+  ok(az.authorize(GM, 'post_admin_pricing_classes'));
+  ok(az.authorize(GM, 'get_admin_pricing_history'));
+  no(az.authorize(GM, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT'); // publish is Super Admin only (D-0067)
   no(az.authorize(AM, 'post_admin_pricing_rules'), 'NO_GRANT');
+  no(az.authorize(AM, 'patch_admin_pricing_rules_id', { resource: {} }), 'NO_GRANT');
   no(az.authorize(MK, 'get_admin_pricing_rules'), 'NO_GRANT');
   ok(az.authorize(AM, 'get_admin_pricing_rules'));
   const withGrant = {
-    ...GM,
+    ...AM,
     grants: [
       { fn: 'basePrice', level: 'write', scope: 'ALL' },
       { fn: 'basePrice', level: 'create', scope: 'ALL' },
+      { fn: 'basePrice', level: 'decide', scope: 'ALL' },
     ],
   };
-  no(az.authorize(withGrant, 'post_admin_pricing_rules'), 'NO_GRANT');
+  no(az.authorize(withGrant, 'post_admin_pricing_rules'), 'NO_GRANT'); // per-user grants cannot widen base-price editing
+  no(az.authorize(withGrant, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
+  const gmGrantsPublish = { ...GM, grants: [{ fn: 'basePrice', level: 'decide', scope: 'ALL' }] };
+  no(az.authorize(gmGrantsPublish, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'NO_GRANT');
   assert.equal(az.authorize(withGrant, 'get_admin_orders').allow, true);
   // price publication needs fresh authentication (Blueprint 7.x)
   no(az.authorize({ ...SA, recentAuthAt: NOW - 3_600_000 }, 'post_admin_pricing_rules_id_publish', { resource: {} }), 'STEP_UP_REQUIRED');
@@ -209,7 +254,7 @@ test('6.6 catalogue, coupons, advertisements, CMS, area/PIN', () => {
 
   ok(az.authorize(SA, 'post_admin_geo_nodes'));
   no(az.authorize(GM, 'post_admin_geo_nodes'), 'NO_GRANT');
-  no(az.authorize(GM, 'get_admin_geo_nodes'), 'NO_GRANT');
+  ok(az.authorize(GM, 'get_admin_geo_nodes')); // equal read data for General Manager and Assistant Manager (2026-12-08)
   ok(az.authorize(AM, 'get_admin_geo_nodes'));
   no(az.authorize(MK, 'post_admin_marketing_pin_assignments'), 'NO_GRANT');
   no(az.authorize(GM, 'patch_admin_marketing_pin_assignments_id', { resource: {} }), 'NO_GRANT');
@@ -248,6 +293,13 @@ test('6.6 cash collection, refunds, audit log', () => {
   no(az.authorize(AM, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'x' } }), 'NO_GRANT'); // "No approval"
   ok(az.authorize(AM, 'get_admin_cash_collections')); // D-0048: may see requests
   ok(az.authorize(SA, 'post_admin_cash_collections')); // Q-03: Super Admin records counter cash
+  assert.equal(az.authorize(SA, 'post_admin_cash_collections').approvalWaived, true); // owner 2026-12-08: no approval for it
+  assert.equal(az.authorize(MK, 'post_admin_cash_collections', { scopeRecord: inScope }).approvalWaived, undefined); // Marketing requests still need approval
+  assert.equal(
+    az.authorize(SA, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'u-MARKETING' } }).approvalWaived,
+    undefined,
+  );
+  assert.equal(az.authorize(GM, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'u-MARKETING' } }).allow, true);
   no(az.authorize(GM, 'post_admin_cash_collections'), 'NO_GRANT');
   no(az.authorize(AM, 'post_admin_cash_collections'), 'NO_GRANT');
   ok(az.authorize(MK, 'get_admin_cash_collections')); // Q-19: own customers only (collection filter)
@@ -269,8 +321,9 @@ test('6.6 cash collection, refunds, audit log', () => {
 
   ok(az.authorize(SA, 'get_admin_audit_events'));
   ok(az.authorize(SA, 'post_admin_audit_events_export'));
-  no(az.authorize(GM, 'get_admin_audit_events'), 'NO_GRANT'); // "No unless explicitly granted"
   ok(az.authorize(AM, 'get_admin_audit_events')); // Q-17: owner changed the 6.6 cell for Assistant Manager to "Yes"
+  ok(az.authorize(GM, 'get_admin_audit_events')); // equal read data for Assistant Manager and General Manager (2026-12-08)
+  no(az.authorize(GM, 'post_admin_audit_events_export'), 'NO_GRANT');
   no(az.authorize(AM, 'post_admin_audit_events_export'), 'NO_GRANT'); // read only; export stays Super Admin (PRD 14)
   no(az.authorize(MK, 'get_admin_audit_events'), 'NO_GRANT');
   const granted = { ...GM, grants: [{ fn: 'auditLog', level: 'read', scope: 'ALL' }] };
@@ -420,19 +473,94 @@ test('customer account status gates (PRD 7.4, 7.6)', () => {
   no(az.authorize(customer(), 'delete_me_sessions_sessionId', { resource: { ownerId: 'c-2' } }), 'OBJECT_NOT_OWNED');
 });
 
-test('management users cannot use customer operations, including the six dual-auth contract operations', () => {
-  for (const id of [
-    'get_catalogue_categories',
-    'get_catalogue_products',
-    'get_catalogue_products_id',
-    'get_catalogue_products_id_price',
-    'post_assets_upload_intents',
-    'post_assets_id_complete',
-    'get_orders',
-    'post_orders',
-  ]) {
+test('a customer operation that admits management but defines no management behaviour is denied (defence in depth)', () => {
+  const ops = {
+    get_x_misconfigured: { m: 'GET', p: '/x', kind: 'customer', gate: 'active', principals: ['customer', 'management'] },
+  };
+  const custom = createAuthorizer({
+    stepUpMaxAgeSeconds: STEP_UP,
+    criticalStepUpMaxAgeSeconds: CRITICAL,
+    clock: () => NOW,
+    operations: ops,
+  });
+  for (const p of [SA, GM, AM, MK]) no(custom.authorize(p, 'get_x_misconfigured'), 'WRONG_PRINCIPAL', p.role);
+});
+
+test('management users cannot use customer operations, except the six that define a management behaviour (Q-11, D-0067)', () => {
+  for (const id of ['get_orders', 'post_orders', 'get_customers_me_grievances', 'post_customers_me_privacy_requests', 'get_cart']) {
+    if (!OPERATIONS[id]) continue;
     for (const p of [SA, GM, AM, MK]) no(az.authorize(p, id, { resource: { ownerId: p.id } }), 'WRONG_PRINCIPAL', `${p.role} ${id}`);
   }
+  // exactly these six carry a management definition
+  assert.deepEqual(
+    Object.entries(OPERATIONS)
+      .filter(([, o]) => o.kind === 'customer' && o.management)
+      .map(([id]) => id)
+      .sort(),
+    [
+      'get_catalogue_categories',
+      'get_catalogue_products',
+      'get_catalogue_products_id',
+      'get_catalogue_products_id_price',
+      'post_assets_id_complete',
+      'post_assets_upload_intents',
+    ],
+  );
+});
+
+test('management preview of the customer catalogue and of a base price (Q-11, D-0067)', () => {
+  for (const id of ['get_catalogue_categories', 'get_catalogue_products', 'get_catalogue_products_id']) {
+    for (const p of [SA, GM, AM]) {
+      const d = az.authorize(p, id);
+      assert.equal(d.allow, true, `${p.role} ${id}`);
+      assert.deepEqual(d.filter, { kind: 'catalogue', mode: 'CUSTOMER_PREVIEW' }); // published view only, never drafts or a customer's data
+      assert.equal(d.preview, 'catalogue');
+    }
+    no(az.authorize(MK, id), 'NO_GRANT'); // Marketing has no catalogue access in 6.6
+  }
+  for (const p of [SA, GM, AM]) {
+    const d = az.authorize(p, 'get_catalogue_products_id_price');
+    assert.equal(d.allow, true, p.role);
+    assert.deepEqual(d.filter, { kind: 'basePricePreview', baseOnly: true }); // base price only: no coupon, no customer benefit
+  }
+  no(az.authorize(MK, 'get_catalogue_products_id_price'), 'NO_GRANT');
+  // every management guard still applies on these customer operations
+  no(az.authorize({ ...GM, mfaVerified: false }, 'get_catalogue_products'), 'MFA_REQUIRED');
+  no(az.authorize({ ...AM, status: 'deactivated' }, 'get_catalogue_products'), 'ACCOUNT_INACTIVE');
+  no(az.authorize({ ...AM, denies: [{ fn: 'basePrice', level: 'read' }] }, 'get_catalogue_products_id_price'), 'EXPLICIT_DENY');
+  // customers keep their own behaviour and are never given the preview marker
+  const c = az.authorize(customer(), 'get_catalogue_products');
+  assert.equal(c.allow, true);
+  assert.equal(c.preview, undefined);
+  assert.equal(c.filter.kind, 'catalogue');
+  assert.ok(c.filter.accountId);
+  no(az.authorize(customer('PENDING_APPROVAL'), 'get_catalogue_products'), 'CUSTOMER_STATUS');
+});
+
+test('management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)', () => {
+  for (const purpose of [...Object.keys(UPLOAD_PURPOSE_FUNCTIONS), 'NOT_A_PURPOSE', undefined]) {
+    for (const p of [SA, GM, AM, MK]) {
+      const viaCustomerOp = az.authorize(p, 'post_assets_upload_intents', { purpose });
+      const viaAdminOp = az.authorize(p, 'post_admin_assets_upload_intents', { purpose });
+      assert.equal(viaCustomerOp.allow, viaAdminOp.allow, `${p.role} ${purpose}`);
+      assert.equal(viaCustomerOp.code, viaAdminOp.code, `${p.role} ${purpose}`);
+    }
+  }
+  // completion: only the user who started the upload, and only for a purpose the role may still upload
+  const mine = (p, purpose) => ({ resource: { ownerId: p.id, purpose } });
+  ok(az.authorize(SA, 'post_assets_id_complete', mine(SA, 'INVOICE')));
+  ok(az.authorize(GM, 'post_assets_id_complete', mine(GM, 'PRODUCT_IMAGE')));
+  no(az.authorize(GM, 'post_assets_id_complete', mine(GM, 'INVOICE')), 'NO_GRANT'); // Q-12: Super Admin only
+  no(az.authorize(SA, 'post_assets_id_complete', { resource: { ownerId: 'someone-else', purpose: 'INVOICE' } }), 'OBJECT_NOT_OWNED');
+  no(az.authorize(SA, 'post_assets_id_complete', { resource: { purpose: 'INVOICE' } }), 'RESOURCE_REQUIRED');
+  no(az.authorize(SA, 'post_assets_id_complete'), 'RESOURCE_REQUIRED');
+  no(az.authorize(SA, 'post_assets_id_complete', mine(SA, 'NOT_A_PURPOSE')), 'PURPOSE_UNMAPPED');
+  no(az.authorize(SA, 'post_assets_id_complete', mine(SA, undefined)), 'PURPOSE_UNMAPPED');
+  no(az.authorize({ ...SA, denies: [{ fn: 'invoices', level: 'create' }] }, 'post_assets_id_complete', mine(SA, 'INVOICE')), 'NO_GRANT');
+  no(az.authorize({ ...GM, mfaVerified: false }, 'post_assets_id_complete', mine(GM, 'PRODUCT_IMAGE')), 'MFA_REQUIRED');
+  // customers are unchanged
+  ok(az.authorize(customer(), 'post_assets_upload_intents', { purpose: 'PROFILE_IMAGE' }));
+  no(az.authorize(customer(), 'post_assets_upload_intents', { purpose: 'INVOICE' }), 'PURPOSE_UNMAPPED');
 });
 
 test('hand-off sessions reach only hand-off operations and only their own draft', () => {
@@ -490,7 +618,7 @@ test('no operation can ever edit or delete the audit log, even with an injected 
     w: { m: 'POST', p: '/admin/audit-events/{id}', kind: 'management', fn: 'auditLog', level: 'write' },
     d: { m: 'DELETE', p: '/admin/audit-events/{id}', kind: 'management', fn: 'auditLog', level: 'delete' },
   };
-  const a = createAuthorizer({ stepUpMaxAgeSeconds: STEP_UP, clock: () => NOW, operations: fake });
+  const a = createAuthorizer({ stepUpMaxAgeSeconds: STEP_UP, criticalStepUpMaxAgeSeconds: CRITICAL, clock: () => NOW, operations: fake });
   for (const p of [
     SA,
     {
@@ -513,13 +641,15 @@ test('canGrant: Super Admin and General Manager only, never above own rights, ne
   const g = (fn, level, scope = 'ALL') => ({ fn, level, scope });
   ok(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'read')));
   assert.equal(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'read')).stepUpRequired, true);
-  no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'write')), 'NO_GRANT');
+  ok(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'write'))); // GM holds it by role since Q-02
+  no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('basePrice', 'decide')), 'NO_GRANT'); // publish is Super Admin only
+  no(az.canGrant(SA, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('basePrice', 'write')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('refunds', 'decide')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('auditLog', 'delete')), 'NO_GRANT');
   no(az.canGrant(SA, { id: 'u-gm', role: 'GENERAL_MANAGER' }, g('catalogue', 'delete')), 'NO_GRANT');
   no(az.canGrant(SA, { id: SA.id, role: 'SUPER_ADMIN' }, g('auditLog', 'read')), 'SELF_APPROVAL');
   ok(az.canGrant(GM, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('orders', 'write'))); // GM holds orders.write
-  no(az.canGrant(GM, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('auditLog', 'read')), 'NO_GRANT'); // GM does not hold it
+  no(az.canGrant(GM, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('auditLog', 'export')), 'NO_GRANT'); // GM does not hold export
   no(az.canGrant(GM, { id: 'u-am', role: 'ASSISTANT_MANAGER' }, g('basePrice', 'write')), 'NO_GRANT');
   no(az.canGrant(GM, { id: 'u-gm2', role: 'GENERAL_MANAGER' }, g('orders', 'write')), 'CONDITION_FAILED');
   no(az.canGrant(GM, { id: 'u-sa', role: 'SUPER_ADMIN' }, g('orders', 'write')), 'CONDITION_FAILED');
@@ -562,9 +692,26 @@ test('policy table is well formed and every function is used by an operation', (
   }
 });
 
+test('Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)', () => {
+  const reads = (fn, role) =>
+    (POLICY[fn]?.[role] || [])
+      .filter((g) => g.levels.includes('read'))
+      .map((g) => `${g.scope}|${(g.when || []).join(',')}`)
+      .sort();
+  for (const fn of Object.keys(POLICY))
+    assert.deepEqual(reads(fn, 'ASSISTANT_MANAGER'), reads(fn, 'GENERAL_MANAGER'), `${fn}: read grants differ`);
+  // and on the wire: every management read operation allowed for one is allowed for the other
+  for (const [id, o] of Object.entries(OPERATIONS)) {
+    if (o.kind !== 'management' || o.level !== 'read' || o.stepUp) continue;
+    const ctx = { resource: { createdBy: 'x' }, scopeRecord: inScope };
+    assert.equal(az.authorize(AM, id, ctx).allow, az.authorize(GM, id, ctx).allow, `${id}: Assistant Manager and General Manager differ`);
+  }
+});
+
 test('policy invariants from the PRD hold for every grant in the table', () => {
   const levelsOf = (fn, role) => (POLICY[fn]?.[role] || []).flatMap((g) => g.levels);
-  assert.deepEqual(levelsOf('basePrice', 'GENERAL_MANAGER'), ['read']);
+  assert.deepEqual(levelsOf('basePrice', 'GENERAL_MANAGER'), ['read', 'create', 'write']);
+  assert.ok(levelsOf('basePrice', 'SUPER_ADMIN').includes('decide'));
   for (const role of ROLES.filter((r) => r !== 'SUPER_ADMIN')) {
     for (const rule of NON_GRANTABLE) {
       for (const fn of rule.fn === '*' ? Object.keys(POLICY) : [rule.fn]) {
@@ -591,12 +738,14 @@ test('policy invariants from the PRD hold for every grant in the table', () => {
   for (const [fn] of Object.entries(POLICY))
     for (const l of levelsOf(fn, 'GENERAL_MANAGER')) assert.ok(!['delete', 'configure', 'export', 'override'].includes(l), `${fn}.${l}`);
   // audit log: Super Admin read/export; Assistant Manager read only (Q-17); nobody else by default
-  assert.deepEqual(Object.keys(POLICY.auditLog).sort(), ['ASSISTANT_MANAGER', 'SUPER_ADMIN']);
+  assert.deepEqual(Object.keys(POLICY.auditLog).sort(), ['ASSISTANT_MANAGER', 'GENERAL_MANAGER', 'SUPER_ADMIN']);
   assert.deepEqual(POLICY.auditLog.SUPER_ADMIN.flatMap((g) => g.levels).sort(), ['export', 'read']);
   assert.deepEqual(levelsOf('auditLog', 'ASSISTANT_MANAGER'), ['read']);
+  assert.deepEqual(levelsOf('auditLog', 'GENERAL_MANAGER'), ['read']);
   // every delete-level operation needs recent re-authentication (Q-13 reading: "deletion count is critical", D-0060)
   for (const [id, o] of Object.entries(OPERATIONS))
-    if (o.kind === 'management' && o.level === 'delete') assert.equal(o.stepUp, true, `${id} is a delete operation without step-up`);
+    if (o.kind === 'management' && o.level === 'delete')
+      assert.equal(o.stepUp, 'critical', `${id} is a delete operation without critical step-up`);
   // the owner-confirmed list: only Super Admin holds delete, and the invoice uploader is Super Admin alone
   assert.deepEqual(Object.keys(POLICY.invoices), ['SUPER_ADMIN']);
   assert.deepEqual(levelsOf('cashCollection', 'SUPER_ADMIN').includes('create'), true);

@@ -1,5 +1,5 @@
 // Transcription of PRD v2.0 section 6.6 "Permission and approval matrix", cell by cell, with the owner changes of
-// 2026-12-08 (answers Q-01..Q-19) applied. Changed cells are listed in OWNER_AMENDED; the PRD file itself is not edited (D-0060).
+// 2026-12-08 (answers Q-01..Q-19 and the second round) applied. Changed cells are listed in OWNER_AMENDED; the PRD file carries the same changes (D-0067).
 // UX ONLY. This decides which navigation entries are shown. It is NOT access control:
 // the API enforces permissions (deny by default) and may grant or remove access per user.
 export const ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']);
@@ -28,8 +28,8 @@ export const MATRIX = Object.freeze({
   },
   basePrice: {
     label: 'Base prices',
-    SUPER_ADMIN: 'Yes',
-    GENERAL_MANAGER: 'Read-only (owner Q-02; create/edit stays Super Admin only until the open question is settled)',
+    SUPER_ADMIN: 'Yes; alone publishes a price (owner Q-02)',
+    GENERAL_MANAGER: 'Create/edit/view/read; Super Admin publishes (owner Q-02)',
     ASSISTANT_MANAGER: 'Read-only',
     MARKETING: 'No',
   },
@@ -61,7 +61,13 @@ export const MATRIX = Object.freeze({
     ASSISTANT_MANAGER: 'Read-only',
     MARKETING: 'No',
   },
-  areaPin: { label: 'Areas and PIN codes', SUPER_ADMIN: 'Yes', GENERAL_MANAGER: 'No', ASSISTANT_MANAGER: 'Read-only', MARKETING: 'No' },
+  areaPin: {
+    label: 'Areas and PIN codes',
+    SUPER_ADMIN: 'Yes',
+    GENERAL_MANAGER: 'Read-only (owner parity)',
+    ASSISTANT_MANAGER: 'Read-only',
+    MARKETING: 'No',
+  },
   orders: {
     label: 'Orders',
     SUPER_ADMIN: 'Yes',
@@ -78,7 +84,7 @@ export const MATRIX = Object.freeze({
   },
   cashCollection: {
     label: 'Cash collection',
-    SUPER_ADMIN: 'Approve; record counter cash (owner Q-03)',
+    SUPER_ADMIN: 'Approve; record counter cash, which needs no approval (owner Q-03)',
     GENERAL_MANAGER: 'Approve',
     ASSISTANT_MANAGER: 'No approval',
     MARKETING: 'Collect and submit request',
@@ -87,7 +93,7 @@ export const MATRIX = Object.freeze({
   auditLog: {
     label: 'Audit log',
     SUPER_ADMIN: 'Yes',
-    GENERAL_MANAGER: 'No unless explicitly granted',
+    GENERAL_MANAGER: 'Yes, read only (owner parity)',
     ASSISTANT_MANAGER: 'Yes, read only (owner Q-17)',
     MARKETING: 'No',
   },
@@ -102,6 +108,8 @@ export const OWNER_AMENDED = Object.freeze([
   ['inventory', 'SUPER_ADMIN', 'Q-04'],
   ['cashCollection', 'SUPER_ADMIN', 'Q-03'],
   ['auditLog', 'ASSISTANT_MANAGER', 'Q-17'],
+  ['auditLog', 'GENERAL_MANAGER', 'parity'],
+  ['areaPin', 'GENERAL_MANAGER', 'parity'],
 ]);
 
 // Visible unless the PRD cell is "No" or "No unless ...". Grants are the server's call.

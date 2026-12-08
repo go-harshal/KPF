@@ -9,10 +9,10 @@ const ops = listOperations(doc);
 const byId = Object.fromEntries(ops.map((o) => [o.op.operationId, o]));
 const { OPERATIONS, POLICY, ROLES } = authz;
 
-// Owner answer Q-11 (2026-12-08, revised): adminSession stays on these six customer operations in the contract. The owner has not
-// defined what a management user would receive from a customer catalogue price quote (it needs a customer address and type) or from
-// a customer upload, so the engine denies management principals on them (WRONG_PRINCIPAL). This list makes the open gap visible.
-const KNOWN_DUAL_AUTH_MISMATCH = [
+// Owner answer Q-11 (2026-12-08, revised): adminSession stays on these six customer operations in the contract. The owner asked me to
+// define what a management user gets from them (D-0067): a customer-view preview, a base-price preview, and the normal upload rules.
+// Contract and engine must say the same thing, which the tests below check.
+const DUAL_AUTH_SIX = [
   'get_catalogue_categories',
   'get_catalogue_products',
   'get_catalogue_products_id',
@@ -44,13 +44,42 @@ test('authz kind agrees with the contract security scheme', () => {
     if (m.kind === 'management') assert.deepEqual(names, ['adminSession'], id);
     if (m.kind === 'customer') {
       assert.ok(names.includes('bearerAuth'), id);
-      assert.equal(names.includes('adminSession'), KNOWN_DUAL_AUTH_MISMATCH.includes(id), `${id}: unexpected adminSession alternative`);
+      assert.equal(names.includes('adminSession'), DUAL_AUTH_SIX.includes(id), `${id}: unexpected adminSession alternative`);
     }
     if (m.kind === 'self') assert.ok(names.includes('adminSession') || names.includes('bearerAuth'), id);
   }
-  // the six dual-auth operations are denied to every management role by the engine until the owner defines the behaviour
-  const az = authz.createAuthorizer({ stepUpMaxAgeSeconds: 300 });
-  for (const id of KNOWN_DUAL_AUTH_MISMATCH) {
+  // the six dual-auth operations are exactly the customer operations that define a management behaviour, in the engine and the contract
+  const withMgmt = Object.entries(OPERATIONS)
+    .filter(([, m]) => m.kind === 'customer' && m.management)
+    .map(([id]) => id)
+    .sort();
+  assert.deepEqual(withMgmt, [...DUAL_AUTH_SIX].sort());
+  for (const id of DUAL_AUTH_SIX) {
+    const x = byId[id].op['x-authz-management'];
+    assert.ok(x && Array.isArray(x.roles) && x.roles.length > 0, `${id}: contract must describe the management behaviour`);
+    assert.ok(OPERATIONS[id].principals.includes('management'), id);
+  }
+  // roles in the contract equal the roles the engine actually lets through (checked with a context that satisfies every rule)
+  const az = authz.createAuthorizer({ stepUpMaxAgeSeconds: 300, criticalStepUpMaxAgeSeconds: 120 });
+  for (const id of DUAL_AUTH_SIX) {
+    const allowed = ROLES.filter(
+      (role) =>
+        az.authorize({ kind: 'management', id: 'u', role, status: 'active', mfaVerified: true }, id, {
+          purpose: 'PROFILE_IMAGE',
+          resource: { ownerId: 'u', purpose: 'PROFILE_IMAGE' },
+        }).allow,
+    );
+    const claimed = byId[id].op['x-authz-management'].roles;
+    if (id.includes('upload') || id.includes('complete'))
+      assert.ok(
+        allowed.every((r) => claimed.includes(r)),
+        `${id}: engine allows a role the contract does not list`,
+      );
+    else assert.deepEqual(allowed, claimed, id);
+  }
+  // the other customer operations still deny every management role
+  for (const [id, m] of Object.entries(OPERATIONS)) {
+    if (m.kind !== 'customer' || DUAL_AUTH_SIX.includes(id)) continue;
     for (const role of ROLES) {
       const d = az.authorize({ kind: 'management', id: 'u', role, status: 'active', mfaVerified: true }, id, {
         resource: { ownerId: 'u' },
@@ -58,6 +87,9 @@ test('authz kind agrees with the contract security scheme', () => {
       assert.equal(d.code, 'WRONG_PRINCIPAL', `${role} ${id}`);
     }
   }
+  // the price preview parameters exist, are optional in the schema and are documented for management only
+  const pr = byId.get_catalogue_products_id_price.op.parameters.map((x) => x.name);
+  assert.ok(pr.includes('previewCustomerType') && pr.includes('previewPin'));
 });
 
 test('the deprecated staff submit operation is disabled and no longer advertised as public', () => {
@@ -130,25 +162,40 @@ test('x-self-approval-policy:false is on exactly the approval-controlled operati
   }
 });
 
-test('step-up operations: Blueprint list (price publication, user deletion, refunds, sensitive exports, key management) plus every delete-level operation (Q-13 reading)', () => {
-  const stepUp = Object.entries(OPERATIONS)
-    .filter(([, m]) => m.stepUp)
-    .map(([id]) => id)
-    .sort();
-  assert.deepEqual(stepUp, [
+test('step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract', () => {
+  const tier = (t) =>
+    Object.entries(OPERATIONS)
+      .filter(([, m]) => m.stepUp === t)
+      .map(([id]) => id)
+      .sort();
+  assert.deepEqual(tier('critical'), [
+    'patch_admin_settings_key',
     'post_admin_ads_id_archive',
+    'post_admin_audit_events_export',
+    'post_admin_cash_collections_id_correct',
+    'post_admin_cash_collections_id_reverse',
     'post_admin_catalogue_categories_id_archive',
     'post_admin_catalogue_products_id_archive',
     'post_admin_exports',
+    'post_admin_imports_id_commit',
+    'post_admin_inventory_opening_balance',
+    'post_admin_ledger_adjustments',
+    'post_admin_ledgers_id_opening_balance',
     'post_admin_pricing_rules_id_publish',
     'post_admin_refunds',
+    'post_admin_users',
     'post_admin_users_id_delete',
+    'post_admin_users_id_reactivate',
     'post_auth_admin_mfa_confirm',
     'post_auth_admin_mfa_enrol',
-    'post_auth_logout_all',
     'put_admin_notification_providers_channel',
   ]);
-  for (const id of stepUp) assert.equal(byId[id].op['x-authz-step-up'], true, id);
+  assert.deepEqual(tier(true), ['post_admin_onboarding_id_override_approve', 'post_auth_logout_all']);
+  for (const id of [...tier('critical'), ...tier(true)]) assert.equal(byId[id].op['x-authz-step-up'], true, id);
+  for (const id of tier('critical')) assert.equal(byId[id].op['x-authz-step-up-tier'], 'critical', id);
+  for (const id of tier(true)) assert.equal(byId[id].op['x-authz-step-up-tier'], 'standard', id);
+  const flagged = Object.entries(byId).filter(([, v]) => v.op['x-authz-step-up']).length;
+  assert.equal(flagged, tier('critical').length + tier(true).length);
 });
 
 test('mutating management operations carry an audit event and idempotency where money or stock moves', () => {
@@ -164,4 +211,32 @@ test('mutating management operations carry an audit event and idempotency where 
     assert.equal(byId[id].op['x-idempotency-required'], true, id);
     assert.ok(byId[id].op['x-audit-event'], id);
   }
+});
+
+test('base-price text in the contract agrees with the owner decision Q-02 (General Manager edits, Super Admin alone publishes)', () => {
+  const pricing = ops.filter((o) => /^(get|post|patch)_admin_pricing_/.test(o.op.operationId));
+  assert.ok(pricing.length >= 8);
+  for (const o of pricing) {
+    const scope = o.op['x-data-scope'] ?? '';
+    assert.doesNotMatch(scope, /no GM base-price modification/, o.op.operationId);
+    const roles = o.op['x-required-roles'];
+    if (/_publish$/.test(o.op.operationId)) assert.deepEqual(roles, ['SUPER_ADMIN']);
+    else if (/^(post|patch)_/.test(o.op.operationId)) assert.deepEqual(roles, ['SUPER_ADMIN', 'GENERAL_MANAGER']);
+    else assert.deepEqual(roles, ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']);
+  }
+  const rules = doc['x-contract-notes'].commercialRules.join(' | ');
+  assert.doesNotMatch(rules, /only Super Admin manages base prices/);
+  assert.match(rules, /only Super Admin publishes/);
+});
+
+test('counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema', () => {
+  const waived = Object.entries(OPERATIONS)
+    .filter(([, m]) => Array.isArray(m.approvalWaivedFor))
+    .map(([id, m]) => [id, m.approvalWaivedFor]);
+  assert.deepEqual(waived, [['post_admin_cash_collections', ['SUPER_ADMIN']]]);
+  for (const [id, roles] of waived) assert.deepEqual(byId[id].op['x-approval-waived-for'], roles, id);
+  const others = ops.filter((o) => o.op['x-approval-waived-for'] && !OPERATIONS[o.op.operationId].approvalWaivedFor);
+  assert.deepEqual(others, []);
+  assert.deepEqual(doc.components.schemas.CashApprovalMode.enum, ['APPROVER_REQUIRED', 'WAIVED_SUPER_ADMIN_COUNTER']);
+  assert.equal(doc.components.schemas.CashCollectionResource.properties.approvalMode.$ref, '#/components/schemas/CashApprovalMode');
 });

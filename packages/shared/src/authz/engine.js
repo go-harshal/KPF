@@ -1,6 +1,6 @@
 // Authorisation engine: pure functions, no I/O, deny by default.
 //
-//   const authz = createAuthorizer({ stepUpMaxAgeSeconds });
+//   const authz = createAuthorizer({ stepUpMaxAgeSeconds, criticalStepUpMaxAgeSeconds });
 //   const d = authz.authorize(principal, 'post_admin_orders_id_approve', { resource: order });
 //   if (!d.allow) -> respond with d.status / d.code ; else apply d.filter to list queries.
 //
@@ -148,10 +148,24 @@ function grantProblem(gr, targetRole) {
 }
 
 // ---- engine -------------------------------------------------------------------------------------------------------
-export function createAuthorizer({ stepUpMaxAgeSeconds, clock = Date.now, policy = POLICY, operations = OPERATIONS } = {}) {
+export function createAuthorizer({
+  stepUpMaxAgeSeconds,
+  criticalStepUpMaxAgeSeconds,
+  clock = Date.now,
+  policy = POLICY,
+  operations = OPERATIONS,
+} = {}) {
   if (!Number.isInteger(stepUpMaxAgeSeconds) || stepUpMaxAgeSeconds <= 0) {
     // No default on purpose: the PRD and Blueprint require re-authentication but do not give a window (D-0055).
     throw new Error('createAuthorizer: stepUpMaxAgeSeconds must be a positive integer supplied by configuration');
+  }
+  // Critical actions (refunds, price publication, deletions, exports, settings, keys, permission changes: D-0066) use a shorter window.
+  if (
+    !Number.isInteger(criticalStepUpMaxAgeSeconds) ||
+    criticalStepUpMaxAgeSeconds <= 0 ||
+    criticalStepUpMaxAgeSeconds > stepUpMaxAgeSeconds
+  ) {
+    throw new Error('createAuthorizer: criticalStepUpMaxAgeSeconds must be a positive integer not above stepUpMaxAgeSeconds');
   }
   const opOf = (id) => (operations === OPERATIONS ? getOperation(id) : Object.hasOwn(operations, id) ? operations[id] : undefined);
 
@@ -240,11 +254,22 @@ export function createAuthorizer({ stepUpMaxAgeSeconds, clock = Date.now, policy
     if (mfaRequired && p.mfaVerified !== true && op.preMfa !== true) {
       return deny(DENY.MFA_REQUIRED, 'Multi-factor authentication must be completed for this session.');
     }
-    const needsStepUp = (op.stepUp === true && (!op.stepUpFor || op.stepUpFor === 'management')) || ctx.sensitive === true;
-    if (needsStepUp) {
+    // Tier: ctx.sensitive (permission changes) and op.stepUp === 'critical' use the critical window; op.stepUp === true the standard one.
+    const forManagement = !op.stepUpFor || op.stepUpFor === 'management';
+    const tier =
+      ctx.sensitive === true || (op.stepUp === 'critical' && forManagement)
+        ? 'critical'
+        : op.stepUp === true && forManagement
+          ? 'standard'
+          : null;
+    if (tier) {
+      const windowSeconds = tier === 'critical' ? criticalStepUpMaxAgeSeconds : stepUpMaxAgeSeconds;
       const age = clock() - p.recentAuthAt;
-      if (!Number.isFinite(age) || age < 0 || age > stepUpMaxAgeSeconds * 1000) {
-        return deny(DENY.STEP_UP_REQUIRED, 'Recent re-authentication is required for this action.', { stepUpRequired: true });
+      if (!Number.isFinite(age) || age < 0 || age > windowSeconds * 1000) {
+        return deny(DENY.STEP_UP_REQUIRED, 'Recent re-authentication is required for this action.', {
+          stepUpRequired: true,
+          stepUpTier: tier,
+        });
       }
     }
     return null;
@@ -274,7 +299,7 @@ export function createAuthorizer({ stepUpMaxAgeSeconds, clock = Date.now, policy
 
   function authorize(principalIn, operationId, ctxIn = {}) {
     const ctx = isObj(ctxIn) ? ctxIn : {};
-    const op = opOf(operationId);
+    let op = opOf(operationId);
     const tag = { operationId };
     const wrap = (d) => Object.freeze({ ...d, ...tag });
     if (!op) return wrap(deny(DENY.UNKNOWN_OPERATION, 'Operation is not in the authorisation map.'));
@@ -310,15 +335,31 @@ export function createAuthorizer({ stepUpMaxAgeSeconds, clock = Date.now, policy
       );
     }
 
-    // management principal
+    // management principal. A customer operation that lists `management` is read as the management operation it names (D-0067).
     const mp = normaliseManagement(p);
     if (!mp) return wrap(deny(DENY.INVALID_POLICY_INPUT, 'Management principal is malformed.'));
+    if (op.kind === 'customer') {
+      if (!isObj(op.management)) return wrap(deny(DENY.WRONG_PRINCIPAL, 'A management session cannot call this operation.'));
+      op = { ...op, ...op.management, kind: 'management' };
+    }
     const bad = managementChecks(mp, op, ctx);
     if (bad) return wrap(bad);
 
     if (op.kind === 'self') {
       const own = ownership(mp, op, ctx);
       return wrap(own ?? allow({ scope: 'OWN_ACCOUNT' }));
+    }
+
+    if (op.uploadOwner) {
+      // Completing an upload: only the management user who started it, and only while its role may still upload that purpose.
+      const own = ownership(mp, { owned: true }, ctx);
+      if (own) return wrap(own);
+      const purpose = ctx.resource.purpose;
+      const fns = UPLOAD_PURPOSE_FUNCTIONS[purpose];
+      if (!fns) return wrap(deny(DENY.PURPOSE_UNMAPPED, 'This upload purpose is not available to management users.'));
+      const fn = fns.find((f) => !explicitlyDenied(mp, f, 'create') && candidateGrants(mp, f, 'create').length > 0);
+      if (!fn) return wrap(deny(DENY.NO_GRANT, `Role ${mp.role} may not upload for purpose ${purpose}.`));
+      return wrap(allow({ fn, level: 'create', scope: 'OWN_UPLOAD', filter: { kind: 'owner', accountId: mp.id } }));
     }
 
     if (op.byPurpose) {
@@ -338,7 +379,17 @@ export function createAuthorizer({ stepUpMaxAgeSeconds, clock = Date.now, policy
       return wrap(last);
     }
 
-    return wrap({ ...evaluate(mp, op.fn, op.level, op, ctx), fn: op.fn, level: op.level });
+    const decision = evaluate(mp, op.fn, op.level, op, ctx);
+    if (decision.allow && op.preview) {
+      // Management preview of a customer view: what a customer could see, never a customer's own data, drafts or benefits (D-0067).
+      const filter =
+        op.preview === 'catalogue' ? { kind: 'catalogue', mode: 'CUSTOMER_PREVIEW' } : { kind: 'basePricePreview', baseOnly: true };
+      return wrap({ ...decision, filter, preview: op.preview, fn: op.fn, level: op.level });
+    }
+    // Owner decision 2026-12-08: counter cash entered by Super Admin needs no approval. The handler records the waiver in the audit event.
+    const waived =
+      decision.allow && Array.isArray(op.approvalWaivedFor) && op.approvalWaivedFor.includes(mp.role) ? { approvalWaived: true } : {};
+    return wrap({ ...decision, ...waived, fn: op.fn, level: op.level });
   }
 
   // May `actor` give `target` the grant? (PRD 5.3/6.3 G-07: General Manager may change permission assignments below GM;

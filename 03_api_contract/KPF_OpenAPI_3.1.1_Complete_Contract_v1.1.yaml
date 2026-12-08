@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.3
+  version: 1.1.0-draft.4
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.3:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.4:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -644,6 +644,7 @@ paths:
         - management
         - customer
       x-authz-step-up: true
+      x-authz-step-up-tier: standard
   /auth/admin/mfa/enrol:
     post:
       tags:
@@ -710,6 +711,7 @@ paths:
       x-authz-principals:
         - management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
   /auth/admin/mfa/confirm:
     post:
       tags:
@@ -776,6 +778,7 @@ paths:
       x-authz-principals:
         - management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
   /auth/admin/mfa/challenge:
     post:
       tags:
@@ -2677,6 +2680,8 @@ paths:
           - requestId
       x-self-approval-policy: false
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: standard
       x-authz-function: onboardingApproval
       x-authz-level: override
       x-authz-scope:
@@ -2860,6 +2865,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: managementAccounts
       x-authz-level: create
       x-authz-scope:
@@ -3239,6 +3246,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: managementAccounts
       x-authz-level: write
       x-authz-scope:
@@ -3328,6 +3337,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: managementAccounts
       x-authz-level: delete
       x-authz-scope:
@@ -3409,6 +3419,7 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: nodes:list
@@ -3418,6 +3429,7 @@ paths:
       x-authz-level: read
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
     post:
       tags:
@@ -3786,7 +3798,7 @@ paths:
         - Catalogue
       operationId: get_catalogue_categories
       summary: Published bilingual category tree
-      description: Published bilingual category tree. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Published bilingual category tree. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -3832,15 +3844,25 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-filter: catalogue
+      x-authz-management:
+        rule: capability
+        function: catalogue
+        level: read
+        preview: catalogue
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
   /catalogue/products:
     get:
       tags:
         - Catalogue
       operationId: get_catalogue_products
       summary: Published products filtered by address/type
-      description: Published products filtered by address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Published products filtered by address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts."
       responses:
         "200":
           description: Filtered, permission-scoped page of records. Sensitive fields are masked before serialization.
@@ -3886,15 +3908,25 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-filter: catalogue
+      x-authz-management:
+        rule: capability
+        function: catalogue
+        level: read
+        preview: catalogue
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
   /catalogue/products/{id}:
     get:
       tags:
         - Catalogue
       operationId: get_catalogue_products_id
       summary: Published product detail
-      description: Published product detail. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Published product detail. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -3947,15 +3979,25 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-filter: catalogue
+      x-authz-management:
+        rule: capability
+        function: catalogue
+        level: read
+        preview: catalogue
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
   /catalogue/products/{id}/price:
     get:
       tags:
         - Catalogue
       operationId: get_catalogue_products_id_price
       summary: Price quote for active customer address/type/qty
-      description: Price quote for active customer address/type/qty. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Price quote for active customer address/type/qty. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) get a BASE PRICE PREVIEW: previewCustomerType and previewPin are both required, and the answer is the base price for that user type and PIN only, never a coupon, customer benefit, cart or order figure. Allowed for roles that can read base prices (x-authz-management). A customer session must not send either preview parameter (400)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -4003,13 +4045,36 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: previewCustomerType
+          in: query
+          required: false
+          description: Management preview only. Required for a management session; a customer session must not send it.
+          schema:
+            $ref: "#/components/schemas/CustomerType"
+        - name: previewPin
+          in: query
+          required: false
+          description: Management preview only. Six-digit PIN code, required for a management session; a customer session must not send it.
+          schema:
+            type: string
+            pattern: ^[0-9]{6}$
       x-permission-action: self:price:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-filter: catalogue
+      x-authz-management:
+        rule: capability
+        function: basePrice
+        level: read
+        preview: basePrice
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
   /admin/catalogue/products:
     get:
       tags:
@@ -5152,7 +5217,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: rules:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -5243,10 +5308,11 @@ paths:
               $ref: "#/components/schemas/PriceRuleRequest"
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: pricing:base-price:create
-      x-record-scope: global
+      x-record-scope: role-policy
       x-audit-event:
         name: pricing.base-price.create
         fields:
@@ -5261,6 +5327,7 @@ paths:
       x-authz-level: create
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/rules/{id}:
     patch:
       tags:
@@ -5350,10 +5417,11 @@ paths:
               $ref: "#/components/schemas/PriceRuleRequest"
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: pricing:base-price:update
-      x-record-scope: global
+      x-record-scope: role-policy
       x-audit-event:
         name: pricing.base-price.update
         fields:
@@ -5368,6 +5436,7 @@ paths:
       x-authz-level: write
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/rules/{id}/publish:
     post:
       tags:
@@ -5438,7 +5507,7 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: "Super Admin only: publishing a base price to customers (owner Q-02, D-0067)."
       x-permission-action: pricing:base-price:publish
       x-record-scope: global
       x-audit-event:
@@ -5452,8 +5521,9 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: basePrice
-      x-authz-level: write
+      x-authz-level: decide
       x-authz-scope:
         SUPER_ADMIN: ALL
   /admin/pricing/history:
@@ -5536,7 +5606,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: history:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -5707,6 +5777,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: inventory
       x-authz-level: configure
       x-authz-scope:
@@ -8544,7 +8616,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections
       summary: Create cash collection request against invoice
-      description: Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request."
       responses:
         "201":
           description: Created.
@@ -8621,6 +8693,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-approval-waived-for:
+        - SUPER_ADMIN
       x-authz-function: cashCollection
       x-authz-level: create
       x-authz-scope:
@@ -9039,6 +9113,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: refunds
       x-authz-level: decide
       x-authz-scope:
@@ -9499,6 +9574,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: ledgers
       x-authz-level: configure
       x-authz-scope:
@@ -9580,6 +9657,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: ledgers
       x-authz-level: configure
       x-authz-scope:
@@ -10217,6 +10296,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: exports
       x-authz-level: create
       x-authz-scope:
@@ -12362,6 +12442,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: settings
       x-authz-level: write
       x-authz-scope:
@@ -12533,6 +12615,7 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
@@ -12543,6 +12626,7 @@ paths:
       x-authz-level: read
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
   /admin/catalogue/categories/{id}/archive:
     post:
@@ -12626,6 +12710,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: catalogue
       x-authz-level: delete
       x-authz-scope:
@@ -12712,6 +12797,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: catalogue
       x-authz-level: delete
       x-authz-scope:
@@ -13038,7 +13124,7 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: classes:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -13109,10 +13195,11 @@ paths:
         - $ref: "#/components/parameters/CsrfToken"
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: classes:create
-      x-record-scope: global
+      x-record-scope: role-policy
       x-audit-event:
         name: classes.create
         fields:
@@ -13127,6 +13214,7 @@ paths:
       x-authz-level: create
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/classes/{id}:
     patch:
       tags:
@@ -13196,10 +13284,11 @@ paths:
               $ref: "#/components/schemas/PricingClassRequest"
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).
       x-permission-action: classes:update
-      x-record-scope: global
+      x-record-scope: role-policy
       x-audit-event:
         name: classes.update
         fields:
@@ -13214,6 +13303,7 @@ paths:
       x-authz-level: write
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/ads/{id}/pause:
     post:
       tags:
@@ -13383,6 +13473,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: advertisements
       x-authz-level: delete
       x-authz-scope:
@@ -14241,7 +14332,7 @@ paths:
         - Platform
       operationId: post_assets_upload_intents
       summary: Post  assets upload-intents
-      description: Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14299,17 +14390,40 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-customer-purposes:
         - PROFILE_IMAGE
         - TICKET_ATTACHMENT
+      x-authz-management:
+        rule: same-as-admin-upload-intents
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
+          - MARKETING
+        purposeFunctions:
+          PRODUCT_IMAGE:
+            - catalogue
+          AD_BANNER:
+            - advertisements
+          PROFILE_IMAGE:
+            - endUsers
+            - onboardingDrafts
+            - managementAccounts
+          TICKET_ATTACHMENT:
+            - tickets
+          IMPORT_FILE:
+            - imports
+          INVOICE:
+            - invoices
   /assets/{id}/complete:
     post:
       tags:
         - Platform
       operationId: post_assets_id_complete
       summary: Post  assets record complete
-      description: Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14375,8 +14489,31 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
+        - management
       x-authz-gate: active
       x-authz-owned-object: true
+      x-authz-management:
+        rule: own-upload-only
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
+          - MARKETING
+        purposeFunctions:
+          PRODUCT_IMAGE:
+            - catalogue
+          AD_BANNER:
+            - advertisements
+          PROFILE_IMAGE:
+            - endUsers
+            - onboardingDrafts
+            - managementAccounts
+          TICKET_ATTACHMENT:
+            - tickets
+          IMPORT_FILE:
+            - imports
+          INVOICE:
+            - invoices
   /admin/audit-events/{id}:
     get:
       tags:
@@ -14470,6 +14607,7 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
@@ -14480,6 +14618,7 @@ paths:
       x-authz-level: read
       x-authz-scope:
         SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
   /admin/audit-events/export:
     post:
@@ -14559,6 +14698,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: auditLog
       x-authz-level: export
       x-authz-scope:
@@ -14973,6 +15114,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: imports
       x-authz-level: write
       x-authz-scope:
@@ -16428,6 +16571,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-self-approval-policy: false
       x-authz-function: cashCollection
       x-authz-level: decide
@@ -16498,6 +16643,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-self-approval-policy: false
       x-authz-function: cashCollection
       x-authz-level: override
@@ -17581,6 +17728,7 @@ paths:
           - requestId
       x-authz-kind: management
       x-authz-step-up: true
+      x-authz-step-up-tier: critical
       x-authz-function: providerConfig
       x-authz-level: write
       x-authz-scope:
@@ -20435,6 +20583,8 @@ components:
           format: date-time
         rejectionReason:
           type: string
+        approvalMode:
+          $ref: "#/components/schemas/CashApprovalMode"
       additionalProperties: false
     RefundResource:
       type: object
@@ -22847,6 +22997,12 @@ components:
           minLength: 1
         reason: *a10
       additionalProperties: false
+    CashApprovalMode:
+      type: string
+      enum:
+        - APPROVER_REQUIRED
+        - WAIVED_SUPER_ADMIN_COUNTER
+      description: "WAIVED_SUPER_ADMIN_COUNTER: counter cash entered by Super Admin; no approval step, recorded in the audit event."
     HandoffRedeemRequest:
       type: object
       required:
@@ -24020,7 +24176,7 @@ x-contract-notes:
     - "Super Admin: single account; audit events cannot be edited or deleted"
   commercialRules:
     - price lookup = product + approved customer type + PIN + pricing class + quantity slab
-    - only Super Admin manages base prices
+    - Super Admin and General Manager create and edit base prices; only Super Admin publishes them (owner Q-02)
     - all listed product prices are GST-inclusive
     - no delivery or packing charges
     - no credit terms or customer-specific base-price overrides; coupon discounts only

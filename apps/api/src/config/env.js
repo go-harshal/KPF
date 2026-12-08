@@ -17,6 +17,17 @@ export function loadEnv(source = process.env) {
   const stepUpMaxAgeSeconds = Number(stepUpRaw);
   if (!/^\d+$/.test(String(stepUpRaw)) || stepUpMaxAgeSeconds < 60 || stepUpMaxAgeSeconds > 86400)
     errors.push('STEP_UP_MAX_AGE_SECONDS must be an integer from 60 to 86400');
+  // Critical actions (D-0066: refunds, price publication, deletions, exports, settings, provider keys, ledger corrections, ...)
+  // use a shorter window. Same 60..86400 bounds (owner confirmed 2026-12-08); the default of 900 s (15 minutes) is my security
+  // judgement under the owner's delegation, and it may not exceed the standard window.
+  // When it is not set, the default is 900 s or the standard window if that is shorter.
+  const criticalRaw =
+    source.STEP_UP_CRITICAL_MAX_AGE_SECONDS ?? String(Number.isInteger(stepUpMaxAgeSeconds) ? Math.min(900, stepUpMaxAgeSeconds) : 900);
+  const stepUpCriticalMaxAgeSeconds = Number(criticalRaw);
+  if (!/^\d+$/.test(String(criticalRaw)) || stepUpCriticalMaxAgeSeconds < 60 || stepUpCriticalMaxAgeSeconds > 86400)
+    errors.push('STEP_UP_CRITICAL_MAX_AGE_SECONDS must be an integer from 60 to 86400');
+  else if (/^\d+$/.test(String(stepUpRaw)) && stepUpCriticalMaxAgeSeconds > stepUpMaxAgeSeconds)
+    errors.push('STEP_UP_CRITICAL_MAX_AGE_SECONDS must not exceed STEP_UP_MAX_AGE_SECONDS');
   const mongodbUri = source.MONGODB_URI ?? '';
   const mongodbDb = source.MONGODB_DB ?? 'kpf';
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(mongodbDb)) errors.push('MONGODB_DB must be 1 to 63 letters, digits, underscore or hyphen');
@@ -40,5 +51,6 @@ export function loadEnv(source = process.env) {
     mongodbUri,
     mongodbDb,
     stepUpMaxAgeSeconds,
+    stepUpCriticalMaxAgeSeconds,
   });
 }

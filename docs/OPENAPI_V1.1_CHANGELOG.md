@@ -1,4 +1,4 @@
-# OpenAPI v1.1.0-draft.3 changelog
+# OpenAPI v1.1.0-draft.4 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
 Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
@@ -64,7 +64,16 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - New extensions on every operation: `x-authz-kind`; on management operations `x-authz-function`, `x-authz-level`, `x-authz-scope`, `x-authz-conditions`; on customer operations `x-authz-gate`, `x-authz-owned-object`, `x-authz-filter`, `x-authz-customer-purposes`; `x-authz-step-up` on 8 operations.
 - `x-self-approval-policy: false` now on 16 operations (was 9): adds onboarding reject, order reject, inventory exception resolve, cash reject, dispute, reverse and correct.
 - DEFECT FIXED: `post_admin_onboarding_drafts_id_submit` was declared public (`security: []`) with all four roles. Now adminSession, no roles, `deprecated-disabled`.
-- Not changed: the six customer operations that still list adminSession (item 9).
+- The six customer operations that still list adminSession: behaviour defined in draft.4 (see below).
+
+## draft.4 changes (2026-12-08, owner second round)
+- Base prices (owner Q-02, PRD amended): `x-required-roles` now `SUPER_ADMIN, GENERAL_MANAGER` on `post_admin_pricing_rules`, `patch_admin_pricing_rules_id`, `post_admin_pricing_classes`, `patch_admin_pricing_classes_id`. Publishing (`post_admin_pricing_rules_id_publish`) stays `SUPER_ADMIN` (my reading, review item OPEN-10). Eight `x-data-scope` strings that said "Super Admin only; no GM base-price modification" and the `commercialRules` note "only Super Admin manages base prices" were rewritten (migration step M-Q02).
+- Read parity (owner: Assistant Manager and General Manager read equal data): `get_admin_audit_events`, `get_admin_audit_events_id` and `get_admin_geo_nodes` now list `GENERAL_MANAGER` as well. Export stays Super Admin only.
+- Two-tier re-authentication (Q-13, D-0066): new `x-authz-step-up-tier` (`critical` or `standard`). 22 operations carry step-up: 20 critical, 2 standard (`post_auth_logout_all`, `post_admin_onboarding_id_override_approve`). `x-authz-step-up: true` is now on 22 operations (was 11).
+- Counter cash (owner): `x-approval-waived-for: [SUPER_ADMIN]` on `post_admin_cash_collections`; new schema `CashApprovalMode` and `CashCollectionResource.approvalMode` (`APPROVER_REQUIRED`, `WAIVED_SUPER_ADMIN_COUNTER`). The customer in-app confirmation is kept (my baseline).
+- Six dual-auth operations (Q-11, D-0068): `adminSession` stays; each now carries `x-authz-management` with the roles and behaviour. Catalogue reads give a customer-view preview; the price read takes `previewCustomerType` and `previewPin` for a management session; uploads follow the admin upload rules; completing an upload is limited to the uploader.
+- Found, NOT fixed (D-0072): the customer price-quote operation lists no input parameters for variant, quantity, unit or address.
+- Version is `1.1.0-draft.4`. Still draft: `x-field-policy`, typed settings and runtime conformance are open.
 
 ## draft.3 changes (2026-12-08, owner answers Q-01..Q-19)
 - `x-required-roles` changed on 3 operations: `post_admin_cash_collections` now `SUPER_ADMIN, MARKETING` (Q-03); `get_admin_audit_events` and `get_admin_audit_events_id` now `SUPER_ADMIN, ASSISTANT_MANAGER` (Q-17; `post_admin_audit_events_export` stays Super Admin only). Descriptions of the two audit read operations updated to match.

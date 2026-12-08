@@ -23,14 +23,14 @@ export const OWNER_ANSWERS = [
   [
     'Q-02',
     'Base price visibility',
-    '"GM can create/edit/view/read. AM reads what GM reads."',
-    'PARTLY applied: General Manager reads base prices and Assistant Manager reads what General Manager reads. General Manager create/edit NOT applied: it contradicts PRD 6.3, 6.6 and the "Super Admin alone edits base prices" invariant. See OPEN-1.',
+    'First answer: "GM can create/edit/view/read. AM reads what GM reads." Confirmed the same day: "PRD Should change, GM can create/edit/view/read base prices."',
+    'Applied: General Manager reads, creates and edits base prices; Assistant Manager reads them; Super Admin keeps read, create, edit and publish. Publishing a base price (the decide level) stays Super Admin only: that is my reading, see OPEN-10. PRD 6.3, 6.4, 6.6 and related text were edited (D-0067).',
   ],
   [
     'Q-03',
     'Who records cash at the farm counter',
     '"Super Admin."',
-    'Applied: Super Admin may create cash collections. Super Admin cannot approve its own record (no self-approval), so another approver is still needed.',
+    'Applied: Super Admin may create cash collections. Revised later the same day: "Counter cash entered by Super Admin needs no approval." A counter-cash record entered by Super Admin takes effect without an approval step (decision flag approvalWaived). Cash entered by anyone else still needs approval, and nobody approves their own record.',
   ],
   [
     'Q-04',
@@ -54,7 +54,7 @@ export const OWNER_ANSWERS = [
     'Q-07',
     'Customers who are not Active',
     '"Follow this, CLAUDE.md says do not remove grievance handling."',
-    'Applied as READ (confirm, OPEN-4): Pending, Rejected and Suspended customers keep grievance and privacy-request operations (new `rights` gate). Deactivated, Draft and Pending-email accounts have no access. Orders, catalogue and cart stay Active-only.',
+    'Applied as read; the owner confirmed this reading on 2026-12-08: Pending, Rejected and Suspended customers keep grievance and privacy-request operations (`rights` gate). Deactivated, Draft and Pending-email accounts have no access. Orders, catalogue and cart stay Active-only.',
   ],
   [
     'Q-08',
@@ -78,19 +78,19 @@ export const OWNER_ANSWERS = [
     'Q-11',
     'Six customer operations also allow an admin session',
     'First answer: "Confirm, The engine denies management users there." Revised the same day: "Confirm, do not remove adminSession from those six customer operations."',
-    'Applied: adminSession stays in the contract on those six operations and the engine keeps denying management principals (WRONG_PRINCIPAL). The owner has not said what a management user should receive. See OPEN-2.',
+    'Then asked me to define the behaviour: "Define the behaviour according to the best of your knowledge." Applied (my definition, D-0067): adminSession stays on the six operations. A management user gets a customer-view preview of the catalogue (Super Admin, General Manager and Assistant Manager; Marketing has no catalogue grant), a base-price preview with explicit previewCustomerType and previewPin (roles that may read base prices), and the normal admin upload rules for uploads (for example Marketing may upload a profile image or a ticket attachment but not a product image). Marketing has no catalogue or base-price grant, so it is denied those reads. Every other customer operation still denies management users.',
   ],
   [
     'Q-12',
     'Invoice uploads',
     '"Confirm. No uploader, Super Admin can upload."',
-    'Applied as READ (OPEN-5): only Super Admin may upload invoice files; no other role and no customer.',
+    'Applied as read; the owner confirmed this reading on 2026-12-08: only Super Admin may upload invoice files; no other role and no customer.',
   ],
   [
     'Q-13',
     'Re-authentication window',
     '"Confirm, Default Time Window is 24 Hours. Deletion count is critical."',
-    'Applied: the API env value STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours); the engine still has no built-in default. "Deletion count is critical" read as: every delete-level operation needs step-up. See OPEN-3.',
+    'Confirmed 2026-12-08: allowed window range 60 to 86400 seconds; the owner left the definition of the critical setting to me. Applied: STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours) and is bounded 60..86400. A second, shorter window STEP_UP_CRITICAL_MAX_AGE_SECONDS (default 900 seconds, bounded 60..86400, never above the standard window) applies to 20 critical operations (my security judgement, OPEN-11): management account create, reactivate and delete; base-price publish; opening balances; refunds; ledger adjustments; exports; settings changes; archive of products, categories and advertisements; audit export; import commit; cash reversal and correction; notification provider configuration; MFA enrol and confirm; and any permission change (ctx.sensitive). Only logout-all and onboarding override approval use the standard window.',
   ],
   [
     'Q-14',
@@ -102,7 +102,7 @@ export const OWNER_ANSWERS = [
     'Q-15',
     'Marketing and coupons',
     '"Marketing may assign both Super Admin/GM-created offers."',
-    'Applied: Marketing may list and assign offers created by Super Admin or General Manager, for its own customers only. This widens PRD 6.6 ("GM-created offer only"); the PRD file is not edited.',
+    'Applied: Marketing may list and assign offers created by Super Admin or General Manager, for its own customers only. This widens the earlier PRD 6.6 wording ("GM-created offer only"); PRD 6.6 was edited to match (D-0067).',
   ],
   [
     'Q-16',
@@ -114,7 +114,7 @@ export const OWNER_ANSWERS = [
     'Q-17',
     'Assistant Manager and the audit log',
     '"Mark 6.6 audit-log cell for AM as "Yes"."',
-    'Applied: Assistant Manager may read audit events (not export). General Manager still has none. This replaces the 2026-12-07 restriction (D-0042) for Assistant Manager. The PRD file is not edited.',
+    'Applied: Assistant Manager may read audit events (not export). Later the same day the owner ruled that "Assistant Manager and General Manager reads equal data, in every perspective", so General Manager reads audit events too (not export), and General Manager reads area and PIN data like Assistant Manager. This replaces the 2026-12-07 restriction (D-0042). PRD 6.4 and 6.6 were edited.',
   ],
   [
     'Q-18',
@@ -133,45 +133,24 @@ export const OWNER_ANSWERS = [
 // Items the owner answers did not settle, or where my reading needs a yes or no.
 export const STILL_OPEN = [
   [
-    'OPEN-1',
-    'Q-02 contradicts the PRD',
-    'The answer says General Manager can "create/edit" base prices. PRD 6.3 and 6.6 and the project rule "Super Admin alone edits base prices" say it cannot, and the engine treats base-price create/write/decide as non-grantable. I applied read only. Say explicitly: (a) keep Super Admin as the only base-price editor, or (b) change PRD 6.3/6.6 so General Manager may edit base prices. (b) needs a PRD amendment and a different rule for who may publish prices.',
-  ],
-  [
-    'OPEN-2',
-    'What should a management user get from the six customer operations?',
-    'adminSession stays in the contract on /catalogue/categories, /catalogue/products, /catalogue/products/{id}, /catalogue/products/{id}/price, /assets/upload-intents and /assets/{id}/complete, but nothing defines the behaviour (a price quote needs a customer type and PIN; a customer upload belongs to a customer). Until it is defined the engine denies management users there, so the contract advertises something the server refuses. Define it, or remove adminSession.',
-  ],
-  [
-    'OPEN-3',
-    'Re-authentication: which actions are critical?',
-    'I read "Deletion count is critical" as: every delete-level operation requires step-up (user delete and the three archive operations). Which settings and permission changes are critical is still undefined; today the handler marks a permission change sensitive via ctx.sensitive. A 24 hour window is long for refunds, key management and price publication; a shorter window for those would need your decision.',
-  ],
-  [
-    'OPEN-4',
-    'Q-07 reading',
-    'I read "Follow this" as: keep grievance and privacy-request routes open for Pending, Rejected and Suspended customers. Confirm, or say which statuses should have them.',
-  ],
-  ['OPEN-5', 'Q-12 reading', 'I read "No uploader, Super Admin can upload" as: no other role uploads invoices; Super Admin may.'],
-  [
-    'OPEN-6',
-    'Audit log access order',
-    'Assistant Manager can now read the audit log but General Manager cannot, although PRD 6.4 says Assistant Manager sees only what General Manager sees. Accepted by Q-17; recorded here so it is not a surprise. General Manager can still be granted audit read per user by Super Admin.',
-  ],
-  [
-    'OPEN-7',
-    'Counter cash approval path',
-    'Super Admin records counter cash (Q-03) and cannot approve its own record. Only General Manager can approve it. If General Manager is unavailable the entry waits. Accept, or name another approver.',
-  ],
-  [
     'OPEN-8',
     'Draft and Pending-email customer accounts',
     'Still on the strictest reading: no session and no operations. The PRD does not define them.',
   ],
   [
-    'OPEN-9',
-    'PRD text',
-    'The PRD file has not been edited. Owner changes to PRD 6.6 (Q-15, Q-17 and the Q-01 to Q-06 readings) are recorded in D-0060 only.',
+    'OPEN-10',
+    'General Manager and publishing base prices',
+    'The owner said General Manager may create, edit, view and read base prices. I kept the publish step (level decide) with Super Admin only, so General Manager prepares and Super Admin releases a price. If General Manager may also publish, say so; it is one grant and one non-grantable rule to change.',
+  ],
+  [
+    'OPEN-11',
+    'Critical re-authentication list and window',
+    'The owner asked me to define the critical setting. The 15 minute default and the list of 20 operations are my security judgement, not a PRD rule. Both are adjustable: the window by STEP_UP_CRITICAL_MAX_AGE_SECONDS (60 to 86400, never above the standard window) and the list by the operation map.',
+  ],
+  [
+    'OPEN-12',
+    'Customer price-quote operation has no input parameters',
+    'The v1.0 contract describes a price quote for a customer type and PIN, but get_catalogue_products_id_price carries no such parameters for a customer, so a customer cannot ask for a specific type or PIN. Found, recorded as defect D18, not changed: the customer app needs the contract to say which of the customer approved types and PIN the price is for.',
   ],
 ];
 export const OPEN_QUESTIONS = [...OWNER_ANSWERS.map((x) => [x[0], x[1], `${x[2]} ${x[3]}`]), ...STILL_OPEN];
@@ -211,7 +190,7 @@ export function build() {
     '- It is the first complete, machine-checked statement of who may call each of the 234 operations. Deny by default: a (function, role) pair not listed below is denied.',
   );
   L.push(
-    '- It was written by me from the PRD text and then changed by the owner answers of 2026-12-08 (basis OWNER). The grants marked INFERRED and PRD-INTERPRETED in section 3 are my readings, not stated rules. The PRD file itself is not edited.',
+    '- It was written by me from the PRD text and then changed by the owner answers of 2026-12-08 (basis OWNER). The grants marked INFERRED and PRD-INTERPRETED in section 3 are my readings, not stated rules. The PRD file was edited on 2026-12-08 on the owner instruction (see its amendment log).',
   );
   L.push(
     '- The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.',

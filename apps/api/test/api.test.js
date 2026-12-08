@@ -57,3 +57,14 @@ test('loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects valu
   for (const bad of ['0', '59', '86401', '-5', '1.5', 'abc', ''])
     assert.throws(() => loadEnv({ STEP_UP_MAX_AGE_SECONDS: bad }), /STEP_UP_MAX_AGE_SECONDS/, JSON.stringify(bad));
 });
+test('loadEnv: critical step-up window defaults to 15 minutes, uses the same 60..86400 bounds and may not exceed the standard window', () => {
+  assert.equal(loadEnv({}).stepUpCriticalMaxAgeSeconds, 900);
+  assert.equal(loadEnv({ STEP_UP_CRITICAL_MAX_AGE_SECONDS: '60' }).stepUpCriticalMaxAgeSeconds, 60);
+  assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '86400', STEP_UP_CRITICAL_MAX_AGE_SECONDS: '86400' }).stepUpCriticalMaxAgeSeconds, 86400);
+  for (const bad of ['0', '59', '86401', '-1', '2.5', 'abc', ''])
+    assert.throws(() => loadEnv({ STEP_UP_CRITICAL_MAX_AGE_SECONDS: bad }), /STEP_UP_CRITICAL_MAX_AGE_SECONDS/, JSON.stringify(bad));
+  assert.throws(() => loadEnv({ STEP_UP_MAX_AGE_SECONDS: '600', STEP_UP_CRITICAL_MAX_AGE_SECONDS: '900' }), /must not exceed/);
+  // an unset critical window follows a shorter standard window instead of failing; an explicit longer one is rejected (above)
+  assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '300' }).stepUpCriticalMaxAgeSeconds, 300);
+  assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '3600' }).stepUpCriticalMaxAgeSeconds, 900);
+});

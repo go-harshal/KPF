@@ -13,7 +13,11 @@
 //   purposes    customer upload intents: the only `purpose` values a customer may request
 //   byPurpose   upload intents: authorisation derives from the body `purpose` (UPLOAD_PURPOSE_FUNCTIONS)
 //   preMfa      usable by a session that has not completed MFA (enrolment, logout, identity)
-//   stepUp      requires recent re-authentication (Blueprint 7.x: price publication, permission changes, user
+//   management  how a management session may use a customer operation (principals include 'management'): either a capability
+//               ({fn, level}, optional preview marker), byPurpose, or uploadOwner. Without it management sessions are denied.
+//   approvalWaivedFor  roles whose use of this operation needs no later approval; the decision carries approvalWaived: true
+//   stepUp      true = standard window (24 h by default, owner Q-13); 'critical' = short window (15 min by default, D-0066).
+//               Requires recent re-authentication (Blueprint 7.x: price publication, permission changes, user
 //               deletion, refunds, sensitive exports, key management); stepUpFor limits it to one principal kind
 //   authn       credential other than a session that the handler itself must verify (not checked by the engine)
 // Operations not in this table are denied (UNKNOWN_OPERATION).
@@ -67,7 +71,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'self',
     principals: ['management'],
     preMfa: true,
-    stepUp: true,
+    stepUp: 'critical',
   },
   post_auth_admin_mfa_confirm: {
     m: 'POST',
@@ -75,7 +79,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'self',
     principals: ['management'],
     preMfa: true,
-    stepUp: true,
+    stepUp: 'critical',
   },
   post_auth_admin_mfa_challenge: {
     m: 'POST',
@@ -166,10 +170,11 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'onboardingApproval',
     level: 'override',
+    stepUp: true,
     approval: true,
   },
   get_admin_users: { m: 'GET', p: '/admin/users', kind: 'management', fn: 'managementAccounts', level: 'read' },
-  post_admin_users: { m: 'POST', p: '/admin/users', kind: 'management', fn: 'managementAccounts', level: 'create' },
+  post_admin_users: { m: 'POST', p: '/admin/users', kind: 'management', fn: 'managementAccounts', level: 'create', stepUp: 'critical' },
   patch_admin_users_id: { m: 'PATCH', p: '/admin/users/{id}', kind: 'management', fn: 'managementAccounts', level: 'write' },
   get_admin_users_id: { m: 'GET', p: '/admin/users/{id}', kind: 'management', fn: 'managementAccounts', level: 'read' },
   post_admin_users_id_deactivate: {
@@ -185,6 +190,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'managementAccounts',
     level: 'write',
+    stepUp: 'critical',
   },
   post_admin_users_id_delete: {
     m: 'POST',
@@ -192,7 +198,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'managementAccounts',
     level: 'delete',
-    stepUp: true,
+    stepUp: 'critical',
   },
   get_admin_geo_nodes: { m: 'GET', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'read' },
   post_admin_geo_nodes: { m: 'POST', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'create' },
@@ -215,7 +221,8 @@ export const OPERATIONS = Object.freeze({
     m: 'GET',
     p: '/catalogue/categories',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { fn: 'catalogue', level: 'read', preview: 'catalogue' }, // owner Q-11 (2026-12-08): management preview, defined by D-0067
     gate: 'active',
     filter: 'catalogue',
   },
@@ -223,7 +230,8 @@ export const OPERATIONS = Object.freeze({
     m: 'GET',
     p: '/catalogue/products',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { fn: 'catalogue', level: 'read', preview: 'catalogue' }, // owner Q-11 (2026-12-08): management preview, defined by D-0067
     gate: 'active',
     filter: 'catalogue',
   },
@@ -231,7 +239,8 @@ export const OPERATIONS = Object.freeze({
     m: 'GET',
     p: '/catalogue/products/{id}',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { fn: 'catalogue', level: 'read', preview: 'catalogue' }, // owner Q-11 (2026-12-08): management preview, defined by D-0067
     gate: 'active',
     filter: 'catalogue',
   },
@@ -239,7 +248,8 @@ export const OPERATIONS = Object.freeze({
     m: 'GET',
     p: '/catalogue/products/{id}/price',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { fn: 'basePrice', level: 'read', preview: 'basePrice' }, // owner Q-11 (2026-12-08): management preview, defined by D-0067
     gate: 'active',
     filter: 'catalogue',
   },
@@ -305,8 +315,8 @@ export const OPERATIONS = Object.freeze({
     p: '/admin/pricing/rules/{id}/publish',
     kind: 'management',
     fn: 'basePrice',
-    level: 'write',
-    stepUp: true,
+    level: 'decide',
+    stepUp: 'critical',
   },
   get_admin_pricing_history: { m: 'GET', p: '/admin/pricing/history', kind: 'management', fn: 'basePrice', level: 'read' },
   get_admin_inventory_balances: { m: 'GET', p: '/admin/inventory/balances', kind: 'management', fn: 'inventory', level: 'read' },
@@ -316,6 +326,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'inventory',
     level: 'configure',
+    stepUp: 'critical',
   },
   post_admin_inventory_receipts: { m: 'POST', p: '/admin/inventory/receipts', kind: 'management', fn: 'inventory', level: 'create' },
   post_admin_inventory_adjustments: { m: 'POST', p: '/admin/inventory/adjustments', kind: 'management', fn: 'inventory', level: 'create' },
@@ -437,7 +448,14 @@ export const OPERATIONS = Object.freeze({
     approval: true,
   },
   get_admin_payments_reconciliation: { m: 'GET', p: '/admin/payments/reconciliation', kind: 'management', fn: 'payments', level: 'read' },
-  post_admin_cash_collections: { m: 'POST', p: '/admin/cash-collections', kind: 'management', fn: 'cashCollection', level: 'create' },
+  post_admin_cash_collections: {
+    m: 'POST',
+    p: '/admin/cash-collections',
+    kind: 'management',
+    fn: 'cashCollection',
+    level: 'create',
+    approvalWaivedFor: ['SUPER_ADMIN'], // counter cash entered by Super Admin needs no approval (owner, 2026-12-08)
+  },
   get_admin_cash_collections: { m: 'GET', p: '/admin/cash-collections', kind: 'management', fn: 'cashCollection', level: 'read' },
   post_cash_collections_id_customer_confirmation: {
     m: 'POST',
@@ -463,7 +481,7 @@ export const OPERATIONS = Object.freeze({
     level: 'decide',
     approval: true,
   },
-  post_admin_refunds: { m: 'POST', p: '/admin/refunds', kind: 'management', fn: 'refunds', level: 'decide', stepUp: true },
+  post_admin_refunds: { m: 'POST', p: '/admin/refunds', kind: 'management', fn: 'refunds', level: 'decide', stepUp: 'critical' },
   get_admin_refunds: { m: 'GET', p: '/admin/refunds', kind: 'management', fn: 'refunds', level: 'read' },
   get_customers_me_ledgers: { m: 'GET', p: '/customers/me/ledgers', kind: 'customer', principals: ['customer'], gate: 'active' },
   get_customers_me_ledgers_id_statement: {
@@ -482,8 +500,16 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'ledgers',
     level: 'configure',
+    stepUp: 'critical',
   },
-  post_admin_ledger_adjustments: { m: 'POST', p: '/admin/ledger-adjustments', kind: 'management', fn: 'ledgers', level: 'configure' },
+  post_admin_ledger_adjustments: {
+    m: 'POST',
+    p: '/admin/ledger-adjustments',
+    kind: 'management',
+    fn: 'ledgers',
+    level: 'configure',
+    stepUp: 'critical',
+  },
   get_invoices_id: { m: 'GET', p: '/invoices/{id}', kind: 'customer', principals: ['customer'], gate: 'active', owned: true },
   get_invoices_id_download: {
     m: 'GET',
@@ -498,7 +524,7 @@ export const OPERATIONS = Object.freeze({
   get_admin_reports_kpi_catalogue: { m: 'GET', p: '/admin/reports/kpi-catalogue', kind: 'management', fn: 'dashboard', level: 'read' },
   get_admin_dashboard: { m: 'GET', p: '/admin/dashboard', kind: 'management', fn: 'dashboard', level: 'read' },
   put_admin_dashboard_preferences: { m: 'PUT', p: '/admin/dashboard/preferences', kind: 'self', principals: ['management'] },
-  post_admin_exports: { m: 'POST', p: '/admin/exports', kind: 'management', fn: 'exports', level: 'create', stepUp: true },
+  post_admin_exports: { m: 'POST', p: '/admin/exports', kind: 'management', fn: 'exports', level: 'create', stepUp: 'critical' },
   get_admin_exports_id: { m: 'GET', p: '/admin/exports/{id}', kind: 'management', fn: 'exports', level: 'read' },
   get_admin_coupons: { m: 'GET', p: '/admin/coupons', kind: 'management', fn: 'coupons', level: 'read' },
   post_admin_coupons: { m: 'POST', p: '/admin/coupons', kind: 'management', fn: 'coupons', level: 'create' },
@@ -544,7 +570,14 @@ export const OPERATIONS = Object.freeze({
     owned: true,
   },
   get_admin_settings: { m: 'GET', p: '/admin/settings', kind: 'management', fn: 'settings', level: 'read' },
-  patch_admin_settings_key: { m: 'PATCH', p: '/admin/settings/{key}', kind: 'management', fn: 'settings', level: 'write' },
+  patch_admin_settings_key: {
+    m: 'PATCH',
+    p: '/admin/settings/{key}',
+    kind: 'management',
+    fn: 'settings',
+    level: 'write',
+    stepUp: 'critical',
+  },
   get_admin_settings_key: { m: 'GET', p: '/admin/settings/{key}', kind: 'management', fn: 'settings', level: 'read' },
   get_admin_audit_events: { m: 'GET', p: '/admin/audit-events', kind: 'management', fn: 'auditLog', level: 'read' },
   post_admin_catalogue_categories_id_archive: {
@@ -553,7 +586,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'catalogue',
     level: 'delete',
-    stepUp: true,
+    stepUp: 'critical',
   },
   post_admin_catalogue_products_id_archive: {
     m: 'POST',
@@ -561,7 +594,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'catalogue',
     level: 'delete',
-    stepUp: true,
+    stepUp: 'critical',
   },
   get_admin_catalogue_units: { m: 'GET', p: '/admin/catalogue/units', kind: 'management', fn: 'catalogue', level: 'read' },
   post_admin_catalogue_units: { m: 'POST', p: '/admin/catalogue/units', kind: 'management', fn: 'catalogue', level: 'create' },
@@ -576,7 +609,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'advertisements',
     level: 'delete',
-    stepUp: true,
+    stepUp: 'critical',
   },
   get_admin_cms_key_versions: { m: 'GET', p: '/admin/cms/{key}/versions', kind: 'management', fn: 'cms', level: 'read' },
   post_admin_cms_key_restore: { m: 'POST', p: '/admin/cms/{key}/restore', kind: 'management', fn: 'cms', level: 'write' },
@@ -611,7 +644,8 @@ export const OPERATIONS = Object.freeze({
     m: 'POST',
     p: '/assets/upload-intents',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { byPurpose: true }, // management uses the same capability check as /admin/assets/upload-intents
     gate: 'active',
     purposes: ['PROFILE_IMAGE', 'TICKET_ATTACHMENT'],
   },
@@ -619,17 +653,32 @@ export const OPERATIONS = Object.freeze({
     m: 'POST',
     p: '/assets/{id}/complete',
     kind: 'customer',
-    principals: ['customer'],
+    principals: ['customer', 'management'],
+    management: { uploadOwner: true }, // a management user completes only an upload it started, for a purpose its role may upload
     gate: 'active',
     owned: true,
   },
   get_admin_audit_events_id: { m: 'GET', p: '/admin/audit-events/{id}', kind: 'management', fn: 'auditLog', level: 'read' },
-  post_admin_audit_events_export: { m: 'POST', p: '/admin/audit-events/export', kind: 'management', fn: 'auditLog', level: 'export' },
+  post_admin_audit_events_export: {
+    m: 'POST',
+    p: '/admin/audit-events/export',
+    kind: 'management',
+    fn: 'auditLog',
+    level: 'export',
+    stepUp: 'critical',
+  },
   get_admin_imports: { m: 'GET', p: '/admin/imports', kind: 'management', fn: 'imports', level: 'read' },
   post_admin_imports: { m: 'POST', p: '/admin/imports', kind: 'management', fn: 'imports', level: 'create' },
   get_admin_imports_id: { m: 'GET', p: '/admin/imports/{id}', kind: 'management', fn: 'imports', level: 'read' },
   post_admin_imports_id_validate: { m: 'POST', p: '/admin/imports/{id}/validate', kind: 'management', fn: 'imports', level: 'write' },
-  post_admin_imports_id_commit: { m: 'POST', p: '/admin/imports/{id}/commit', kind: 'management', fn: 'imports', level: 'write' },
+  post_admin_imports_id_commit: {
+    m: 'POST',
+    p: '/admin/imports/{id}/commit',
+    kind: 'management',
+    fn: 'imports',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_customers_me_grievances: { m: 'POST', p: '/customers/me/grievances', kind: 'customer', principals: ['customer'], gate: 'rights' },
   get_customers_me_grievances: { m: 'GET', p: '/customers/me/grievances', kind: 'customer', principals: ['customer'], gate: 'rights' },
   get_customers_me_grievances_id: {
@@ -746,6 +795,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'cashCollection',
     level: 'decide',
+    stepUp: 'critical',
     approval: true,
   },
   post_admin_cash_collections_id_correct: {
@@ -754,6 +804,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'cashCollection',
     level: 'override',
+    stepUp: 'critical',
     approval: true,
   },
   get_admin_coupons_id_assignments: {
@@ -852,7 +903,7 @@ export const OPERATIONS = Object.freeze({
     kind: 'management',
     fn: 'providerConfig',
     level: 'write',
-    stepUp: true,
+    stepUp: 'critical',
   },
   post_orders_id_collected: {
     m: 'POST',

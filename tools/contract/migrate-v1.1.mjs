@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.3
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.4
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -15,7 +15,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.3';
+d.info.version = '1.1.0-draft.4';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -115,6 +115,19 @@ S.CashDecisionRequest.if = { properties: { decision: { const: 'REJECT' } }, requ
 S.CashDecisionRequest.then = { required: ['reason'] };
 S.CashCollectionRequest.properties.note = { type: 'string', maxLength: 500 };
 note('D05 cash reject requires reason; D06 cash request note added');
+// counter cash entered by Super Admin needs no approval (owner 2026-12-08, D-0066). Customer in-app confirmation still applies.
+S.CashApprovalMode = {
+  type: 'string',
+  enum: ['APPROVER_REQUIRED', 'WAIVED_SUPER_ADMIN_COUNTER'],
+  description: 'WAIVED_SUPER_ADMIN_COUNTER: counter cash entered by Super Admin; no approval step, recorded in the audit event.',
+};
+S.CashCollectionResource.properties.approvalMode = { $ref: '#/components/schemas/CashApprovalMode' };
+{
+  const cashCreate = d.paths['/admin/cash-collections'].post;
+  cashCreate.description +=
+    ' When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request.';
+}
+note('D19 cash: counter cash entered by Super Admin needs no approval (CashApprovalMode, owner 2026-12-08)');
 
 // settings: partial only
 S.SettingsPatchRequest.properties.value = {
@@ -176,6 +189,44 @@ for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/pro
   d.paths[p].get.security = [{ bearerAuth: [] }, { adminSession: [] }];
 }
 note('D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session');
+// D-0067: the owner asked me to define what a management session receives from these six operations (2026-12-08).
+const mgmtText = {
+  catalogue:
+    ' Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts.',
+  price:
+    ' Management sessions (adminSession) get a BASE PRICE PREVIEW: previewCustomerType and previewPin are both required, and the answer is the base price for that user type and PIN only, never a coupon, customer benefit, cart or order figure. Allowed for roles that can read base prices (x-authz-management). A customer session must not send either preview parameter (400).',
+  intents:
+    ' Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT.',
+  complete:
+    ' Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose.',
+};
+for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/products/{id}'])
+  d.paths[p].get.description += mgmtText.catalogue;
+d.paths['/catalogue/products/{id}/price'].get.description += mgmtText.price;
+d.paths['/catalogue/products/{id}/price'].get.parameters.push(
+  {
+    name: 'previewCustomerType',
+    in: 'query',
+    required: false,
+    description: 'Management preview only. Required for a management session; a customer session must not send it.',
+    schema: { $ref: '#/components/schemas/CustomerType' },
+  },
+  {
+    name: 'previewPin',
+    in: 'query',
+    required: false,
+    description: 'Management preview only. Six-digit PIN code, required for a management session; a customer session must not send it.',
+    schema: { type: 'string', pattern: '^[0-9]{6}$' },
+  },
+);
+d.paths['/assets/upload-intents'].post.description += mgmtText.intents;
+d.paths['/assets/{id}/complete'].post.description += mgmtText.complete;
+note(
+  'D18 NEW DEFECT FOUND (not fixed): the customer price-quote operation lists no input parameters for quantity, variant, unit, address or user type although its description says it quotes for them. Only the management preview parameters were added; the customer inputs need a design decision',
+);
+note(
+  'M-Q11 owner asked 2026-12-08 to define management behaviour on the six dual-auth operations; defined in D-0067 (preview, same upload rules)',
+);
 // admin onboarding submit: staff must not submit or consent
 const adminSubmit = d.paths['/admin/onboarding/drafts/{id}/submit'].post;
 adminSubmit.deprecated = true;
@@ -1469,6 +1520,27 @@ note(
 note('M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)');
 note('M03 x-field-policy NOT YET ADDED');
 
+// Owner Q-02 (2026-12-08): General Manager creates and edits base prices; Super Admin alone publishes. The v1.0 text said the opposite.
+{
+  const STALE_SCOPE = 'Super Admin only; no GM base-price modification.';
+  let n = 0;
+  for (const item of Object.values(d.paths))
+    for (const op of Object.values(item)) {
+      if (!op || typeof op !== 'object' || op['x-data-scope'] !== STALE_SCOPE) continue;
+      op['x-data-scope'] = /_publish$/.test(op.operationId)
+        ? 'Super Admin only: publishing a base price to customers (owner Q-02, D-0067).'
+        : 'Super Admin and General Manager create and edit; Assistant Manager reads; Super Admin alone publishes (owner Q-02, D-0067).';
+      n++;
+    }
+  const rules = d['x-contract-notes'].commercialRules;
+  const i = rules.indexOf('only Super Admin manages base prices');
+  must(i >= 0, 'commercialRules base price line');
+  rules[i] = 'Super Admin and General Manager create and edit base prices; only Super Admin publishes them (owner Q-02)';
+  note(
+    `M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on ${n} pricing operations and in x-contract-notes.commercialRules`,
+  );
+}
+
 for (const n of [
   'DeviceResourcePageEnvelope',
   'NotificationRoutingResourcePageEnvelope',
@@ -1492,7 +1564,7 @@ must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsR
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
 d.info.description =
   (d.info.description || '') +
-  '\n\n**v1.1.0-draft.3:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.4:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

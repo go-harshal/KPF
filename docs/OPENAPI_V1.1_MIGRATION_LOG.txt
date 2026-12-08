@@ -3,6 +3,7 @@ D02 OrderActionRequest removed; 19 operations use resource-specific DTOs (BREAKI
 D03 query parameters removed from product create
 D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced
 D05 cash reject requires reason; D06 cash request note added
+D19 cash: counter cash entered by Super Admin needs no approval (CashApprovalMode, owner 2026-12-08)
 D07 PARTIAL: settings value is now an object (was untyped); per-key typed schemas still open
 D08 customerNote removed (PRD G-23)
 D09 exports XLSX only, Super Admin only
@@ -11,11 +12,14 @@ D12 ticket status no longer a fixed enum
 D13 pricingClassId optional; D14 taxInclusive removed everywhere (GST-inclusive invariant); gstRateBps lives on product/tax config and on immutable quote/order snapshots only
 D15 WEIGHING_SCALE removed
 D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
+D18 NEW DEFECT FOUND (not fixed): the customer price-quote operation lists no input parameters for quantity, variant, unit, address or user type although its description says it quotes for them. Only the management preview parameters were added; the customer inputs need a design decision
+M-Q11 owner asked 2026-12-08 to define management behaviour on the six dual-auth operations; defined in D-0067 (preview, same upload rules)
 N00 admin onboarding submit deprecated (BREAKING intent)
 M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 151 management, 51 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 77 operations; x-self-approval-policy:false on 16 operations
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 151 management, 51 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 81 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 M03 x-field-policy NOT YET ADDED
+M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on 8 pricing operations and in x-contract-notes.commercialRules
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 47
 post_handoff_redeem

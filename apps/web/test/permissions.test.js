@@ -7,10 +7,16 @@ test('every matrix row has a cell for every role', () => {
   for (const [k, row] of Object.entries(MATRIX)) for (const r of ROLES) assert.equal(typeof row[r], 'string', `${k}/${r}`);
 });
 test('Super Admin sees every module', () => assert.equal(visibleModules('SUPER_ADMIN').length, Object.keys(MATRIX).length));
-test('General Manager cannot see area/PIN master, refunds or audit log by default, but can read base prices (owner Q-02)', () => {
-  for (const k of ['areaPin', 'refunds', 'auditLog']) assert.equal(isVisible('GENERAL_MANAGER', k), false, k);
-  assert.equal(isVisible('GENERAL_MANAGER', 'basePrice'), true);
-  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /^Read-only/); // never an edit cell
+test('General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)', () => {
+  assert.equal(isVisible('GENERAL_MANAGER', 'refunds'), false);
+  for (const k of ['basePrice', 'areaPin', 'auditLog']) assert.equal(isVisible('GENERAL_MANAGER', k), true, k);
+  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /^Create\/edit/); // owner Q-02: General Manager creates and edits base prices
+  assert.match(MATRIX.basePrice.GENERAL_MANAGER, /Super Admin publishes/);
+  assert.match(MATRIX.basePrice.SUPER_ADMIN, /alone publishes/);
+});
+test('Assistant Manager and General Manager see the same read-only modules (owner parity)', () => {
+  const am = new Set(visibleModules('ASSISTANT_MANAGER'));
+  for (const k of am) assert.equal(isVisible('GENERAL_MANAGER', k), true, `GM must see what AM sees: ${k}`);
 });
 test('Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets', () => {
   assert.deepEqual(visibleModules('MARKETING').sort(), ['cashCollection', 'coupons', 'endUsers', 'orders', 'tickets']);

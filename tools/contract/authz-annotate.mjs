@@ -46,7 +46,11 @@ export function annotateAuthz(d) {
       stats[meta.kind]++;
       op['x-authz-kind'] = meta.kind;
       if (meta.principals) op['x-authz-principals'] = [...meta.principals];
-      if (meta.stepUp) op['x-authz-step-up'] = true;
+      if (meta.stepUp) {
+        op['x-authz-step-up'] = true;
+        op['x-authz-step-up-tier'] = meta.stepUp === 'critical' ? 'critical' : 'standard'; // windows are configuration, not contract values
+      }
+      if (meta.approvalWaivedFor) op['x-approval-waived-for'] = [...meta.approvalWaivedFor];
       if (meta.approval) {
         op['x-self-approval-policy'] = false;
         stats.selfApprovalOps++;
@@ -80,6 +84,22 @@ export function annotateAuthz(d) {
         if (meta.owned) op['x-authz-owned-object'] = true;
         if (meta.filter) op['x-authz-filter'] = meta.filter;
         if (meta.purposes) op['x-authz-customer-purposes'] = [...meta.purposes];
+        if (meta.management) {
+          // Owner Q-11 (2026-12-08, D-0067): what a management session gets from this customer operation. Roles come from the policy.
+          const m = meta.management;
+          const purposeFns = Object.fromEntries(Object.entries(UPLOAD_PURPOSE_FUNCTIONS).map(([k, v]) => [k, [...v]]));
+          const uploads = m.byPurpose || m.uploadOwner;
+          const roles = uploads
+            ? ROLES.filter((r) =>
+                Object.values(UPLOAD_PURPOSE_FUNCTIONS)
+                  .flat()
+                  .some((fn) => grantsFor(fn, r, 'create').length > 0),
+              )
+            : rolesFor(m.fn, m.level);
+          op['x-authz-management'] = uploads
+            ? { rule: m.byPurpose ? 'same-as-admin-upload-intents' : 'own-upload-only', roles, purposeFunctions: purposeFns }
+            : { rule: 'capability', function: m.fn, level: m.level, preview: m.preview, roles };
+        }
       } else if (meta.kind === 'deprecated') {
         // v1.0 declared this staff operation with `security: []` (public) and all four roles. It is disabled; the
         // contract must not advertise it as unauthenticated.

@@ -43,7 +43,7 @@ GET,/admin/users/{id},get_admin_users_id,User administration,Get  admin users re
 POST,/admin/users/{id}/deactivate,post_admin_users_id_deactivate,User administration,"Deactivate account, revoke sessions, lock assigned actions",UserStatusChangeRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/users/{id}/reactivate,post_admin_users_id_reactivate,User administration,Reactivate account,UserStatusChangeRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/users/{id}/delete,post_admin_users_id_delete,User administration,Controlled deletion/anonymisation workflow,AdminDeleteRequest,UserResourceEnvelope,Admin session cookie,SUPER_ADMIN
-GET,/admin/geo/nodes,get_admin_geo_nodes,Geography administration,Search location master,,GeoNodeResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,ASSISTANT_MANAGER"
+GET,/admin/geo/nodes,get_admin_geo_nodes,Geography administration,Search location master,,GeoNodeResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/geo/nodes,post_admin_geo_nodes,Geography administration,Create geo node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/geo/nodes/{id},patch_admin_geo_nodes_id,Geography administration,Update/activate/deactivate node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/marketing-pin-assignments,post_admin_marketing_pin_assignments,Administration,Assign PIN code(s) to Marketing user,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
@@ -65,8 +65,8 @@ PATCH,/admin/catalogue/categories/{id},patch_admin_catalogue_categories_id,Catal
 GET,/admin/catalogue/categories/{id},get_admin_catalogue_categories_id,Catalogue administration,Get  admin catalogue categories record,,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/catalogue/categories/{id}/publish,post_admin_catalogue_categories_id_publish,Catalogue administration,Publish category,PublishRequest,CategoryResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/pricing/rules,get_admin_pricing_rules,Pricing,Price matrix search,,PriceRuleResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
-POST,/admin/pricing/rules,post_admin_pricing_rules,Pricing,Create price rule,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
-PATCH,/admin/pricing/rules/{id},patch_admin_pricing_rules_id,Pricing,Edit draft/active rule; schedule future change,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/rules,post_admin_pricing_rules,Pricing,Create price rule,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+PATCH,/admin/pricing/rules/{id},patch_admin_pricing_rules_id,Pricing,Edit draft/active rule; schedule future change,PriceRuleRequest,PriceRuleResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/pricing/rules/{id}/publish,post_admin_pricing_rules_id_publish,Pricing,Publish/schedule price,PublishRequest,PriceRuleResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/pricing/history,get_admin_pricing_history,Pricing,Price history,,PriceRuleResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 GET,/admin/inventory/balances,get_admin_inventory_balances,Inventory,Central stock levels,,InventoryBalanceResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
@@ -154,15 +154,15 @@ POST,/notifications/{id}/read,post_notifications_id_read,Notifications,Mark read
 GET,/admin/settings,get_admin_settings,Settings,Read allowed configuration,,SettingResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/settings/{key},patch_admin_settings_key,Settings,Update configurable settings,SettingsPatchRequest,SettingResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/settings/{key},get_admin_settings_key,Settings,Get  admin settings {key},,SettingResourceEnvelope,Admin session cookie,SUPER_ADMIN
-GET,/admin/audit-events,get_admin_audit_events,Administration,Search/export audit log,,AuditEventResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,ASSISTANT_MANAGER"
+GET,/admin/audit-events,get_admin_audit_events,Administration,Search/export audit log,,AuditEventResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/catalogue/categories/{id}/archive,post_admin_catalogue_categories_id_archive,Catalogue administration,Post  admin catalogue categories record archive,CatalogueLifecycleRequest,CategoryResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/catalogue/products/{id}/archive,post_admin_catalogue_products_id_archive,Catalogue administration,Post  admin catalogue products record archive,CatalogueLifecycleRequest,ProductResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/catalogue/units,get_admin_catalogue_units,Catalogue administration,Get  admin catalogue units,,UnitResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/catalogue/units,post_admin_catalogue_units,Catalogue administration,Post  admin catalogue units,UnitMutationRequest,UnitResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 PATCH,/admin/catalogue/units/{id},patch_admin_catalogue_units_id,Catalogue administration,Patch  admin catalogue units record,UnitMutationRequest,UnitResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/pricing/classes,get_admin_pricing_classes,Pricing,Get  admin pricing classes,,PricingClassResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
-POST,/admin/pricing/classes,post_admin_pricing_classes,Pricing,Post  admin pricing classes,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,SUPER_ADMIN
-PATCH,/admin/pricing/classes/{id},patch_admin_pricing_classes_id,Pricing,Patch  admin pricing classes record,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/pricing/classes,post_admin_pricing_classes,Pricing,Post  admin pricing classes,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+PATCH,/admin/pricing/classes/{id},patch_admin_pricing_classes_id,Pricing,Patch  admin pricing classes record,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/ads/{id}/pause,post_admin_ads_id_pause,Advertisement administration,Post  admin ads record pause,AdLifecycleRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/ads/{id}/archive,post_admin_ads_id_archive,Advertisement administration,Post  admin ads record archive,AdLifecycleRequest,AdvertisementResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/cms/{key}/versions,get_admin_cms_key_versions,CMS administration,Get  admin cms {key} versions,,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
@@ -177,7 +177,7 @@ POST,/auth/admin/login,post_auth_admin_login,Authentication,Post  auth admin log
 POST,/admin/assets/upload-intents,post_admin_assets_upload_intents,Administration,Post  admin assets upload-intents,FileUploadIntentRequest,ActionResultEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/assets/upload-intents,post_assets_upload_intents,Platform,Post  assets upload-intents,FileUploadIntentRequest,AssetUploadResourceEnvelope,Bearer token,
 POST,/assets/{id}/complete,post_assets_id_complete,Platform,Post  assets record complete,AssetCompleteRequest,AssetUploadResourceEnvelope,Bearer token,
-GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,"SUPER_ADMIN,ASSISTANT_MANAGER"
+GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/audit-events/export,post_admin_audit_events_export,Administration,Post  admin audit-events export,ExportRequest,ExportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/imports,get_admin_imports,Data import,Get  admin imports,,ImportJobResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/imports,post_admin_imports,Data import,Post  admin imports,ImportCreateRequest,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
