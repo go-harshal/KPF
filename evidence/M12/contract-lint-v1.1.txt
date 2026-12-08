@@ -1,0 +1,4 @@
+$ npm run contract:lint:v1.1
+ 22937:34  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AdminLoginResultPageEnvelope
+
+✖ 40 problems (0 errors, 40 warnings, 0 infos, 0 hints)

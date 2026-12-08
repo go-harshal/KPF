@@ -1,0 +1,5 @@
+# authz review drift check, 2026-12-08T09:13:51Z
+> node tools/authz/generate-review.mjs
+
+docs/AUTHZ_POLICY_REVIEW.md is current
+exit=0

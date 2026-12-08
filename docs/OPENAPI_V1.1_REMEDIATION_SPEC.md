@@ -77,7 +77,7 @@ The server must reject an operation if the action policy or record/field scope f
 | `pricingClassId` always required | Optional when no pricing class applies. |
 | Duplicate `taxInclusive` and `gstRateBps` | GST-inclusive invariant; one authoritative tax configuration plus immutable snapshots. |
 | `WEIGHING_SCALE` enum | Remove; manual Super Admin actual-weight entry only. |
-| Phone regex locks +91 | Do not impose a country restriction not specified by PRD. |
+| Phone regex locks +91 | Do not impose a country restriction not specified by PRD. **Superseded 2026-12-08 17:57 IST (D-0086):** the owner ruled Indian numbers only (10 digits, optional +91); draft.8 applies it. |
 
 ## 5. Idempotency and concurrency
 

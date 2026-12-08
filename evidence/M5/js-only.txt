@@ -1,0 +1,4 @@
+# cmd: npm run -s policy:js-only
+# date: 2026-12-07T17:03:46Z  node: v22.23.5
+PASS: no TypeScript files, configs or dependencies
+exit=0

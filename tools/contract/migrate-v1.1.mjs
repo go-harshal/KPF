@@ -1,7 +1,10 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.1
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.14
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
+import { annotateAuthz } from './authz-annotate.mjs';
+import { annotatePublicRoutes } from './public-route-annotate.mjs';
+import { uniquenessKeys } from '../../packages/shared/src/index.js';
 
 const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
 const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
@@ -14,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.1';
+d.info.version = '1.1.0-draft.14';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -94,18 +97,36 @@ pc.parameters = pc.parameters.filter((p) => !(p.in === 'query'));
 must(pc.parameters.length === 1, 'product create params');
 note('D03 query parameters removed from product create');
 
-// registration: businessName mandatory (PRD G-04), phone not locked to +91
+// registration: businessName mandatory (PRD G-04). Mobile numbers are Indian only: owner 2026-12-08 17:57 IST (D-0086), 10 digits with an
+// optional +91. This reverses the v1.1 draft.1..7 rule "no country restriction" (which had itself replaced the v1.0 pattern ^\+91[0-9]{10}$).
 S.CustomerRegistrationRequest.required.push('businessName');
 const phone = {
   type: 'string',
-  pattern: '^\\+?[0-9]{7,15}$',
-  description: 'Digits with optional leading +. No country restriction is imposed (PRD does not specify one).',
+  pattern: uniquenessKeys.MOBILE_PATTERN,
+  description:
+    'Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits.',
 };
-S.CustomerRegistrationRequest.properties.mobile = { ...phone };
-S.CustomerRegistrationRequest.properties.alternateMobile = { ...phone };
+// The main mobile must not belong to another account (PRD 7.4; owner 17:46 IST). The alternate mobile is NOT compared with any other account (owner 17:57 IST, D-0087).
+const mainPhone = { ...phone, description: `${phone.description} It must not already belong to another account.` };
+const altPhone = {
+  ...phone,
+  description: `${phone.description} Optional. Not compared with any other account (owner 2026-12-08 17:57 IST).`,
+};
+S.CustomerRegistrationRequest.properties.mobile = { ...mainPhone };
+S.CustomerRegistrationRequest.properties.alternateMobile = { ...altPhone };
 S.AddressInput.properties.contactMobile = { ...phone };
+// Input schemas that took any string until now get the same Indian-only pattern, so one rule holds for every mobile number sent to the API.
+for (const [schema, field, def] of [
+  ['CustomerProfilePatch', 'alternateMobile', altPhone],
+  ['AddressPatchRequest', 'contactMobile', phone],
+  ['UserCreateRequest', 'mobile', mainPhone],
+  ['UserPatchRequest', 'mobile', mainPhone],
+]) {
+  must(S[schema]?.properties?.[field]?.type === 'string', `${schema}.${field} exists as a plain string`);
+  S[schema].properties[field] = { ...def };
+}
 note(
-  'D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 +91 pattern replaced',
+  'D04 businessName required for all customer types (PRD G-04 says Mandatory; spec said conditional, PRD wins) ; D16 revisited: mobile pattern is Indian only, 10 digits with optional +91 (owner 17:57 IST, D-0086)',
 );
 
 // cash
@@ -114,6 +135,53 @@ S.CashDecisionRequest.if = { properties: { decision: { const: 'REJECT' } }, requ
 S.CashDecisionRequest.then = { required: ['reason'] };
 S.CashCollectionRequest.properties.note = { type: 'string', maxLength: 500 };
 note('D05 cash reject requires reason; D06 cash request note added');
+// counter cash entered by Super Admin needs no approval (owner 2026-12-08, D-0066). Customer in-app confirmation still applies.
+S.CashApprovalMode = {
+  type: 'string',
+  enum: ['APPROVER_REQUIRED', 'WAIVED_SUPER_ADMIN_COUNTER'],
+  description: 'WAIVED_SUPER_ADMIN_COUNTER: counter cash entered by Super Admin; no approval step, recorded in the audit event.',
+};
+S.CashCollectionResource.properties.approvalMode = { $ref: '#/components/schemas/CashApprovalMode' };
+{
+  const cashCreate = d.paths['/admin/cash-collections'].post;
+  cashCreate.description +=
+    ' When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request.';
+}
+note('D19 cash: counter cash entered by Super Admin needs no approval (CashApprovalMode, owner 2026-12-08)');
+
+// OPEN-13 (owner 2026-12-08 17:08 IST): counter cash is checked against cash banked by the Super Admin typing the bank transaction number.
+S.CashReconciliationStatus = {
+  type: 'string',
+  enum: ['NOT_APPLICABLE', 'AWAITING_BANK_NUMBER', 'BANK_NUMBER_RECORDED'],
+  description:
+    'Server-derived. NOT_APPLICABLE: not counter cash entered by Super Admin. AWAITING_BANK_NUMBER: counter cash, approved, no bank transaction number yet. BANK_NUMBER_RECORDED: Super Admin has typed one. The number is a manual record; the system does not check it against the bank.',
+};
+Object.assign(S.CashCollectionResource.properties, {
+  reconciliationStatus: { $ref: '#/components/schemas/CashReconciliationStatus' },
+  bankTransactionNumber: {
+    type: 'string',
+    minLength: 4,
+    maxLength: 64,
+    description:
+      'Bank transaction number typed by Super Admin for counter cash (owner 2026-12-08). Returned to Super Admin, General Manager and Assistant Manager only; never to Marketing. Not verified against any bank record.',
+  },
+  bankNumberRecordedAt: { type: 'string', format: 'date-time' },
+  bankNumberRecordedBy: { $ref: '#/components/schemas/ActorResource' },
+});
+{
+  const list = d.paths['/admin/cash-collections'].get;
+  list.parameters = [
+    ...(list.parameters || []),
+    {
+      name: 'reconciliationStatus',
+      in: 'query',
+      required: false,
+      schema: { $ref: '#/components/schemas/CashReconciliationStatus' },
+      description: 'Use AWAITING_BANK_NUMBER to list counter cash that has no bank transaction number yet.',
+    },
+  ];
+}
+note('D20 cash: bank transaction number recorded by Super Admin against counter cash (owner 2026-12-08 17:08 IST, OPEN-13)');
 
 // settings: partial only
 S.SettingsPatchRequest.properties.value = {
@@ -166,12 +234,106 @@ note(
 S.ActualQuantityRequest.properties.measurementSource.enum = ['MANUAL'];
 note('D15 WEIGHING_SCALE removed');
 
-// customer catalogue GETs were secured with the admin cookie only; customers use bearer tokens
+// customer catalogue GETs were secured with the admin cookie only; customers use bearer tokens.
+// Owner answer Q-11 (2026-12-08, revised): adminSession is NOT removed from the six customer operations (these four plus the
+// two upload operations, which keep their v1.0 [bearerAuth, adminSession]). The owner did not define what a management user
+// receives from them, so the engine denies management principals there (WRONG_PRINCIPAL) until that is defined (D-0060).
 for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/products/{id}', '/catalogue/products/{id}/price']) {
   must(JSON.stringify(d.paths[p].get.security) === '[{"adminSession":[]}]', p + ' security');
   d.paths[p].get.security = [{ bearerAuth: [] }, { adminSession: [] }];
 }
 note('D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session');
+// D-0067: the owner asked me to define what a management session receives from these six operations (2026-12-08).
+const mgmtText = {
+  catalogue:
+    ' Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts.',
+  price:
+    ' Management sessions (adminSession) get a BASE PRICE PREVIEW: previewCustomerType and previewPin are both required, and the answer is the base price for that user type and PIN only, never a coupon, customer benefit, cart or order figure. Allowed for roles that can read base prices (x-authz-management). A customer session must not send either preview parameter (400).',
+  intents:
+    ' Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT.',
+  complete:
+    ' Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose.',
+};
+for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/products/{id}'])
+  d.paths[p].get.description += mgmtText.catalogue;
+d.paths['/catalogue/products/{id}/price'].get.description += mgmtText.price;
+d.paths['/catalogue/products/{id}/price'].get.parameters.push(
+  {
+    name: 'previewCustomerType',
+    in: 'query',
+    required: false,
+    description: 'Management preview only. Required for a management session; a customer session must not send it.',
+    schema: { $ref: '#/components/schemas/CustomerType' },
+  },
+  {
+    name: 'previewPin',
+    in: 'query',
+    required: false,
+    description: 'Management preview only. Six-digit PIN code, required for a management session; a customer session must not send it.',
+    schema: { type: 'string', pattern: '^[0-9]{6}$' },
+  },
+);
+d.paths['/assets/upload-intents'].post.description += mgmtText.intents;
+d.paths['/assets/{id}/complete'].post.description += mgmtText.complete;
+// D-0072 / OPEN-12 (owner confirmed the reading 2026-12-08 16:42 IST): the customer price quote takes the customer's own selection, which comes
+// from PRD 7.5 (the order stores the selected type; an order is only for a saved address) and 10.1 (product x variant x type x PIN x class/slab).
+// Super Admin defines in the web application which variants, units, types and addresses/PINs exist; the customer only picks among them.
+// The customer never sends a PIN: the PIN comes from the saved address, so a customer cannot probe prices for PIN codes outside their addresses.
+{
+  const q = d.paths['/catalogue/products/{id}/price'].get;
+  const dec = { type: 'string', pattern: '^\\d+(\\.\\d+)?$' };
+  q.parameters.push(
+    {
+      name: 'variantId',
+      in: 'query',
+      required: false,
+      description:
+        'Variant of the product. Required when the product has variants. Must be a variant Super Admin has configured for the product.',
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'quantity',
+      in: 'query',
+      required: false,
+      description:
+        'Quantity as a decimal string in unitCode. Required for a customer session; optional for a management preview (needed only when a quantity slab applies).',
+      schema: dec,
+    },
+    {
+      name: 'unitCode',
+      in: 'query',
+      required: false,
+      description:
+        'Unit of the quantity. Required for a customer session; must be a unit Super Admin has configured for the product or variant.',
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'addressId',
+      in: 'query',
+      required: false,
+      description:
+        "One of the calling customer's saved addresses. Required for a customer session. The PIN code of this address selects the price (PRD 7.5). An address that is not the caller's is answered as not found. A management session must not send it (400).",
+      schema: { type: 'string', minLength: 1 },
+    },
+    {
+      name: 'customerType',
+      in: 'query',
+      required: false,
+      description:
+        "The customer type to price for. Required for a customer session and must be one of the account's approved types (PRD 7.5); any other value is refused (403). A management session must not send it (400); it uses previewCustomerType.",
+      schema: { $ref: '#/components/schemas/CustomerType' },
+    },
+  );
+  q.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/PriceQuoteResourceEnvelope' };
+  q.description +=
+    ' Customer session: send quantity, unitCode, addressId and customerType (and variantId when the product has variants); the server prices for that approved type and the PIN of that saved address, applies the pricing class or quantity slab, and returns the price quote for this customer only. A customer must not send previewCustomerType or previewPin. If no price is configured for the combination the server returns 409 with no price fields (the app shows Contact Us); an assumed or fallback price is never returned (PRD 9.3). The response is the price quote (PriceQuoteResource), not the product.';
+}
+note(
+  'D18 FIXED (owner confirmed 2026-12-08 16:42 IST): customer price quote now takes variantId, quantity, unitCode, addressId and customerType; response is PriceQuoteResourceEnvelope (was ProductResourceEnvelope); management preview may also send variantId, quantity and unitCode; no-price case is 409 (my mapping, D-0076)',
+);
+note(
+  'M-Q11 owner asked 2026-12-08 to define management behaviour on the six dual-auth operations; defined in D-0067 (preview, same upload rules)',
+);
 // admin onboarding submit: staff must not submit or consent
 const adminSubmit = d.paths['/admin/onboarding/drafts/{id}/submit'].post;
 adminSubmit.deprecated = true;
@@ -334,8 +496,8 @@ defs({
     properties: {
       expectedVersion: ev,
       fullName: str(120, 2),
-      mobile: { ...phone },
-      alternateMobile: { ...phone },
+      mobile: { ...mainPhone },
+      alternateMobile: { ...altPhone },
       email: { type: 'string', format: 'email' },
       businessName: str(150, 2),
       customerTypesRequested: { type: 'array', minItems: 1, uniqueItems: true, items: ref('CustomerType') },
@@ -452,7 +614,7 @@ add({
   res: 'HandoffStateResource',
   params: ['id'],
   roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
-  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'role-policy', MARKETING: 'marketing-owned-and-assigned-pin' },
 });
 add({
   method: 'post',
@@ -466,7 +628,7 @@ add({
   res: 'HandoffStateResource',
   params: ['id'],
   roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
-  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'role-policy', MARKETING: 'marketing-owned-and-assigned-pin' },
 });
 
 // ---------------------------------------------------------------- 2. customer app
@@ -977,6 +1139,97 @@ add({
   ifMatch: true,
   roles: SA,
 });
+defs({
+  CashBankNumberRequest: {
+    type: 'object',
+    required: ['bankTransactionNumber', 'expectedVersion'],
+    properties: {
+      bankTransactionNumber: {
+        type: 'string',
+        minLength: 4,
+        maxLength: 64,
+        pattern: '^[A-Za-z0-9][A-Za-z0-9 ./_-]*$',
+        description:
+          'Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number.',
+      },
+      expectedVersion: ev,
+      reason: {
+        ...reasonReq,
+        description: 'Required by the server when an existing number is being replaced; the old and new number are both audited.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/cash-collections/{id}/bank-transaction-number',
+  id: 'post_admin_cash_collections_id_bank_transaction_number',
+  tag: 'Cash collection administration',
+  summary: 'Record the bank transaction number for counter cash',
+  desc: 'Super Admin types the bank transaction number against counter cash that Super Admin entered (owner 2026-12-08, OPEN-13). Allowed only when the collection is APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER (409 otherwise). Sets the number, or replaces it when a reason is given; the audit event keeps the old and the new value. The system does not check the number against the bank. A bank transaction number can be used once (owner 2026-12-08 17:46 IST, D-0083): a number already recorded on any entry, including an entry where it was recorded and later replaced, is refused with 409; two numbers that differ only in case, spaces or separators are the same number; fewer than 4 letters or digits gives 422. Requires Idempotency-Key.',
+  sec: 'admin',
+  req: 'CashBankNumberRequest',
+  res: 'CashCollectionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SA,
+});
+defs({
+  MfaResetRequest: {
+    type: 'object',
+    required: ['reason'],
+    properties: {
+      reason: {
+        ...reasonReq,
+        description: 'Why the authenticator is being reset (for example: phone lost). Kept in the audit event; not sent to the person.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/users/{id}/mfa/reset',
+  id: 'post_admin_users_id_mfa_reset',
+  tag: 'User administration',
+  summary: "Reset a management user's two-step verification",
+  desc: "Super Admin resets another management user's two-step verification when that person lost their authenticator (owner 2026-12-08 19:08 IST, OPEN-18). Removes the authenticator and the recovery codes, ends every session of that user and writes an audit event with the reason. The password is not changed or bypassed: at the next sign-in the person proves the password and must set up a new authenticator before doing anything else; a short notice email is queued to them. 404 when the id is not a management user. 403 SELF_MFA_RESET_REFUSED when the target is the caller: the Super Admin's own reset is an operator action that needs database access (apps/api/scripts/reset-management-mfa.js), so a stolen Super Admin session cannot remove its own second factor. 409 MFA_NOT_ENROLLED when there is nothing to reset. Requires Idempotency-Key and a recent critical re-authentication.",
+  sec: 'admin',
+  req: 'MfaResetRequest',
+  res: 'UserResource',
+  params: ['id'],
+  roles: SA,
+});
+// draft.13 (D-0102): the contract had an upload intent and a "complete" step but no operation that receives the bytes.
+// The bytes go to the API (not straight to object storage) because the storage host is not chosen (OPEN-19).
+add({
+  method: 'put',
+  path: '/assets/{id}/content',
+  id: 'put_assets_id_content',
+  tag: 'Platform',
+  summary: 'Send the bytes of an upload',
+  desc: "Sends the file for an upload intent created by POST /assets/upload-intents or POST /admin/assets/upload-intents. The body is the raw file (not JSON). Send exactly the headers listed in the intent's requiredHeaders: Content-Type must be the contentType declared in the intent and X-Upload-Token the one-time token returned there. Only the person who created the intent may send the bytes, and only once, before expiresAt. The server counts bytes while it receives them: more than maxBytes answers 413 and a count that differs from the declared sizeBytes answers 422 UPLOAD_REJECTED; both end the upload (ask for a new intent). Nothing is published here: the file is held in private quarantine as UPLOADED until POST /assets/{id}/complete checks it. 403 UPLOAD_TOKEN_INVALID for a missing or wrong token, 409 when the bytes were already received, 410 when the intent expired.",
+  sec: 'cust',
+  res: 'AssetUploadResource',
+  params: ['id'],
+  extraErr: [410, 423],
+});
+{
+  const put = d.paths['/assets/{id}/content'].put;
+  put.security = [{ bearerAuth: [] }, { adminSession: [] }];
+  put.parameters.push({ $ref: '#/components/parameters/UploadToken' }, { $ref: '#/components/parameters/CsrfToken' });
+  const file = { schema: { type: 'string', format: 'binary' } };
+  put.requestBody = {
+    required: true,
+    description: 'The raw file. Only the media types the intent declared are accepted; JSON is not.',
+    content: { 'image/jpeg': file, 'image/png': file, 'image/webp': file, 'application/pdf': file, 'text/csv': file },
+  };
+  put.responses['413'] = { $ref: '#/components/responses/PayloadTooLarge' };
+  put.responses['415'] = { $ref: '#/components/responses/UnsupportedMediaType' };
+  put.responses['503'] = { $ref: '#/components/responses/ServiceUnavailable' };
+  put.responses = Object.fromEntries(Object.entries(put.responses).sort((a, b) => a[0] - b[0]));
+}
 add({
   method: 'get',
   path: '/admin/coupons/{id}/assignments',
@@ -1353,15 +1606,20 @@ add({
   ifMatch: true,
   scope: 'customer-owned',
 });
-// owner decision 2026-12-07 (D-0042): audit log view and export are Super Admin only (PRD 6.6: others only by explicit grant)
+// owner decisions on the audit log: 2026-12-07 (D-0042) restricted it to PRD 6.6; 2026-12-08 (Q-17, D-0060) changed the 6.6 cell
+// for Assistant Manager to "Yes" (read only). Export stays Super Admin only (PRD 14). x-required-roles is derived from the policy
+// table by annotateAuthz; the text here must agree with it (a test checks the roles).
 for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
   const o = Object.values(d.paths)
     .flatMap((i) => Object.values(i))
     .find((x) => x.operationId === id);
   must(o, id);
-  o['x-required-roles'] = ['SUPER_ADMIN'];
   o.description +=
-    ' Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
+    id === 'post_admin_audit_events_export'
+      ? ' Super Admin only.'
+      : ' Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08).';
+  o.description +=
+    ' Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
 }
 // platform health (needed for load balancer checks; contract-first)
 defs({
@@ -1386,7 +1644,7 @@ add({
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
+  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -1419,6 +1677,7 @@ for (const [path, item] of Object.entries(d.paths))
     if (/^(post|patch)_admin_pricing_rules/.test(op.operationId))
       action = 'pricing:base-price:' + (op.operationId.endsWith('publish') ? 'publish' : m === 'post' ? 'create' : 'update');
     if (/^post_admin_cash_collections$/.test(op.operationId)) action = 'cash-collections:create';
+    if (/^post_admin_users_id_mfa_reset$/.test(op.operationId)) action = 'users:mfa_reset';
     if (/^post_admin_cash_collections_id_approve$/.test(op.operationId)) action = 'cash-collections:approve';
     if (/^post_admin_onboarding_id_(approve|reject|override_approve)$/.test(op.operationId))
       action = 'onboarding:review:' + verb.replace(/-/g, '_');
@@ -1434,7 +1693,7 @@ for (const [path, item] of Object.entries(d.paths))
         op['x-record-scope'] = 'marketing-owned-and-assigned-pin';
       else if (isAdmin && op['x-required-roles']?.length === 1 && op['x-required-roles'][0] === 'SUPER_ADMIN')
         op['x-record-scope'] = 'global';
-      else if (isAdmin) op['x-record-scope'] = 'pending-policy-matrix';
+      else if (isAdmin) op['x-record-scope'] = 'role-policy';
     }
     if (m === 'post' && IDEM.test(op.operationId)) {
       op['x-idempotency-required'] = true;
@@ -1445,15 +1704,53 @@ for (const [path, item] of Object.entries(d.paths))
     }
     if (m !== 'get' && isAdmin) {
       op['x-audit-event'] = { name: action.replace(/:/g, '.'), fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
+      if (op.operationId === 'post_admin_users_id_mfa_reset') op['x-audit-event'].name = 'auth.admin.mfa.reset'; // the name the server writes
       nAudit++;
     }
     if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
   }
 note(`M01 x-permission-action on all operations; x-idempotency-required on ${nIdem}; x-audit-event on ${nAudit}`);
+// Authorisation map (packages/shared/src/authz): x-authz-*, derived x-required-roles, x-record-scope, self-approval flags.
+const az = annotateAuthz(d);
 note(
-  'M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix',
+  `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
+    `${az.management} management, ${az.customer} customer, ${az.self} self, ${az.public} public, ${az.handoff} hand-off, ${az.deprecated} deprecated operations mapped; ` +
+    `x-required-roles re-derived from the policy on ${az.rolesChanged} operations; x-self-approval-policy:false on ${az.selfApprovalOps} operations`,
+);
+note('M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)');
+// Public account routes (owner 2026-12-08 17:08 IST, "do the recommended"): uniform answers, allowed statuses, rate limits (D-0080).
+const pub = annotatePublicRoutes(d);
+note(
+  `D21 public routes: ${pub.routes} operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)`,
 );
 note('M03 x-field-policy NOT YET ADDED');
+
+// Owner Q-02 (2026-12-08, 16:29 IST): Super Admin and General Manager create, edit and publish base prices. The v1.0 text said the opposite.
+{
+  // v1.0 carried the old rule; on 2026-12-08 the v1.0 text was corrected in place (D-0081). Either wording is replaced by the v1.1 text.
+  const STALE_SCOPES = [
+    'Super Admin only; no GM base-price modification.',
+    'Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).',
+  ];
+  let n = 0;
+  for (const item of Object.values(d.paths))
+    for (const op of Object.values(item)) {
+      if (!op || typeof op !== 'object' || !STALE_SCOPES.includes(op['x-data-scope'])) continue;
+      op['x-data-scope'] = 'Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).';
+      n++;
+    }
+  const rules = d['x-contract-notes'].commercialRules;
+  const i = rules.findIndex(
+    (r) =>
+      r === 'only Super Admin manages base prices' ||
+      r === 'Super Admin and General Manager create, edit and publish base prices (owner Q-02, amended 2026-12-08)',
+  );
+  must(i >= 0, 'commercialRules base price line');
+  rules[i] = 'Super Admin and General Manager create, edit and publish base prices (owner Q-02)';
+  note(
+    `M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on ${n} pricing operations and in x-contract-notes.commercialRules`,
+  );
+}
 
 for (const n of [
   'DeviceResourcePageEnvelope',
@@ -1462,6 +1759,220 @@ for (const n of [
   'TicketThreadResourcePageEnvelope',
 ])
   delete S[n];
+// ---------------------------------------------------------------- draft.9: sign-in, sessions and management MFA as built (D-0088..D-0093)
+// Found while building the handlers: the v1.0 text could not describe what the server must do. Each fix is recorded in DECISIONS.
+// 1. Access tokens are opaque random strings stored as hashes, not JWTs (D-0091): the contract said "JWT".
+d.components.securitySchemes.bearerAuth.bearerFormat = 'opaque';
+d.components.securitySchemes.bearerAuth.description =
+  'Opaque access token (not a JWT), 10 minutes by default. Customer/mobile: a rotating refresh token renews it; the refresh token stays in OS secure storage and reusing an old one ends the session. Management users on the browser use the __Host-kpf_admin cookie plus the CSRF header; the same token is also accepted as a Bearer token for non-browser clients.';
+// 2. Enrolment must hand the authenticator seed to the person once; confirmation must hand over the recovery codes once.
+S.MfaEnrolResource = {
+  type: 'object',
+  required: ['challengeId', 'methods', 'expiresAt', 'provisioning'],
+  properties: {
+    ...S.AuthChallengeResource.properties,
+    provisioning: {
+      type: 'object',
+      required: ['secret', 'otpauthUri'],
+      description: 'Shown once, to the signed-in person only. Never logged, never returned again. Stored sealed on the server.',
+      properties: { secret: { type: 'string', writeOnly: true }, otpauthUri: { type: 'string', writeOnly: true } },
+      additionalProperties: false,
+    },
+  },
+  additionalProperties: false,
+};
+S.MfaConfirmResource = {
+  type: 'object',
+  required: ['challengeId', 'methods', 'expiresAt', 'recoveryCodes'],
+  properties: {
+    ...S.AuthChallengeResource.properties,
+    recoveryCodes: {
+      type: 'array',
+      minItems: 10,
+      maxItems: 10,
+      description: 'Ten one-use recovery codes, shown once. Only hashes are kept. Each works once in place of an authenticator code.',
+      items: { type: 'string', writeOnly: true },
+    },
+  },
+  additionalProperties: false,
+};
+for (const n of ['MfaEnrolResource', 'MfaConfirmResource'])
+  S[n + 'Envelope'] = {
+    type: 'object',
+    required: ['data', 'requestId'],
+    properties: { data: ref(n), requestId: { type: 'string' } },
+    additionalProperties: false,
+  };
+d.paths['/auth/admin/mfa/enrol'].post.responses['200'].content['application/json'].schema = ref('MfaEnrolResourceEnvelope');
+d.paths['/auth/admin/mfa/confirm'].post.responses['200'].content['application/json'].schema = ref('MfaConfirmResourceEnvelope');
+d.paths['/auth/admin/mfa/enrol'].post.description =
+  'Start management MFA enrolment (authenticator app, TOTP). Returns the seed and an otpauth URI once. Only TOTP is available; WEBAUTHN answers 422 MFA_METHOD_UNSUPPORTED. 409 MFA_ALREADY_ENROLLED when an authenticator is already active: there is no self-service reset (OPEN-18).';
+d.paths['/auth/admin/mfa/confirm'].post.description =
+  'Confirm TOTP enrolment with a first code. On success the session stops being activation-only and the ten recovery codes are returned once.';
+// 3. The challenge route finishes a sign-in, and it is also the re-authentication ("step-up") call for a signed-in session.
+S.MfaChallengeRequest.properties.challengeId.description =
+  'The challengeId from POST /auth/admin/login to finish that sign-in, or the literal "reauth" with a signed-in management session to re-authenticate (refreshes the recent-authentication time that step-up actions check).';
+d.paths['/auth/admin/mfa/challenge'].post.description =
+  'Without a session: finish a sign-in that stopped at MFA_CHALLENGE (answer: AdminLoginResult with the session; a code cannot be used twice, a challenge works once, at most 5 tries). With a management session and challengeId "reauth": re-authenticate (answer: AuthChallengeResource). The code is an authenticator code or an unused recovery code.';
+d.paths['/auth/admin/mfa/challenge'].post.responses['200'].content['application/json'].schema = {
+  oneOf: [ref('AdminLoginResultEnvelope'), ref('AuthChallengeResourceEnvelope')],
+};
+// 4. The bank-number version check is the body's expectedVersion; the operation has no If-Match header.
+d.paths['/admin/cash-collections/{id}/bank-transaction-number'].post.responses['412'] = {
+  description: 'The entry changed since the version in `expectedVersion` was read; reload and try again.',
+  content: { 'application/problem+json': { schema: ref('Problem') } },
+};
+// 5. What registration can refuse before it stores anything.
+d.paths['/auth/customer/register'].post.description +=
+  ' A password that fails the password rules answers 422 PASSWORD_REJECTED, and a PIN code the farm does not serve answers 422 PIN_NOT_SERVICEABLE; neither stores anything and neither reveals whether an account exists. Until the geography master is loaded no PIN is served, so registration answers 422 (nothing is assumed about PIN coverage).';
+note(
+  'N02 draft.9: opaque access tokens (not JWT); MfaEnrolResource and MfaConfirmResource carry the seed and recovery codes once; mfa/challenge also re-authenticates with challengeId "reauth"; bank-number 412 refers to expectedVersion; registration 422 cases described',
+);
+
+// ---------------------------------------------------------------- draft.10: MFA reset custodian (owner 2026-12-08 19:08 IST, OPEN-18)
+note(
+  'N03 draft.10: POST /admin/users/{id}/mfa/reset added (Super Admin only, critical step-up, Idempotency-Key); my-sessions operations are served as written',
+);
+// ---------------------------------------------------------------- draft.11: found by the response-conformance check (D-0099)
+// The bank-number operation answers with the entry's version because the next change must send it back as expectedVersion
+// (412 otherwise). CashCollectionResource forbade extra fields and did not declare it, so the real answer did not match the contract.
+S.CashCollectionResource.properties.version = {
+  type: 'integer',
+  description: 'Concurrency version of the entry. Send it back as expectedVersion on the next change (bank transaction number).',
+};
+note(
+  'N04 draft.11: CashCollectionResource declares version (the server returns it; the next bank-number change needs it as expectedVersion)',
+);
+// ---------------------------------------------------------------- draft.12: customer sign-in by email or mobile number (D-0100)
+// PRD 7.2 allows "the configured combination of username, email address or mobile number with password"; the owner approved the
+// suggestion to sign in with email or mobile number (18:25 IST). One field, "identifier", replaces "email" in the customer request.
+// An "@" means email, anything else must be an Indian mobile number. Management sign-in (AdminLoginRequest) stays email only.
+S.LoginRequest.required = ['identifier', 'password'];
+delete S.LoginRequest.properties.email;
+S.LoginRequest.properties = {
+  identifier: {
+    type: 'string',
+    minLength: 6,
+    maxLength: 254,
+    description:
+      'The email address OR the Indian mobile number the account was registered with (10 digits, optionally with +91 in front, no spaces inside). Text containing "@" is read as an email address, anything else as a mobile number. Leading and trailing spaces are ignored. Only the main mobile number counts, never the alternate one. Whatever is wrong with it, the answer is the same 401.',
+  },
+  ...S.LoginRequest.properties,
+};
+{
+  const login = d.paths['/auth/login'].post;
+  login.summary = 'Email or mobile number + password login';
+  login.description =
+    'Email or mobile number + password login (customers). The body field `identifier` is an email address or an Indian mobile number; a wrong identifier, a wrong password, a locked account and an account in a status with no session all answer the same 401 INVALID_CREDENTIALS, so the answer says nothing about whether an account exists. No OTP: there is no one-time-code sign-in (PRD 7.2). Management users sign in with `POST /auth/admin/login` by email only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.';
+}
+note(
+  'N05 draft.12: LoginRequest takes identifier (email or Indian mobile number) in place of email; management sign-in unchanged (email only); no operation added or removed',
+);
+// ---------------------------------------------------------------- draft.13: the upload pipeline (D-0102)
+// Found while building it: (1) no operation received the bytes, (2) AssetCompleteRequest requires uploadToken but nothing returned
+// one, (3) the management intent answered with a generic action result that cannot carry the upload address, (4) nothing said how
+// an upload can be refused. Fixes: PUT /assets/{id}/content added above; the token travels in requiredHeaders (X-Upload-Token) and is
+// copied into the complete request; both intent operations answer with AssetUploadResource; the refusals are described.
+d.components.parameters.UploadToken = {
+  name: 'X-Upload-Token',
+  in: 'header',
+  required: true,
+  schema: { type: 'string', minLength: 16, maxLength: 512 },
+  description:
+    'The one-time token returned in requiredHeaders of the upload intent. Never logged. Also sent as uploadToken when completing.',
+};
+{
+  const intentText =
+    ' Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label.';
+  const admin = d.paths['/admin/assets/upload-intents'].post;
+  admin.responses['200'].content['application/json'].schema = ref('AssetUploadResourceEnvelope');
+  admin.description += intentText;
+  d.paths['/assets/upload-intents'].post.description += intentText;
+  d.paths['/assets/{id}/complete'].post.description +=
+    ' Send the uploadToken from the intent and the SHA-256 of the file as you sent it. The server compares the checksum with the bytes it received, checks the real type from the file content (never from the name or the declared type alone), re-encodes pictures to remove hidden data, scans where a scanner is configured, and only then makes the file AVAILABLE; the answer carries that status. 409 UPLOAD_NOT_RECEIVED when no bytes arrived yet; 422 UPLOAD_REJECTED with meta.reason (CHECKSUM_MISMATCH, TYPE_MISMATCH, NOT_A_VALID_FILE, IMAGE_TOO_LARGE, ACTIVE_CONTENT, MALWARE_FOUND, EXPIRED) ends the upload for good; 503 SCANNER_UNAVAILABLE means try again later. Completing a file that is already AVAILABLE answers the same 200 again. width and height are optional hints: the server measures the picture itself and its numbers win.';
+  S.AssetUploadResource.properties.requiredHeaders.description =
+    'Headers to send with the file, exactly as given. Includes Content-Type and X-Upload-Token (copy the token into uploadToken when completing).';
+  S.AssetUploadResource.properties.status.description =
+    'PENDING_UPLOAD (waiting for the bytes), UPLOADED (received, not yet checked), SCANNING (being checked), AVAILABLE (checked and stored privately), REJECTED (refused). Only AVAILABLE files can be used.';
+  S.AssetUploadResource.properties.checksumRequired.description = 'Always true: complete must carry the SHA-256 of the file.';
+}
+note(
+  'N06 draft.13: PUT /assets/{id}/content added (raw bytes; X-Upload-Token header; 413/415/410/403 UPLOAD_TOKEN_INVALID); upload intents answer AssetUploadResource (the management intent answered ActionResult, which cannot carry uploadUrl); complete and intent refusals described (422 UPLOAD_REJECTED meta.reason, 409 UPLOAD_NOT_RECEIVED, 503 SCANNER_UNAVAILABLE); token carried in requiredHeaders',
+);
+// ---------------------------------------------------------------- draft.14: the location master (D-0103)
+// Found while building it: (1) GeoNodeResource.level said PINCODE but the request and the Blueprint say PIN_CODE, (2) the resource had
+// no version although PATCH needs If-Match, and no sortOrder, (3) POST and PATCH carried list filters (level, parentId, status) as
+// query parameters that mean nothing for a write, (4) no limits on code or names, (5) nothing said what is refused.
+S.GeoNodeResource.properties.level.enum = ['STATE', 'DISTRICT', 'TALUKA', 'VILLAGE_CITY', 'PIN_CODE'];
+S.GeoNodeResource.properties.sortOrder = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 99999,
+  description: 'Position among the places with the same parent: lower numbers first, then by code. 0 when none was set.',
+};
+S.GeoNodeResource.properties.version = {
+  type: 'integer',
+  minimum: 1,
+  description:
+    'Send it in If-Match (as a quoted number, for example "3") when changing the place; the ETag header carries the same number. Shown to management only: the public pickers leave it out, and createdAt and updatedAt with it.',
+};
+S.GeoNodeResource.properties.parentId.description =
+  'The place directly above (State has none, so the field is left out). A PIN code is a child of a Village/City.';
+S.GeoNodeRequest.description =
+  'One shape for creating and for changing a place. Create: level, code and parentId set the place for good; a State has parentId null, every other level needs the id of a place one level up. Change (PATCH): level, code and parentId must equal what is stored (a place never moves and never changes its code); name, status and sortOrder may change. A PIN code is six digits that do not start with 0; every other code is 1 to 20 letters, digits, hyphens or underscores (letters are stored in capitals). A code is unique within its level, so a PIN code appears once in the whole master.';
+S.GeoNodeRequest.properties.level.description = 'STATE, DISTRICT, TALUKA, VILLAGE_CITY or PIN_CODE, each below the one before.';
+S.GeoNodeRequest.properties.code = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 20,
+  description: 'PIN_CODE: six digits, not starting with 0. Other levels: 1 to 20 letters, digits, hyphens or underscores.',
+};
+S.GeoNodeRequest.properties.name.properties.en = { type: 'string', minLength: 1, maxLength: 150 };
+S.GeoNodeRequest.properties.name.properties.hi = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 150,
+  description: 'Hindi name in Devanagari. Both names are required.',
+};
+S.GeoNodeRequest.properties.parentId.description = 'Id of the place one level up; null for a State.';
+S.GeoNodeRequest.properties.status.description =
+  'ACTIVE or INACTIVE. A place is usable only while it and every place above it are ACTIVE; switching a place off hides what is below it without changing the status stored there, and switching it on again brings it back.';
+S.GeoNodeRequest.properties.sortOrder = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 99999,
+  description: 'Optional. On create, 0 when left out. On change, left out means unchanged.',
+};
+for (const [pth, method] of [
+  ['/admin/geo/nodes', 'post'],
+  ['/admin/geo/nodes/{id}', 'patch'],
+]) {
+  const op = d.paths[pth][method];
+  op.parameters = op.parameters.filter((x) => x.in !== 'query');
+  op.responses['200'].headers = {
+    ETag: { schema: { type: 'string' }, description: 'The version of the place after this call, quoted, for the next If-Match.' },
+  };
+}
+{
+  const list =
+    ' Only places that are ACTIVE are listed, and only while every place above them is ACTIVE too. Sorted by sortOrder, then code. The query value naming the place above must be an id (422 VALIDATION_ERROR otherwise); an id that is unknown, belongs to another level or is switched off gives an empty list, the same answer in every case. Public: no sign-in. Limited to 300 requests a minute for each address (429).';
+  d.paths['/geo/states'].get.description += ' The top of the pickers.' + list;
+  d.paths['/geo/districts'].get.description += list;
+  d.paths['/geo/talukas'].get.description += list;
+  d.paths['/geo/villages'].get.description += list;
+  d.paths['/geo/pincodes'].get.description += list;
+  d.paths['/admin/geo/nodes'].get.description +=
+    ' Lists places of every status for the people who maintain the master (Super Admin, General Manager, Assistant Manager). Filters: level (a level name), parentId (an id) and status (ACTIVE or INACTIVE); a value that is not one of those is 422 VALIDATION_ERROR. Sorted by sortOrder, then code, then level. Each item carries version, createdAt and updatedAt.';
+  d.paths['/admin/geo/nodes'].post.description +=
+    ' Super Admin only (PRD 8.1). 422 VALIDATION_ERROR with meta.errors[{path, message}] where message is a fixed code: LEVEL_NOT_VALID, CODE_NOT_VALID, PIN_CODE_NOT_VALID, NAME_NOT_VALID, STATUS_NOT_VALID, SORT_ORDER_NOT_VALID, PARENT_NOT_ALLOWED (a State with a parent), PARENT_REQUIRED, PARENT_NOT_FOUND (no such place, or not one level up). 409 GEO_NODE_EXISTS when the level and code are already used. Answers the place with its ETag. The change and its audit event are saved together.';
+  d.paths['/admin/geo/nodes/{id}'].patch.description +=
+    ' Super Admin only. Needs If-Match with the version you loaded (428 without it, 412 VERSION_MISMATCH when the place changed meanwhile). The body is the same as for create; level, code and parentId must equal the stored values (422 LEVEL_CANNOT_CHANGE, CODE_CANNOT_CHANGE, PARENT_CANNOT_CHANGE), the rest are the codes listed for create. If nothing changes the answer is the stored place and no new version is made. Switching a place off is refused with 409 GEO_AREA_HAS_PENDING_ORDERS while orders for it are pending (PRD 8.3; until the orders module exists no order can be pending, so nothing is refused yet). Unknown or malformed id: 404.';
+  d.paths['/auth/customer/register'].post.description +=
+    ' The address names five places (stateId, districtId, talukaId, villageCityId, pinCodeId). It is accepted only when all five exist, each is a child of the one before and all are ACTIVE; anything else, including an empty master, answers 422 PIN_NOT_SERVICEABLE.';
+}
+note(
+  'N07 draft.14: GeoNodeResource.level PINCODE -> PIN_CODE (matches the request and the Blueprint); GeoNodeResource gains sortOrder and version; GeoNodeRequest gains sortOrder and length limits (code 1-20, names 1-150); the list filters removed from POST and PATCH; ETag documented on create and update; refusals described; registration accepts an address only when its five places form an active chain',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1476,9 +1987,10 @@ let smsRemoved = 0;
 })(d);
 must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsRemoved);
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
+// the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
-  (d.info.description || '') +
-  '\n\n**v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items.';
+  (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
+  '\n\n**v1.1.0-draft.14:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

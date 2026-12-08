@@ -30,7 +30,7 @@ If two sources conflict, follow the order above, record the conflict in `06_proj
 - No stock reservation. Deduct stock only once after verified online payment or authorised cash confirmation and approved order. Use a MongoDB transaction / atomic conditional update and idempotency.
 - No customer returns or stock-return module in Release 1. Do not remove legally required grievance/remedy handling; escalate disputed goods/consumer remedies to approved manual process.
 - GST-inclusive product prices; no delivery or packing charges; no credit terms/credit limits.
-- Base price = product/variant + selected approved customer type + selected valid PIN + configured pricing class/quantity slab. Super Admin alone edits base prices. Special customer benefit is through issued coupons, not individual base-price override.
+- Base price = product/variant + selected approved customer type + selected valid PIN + configured pricing class/quantity slab. Super Admin and General Manager create, edit and publish base prices (owner ruling 2026-12-08; PRD 6.3, 6.6, 10.1 and Appendix E); no other role does. Special customer benefit is through issued coupons, not individual base-price override.
 - Customer sees only own applicable prices; enforce this server-side.
 - Product variants are supported and configured by Super Admin.
 - No batch/lot/packing/expiry tracking in Release 1.
@@ -39,7 +39,7 @@ If two sources conflict, follow the order above, record the conflict in `06_proj
 ## Security baseline
 Security is architecture, not a final hardening task. Enforce deny-by-default authorization in the API. UI hiding is not access control. Validate all inputs at trust boundaries, use least privilege, secure secrets, prevent object/field-level authorization bypass, protect web cookie writes with CSRF controls, use idempotency on financial/stock commands, verify Razorpay webhooks over the raw request body, and append immutable financial/stock/audit events. Never log passwords, tokens, full payment credentials, or sensitive customer data unnecessarily.
 
-Never create hard-coded or reusable production passwords. Bootstrap the one Super Admin using a one-time, expiring activation claim and require management MFA before privileged use. No self-approval of cash or other approval-controlled actions. No one, including Super Admin, may edit/delete immutable audit evidence.
+Never create hard-coded or reusable production passwords. Bootstrap the one Super Admin using a one-time, expiring activation claim and require management MFA before privileged use. No self-approval of cash or other approval-controlled actions, with one owner-ruled exception (2026-12-08): counter cash recorded by Super Admin needs no approval (PRD 13.3). No one, including Super Admin, may edit/delete immutable audit evidence.
 
 Do not expose MongoDB, queues, workers, admin ports, secrets or private object storage publicly. Do not use real customer/payment data in development or test environments.
 

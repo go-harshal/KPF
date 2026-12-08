@@ -1,0 +1,8 @@
+
+> kpf-platform@0.0.0 contract:check:v1.1
+> node tools/contract/check.mjs --v=1.1
+
+paths=200 operations=236 schemas=322 refs=302
+x- extension counts: x-permission-action=236/236 x-record-scope=236/236 x-field-policy=0/236 x-idempotency-required=54/236 x-audit-event=101/236
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+exit=0

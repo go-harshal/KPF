@@ -1,0 +1,2 @@
+$ npm run contract:lint:v1.1
+✖ 40 problems (0 errors, 40 warnings, 0 infos, 0 hints)

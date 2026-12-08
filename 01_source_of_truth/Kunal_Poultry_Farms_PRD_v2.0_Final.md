@@ -20,7 +20,7 @@ Kunal Poultry Farms requires a hybrid mobile application and a browser-based man
 
 The end-user mobile application will be developed in React Native using JavaScript only. The management web application will use React.js / Next.js with JavaScript only. The backend will use Node.js and Express.js with JavaScript only. TypeScript is prohibited throughout the mobile, web and backend codebases. MongoDB is the database and Razorpay is the payment gateway.
 
-The application supports four fixed end-user types: Trader, Restaurant, Shop Owner and Customer. Pricing and product eligibility are determined by product, the customer's approved/selected user type, the applicable pricing class or quantity slab where configured, and the selected registered PIN code. Super Admin controls the base prices and product catalogue. General Manager controls user approvals, promotions and advertisements, subject to the permissions in this PRD.
+The application supports four fixed end-user types: Trader, Restaurant, Shop Owner and Customer. Pricing and product eligibility are determined by product, the customer's approved/selected user type, the applicable pricing class or quantity slab where configured, and the selected registered PIN code. Super Admin controls the product catalogue; Super Admin and General Manager create, edit and publish base prices (amendment Q-02, Appendix E). General Manager controls user approvals, promotions and advertisements, subject to the permissions in this PRD.
 
 Customers may submit orders at any time, every day. Orders are not auto-accepted. Super Admin or General Manager must approve them. Online payment is due after order confirmation. The latest configured price applies until the order is paid; price changes must be shown and accepted before payment. Release 1 fulfilment is **customer pickup** from the configured central farm/stock location. Same-day orders are permitted. Super Admin controls advance-order and same-day settings.
 
@@ -203,19 +203,23 @@ Super Admin has full system authority and is the only Super Admin account. The r
 General Manager can:
 - Manage permitted application information and business workflows, except delete operations.
 - Create management users below General Manager and end users; cannot create custom roles.
-- Edit user profiles, reporting relationships, roles/types, regions and permission assignments without Super Admin approval under G-07. All such changes are audited.
+- Edit user profiles, reporting relationships, roles/types, regions and permission assignments without Super Admin approval under G-07, for users below General Manager only. General Manager cannot grant a permission it does not hold itself, and no user changes their own permissions (Q-08). All such changes are audited.
 - Approve/reject new customer onboarding; approve/reject order operations; create and manage promotions/coupons; create, edit, publish, preview and pause advertisements; edit CMS content.
 - Manage permitted inventory adjustments and thresholds.
-- Deactivate/reactivate users.
+- Deactivate/reactivate users below General Manager (Q-18).
+- Create, edit, publish, view and read base prices and pricing classes (Q-02; publication confirmed by the owner on 8 December 2026, 16:29 IST).
 - Approve cash requests and handle tickets.
-- View data within the General Manager permission scope.
+- Read and handle customer grievances; read privacy/data-protection requests (Q-09).
+- Edit all CMS content and publish or restore legal pages (Q-06).
+- View data within the General Manager permission scope. That scope is the whole business: it is not limited by region or by customer (Q-01).
+- View audit-log entries (read only, no export) and the area/PIN master, because General Manager and Assistant Manager read equal data in every respect (owner ruling, 8 December 2026).
 
-**Exclusive pricing rule:** General Manager cannot create or modify base product prices. Only Super Admin may create/modify base price records. General Manager may manage promotions/coupons only.
+**Base pricing rule (amended 8 December 2026, Q-02):** Super Admin and General Manager may create, edit and publish base product prices. Assistant Manager may view them. Marketing Team may not see or change them. No second person is required to publish a price a user created (no maker-checker step); price history and the audit log record who changed and published every price. Pricing classes and quantity slabs belong to the same record set and follow the same permissions. General Manager also manages promotions/coupons. No role may set an individual customer's base-price override; special customer benefit is still given only through coupons.
 
 ### 6.4 Assistant Manager
 
 Assistant Manager:
-- Has read access to all information visible to General Manager, except where Super Admin has enabled masking for specific sensitive fields/data.
+- Has read access to all information visible to General Manager, except where Super Admin has enabled masking for specific sensitive fields/data. General Manager and Assistant Manager read equal data in every respect (owner ruling, 8 December 2026): the difference between the two roles is that Assistant Manager cannot create, edit, approve or delete.
 - Cannot edit or delete records and cannot approve new user onboarding.
 - May create tickets to escalate Marketing Team/customer concerns.
 - Is the L1 ticket escalation tier and the information bridge between Marketing Team, end users and management.
@@ -227,9 +231,11 @@ Marketing Team may:
 - Create and save draft onboarding records for users who have the mobile app.
 - Assist the customer using the app hand-off process in Section 7.3.
 - Submit a completed onboarding record for General Manager approval.
-- Offer/assign only GM-created promotions/coupons; cannot create or edit the underlying offer.
+- Offer/assign promotions/coupons created by Super Admin or General Manager (Q-15); cannot create or edit the underlying offer.
 - Collect cash only against an invoice and submit cash approval requests.
 - View only customers onboarded by that Marketing Team user, the PIN codes assigned to that user, and the related customer orders and customer ledger balances. Access to other Marketing Team users' customers is denied unless Super Admin explicitly changes the user's permissions.
+- Create or edit an onboarding draft only when the address PIN code is one of the PIN codes assigned to that user (Q-16).
+- View cash requests only for customers inside the user's scope: onboarded by that user and in an assigned PIN code (Q-19).
 - Cannot edit end-user profiles after submitting them for approval.
 - Cannot create or modify base prices, area master records, or approval decisions.
 
@@ -237,21 +243,24 @@ Marketing Team may:
 
 | Function | Super Admin | General Manager | Assistant Manager | Marketing Team |
 |---|---|---|---|---|
-| Create/edit/delete management accounts | Full; one Super Admin account | Create users below GM; edit permitted users; no delete | Read-only | No |
+| Create/edit/delete management accounts | Full; one Super Admin account | Create users below GM; edit and deactivate/reactivate permitted users below GM only; change permissions only within what GM holds, never its own; no delete (Q-08, Q-18) | Read-only | No |
 | Create/edit end users | Full | Create/edit within scope | Read-only | Create draft and submit; no edits after submit |
 | Approve end-user onboarding | Yes; can override rejection | Yes | No | No |
-| Base product price create/edit | Yes | No | Read-only | No |
-| Product/catalogue configuration | Full | Permitted product management except price | Read-only | No |
-| Coupons/promotions | Full | Create/edit/publish/disable | Read-only | Assign/use GM-created offer only |
+| Base product price create/edit/publish | Yes | Create/edit/publish/view/read (Q-02) | Read-only | No |
+| Product/catalogue configuration | Full including archive/delete (Q-05) | Permitted product management except price; no archive/delete | Read-only | No |
+| Coupons/promotions | Full | Create/edit/publish/disable | Read-only | Assign/use Super Admin- or GM-created offer only (Q-15) |
 | Advertisement | Full including delete | Create/edit/publish/pause; no delete | Read-only | No |
-| CMS content | Full | Edit all CMS content | Read-only | No |
-| Area/PIN master | Yes | No | Read-only | No |
+| CMS content | Full | Edit all CMS content; publish/restore legal pages (Q-06) | Read-only | No |
+| Area/PIN master | Yes | Read-only (owner parity ruling) | Read-only | No |
 | Order review/approval/processing | Yes | Yes | Read-only | View own customer order context only |
-| Inventory adjustment | Configure/approve | Create/approve subject to no self-approval | Read-only | No |
-| Cash collection request | Approve | Approve | No approval | Collect and submit request |
+| Inventory adjustment | Configure/approve; create/write (Q-04) | Create/approve subject to no self-approval | Read-only | No |
+| Cash collection request | Approve; record counter cash, which needs no approval (Q-03); type the bank transaction number against it (Appendix E R4-1) | Approve | No approval (may view requests) | Collect and submit request |
 | Refund | Approve and execute | No | No | No |
-| Audit log view/export | Yes | No unless explicitly granted | No | No |
+| Audit log view/export | Yes | View only; no export (owner parity ruling) | View only; no export (Q-17) | No |
 | Ticket handling | L3 | L2 | L1 | Create/view own tickets |
+| Customer grievances | Read; handle and decide | Read; handle | Read-only | No |
+| Privacy/data-protection requests | Read; decide | Read-only | Read-only | No |
+| Settings, notification and payment-provider configuration, data imports, invoice file upload | Yes (alone; Q-10, Q-12) | No | No | No |
 
 Super Admin may tune the user/record/field scope of the above matrix. No user may approve their own request or action.
 
@@ -275,7 +284,7 @@ The final G-04 field matrix is:
 | Profile photograph | Optional |
 | Additional information | Optional |
 
-The same mandatory/optional field scheme applies to management-user profiles per G-49. For management users, User Type means the fixed management role. The application must validate the data type/format, prevent duplicate mobile numbers and email addresses, and record the assigned Marketing Team user where applicable.
+The same mandatory/optional field scheme applies to management-user profiles per G-49. For management users, User Type means the fixed management role. The application must validate the data type/format, prevent duplicate mobile numbers and email addresses, and record the assigned Marketing Team user where applicable. Mobile numbers are Indian numbers only: 10 digits, optionally written with +91 in front, with no spaces or dashes; other countries and other lengths are refused (owner, 8 December 2026, 17:57 IST). The duplicate check applies to the main mobile number only and compares the 10 digits, so a number with and without +91 is the same number; the alternate mobile number is not compared with any other account.
 
 ### 7.2 Verification and login constraints
 
@@ -287,6 +296,7 @@ The same mandatory/optional field scheme applies to management-user profiles per
 - First-signup credentials/setup instructions are delivered to the registered email. The recommended secure implementation is an expiring one-time activation link to set the password, not a reusable plaintext password sent by email.
 - Forgotten-password reset uses a single-use, expiring reset link to the verified email. Recovery and any change of email/mobile require security checks and audit records.
 - MFA is mandatory for Super Admin and General Manager. MFA for Assistant Manager and Marketing Team can be enabled by Super Admin.
+- Re-authentication for sensitive management actions: the allowed age of the last authentication is configurable between 60 and 86,400 seconds and defaults to 24 hours (Q-13). Actions that move money, change access or touch audit evidence (refunds, ledger adjustments, opening balances, exports, settings, archive/delete, cash reversal and correction, permission changes, price publication, MFA enrolment) use a shorter critical window, default 15 minutes, with the same configurable bounds. The critical window and the list of critical actions are a **Recommended baseline** that the owner asked the development team to define and then accepted ("Do the recommended", 8 December 2026, 16:29 IST).
 - Users can see and terminate their active sessions/devices.
 
 ### 7.3 Standard self-registration and Marketing-assisted onboarding flow
@@ -322,7 +332,7 @@ Supported customer account states:
 - Suspended
 - Deactivated
 
-Only approved Active users may order. Pending users can see only the Not Activated profile view. Rejected users must see the rejection reason and the available re-submission route; corrections to a rejected profile are performed by Super Admin. The transition graph and actions must be recorded in the audit log.
+Only approved Active users may order. Pending users can see only the Not Activated profile view. Pending, Rejected and Suspended users keep access to grievance and privacy-request functions (Q-07, reading confirmed by the owner on 8 December 2026); catalogue, cart and orders stay Active-only. Deactivated users have no access. Draft and Pending-email-verification records have no customer session and no customer operations (**Recommended baseline**: the owner asked on 8 December 2026 for the best secure practice). A Marketing-assisted draft is completed only through the single-use hand-off link (7.3). A self-registered account has no session until its email-verification link is used. Verification, resend and password-reset requests are public, rate-limited and answer the same way whether or not an account exists, so they cannot be used to find out who is registered. A mobile number or email address that already belongs to an account cannot be registered again (owner ruling of 8 December 2026, 17:46 IST: no duplicate mobile numbers; the email rule was already in the baseline): no second account is created, the answer is still the same, and the person is told by email at the address entered (**Recommended baseline** for the email notice). A person in either state who wants to exercise a privacy or grievance right uses the privacy/grievance contact published in the privacy notice, handled manually after checking the registered details; the business still has to supply that contact. A registration that is never verified is purged after 30 days (owner, 8 December 2026, 17:08 IST; the period is a setting). The rate limits of these public requests and the lifetimes of the verification and reset links were proposed by the development team and accepted by the owner on 8 December 2026 (17:46 IST; Appendix E, R4-3 and R5-1), and the links are single-use and expire. Rejected users must see the rejection reason and the available re-submission route; corrections to a rejected profile are performed by Super Admin. The transition graph and actions must be recorded in the audit log.
 
 ### 7.5 Multiple user types, locations and profile updates
 
@@ -336,7 +346,7 @@ Only approved Active users may order. Pending users can see only the Not Activat
 
 ### 7.6 Deactivation, deletion and retention
 
-- Super Admin and General Manager can deactivate/reactivate users.
+- Super Admin can deactivate/reactivate any user; General Manager can deactivate/reactivate users below General Manager (Q-18).
 - Deactivation immediately blocks login and all protected operations, revokes active sessions/tokens, and locks outstanding assigned work/approvals. Super Admin/General Manager must reassign or resolve locked work before it resumes.
 - User deletion is initiated as a permanent account-deletion operation and requires a reason/comment. Transactional records, ledger entries, invoices, payment references and audit logs are retained where legally/business-required. A user profile's directly identifying data is erased or anonymised when no lawful retention purpose remains; references in immutable records are replaced with a non-login archival identity where permitted.
 - No user can delete or edit audit logs. No destructive cascade may remove the financial/order history attached to an account.
@@ -406,7 +416,7 @@ The mobile app displays an availability label (e.g. Available / Unavailable); ex
 
 ### 9.4 Draft, publish and scheduled publish
 
-Saving product/category/price/availability/CMS/advertisement changes does not automatically make the content live. The administration application provides Draft → Preview → Publish, as applicable, with optional future-effective date/time. Published content is displayed in the mobile app according to the effective schedule. Super Admin can restore a previous version. General Manager can edit all CMS content but cannot delete advertisements. Super Admin can delete advertisements.
+Saving product/category/price/availability/CMS/advertisement changes does not automatically make the content live. The administration application provides Draft → Preview → Publish, as applicable, with optional future-effective date/time. Published content is displayed in the mobile app according to the effective schedule. Super Admin can restore a previous version. General Manager can edit all CMS content, including publishing and restoring legal pages (Q-06), but cannot delete advertisements. Super Admin can delete advertisements. Archiving a product, category or advertisement is a delete operation and is Super Admin only (Q-05).
 
 Every material change records previous value, new value, actor username/ID/role and timestamp; the general audit record also records the change reference, IP/device information and reason where required.
 
@@ -420,7 +430,7 @@ The base price lookup is:
 
 - The four user types are fixed.
 - Wholesale, retail and contractual pricing are independent pricing classifications; they are not additional user types. Super Admin manages classification eligibility and the applicable price/slab setup.
-- Super Admin alone creates/modifies base prices. General Manager, Assistant Manager and Marketing Team cannot override base prices.
+- Super Admin and General Manager create, modify and publish base prices (Q-02, amended 8 December 2026). Assistant Manager may view base prices. Marketing Team cannot see or change them. No role may override a base price for an individual customer.
 - Two customers with the same approved user type and PIN code see the same base price under the same product/pricing-class/quantity conditions.
 - Individual customer negotiated base-price overrides are not used. Customer-specific benefits are delivered through coupon/promotion assignment.
 - Prices can take effect immediately or from a scheduled future date/time.
@@ -595,7 +605,8 @@ The statuses **Dispatched**, **Out for Delivery**, **Delivered** are disabled in
 
 ### 13.3 Cash collection by Marketing Team
 
-- Cash may be collected only by Marketing Team users and only against an issued invoice.
+- Cash may be collected only by Marketing Team users and only against an issued invoice. Super Admin may also record cash received at the farm counter (Q-03); counter cash recorded by Super Admin needs no approval (owner ruling, 8 December 2026) and the audit entry records that approval was waived. The customer's in-app confirmation is retained (**Recommended baseline**).
+- Counter cash recorded by Super Admin is checked against cash banked by Super Admin typing the bank transaction number against that entry (owner, 8 December 2026, 17:08 IST). Each counter-cash entry shows whether the number is still awaited or recorded, and the list can be filtered to the entries still awaiting one. The number is typed by hand; the application does not check it against the bank, and the same Super Admin who entered the cash may enter it. Recording or replacing the number is audited with the old and the new value. A bank transaction number can be used once (owner, 8 December 2026, 17:46 IST): the application refuses a number that is already recorded on any entry, including one recorded earlier and since replaced, and numbers that differ only in case, spaces or separators count as the same number.
 - Cash request fields include customer, invoice/order, amount, currency, collection time, receipt number, note, evidence/proof image, location/GPS where captured, collector name, username and ID.
 - Customer must confirm the cash collection in-app.
 - A Cash Approval Request is sent to General Manager and/or Super Admin. General Manager/Super Admin configures receipt numbering/physical receipt policy, notification routing and approver assignment.
@@ -833,7 +844,7 @@ Each audit event records, where applicable:
 - Required reason/comment.
 - Correlation ID for related request/payment/order/import operations.
 
-Super Admin can view and export audit logs. No user, including Super Admin, can edit or delete them. Access to audit logs is itself logged. Passwords, OTPs, access tokens, API keys, secret values and full payment-card credentials must never be written to logs. Sensitive personal information is masked or tokenised as appropriate.
+Super Admin can view and export audit logs; General Manager and Assistant Manager can view them but cannot export (Q-17 and the owner parity ruling). No user, including Super Admin, can edit or delete them. Access to audit logs is itself logged. Passwords, OTPs, access tokens, API keys, secret values and full payment-card credentials must never be written to logs. Sensitive personal information is masked or tokenised as appropriate.
 
 ### 19.3 Indian privacy and legal basis
 
@@ -1060,7 +1071,8 @@ The following values are configured by Super Admin or General Manager through th
 | Settings domain | Configuration owner |
 |---|---|
 | Product catalogue, categories, variants, units, availability and publishing | Super Admin |
-| Base price matrix, pricing class, quantity slabs, price schedule and taxes | Super Admin |
+| Base price matrix, pricing class, quantity slabs and price schedule | General Manager / Super Admin create, edit and publish (Q-02) |
+| Taxes | Super Admin |
 | User type assignment on customer accounts | Super Admin |
 | State/District/Taluka/Village/PIN service-area records | Super Admin |
 | Stock location master, stock-adjustment controls and negative-stock policy | Super Admin (with delegated GM permissions) |
@@ -1113,7 +1125,7 @@ The following table records how every gap answer has been implemented in this PR
 |---|---|
 | G-01 Mortality/farm scope | Not required. Mortality tracking is excluded from Release 1. |
 | G-02 Product variants | Variants are supported; Super Admin manages them. This supersedes “No Variations”. |
-| G-03 Customer-specific pricing | Same base price for same user type/PIN/class/slab; special customer benefit through coupons only. No individual negotiated base-price override. |
+| G-03 Customer-specific pricing | Same base price for same user type/PIN/class/slab; special customer benefit through coupons only. No individual negotiated base-price override. (Who edits the shared base price changed on 8 December 2026: see Q-02 in Appendix E.) |
 | G-04 Customer fields | Mandatory: full name, mobile, user type, PIN, complete address, email, business/restaurant/shop name. Optional: alternate mobile, GSTIN, profile photo, additional information. |
 | G-05 OTP | Mobile OTP and OTP login not required. Email verification remains required. Password login/reset flows are used. |
 | G-06 User types | Four types fixed; no new types. Super Admin manages multi-type customer account and applicable type selection for each order. |
@@ -1216,6 +1228,7 @@ The following sources were checked on **30 November 2026** to establish the stan
 | v0.2–v0.5 | 23–25 Nov 2026 | Discovery Rounds 1–4; business, product, pricing, onboarding and order/fulfilment answers recorded. |
 | v1.0 | 27 Nov 2026 | Consolidated initial requirements and recorded 50 gaps. |
 | **v2.0** | **30 Nov 2026** | Incorporated all 50 Gap Register answers, resolved superseded conflicts, applied standards-based recommendations where requested, and produced a final consolidated requirements baseline with configuration controls, security/test standards and launch checklist. |
+| v2.0-A1 | 8 Dec 2026 | Owner amendments from the permission question list (Q-01 to Q-19) and the second round of 8 December 2026. Section changes are listed in Appendix E. Version number of the baseline is unchanged; amendments are tracked by their identifiers. |
 
 | Approval | Approver | Status | Date |
 |---|---|---|---|
@@ -1227,3 +1240,56 @@ The following sources were checked on **30 November 2026** to establish the stan
 | QA / Security | QA/security lead | Approved by owner instruction (assumed; no signature) | 7 Dec 2026 |
 
 **PRD status:** Final consolidated requirements baseline v2.0, pending written approval by Super Admin. This document is sufficiently structured for technical estimation, solution design and implementation planning. Production development must follow the requirements, configurable controls, legal validation and release gates stated above.
+
+## Appendix E – Owner amendment log, 8 December 2026
+
+Source: the owner's written answers of 8 December 2026 (14:30, 15:58, 16:29 and 16:42 IST) to the permission question list Q-01 to Q-19, to six follow-up questions and to the review points that followed. The owner instructed that this PRD be edited wherever necessary. Where the owner delegated a detail ("define according to the best of your knowledge") the resulting text is marked **Recommended baseline**; it is not a statement of owner fact until the owner confirms it (the critical re-authentication window was confirmed at 16:29 IST; the customer's in-app confirmation of counter cash is still unconfirmed). Under the source-of-truth order this PRD outranks the Technical Blueprint, the OpenAPI contract v1.0 and the design SVGs. On the owner's instruction of 8 December 2026 (17:08 IST) the sentences in those files that stated the earlier rules were edited (Decision D-0081); the PNG contact sheets of the design kit were not re-rendered.
+
+| ID | Owner answer (short) | PRD sections changed |
+|---|---|---|
+| Q-01 | General Manager has no regional or customer scope. | 6.3 |
+| Q-02 | General Manager creates, edits, views and reads base prices; Assistant Manager reads what General Manager reads. The PRD was to change. Same day, 16:29 IST: General Manager publishes base prices too. | 1, 6.3, 6.4, 6.6, 10.1, settings table, G-03 note |
+| Q-03 | Super Admin records cash received at the farm counter; later ruling: it needs no approval. | 6.6, 13.3 |
+| Q-04 | Super Admin may create and write inventory. | 6.6 |
+| Q-05 | Archive means delete; Super Admin only. | 6.6, 9.4 |
+| Q-06 | General Manager publishes and restores legal pages. | 6.3, 6.6, 9.4 |
+| Q-07 | Grievance handling is kept; reading confirmed: Pending, Rejected and Suspended customers keep grievance and privacy-request access. | 7.4 |
+| Q-08 | General Manager changes permissions only for users below General Manager, within what it holds, never its own. | 6.3, 6.6 |
+| Q-09 | Grievances: Super Admin handles and decides, General Manager reads and handles, Assistant Manager reads. | 6.3, 6.6 |
+| Q-10 | Settings, notification and provider configuration and imports: Super Admin only. | 6.6 |
+| Q-11 | Admin session stays on six customer operations; behaviour defined by the development team (API contract only, no PRD text). | none |
+| Q-12 | Invoice file upload: Super Admin only (reading confirmed). | 6.6 |
+| Q-13 | Re-authentication window default 24 hours, bounded 60 to 86,400 seconds. The owner left the critical window and the critical action list to the development team and accepted the proposal ("Do the recommended", 16:29 IST): 15 minutes and the list in 7.2. | 7.2 |
+| Q-14 | Refunds unchanged: Super Admin alone, no second approver. | none |
+| Q-15 | Marketing may assign offers created by Super Admin or General Manager. | 6.5, 6.6 |
+| Q-16 | Marketing may create or edit a draft only for an assigned PIN code. | 6.5 |
+| Q-17 | Assistant Manager may view the audit log (no export). | 6.6, 19.2 (audit logging) |
+| Q-18 | General Manager deactivates and reactivates only users below General Manager. | 6.3, 7.6 |
+| Q-19 | Marketing sees cash requests only for customers inside its scope. | 6.5 |
+| Parity | General Manager and Assistant Manager read equal data in every respect (audit log, area/PIN master, base prices). | 6.3, 6.4, 6.6 |
+| Draft / Pending-email | The owner asked for the recommended secure handling of Draft and Pending-email-verification accounts; recorded as a **Recommended baseline**: no session, public verification routes, manual privacy route. | 7.4 |
+| Price quote | Customer price quote takes the customer's own selection (variant, quantity, unit, saved address, approved customer type); the owner confirmed the reading (API contract only, no PRD text). | none |
+| R4-1 | Counter cash entered by Super Admin is checked against cash banked by Super Admin entering the bank transaction number by hand (8 December 2026, 17:08 IST). | 6.6, 13.3 |
+| R4-2 | Unverified registrations are purged after 30 days. | 7.4 |
+| R4-3 | Public account routes (register, verify, resend, password reset): the owner said "Do the recommended according to the best of your knowledge". Identical answers whether or not an account exists; limits of 5 per hour per IP and 3 per hour per email for registration, 10 per hour per IP for verification and reset, and for resend and forgot 10 per hour per IP, 3 per hour per email and 60 seconds between two requests for one email; link lifetimes 24 hours (verification) and 30 minutes (reset). Numbers accepted by the owner at 17:46 IST (R5-1). | 7.4 |
+| R4-4 | The privacy and grievance contact will be supplied by the owner; the placeholders in the privacy policy draft stay until then. | none |
+| R4-5 | Update the other files that still carry the earlier rules. | none (other files, see Decision D-0081) |
+| R5-1 | "Proceed with the numbers you have suggested" (8 December 2026, 17:46 IST): rate limits, link lifetimes, bounds and the format of the bank transaction number are accepted. | 7.4, 13.3 |
+| R5-2 | A bank transaction number can be used once; a repeat is refused. | 13.3 |
+| R5-3 | No duplicate mobile numbers may be registered. | 7.4 |
+| R5-4 | Privacy and grievance contact: wait for the owner to supply the route. | none |
+| R6-1 | The app is for Indian numbers only (+91, 10 digits); mobile numbers are compared on the 10 digits (8 December 2026, 17:57 IST). | 7.1 |
+| R6-2 | The alternate mobile number is not checked against other accounts; only the main mobile number is. | 7.1 |
+| R7-1 | Sign-in settings, proposed by the engineering side and approved by the owner (8 December 2026, 18:25 IST, "Do the recommended"): 5 wrong passwords in a row lock the account for 15 minutes, every further 5 double the lock up to 24 hours; access token 10 minutes; mobile sign-in lasts up to 90 days (idle 30 days) with a rotating refresh token; management web sessions idle 12 hours, at most 7 days; management MFA code window 5 minutes. All are settings, not fixed rules. | 7.2 |
+| R7-2 | Management MFA is an authenticator app (TOTP) with ten one-use recovery codes shown once. There is no self-service MFA reset. The custodian is the Super Admin (8 December 2026, 19:08 IST): the Super Admin resets another management user's MFA (the person's sessions end, the reason is audited, the password is not bypassed). The Super Admin cannot reset their own MFA through the application; that needs the operator script run by whoever has database access (SEC-048). Passwords: at least 12 characters (14 for Super Admin), no forced character types, common and personal passwords refused; no breached-password check yet. | 7.2 |
+| R7-3 | Email is sent through any SMTP provider; the provider, host and sending domain will be supplied at deployment (8 December 2026, 19:08 IST). The owner also said the server is "not necessarily AWS only, it could be any other Server". Sections 20.4 and 20.5 still say "AWS, Mumbai region, India"; they are NOT changed here because the owner has not ruled that hosting moves, and whether data must stay in India whatever the host is open (OPEN-19). | 20.4, 20.5 |
+| R7-4 | Bank transaction number format: the owner said it can be "anything between 4 to 24 random characters" and "do not tighten your guess". The rule stays at 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits. If the owner wants a hard limit of 24, or symbols outside that list accepted, that is OPEN-20. | 13.3 |
+| R7-5 | Customer sign-in takes one field that is an email address or an Indian mobile number (10 digits, optionally with +91), plus the password. Text with an "@" is read as an email address, anything else as a mobile number; only the main mobile number counts. Every failure gives the same answer. Management sign-in stays email only (it is the stronger path and ends in MFA). There is no username. Suggested by the engineering side and approved by the owner (8 December 2026, 18:25 IST, "Do the recommended"). Because mobile numbers are never verified (no OTP), the number is only a login name and the first registrant owns it. | 7.2 |
+
+Consequences the owner should be aware of, recorded rather than decided:
+- Sign-in as built differs from PRD 7.2 in three places, all recorded: customers sign in with an email address or a mobile number and a password, management users with email address and password only, and there is no username (the PRD allows username, email or mobile; the mobile number sign-in was suggested and approved, see R7-5); enabling MFA for Assistant Manager or Marketing has no screen or route yet (the account flag exists); management user creation with an emailed activation link is not built (only the one Super Admin is created, through the one-time claim). Verification and reset emails cannot be sent in production until the owner supplies an email provider, a sending domain and credentials (the SMTP transport is built and tested only against a local test server). A management user who forgets the password has no way to reset it in the web application yet (the public reset route serves customers only), and the Super Admin who loses the authenticator needs a database operator to run the reset script.
+- Because only the main mobile number is compared, a person can enter another account's main number as their alternate mobile number, and the system will not flag it. The check also tests the length and the optional +91, not whether the first digit is one an Indian mobile number starts with; the owner did not state that rule, so it is not enforced.
+- Counter cash recorded by Super Admin has no second person approving it. The controls that remain are the customer's in-app confirmation (**Recommended baseline**), the audit entry that records the waiver, and the bank transaction number the Super Admin types later. That number is typed by the same person who entered the cash, is refused if it was used before, and is not checked against the bank, so it makes an unbanked entry visible; it does not prove the money was banked. Matching against bank statements is not designed.
+- Pricing classes and quantity slabs are part of the base price record set in the authorisation model, so General Manager can create, edit and publish them as well.
+- General Manager can create and publish a base price with no second person involved (the same is true of Super Admin). A wrong price reaches customers once published; the controls that remain are the critical re-authentication window, mandatory General Manager MFA, permanent price history and the audit log.
+- The Technical Blueprint, the OpenAPI contract v1.0, the design SVG texts, the project instruction file and the KPF skill texts were edited to remove the earlier rules (D-0075, D-0078, D-0081). Layout changes the rulings call for (for example the bank transaction number on the cash screen) are listed in `04_design_reference/DESIGN_DELTAS_2026-12-08.md` and are not drawn.

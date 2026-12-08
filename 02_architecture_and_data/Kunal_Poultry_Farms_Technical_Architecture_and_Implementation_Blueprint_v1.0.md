@@ -7,6 +7,8 @@
 **Business Product Owner:** Super Admin, Kunal Poultry Farms  
 **Status:** Implementation blueprint for technical estimation and design review; not an assertion of implementation, certification or production readiness.
 
+> **Amended 8 December 2026 (owner).** This document is the baseline of 1 December 2026. Where it disagrees with PRD v2.0 as amended (PRD Appendix E) or with OpenAPI v1.1, those win (source-of-truth order). Lines below that stated an earlier rule have been edited; most are marked "(amended 2026-12-08)". The amendments in short: SMS notifications are dropped (D-0041); a customer may mark their own order Collected (D-0043); Super Admin and General Manager create, edit and publish base prices and Assistant Manager reads them; General Manager and Assistant Manager read the audit log (export stays Super Admin only); counter cash entered by Super Admin needs no approval and the Super Admin later types the bank transaction number against it (a manual record, not a bank check); two re-authentication windows (standard 24 hours default, critical 15 minutes default); Draft and Pending-email customer accounts have no customer session; register, verify, resend and password reset are public, rate-limited and answer the same whether or not an account exists; unverified registrations are purged after 30 days. The decisions are numbered D-0066 to D-0081 in `06_project_governance/DECISIONS.md`.
+
 > **Requirement provenance.** “PRD requirement” means explicitly recorded in the approved-baseline PRD v2.0. “Engineering recommendation” means a technical choice selected to make the system buildable, secure, maintainable and testable. “Legal validation required” means the business must obtain confirmation from its Indian legal, tax or food-safety adviser before launch. A recommendation does not amend a PRD business rule unless the Business Product Owner approves it.
 
 ---
@@ -22,7 +24,7 @@ The solution consists of:
 1. **Customer mobile application:** React Native, JavaScript only; Android and iOS.
 2. **Management web application:** Next.js / React, JavaScript / JSX only; no TypeScript.
 3. **Backend API:** Node.js + Express.js, JavaScript only; versioned REST API.
-4. **Background workers:** same backend codebase, separate worker process for email/SMS/push dispatch, payment reconciliation, scheduled price/publication jobs, report generation and import/export processing.
+4. **Background workers:** same backend codebase, separate worker process for email/push dispatch, payment reconciliation, scheduled price/publication jobs, report generation and import/export processing.
 5. **Database:** MongoDB replica set / managed MongoDB deployment, private network access, schema validation and transaction support.
 6. **File storage:** private object storage for product/banner/profile images and generated invoices/reports; uploaded files are quarantined and scanned/re-encoded before publication.
 7. **Payment:** Razorpay Checkout / SDK integration, server-created payment orders, verified webhooks and idempotent payment processing.
@@ -53,7 +55,7 @@ The solution consists of:
 - No customer returns or inventory returns module in Release 1. This does not remove any mandatory statutory consumer remedy; see Section 3.5.
 - Product variants are supported and configured by Super Admin.
 - Four fixed customer types: Trader, Restaurant, Shop Owner and Customer. A customer account may hold more than one type; the selected approved type is stored on each order.
-- Base price lookup: product/variant + user type + PIN code + optional pricing class/quantity slab. Super Admin alone changes base prices. Personal discounts are through issued coupons, not negotiated base-price overrides.
+- Base price lookup: product/variant + user type + PIN code + optional pricing class/quantity slab. Super Admin and General Manager create, edit and publish base prices; Assistant Manager reads them (amended 2026-12-08, PRD Appendix E Q-02). Personal discounts are through issued coupons, not negotiated base-price overrides.
 - Product prices are GST-inclusive; no delivery or packing charges.
 - Product-specific measurement configuration supports per-gram rates. Super Admin configures the rate and records the actual measured quantity where applicable. Customer must accept the final amount before payment.
 - No batches, lots, packing dates or expiry tracking in Release 1.
@@ -96,7 +98,6 @@ flowchart TB
   subgraph External[External Providers]
     RZ[Razorpay]
     EMAIL[Email Provider]
-    SMS[DLT-registered SMS Provider]
     PUSH[FCM / APNs]
     WA[WhatsApp Click-to-Chat]
     STORE[Google Play / Apple App Store]
@@ -118,7 +119,6 @@ flowchart TB
   WORKER --> MDB
   WORKER --> S3
   WORKER --> EMAIL
-  WORKER --> SMS
   WORKER --> PUSH
   WORKER --> RZ
   WORKER --> LOG
@@ -164,7 +164,7 @@ The Express application should be a modular monolith. Each module owns its route
 | Ledger | Customer-per-address ledger, payment/refund postings, supplier opening balance history, statements |
 | Promotions | Campaigns, coupon creation, assignment, redemption and stacking |
 | CMS & Ads | Content, logo/theme values, banner targeting, draft/publish/schedule |
-| Notifications | In-app, push, SMS and email with outbox and retry |
+| Notifications | In-app, push and email with outbox and retry (SMS dropped, owner 2026-12-07, D-0041) |
 | Support | Customer tickets, AM/GM escalation, reassignment and reopening |
 | Dashboard & Reports | KPI catalogue, user-selected cards, monthly/yearly sales and exports |
 | Audit & Compliance | Append-only audit events, exports, consent, data subject requests, retention |
@@ -335,7 +335,7 @@ Implementation requirements:
 - Record notice version, language, purposes, data categories, user ID, acceptance timestamp and source/app version.
 - Consent withdrawal and rights/grievance request workflow; do not treat a Terms checkbox as blanket consent for unrelated purposes.
 - Purpose-limited fields; optional fields remain optional; no collection of documents unless a future approved requirement exists.
-- Processor contracts and a data-processing inventory for cloud, email, SMS, push, analytics and payment vendors.
+- Processor contracts and a data-processing inventory for cloud, email, push, analytics and payment vendors.
 - Retention/erasure by data category. Preserve invoices/financial records for applicable statutory periods; do not erase data simply because an app account is deactivated where law requires retention.
 - Publish a privacy contact / person able to answer data-processing questions.
 
@@ -395,7 +395,7 @@ The PRD targets a security audit score of at least 9/10 and zero open Critical/H
 ### Management accounts
 - Separate management login policy and separate management route namespace.
 - MFA mandatory for Super Admin and General Manager; use TOTP or WebAuthn/passkeys where support is practical. Do not use SMS OTP as the only factor.
-- Re-authentication for sensitive actions: price publication, permission changes, user deletion, refunds, export of sensitive ledgers, and key management.
+- Re-authentication for sensitive actions: price publication, permission changes, user deletion, refunds, export of sensitive ledgers, and key management. Amended 2026-12-08: two windows, a standard one (24 hours by default) and a critical one (15 minutes by default) for the 20 critical operations listed in PRD 7.2; both are settings bounded to 60 to 86,400 seconds.
 - Management first-login setup through a secure one-time activation link sent to the owner-specified Super Admin email. Never email a permanent plaintext password.
 - Exactly one Super Admin account; recovery process must be documented and tested. Recovery must not introduce a hidden or shared backdoor.
 
@@ -530,7 +530,7 @@ Do not log passwords, password reset tokens, refresh tokens, full payment detail
 | `ticketMessages` | Ticket conversation entries | Append-only with attachment references |
 | `notifications` | In-app inbox and read status | Mutable read flag; payload minimal |
 | `notificationOutbox` | Reliable send requests and retry state | Worker-managed; idempotent |
-| `notificationTemplates` | Email/SMS/push/in-app templates per language | Draft/publish; restricted placeholders |
+| `notificationTemplates` | Email/push/in-app templates per language | Draft/publish; restricted placeholders |
 | `auditEvents` | Business/security audit log | Insert-only; no application update/delete permission |
 | `appSettings` | Cut-offs, advance orders, legal contacts, tax config, feature flags | Versioned and audited |
 | `kpiDefinitions` | KPI library and allowed aggregations | SA-managed; formulas allowlisted, not arbitrary code |
@@ -874,7 +874,7 @@ At minimum implement:
 | invoices | unique `{financialYear:1,series:1,serialNumber:1}`; unique `{orderId:1}` where one invoice/order is the rule |
 | paymentAttempts | unique sparse `{razorpayOrderId:1}`; sparse `{razorpayPaymentId:1}`; `{orderId:1,createdAt:-1}` |
 | webhookEvents | unique `{provider:1,providerEventId:1}`; `{processingState:1,receivedAt:1}` |
-| cashCollectionRequests | `{status:1,createdAt:1}`; `{collectorUserId:1,createdAt:-1}`; unique `{receiptNumber:1}` where present |
+| cashCollectionRequests | `{status:1,createdAt:1}`; `{collectorUserId:1,createdAt:-1}`; unique `{receiptNumber:1}` where present; bank transaction numbers (amended 2026-12-08, D-0083): a separate reservation collection with a unique `{key:1}` over every number ever recorded, written in the same transaction as the cash record, so a replaced number stays reserved |
 | ledgerEntries | `{ledgerAccountId:1,txnDate:1,_id:1}`; unique partial source idempotency key `{sourceType:1,sourceId:1,entryType:1}` |
 | couponRedemptions | unique `{couponId:1,orderId:1}`; `{customerUserId:1,couponId:1}` |
 | auditEvents | `{createdAt:-1}`; `{targetType:1,targetId:1,createdAt:-1}`; `{actorUserId:1,createdAt:-1}` |
@@ -1034,7 +1034,7 @@ The API must reject customer type values outside the fixed four-type enum. For a
 | `GET /catalogue/products/{id}` | Published product detail | Active customer |
 | `GET /catalogue/products/{id}/price` | Price quote for active customer address/type/qty | Active customer; no arbitrary type/PIN query override |
 | `GET /admin/catalogue/products` | Product list with drafts | SA/GM; AM read-only |
-| `POST /admin/catalogue/products` | Create product draft | SA/GM with allowed permission; SA owns base price |
+| `POST /admin/catalogue/products` | Create product draft | SA/GM with allowed permission; base prices are a separate record set (amended 2026-12-08: SA and GM create, edit and publish) |
 | `PATCH /admin/catalogue/products/{id}` | Edit product draft | SA/GM; optimistic concurrency |
 | `POST /admin/catalogue/products/{id}/variants` | Add/edit variants | SA; GM only if allowed |
 | `POST /admin/catalogue/products/{id}/publish` | Publish immediately or schedule | SA; preview validation; audit |
@@ -1042,7 +1042,7 @@ The API must reject customer type values outside the fixed four-type enum. For a
 | `POST /admin/catalogue/categories` | Create category | SA |
 | `PATCH /admin/catalogue/categories/{id}` | Edit category | SA |
 | `POST /admin/catalogue/categories/{id}/publish` | Publish category | SA |
-| `GET /admin/pricing/rules` | Price matrix search | SA only; GM no base-price edit access |
+| `GET /admin/pricing/rules` | Price matrix search | SA and GM create, edit and publish; AM reads (amended 2026-12-08, Q-02) |
 | `POST /admin/pricing/rules` | Create price rule | SA only |
 | `PATCH /admin/pricing/rules/{id}` | Edit draft/active rule; schedule future change | SA only; version and effective-time validation |
 | `POST /admin/pricing/rules/{id}/publish` | Publish/schedule price | SA only; unique non-overlap check |
@@ -1079,7 +1079,7 @@ All price APIs must return only the logged-in customer's applicable rate. The pu
 | `POST /admin/orders/{id}/set-actual-quantity` | Enter actual measured quantity/weight | SA per PRD; record unit, operator, scale/manual source and time |
 | `POST /admin/orders/{id}/partial-fulfilment` | Authorise partial line quantities/backorder | SA/GM; customer consent captured |
 | `POST /admin/orders/{id}/ready-for-pickup` | Mark pickup ready | SA/GM |
-| `POST /admin/orders/{id}/collected` | Mark customer collected | SA/GM; no proof requirement in PRD |
+| `POST /admin/orders/{id}/collected` | Mark customer collected | SA/GM; no proof requirement in PRD. Amended 2026-12-07 (D-0043): a customer may also mark their own order Collected through `POST /orders/{id}/collected` |
 | `POST /admin/orders/{id}/complete` | Complete order | SA/GM; requires paid/validated amount and stock movement |
 | `GET /admin/orders` | Search and filter order queues | SA/GM; AM read-only; Marketing own-customer scope only |
 | `GET /admin/orders/{id}` | Admin order detail | RBAC/object scope |
@@ -1099,11 +1099,12 @@ Pre-payment cancellation is permitted. After payment, only management can hold/c
 | `POST /webhooks/razorpay` | Receive provider webhooks | Public provider endpoint; raw-body signature verification; IP allowlist only as defence-in-depth |
 | `POST /admin/payments/{id}/reconcile` | Query Razorpay and reconcile state | SA only |
 | `GET /admin/payments/reconciliation` | Mismatch/pending reconciliation queue | SA only |
-| `POST /admin/cash-collections` | Create cash collection request against invoice | Marketing own customer; customer in-app confirmation required |
+| `POST /admin/cash-collections` | Create cash collection request against invoice | Marketing own customer; Super Admin for counter cash, which needs no approval (amended 2026-12-08); customer in-app confirmation required |
 | `POST /cash-collections/{id}/customer-confirmation` | Confirm exact cash amount in customer app | Customer owner |
-| `GET /admin/cash-collections` | Pending cash approval queue | GM/SA; marketing own requests |
+| `GET /admin/cash-collections` | Pending cash approval queue | GM/SA approve; AM reads; Marketing reads its own-scope requests (amended 2026-12-08) |
 | `POST /admin/cash-collections/{id}/approve` | Approve exact amount, no edit | GM/SA; cannot self-approve |
 | `POST /admin/cash-collections/{id}/reject` | Reject with mandatory reason | GM/SA; no self-approval |
+| `POST /admin/cash-collections/{id}/bank-transaction-number` | Super Admin types the bank transaction number against counter cash (a manual record, not checked against the bank; added 2026-12-08, OpenAPI v1.1) | SA only; standard re-authentication; idempotent; old and new value audited |
 | `POST /admin/refunds` | Create refund request/execute Razorpay refund | SA only; re-authentication + idempotency |
 | `GET /admin/refunds` | Refund history/queue | SA; GM read-only only if expressly permitted |
 
@@ -1156,7 +1157,7 @@ Webhook handler must use Express `express.raw()` mounted before JSON parsing on 
 | `POST /notifications/{id}/read` | Mark read | Owner |
 | `GET /admin/settings` | Read allowed configuration | Management role scope |
 | `PATCH /admin/settings/{key}` | Update configurable settings | SA; some campaign/ticket settings GM if permitted; audit/version |
-| `GET /admin/audit-events` | Search/export audit log | SA only; audit access itself logged |
+| `GET /admin/audit-events` | Search/export audit log | SA, GM and AM read; export SA only; audit access itself logged (amended 2026-12-08, Q-17 and parity) |
 
 ## 6.9 Standard API response and security checklist
 
@@ -1708,7 +1709,7 @@ Invoice and statement must be bilingual or language-selected where available; ta
 +----------------------------------+
 ```
 
-In-app notifications are the source of user-visible history. Push/SMS/email are delivery channels; sending a notification does not change business state.
+In-app notifications are the source of user-visible history. Push and email are delivery channels; sending a notification does not change business state.
 
 ### M24 — Support / statutory grievance
 
@@ -1916,13 +1917,13 @@ Server enforces assignment in queries; assignment change logged, cannot grant gl
 +--------------------------------------------------------------+
 ```
 
-Super Admin controls; GM may edit permitted content but cannot publish or edit base prices where the permission matrix restricts it. Product must pass mandatory field and legal-data validation before publish.
+Super Admin controls; GM may edit permitted content but cannot publish where the permission matrix restricts it; base prices are edited and published separately by SA and GM (amended 2026-12-08, Q-02). Product must pass mandatory field and legal-data validation before publish.
 
 #### A10 — Price matrix editor
 
 ```text
 +--------------------------------------------------------------+
-| Pricing matrix (Super Admin only)                              |
+| Pricing matrix (Super Admin and General Manager)               |
 | Product [ ] Variant [ ] PIN [ ] User type [ ] Class [ ]       |
 | Quantity slab | Rate | Unit | GST included                    |
 | 1–9           | ...  | kg   | Yes                              |
@@ -1932,7 +1933,7 @@ Super Admin controls; GM may edit permitted content but cannot publish or edit b
 +--------------------------------------------------------------+
 ```
 
-Show conflict/overlap validation and impact preview. Only SA can create/edit base price. Price history visible and immutable. No customer-specific base-price override.
+Show conflict/overlap validation and impact preview. Only SA and GM can create, edit or publish base price (amended 2026-12-08, Q-02); AM reads. Price history visible and immutable. No customer-specific base-price override.
 
 #### A11 — Promotion / coupon builder
 
@@ -2040,7 +2041,7 @@ Approval and state-transition controls shown only to SA/GM. Do not allow browser
 +--------------------------------------------------------------+
 ```
 
-Approver cannot edit amount. No self-approval. Razorpay status must be independently verified; marketing identity is immutable in cash record.
+Approver cannot edit amount. No self-approval, except that counter cash entered by Super Admin has no approval step (amended 2026-12-08); the Super Admin later types the bank transaction number against it. Razorpay status must be independently verified; marketing identity is immutable in cash record.
 
 #### A18 — Refunds
 
@@ -2106,20 +2107,20 @@ States, priority, SLA clocks and escalation rules are configurable by SA; do not
 ```text
 +--------------------------------------------------------------+
 | Notification templates                                        |
-| Channel [In-app | Push | SMS | Email]                         |
+| Channel [In-app | Push | Email]                               |
 | Event [Order approved v] Language [English v]                  |
 | Subject / body / approved placeholders                        |
 | [Send test] [Save draft] [Publish]                              |
 +--------------------------------------------------------------+
 ```
 
-WhatsApp Business API is excluded; WhatsApp icon opens click-to-chat only. SMS sender ID/templates must meet provider and applicable Indian DLT requirements.
+WhatsApp Business API is excluded; WhatsApp icon opens click-to-chat only. SMS is not used (owner 2026-12-07, D-0041), so no SMS sender ID or DLT registration is needed.
 
 #### A23 — Audit viewer
 
 ```text
 +--------------------------------------------------------------+
-| Audit log (Super Admin only)                                  |
+| Audit log (SA, GM, AM read; export SA only)                   |
 | [Actor] [Action] [Module] [Target] [Date] [Search]            |
 | Time | Actor | Action | Target | Request ID                   |
 | [Open immutable event detail]                                 |
@@ -2294,7 +2295,7 @@ Do not publish the mobile apps or enable live payments until all gates pass:
 5. Account with Trader + Restaurant selects one type per order; correct type/PIN price is used.
 6. Inactive/unserviceable PIN blocks registration and new orders; pending orders prevent geography deactivation.
 7. Product draft with missing Hindi/mandatory fields cannot publish where fields required.
-8. GM cannot modify base prices; Marketing cannot query other Marketing users' customer/order/ledger data.
+8. Only Super Admin and General Manager can create, edit or publish base prices (Assistant Manager reads; amended 2026-12-08); Marketing cannot query other Marketing users' customer/order/ledger data.
 9. Price changes in a cart/order update live estimate; the customer sees old/new and accepts current exact total before payment.
 10. Quantity slab and coupon stacking use server-selected priority and cannot be bypassed by client payload manipulation.
 11. Same product with count/weight units calculates using Decimal128/scaled integer; invalid unit conversion is rejected.
@@ -2303,7 +2304,7 @@ Do not publish the mobile apps or enable live payments until all gates pass:
 14. Razorpay payment initiated only after approval; client redirect cannot mark paid.
 15. Valid webhook posts exactly once; invalid signature rejected; duplicate/out-of-order event doesn't duplicate ledger/stock.
 16. Concurrent payment capture for last units: only one stock deduction succeeds; other order enters stock exception/refund queue.
-17. Cash request amount immutable, invoice-bound, customer-confirmed, Marketing collector visible, GM/SA approval required and no self-approval possible.
+17. Cash request amount immutable, invoice-bound, customer-confirmed, Marketing collector visible, GM/SA approval required for Marketing requests and no self-approval possible (counter cash entered by Super Admin needs no approval; amended 2026-12-08).
 18. Failed/pending Razorpay status is reconciled by backend, not by frontend assumptions.
 19. SA refund is recorded as separate provider/ledger reversal; original payment remains intact.
 20. Per-address customer ledger balances reconcile to posted invoices, payments and refunds.
@@ -2438,7 +2439,7 @@ The PRD baseline is unusually detailed but several implementation-level items mu
 | R-08 | Email-only verification without mobile OTP | Apply strong email verification, password controls and risk protections; assess customer recovery and fraud exposure |
 | R-09 | One Super Admin account | Define secure account-recovery/continuity process without hidden backdoor or shared credential |
 | R-10 | No dedicated DR or formal uptime objective | Business has accepted scope omission; document outage risk and approve minimal recovery objective before go-live |
-| R-11 | Provider/SMS/Email/Push costs and DLT registration | Business opens and owns required accounts; templates and sender IDs approved before testing |
+| R-11 | Provider/Email/Push costs | Business opens and owns required accounts; templates approved before testing (SMS and DLT registration dropped, D-0041) |
 | R-12 | Unclear legal entity name, GSTIN, FSSAI licence and grievance officer | Must be supplied by Business Owner; block public launch until correct legal display data exists |
 | R-13 | No customer order volume estimate | Confirm 100 concurrent test design point and scale/index review after pilot metrics |
 | R-14 | Single-shot production launch | All modules complete and UAT-approved together; no hidden “phase 1” omission of Release 1 modules |
@@ -2497,7 +2498,7 @@ Each requirement must have a unique ID in the project tracking system. A PRD req
 - [ ] Approve Terms, Privacy Notice, consent copy, grievance contact and consumer remedy policy.
 - [ ] Confirm GST/HSN and invoice series with accountant.
 - [ ] Provide Super Admin owner email for secure initial setup.
-- [ ] Create/own AWS, MongoDB, Razorpay, Play Store, Apple Developer, email/SMS/push and domain accounts.
+- [ ] Create/own AWS, MongoDB, Razorpay, Play Store, Apple Developer, email/push and domain accounts.
 - [ ] Provide product, variants, units, categories, price matrix, quantity slabs and opening stock.
 - [ ] Configure 455001 and any other serviceable PIN codes; assign Marketing PINs.
 - [ ] Approve mobile/admin prototype after task-based user testing.

@@ -1,0 +1,15 @@
+GitHub Actions, repository go-harshal/KPF, branch phase1/authz-owner-answers-2 (read 2026-12-08 with the GitHub API; no pull request opened, main unchanged)
+
+Run 48117729480, commit 08001e4 (the upload pipeline): FAILURE
+  api-db: 156 tests, 155 pass, 1 fail. The failing test was in the new suite: "what a customer may upload ..." expected 422 for an
+  intent body with no purpose and got 403 (authorisation reads the purpose before the body is validated). A wrong expectation in the
+  test, not a defect in the gate; recorded in D-0102 item 10. verify and mobile: success.
+
+Run 48118366532, commit f65c9b3 (test fixed): SUCCESS
+  verify: 223 tests, 223 pass, 0 fail, 0 skipped.
+  api-db (MongoDB 8.0 replica set, KPF_REQUIRE_DB=1): 156 tests, 156 pass, 0 fail, 0 skipped. This includes all 10 subtests of
+  "private uploads on a real replica set" (apps/api/test/assets.integration.test.js): happy path, ownership and token, purposes,
+  type and size, complete-stage refusals, management roles and audit, clean-up on the real collection, rate limit, no token or file
+  name in any log line and no 500, every response matches the contract.
+  mobile: success.
+Node 22 only.

@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: UserResource from a stored customer and from a stored management user
+ok 1 - UserResource from a stored customer and from a stored management user
+  ---
+  duration_ms: 2.22354
+  type: 'test'
+  ...
+# Subtest: AuthSessionResource for a mobile sign-in, with and without the activation-only flags
+ok 2 - AuthSessionResource for a mobile sign-in, with and without the activation-only flags
+  ---
+  duration_ms: 1.481249
+  type: 'test'
+  ...
+# Subtest: SessionResource page: a signed-in device row and a row with no last-seen time
+ok 3 - SessionResource page: a signed-in device row and a row with no last-seen time
+  ---
+  duration_ms: 0.505029
+  type: 'test'
+  ...
+# Subtest: CashCollectionResource: counter cash waiting for a bank number, and one with the number recorded
+ok 4 - CashCollectionResource: counter cash waiting for a bank number, and one with the number recorded
+  ---
+  duration_ms: 0.887066
+  type: 'test'
+  ...
+# Subtest: the check is not blind: a field the contract does not declare is reported by name, not by value
+ok 5 - the check is not blind: a field the contract does not declare is reported by name, not by value
+  ---
+  duration_ms: 0.339081
+  type: 'test'
+  ...
+# Subtest: checker: a well-formed health answer passes and a malformed one is reported by path and rule, never by value
+ok 6 - checker: a well-formed health answer passes and a malformed one is reported by path and rule, never by value
+  ---
+  duration_ms: 5.314887
+  type: 'test'
+  ...
+# Subtest: checker: undeclared status, undeclared media type and an unexpected body are each reported
+ok 7 - checker: undeclared status, undeclared media type and an unexpected body are each reported
+  ---
+  duration_ms: 0.234489
+  type: 'test'
+  ...
+# Subtest: checker: route fallback prefers the static route over a parameter route
+ok 8 - checker: route fallback prefers the static route over a parameter route
+  ---
+  duration_ms: 1.116191
+  type: 'test'
+  ...
+# Subtest: every operation answers an anonymous caller, a wrong-role caller and a malformed body with a declared, schema-valid response
+ok 9 - every operation answers an anonymous caller, a wrong-role caller and a malformed body with a declared, schema-valid response
+  ---
+  duration_ms: 1442.845995
+  type: 'test'
+  ...
+# Subtest: a real handler that answers outside the contract is caught, and one that answers inside it is not
+ok 10 - a real handler that answers outside the contract is caught, and one that answers inside it is not
+  ---
+  duration_ms: 588.655125
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8232.925631

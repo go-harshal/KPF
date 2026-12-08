@@ -1,0 +1,317 @@
+# cmd: npm test
+# date: 2026-12-07T17:03:36Z  node: v22.23.5
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js" "apps/web/test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 40.061446
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 5.63744
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 11.601901
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 3.247714
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 0.629578
+  type: 'test'
+  ...
+# Subtest: env: MONGODB settings are optional in development and never echoed in errors
+ok 6 - env: MONGODB settings are optional in development and never echoed in errors
+  ---
+  duration_ms: 1.136306
+  type: 'test'
+  ...
+# Subtest: env: staging and production require a TLS, non-local MONGODB_URI
+ok 7 - env: staging and production require a TLS, non-local MONGODB_URI
+  ---
+  duration_ms: 0.428528
+  type: 'test'
+  ...
+# Subtest: client: connection strings are redacted from messages
+ok 8 - client: connection strings are redacted from messages
+  ---
+  duration_ms: 0.230245
+  type: 'test'
+  ...
+# Subtest: transaction: passes majority/snapshot options, returns the work result and always ends the session
+ok 9 - transaction: passes majority/snapshot options, returns the work result and always ends the session
+  ---
+  duration_ms: 0.940104
+  type: 'test'
+  ...
+# Subtest: idempotency: key header validation
+ok 10 - idempotency: key header validation
+  ---
+  duration_ms: 0.28072
+  type: 'test'
+  ...
+# Subtest: idempotency: request hash ignores key order, notices every real difference
+ok 11 - idempotency: request hash ignores key order, notices every real difference
+  ---
+  duration_ms: 0.669949
+  type: 'test'
+  ...
+# Subtest: idempotency: classify an existing record
+ok 12 - idempotency: classify an existing record
+  ---
+  duration_ms: 0.269584
+  type: 'test'
+  ...
+# Subtest: idempotency: spec has a unique claim index and a TTL on expiresAt only
+ok 13 - idempotency: spec has a unique claim index and a TTL on expiresAt only
+  ---
+  duration_ms: 0.11044
+  type: 'test'
+  ...
+# Subtest: audit: required fields, secret refusal, system actor rule
+ok 14 - audit: required fields, secret refusal, system actor rule
+  ---
+  duration_ms: 1.429826
+  type: 'test'
+  ...
+# Subtest: audit: no update or delete path exists in the module or anywhere else in src
+ok 15 - audit: no update or delete path exists in the module or anywhere else in src
+  ---
+  duration_ms: 1.320318
+  type: 'test'
+  ...
+# Subtest: audit: spec has the Blueprint 5.4 indexes and no TTL
+ok 16 - audit: spec has the Blueprint 5.4 indexes and no TTL
+  ---
+  duration_ms: 0.128909
+  type: 'test'
+  ...
+# Subtest: version: If-Match parsing and ETag format
+ok 17 - version: If-Match parsing and ETag format
+  ---
+  duration_ms: 0.296491
+  type: 'test'
+  ...
+# Subtest: version: updateVersioned maps results and refuses unsafe updates
+ok 18 - version: updateVersioned maps results and refuses unsafe updates
+  ---
+  duration_ms: 0.538075
+  type: 'test'
+  ...
+# Subtest: indexes: every collection spec is well formed and names are unique
+ok 19 - indexes: every collection spec is well formed and names are unique
+  ---
+  duration_ms: 0.100146
+  type: 'test'
+  ...
+# Subtest: client: an unreachable server fails with a DbError that does not leak credentials
+ok 20 - client: an unreachable server fails with a DbError that does not leak credentials
+  ---
+  duration_ms: 5009.215256
+  type: 'test'
+  ...
+# Subtest: MongoDB core on a real replica set
+ok 21 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
+  ---
+  duration_ms: 0.302282
+  type: 'suite'
+  ...
+# Subtest: four fixed roles only
+ok 22 - four fixed roles only
+  ---
+  duration_ms: 0.872464
+  type: 'test'
+  ...
+# Subtest: every matrix row has a cell for every role
+ok 23 - every matrix row has a cell for every role
+  ---
+  duration_ms: 0.200934
+  type: 'test'
+  ...
+# Subtest: Super Admin sees every module
+ok 24 - Super Admin sees every module
+  ---
+  duration_ms: 0.790685
+  type: 'test'
+  ...
+# Subtest: General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+ok 25 - General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+  ---
+  duration_ms: 0.148307
+  type: 'test'
+  ...
+# Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 26 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+  ---
+  duration_ms: 0.154197
+  type: 'test'
+  ...
+# Subtest: Assistant Manager cannot see refunds, audit log or onboarding approval
+ok 27 - Assistant Manager cannot see refunds, audit log or onboarding approval
+  ---
+  duration_ms: 0.072666
+  type: 'test'
+  ...
+# Subtest: unknown role or module is hidden
+ok 28 - unknown role or module is hidden
+  ---
+  duration_ms: 0.095904
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 29 - formatPaise is exact
+  ---
+  duration_ms: 0.567327
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 30 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.313922
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 31 - problem body has the required contract fields
+  ---
+  duration_ms: 0.134442
+  type: 'test'
+  ...
+# Subtest: app id: Android namespace, applicationId and every iOS bundle id are the same value
+ok 32 - app id: Android namespace, applicationId and every iOS bundle id are the same value
+  ---
+  duration_ms: 0.614675
+  type: 'test'
+  ...
+# Subtest: app id: valid shape, no reserved word segment, not the placeholder
+ok 33 - app id: valid shape, no reserved word segment, not the placeholder
+  ---
+  duration_ms: 0.201866
+  type: 'test'
+  ...
+# Subtest: app id: Kotlin sources sit in a directory matching their package and declare the same package
+ok 34 - app id: Kotlin sources sit in a directory matching their package and declare the same package
+  ---
+  duration_ms: 2.055758
+  type: 'test'
+  ...
+# Subtest: v1.1 is structurally valid and counts are as migrated
+ok 35 - v1.1 is structurally valid and counts are as migrated
+  ---
+  duration_ms: 20.291583
+  type: 'test'
+  ...
+# Subtest: no v1.0 operationId was dropped or re-pathed
+ok 36 - no v1.0 operationId was dropped or re-pathed
+  ---
+  duration_ms: 0.777565
+  type: 'test'
+  ...
+# Subtest: every operation carries x-permission-action and x-record-scope
+ok 37 - every operation carries x-permission-action and x-record-scope
+  ---
+  duration_ms: 0.27873
+  type: 'test'
+  ...
+# Subtest: every x-idempotency-required POST declares the Idempotency-Key header
+ok 38 - every x-idempotency-required POST declares the Idempotency-Key header
+  ---
+  duration_ms: 0.230389
+  type: 'test'
+  ...
+# Subtest: spec section 4 defects are corrected
+ok 39 - spec section 4 defects are corrected
+  ---
+  duration_ms: 6.287029
+  type: 'test'
+  ...
+# Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 40 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+  ---
+  duration_ms: 0.165421
+  type: 'test'
+  ...
+# Subtest: financial export is the only SA-only export action; refunds stay SA-only
+ok 41 - financial export is the only SA-only export action; refunds stay SA-only
+  ---
+  duration_ms: 0.149833
+  type: 'test'
+  ...
+# Subtest: new operations do not duplicate an existing method+path
+ok 42 - new operations do not duplicate an existing method+path
+  ---
+  duration_ms: 0.158247
+  type: 'test'
+  ...
+# Subtest: owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+ok 43 - owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+  ---
+  duration_ms: 3.566732
+  type: 'test'
+  ...
+# Subtest: structure: clean doc passes
+ok 44 - structure: clean doc passes
+  ---
+  duration_ms: 1.114965
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 45 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.213359
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 46 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.28402
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 47 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.261094
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 48 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.655184
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 49 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 8.991787
+  type: 'test'
+  ...
+# Subtest: js-only: ignores generated .next output but flags a tracked TS file inside it
+ok 50 - js-only: ignores generated .next output but flags a tracked TS file inside it
+  ---
+  duration_ms: 17.270839
+  type: 'test'
+  ...
+1..50
+# tests 49
+# suites 1
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6460.333186
+exit=0

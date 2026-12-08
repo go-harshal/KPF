@@ -3,7 +3,14 @@ info:
   title: Kunal Poultry Farms – Complete Platform API
   version: 1.0.0
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
-  description: 'The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration
+  description: '**SUPERSEDED BY v1.1 (draft), 8 December 2026.** This v1.0 file is kept as the historical baseline. Owner rulings
+    of 8 December 2026 changed who sets base prices (Super Admin and General Manager create, edit and publish; Assistant Manager
+    reads), who reads the audit log, counter cash entered by Super Admin (no approval), the re-authentication windows, Draft and
+    Pending-email customer accounts and the public registration routes. The per-operation role lists in this file are not
+    authoritative (D-0011). Implement from v1.1 and PRD Appendix E.
+
+
+    The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration
     endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature
     applies.
 
@@ -4555,7 +4562,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
     post:
       tags:
       - Pricing
@@ -4640,7 +4647,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/pricing/rules/{id}:
     patch:
       tags:
@@ -4733,7 +4740,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/pricing/rules/{id}/publish:
     post:
       tags:
@@ -4806,7 +4813,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/pricing/history:
     get:
       tags:
@@ -4887,7 +4894,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/inventory/balances:
     get:
       tags:
@@ -11422,7 +11429,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
     post:
       tags:
       - Pricing
@@ -11487,7 +11494,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/pricing/classes/{id}:
     patch:
       tags:
@@ -11560,7 +11567,7 @@ paths:
       - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository
         level; CSRF required for cookie session.
-      x-data-scope: Super Admin only; no GM base-price modification.
+      x-data-scope: Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).
   /admin/ads/{id}/pause:
     post:
       tags:
@@ -18482,7 +18489,7 @@ x-contract-notes:
   - 'Super Admin: single account; audit events cannot be edited or deleted'
   commercialRules:
   - price lookup = product + approved customer type + PIN + pricing class + quantity slab
-  - only Super Admin manages base prices
+  - Super Admin and General Manager create, edit and publish base prices (owner Q-02, amended 2026-12-08)
   - all listed product prices are GST-inclusive
   - no delivery or packing charges
   - no credit terms or customer-specific base-price overrides; coupon discounts only

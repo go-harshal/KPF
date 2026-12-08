@@ -1,0 +1,189 @@
+// Background jobs. Each is safe to run twice, on any schedule, and from more than one worker at once.
+import { appendAuditEvent } from '../db/audit.js';
+import { humanDuration, render } from '../email/templates.js';
+
+const DAY = 86400 * 1000;
+const MAX_EMAIL_ATTEMPTS = 5;
+const SENDING_LOCK_MS = 2 * 60 * 1000;
+
+// Hard-deletes registrations whose email address was never verified, counted from the day the registration was made
+// (owner 2026-12-08 17:08 IST: 30 days, no warning email, delete the data). A person who verifies at the same moment is
+// never deleted: the delete re-checks the status in the same atomic step.
+export async function purgeUnverifiedRegistrations({ db, days, clock = () => new Date(), batchSize = 200 }) {
+  const users = db.collection('users');
+  const cutoff = new Date(clock().getTime() - days * DAY);
+  let purged = 0;
+  for (;;) {
+    const batch = await users
+      .find(
+        { principalType: 'CUSTOMER', accountStatus: 'PENDING_EMAIL_VERIFICATION', emailVerifiedAt: null, createdAt: { $lt: cutoff } },
+        { projection: { _id: 1 }, limit: batchSize },
+      )
+      .toArray();
+    if (batch.length === 0) break;
+    let deletedInBatch = 0;
+    for (const { _id } of batch) {
+      const res = await users.deleteOne({
+        _id,
+        principalType: 'CUSTOMER',
+        accountStatus: 'PENDING_EMAIL_VERIFICATION',
+        emailVerifiedAt: null,
+        createdAt: { $lt: cutoff },
+      });
+      if (res.deletedCount === 1) {
+        deletedInBatch += 1;
+        await db.collection('emailVerificationTokens').deleteMany({ userId: _id });
+        await db.collection('passwordResetTokens').deleteMany({ userId: _id });
+        await db.collection('authSessions').deleteMany({ userId: _id });
+      }
+    }
+    purged += deletedInBatch;
+    if (deletedInBatch === 0) break; // every candidate changed under us; do not loop forever
+  }
+  if (purged > 0)
+    await appendAuditEvent(
+      db,
+      {
+        actorUserId: null,
+        actorRole: 'SYSTEM',
+        action: 'UNVERIFIED_REGISTRATIONS_PURGED',
+        module: 'accounts',
+        targetType: 'users',
+        targetId: null,
+        before: null,
+        after: { count: purged, olderThanDays: days }, // counts only: the deleted people's details are not kept anywhere
+        requestId: `job-purge-${clock().toISOString()}`,
+      },
+      { clock },
+    );
+  return { purged };
+}
+
+// Sends queued email one message at a time. At-least-once: a crash after the provider accepted a message but before the row is
+// marked SENT sends it again after the lock expires. A message that keeps failing is parked as FAILED (nothing is retried forever).
+// Neither the address nor the text is ever logged.
+export async function sendQueuedEmails({ db, transport, clock = () => new Date(), limit = 50 }) {
+  const outbox = db.collection('emailOutbox');
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < limit; i++) {
+    const t = clock();
+    const row = await outbox.findOneAndUpdate(
+      {
+        $or: [
+          { status: 'PENDING', nextAttemptAt: { $lte: t } },
+          { status: 'SENDING', lockedUntil: { $lte: t } },
+        ],
+      },
+      { $set: { status: 'SENDING', lockedUntil: new Date(t.getTime() + SENDING_LOCK_MS) }, $inc: { attempts: 1 } },
+      { sort: { nextAttemptAt: 1 }, returnDocument: 'after' },
+    );
+    if (!row) break;
+    try {
+      const payload = row.payload ?? {};
+      const message = render(row.template, row.locale, {
+        ...payload,
+        expiresText: payload.expiresMinutes ? humanDuration(payload.expiresMinutes, row.locale) : '',
+      });
+      await transport.send({ to: row.to, subject: message.subject, text: message.text });
+      await outbox.updateOne(
+        { _id: row._id },
+        { $set: { status: 'SENT', sentAt: clock(), payload: null, lockedUntil: null, lastError: null } },
+      );
+      sent += 1;
+    } catch (err) {
+      failed += 1;
+      const dead = row.attempts >= MAX_EMAIL_ATTEMPTS;
+      const backoffMs = Math.min(2 ** row.attempts * 60 * 1000, 60 * 60 * 1000);
+      await outbox.updateOne(
+        { _id: row._id },
+        {
+          $set: {
+            status: dead ? 'FAILED' : 'PENDING',
+            nextAttemptAt: new Date(clock().getTime() + backoffMs),
+            lockedUntil: null,
+            lastError: String(err?.code ?? err?.name ?? 'SEND_FAILED').slice(0, 100), // a code, never the message text or address
+            ...(dead ? { payload: null } : {}),
+          },
+        },
+      );
+    }
+  }
+  return { sent, failed };
+}
+
+// Clears out uploads that were never finished (D-0102). Safe to run twice and from several workers: each change is one conditional
+// update, and the row is kept (status REJECTED, reason EXPIRED) so the history stays.
+//   - an upload address that expired without bytes;
+//   - bytes received but never completed for `hours` hours, or a check that died half way: the quarantined file is deleted;
+//   - a quarantined original left behind after a file became AVAILABLE (the removal failed once);
+//   - partial files that a crash left in the temporary folder.
+export async function purgeAbandonedUploads({ db, storage, hours = 24, clock = () => new Date(), batchSize = 200 }) {
+  const assets = db.collection('fileAssets');
+  const now = clock();
+  const cutoff = new Date(now.getTime() - hours * 3600 * 1000);
+  let expired = 0;
+  let abandoned = 0;
+  let leftovers = 0;
+  const expire = {
+    $set: {
+      status: 'REJECTED',
+      rejectReason: 'EXPIRED',
+      rejectedAt: now,
+      updatedAt: now,
+      uploadLockUntil: null,
+      scanLockUntil: null,
+      quarantineKey: null,
+    },
+  };
+  const waiting = {
+    status: 'PENDING_UPLOAD',
+    expiresAt: { $lt: now },
+    $or: [{ uploadLockUntil: null }, { uploadLockUntil: { $lte: now } }],
+  };
+  const stuck = { status: { $in: ['UPLOADED', 'SCANNING'] }, updatedAt: { $lt: cutoff } };
+  for (const [filter, bump] of [
+    [waiting, () => (expired += 1)],
+    [stuck, () => (abandoned += 1)],
+  ]) {
+    for (;;) {
+      const batch = await assets.find(filter, { projection: { _id: 1 }, limit: batchSize }).toArray();
+      if (batch.length === 0) break;
+      let changed = 0;
+      for (const { _id } of batch) {
+        const before = await assets.findOneAndUpdate({ _id, ...filter }, expire, { returnDocument: 'before' });
+        if (!before) continue;
+        changed += 1;
+        bump();
+        if (before.quarantineKey) await storage.remove('quarantine', before.quarantineKey);
+      }
+      if (changed === 0) break;
+    }
+  }
+  const left = await assets
+    .find({ status: 'AVAILABLE', quarantineKey: { $ne: null } }, { projection: { _id: 1, quarantineKey: 1 }, limit: batchSize })
+    .toArray();
+  for (const row of left) {
+    await storage.remove('quarantine', row.quarantineKey);
+    await assets.updateOne({ _id: row._id, quarantineKey: row.quarantineKey }, { $set: { quarantineKey: null } });
+    leftovers += 1;
+  }
+  const temporary = await storage.sweepTemp({ olderThanMs: 3600 * 1000, now: now.getTime() });
+  if (expired + abandoned + leftovers + temporary > 0)
+    await appendAuditEvent(
+      db,
+      {
+        actorUserId: null,
+        actorRole: 'SYSTEM',
+        action: 'UPLOADS_PURGED',
+        module: 'uploads',
+        targetType: 'fileAssets',
+        targetId: null,
+        before: null,
+        after: { expired, abandoned, leftovers, temporaryFiles: temporary }, // counts only
+        requestId: `job-uploads-${now.toISOString()}`,
+      },
+      { clock },
+    );
+  return { expired, abandoned, leftovers, temporaryFiles: temporary };
+}

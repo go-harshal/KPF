@@ -1,0 +1,9 @@
+run 48099856294 on commit 2d05b6b873499afb31773cfffc93e089b87dbdab (branch phase1/authz-owner-answers-2): status completed, conclusion success, created 2026-12-08T15:57:13Z
+jobs: mobile success; verify success; api-db success
+api-db (MongoDB 8.0 replica set, KPF_REQUIRE_DB=1): tests 102, pass 102, fail 0, skipped 0
+the database suite's last test "every response this suite provoked matched the declared status, media type and schema of the v1.1 contract": ok (0 violations, 0 answers of 501)
+read with: gh api repos/go-harshal/KPF/actions/runs/48099856294/jobs and .../actions/jobs/147595886199/logs
+
+run 48100841871 on commit 3db4406 (sign-in by email or mobile number, contract draft.12): verify success; mobile success; api-db success (api-db: tests 105, pass 105, fail 0, skipped 0)
+the three new database tests ("signs in with the registered mobile number as well as the email, written either way"; "same generic answer for every failure and shares the lockout with the email"; "only the main mobile number signs in") and the suite-wide conformance test: ok
+read with: gh api repos/go-harshal/KPF/actions/runs/48100841871/jobs and .../actions/jobs/147599410868/logs

@@ -3,6 +3,7 @@ import { Router } from 'express';
 export function healthRouter(version) {
   const r = Router();
   r.get('/health', (req, res) => {
+    res.locals.operationId = 'get_health';
     res.json({ data: { status: 'ok', version, time: new Date().toISOString() }, requestId: req.id });
   });
   return r;

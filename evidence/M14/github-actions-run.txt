@@ -1,0 +1,42 @@
+GitHub Actions run 48069782285 on branch phase1/authz-owner-answers-2, commit a6a56fd (read with gh api, REST)
+job verify: success
+job api-db: success
+job mobile: success
+
+api-db job (real MongoDB 8.0 replica set rs0, KPF_REQUIRE_DB=1):
+# cancelled 0
+# fail 0
+# pass 68
+# skipped 0
+# suites 7
+# tests 68
+# todo 0
+
+New database tests (apps/api/test/accounts.integration.test.js), all ok:
+ok 1 - register -> verify email -> awaiting approval; the link works once
+ok 2 - Hindi registrants get the Hindi email
+ok 3 - a repeated email or mobile creates no second account and answers exactly like a new one
+ok 4 - the alternate mobile is not compared with other accounts (owner 17:57 IST)
+ok 5 - simultaneous registrations of the same email create exactly one account
+ok 6 - a weak password and an unserved PIN are refused before anything is stored
+ok 7 - forgot password answers the same for known and unknown addresses; reset signs the person out everywhere
+ok 8 - resend only produces a new link for an account that is waiting for verification
+ok 9 - the public routes are rate limited per address
+ok 1 - public account routes
+ok 1 - wrong password, unknown account and a locked account all look the same
+ok 2 - five wrong passwords lock the account; the right password is refused with the same generic answer
+ok 3 - refresh rotates the token; replaying an old refresh token ends the session
+ok 4 - a customer waiting for approval cannot reach management routes
+ok 2 - customer sign-in and sessions
+ok 1 - the claim creates one Super Admin; a used or wrong token is refused; MFA is needed before privileged use
+ok 2 - enrol and confirm TOTP: recovery codes are shown once; the session becomes fully privileged
+ok 3 - a later sign-in needs the TOTP; a code already used is refused
+ok 4 - records a bank number; the same request replays; a different request with the same key is refused
+ok 5 - no repeat number, including a number that was later replaced; replacing needs a reason
+ok 6 - only approved counter cash; stale versions; bad input; unknown ids
+ok 7 - two people typing the same number at once: exactly one wins
+ok 3 - Super Admin bootstrap, MFA and the bank transaction number
+ok 1 - deletes only registrations older than 30 days that never verified, with their tokens, and audits a count only
+ok 2 - queued email is sent once, the link is removed after sending, and a failing message is parked
+
+Limit: these tests assert behaviour over HTTP against a real database. They were not run against deliberately broken database code (no mutants for the services), so their sensitivity is not proven beyond what each assertion checks.

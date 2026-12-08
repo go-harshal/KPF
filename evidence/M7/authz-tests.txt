@@ -1,0 +1,8 @@
+# authz + contract + tools tests, 2026-12-08T09:13:46Z
+# tests 55
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 0
+exit=0

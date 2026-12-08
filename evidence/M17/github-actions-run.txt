@@ -1,0 +1,6 @@
+GitHub Actions run for commit b8bdc03 (structured security logging), branch phase1/authz-owner-answers-2
+Run id: 48104273188  conclusion: success
+Jobs: mobile = success (id 147611623394); verify = success (id 147611623812); api-db = success (id 147611623982)
+verify job (no database): tests 191, pass 191, fail 0, skipped 0
+api-db job (MongoDB 8.0 replica set, KPF_REQUIRE_DB=1): tests 120, pass 120, fail 0, cancelled 0, skipped 0
+Read with: gh api repos/go-harshal/KPF/actions/runs/48104273188/jobs  and  gh api repos/go-harshal/KPF/actions/jobs/<id>/logs

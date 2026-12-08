@@ -1,8 +1,61 @@
-# OpenAPI v1.1.0-draft.1 changelog
+# OpenAPI v1.1.0-draft.14 changelog
 
-Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
-Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
+Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
+Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.14 (2026-12-08, the location master; D-0103)
+Defects found in the contract while building the geography master (none was in the Blueprint's list of defects):
+- **`GeoNodeResource.level` said `PINCODE`**, while the request and the Blueprint say `PIN_CODE`. The resource enum is now STATE, DISTRICT, TALUKA, VILLAGE_CITY, PIN_CODE.
+- **The resource had no `version`, although PATCH needs If-Match**, and no `sortOrder`. Both added; the quoted version is also returned in the `ETag` header of create and update. The public pickers leave out `version`, `createdAt` and `updatedAt`.
+- **`POST /admin/geo/nodes` and `PATCH /admin/geo/nodes/{id}` carried the list filters** (`level`, `parentId`, `status`) as query parameters, which mean nothing for a write. Removed from both.
+- **No limits and no refusals were described.** `GeoNodeRequest` now has `sortOrder` (0 to 99999, optional), code 1 to 20 characters, names 1 to 150 characters (both names required), and the descriptions of all eight geography operations list the fixed refusal codes (for example `PARENT_CANNOT_CHANGE`, `GEO_NODE_EXISTS`, `GEO_AREA_HAS_PENDING_ORDERS`). `POST /auth/customer/register` states that an address is accepted only when its five places exist, form one chain and are all ACTIVE, so an empty master answers 422 `PIN_NOT_SERVICEABLE`.
+- No operation, path or schema added or removed: 237 operations, 201 paths, 322 schemas. Lint: 0 errors, 40 warnings. The limits (150, 20, 99999) and the 300-a-minute limit on the public pickers are proposals, not owner-approved. The migration script's note N07 carries the same list.
+
+## draft.13 (2026-12-08, the private upload pipeline; D-0102)
+Four gaps found in the contract while building uploads (none was in the Blueprint's list of defects):
+- **No operation received the bytes.** `POST /assets/upload-intents` handed out an address and `POST /assets/{id}/complete` finished the upload, but nothing in between accepted the file. Added `PUT /assets/{id}/content` (`put_assets_id_content`): the raw file, `Content-Type` equal to the type declared in the intent, header `X-Upload-Token` (new parameter `UploadToken`), media types image/jpeg, image/png, image/webp, application/pdf, text/csv; answers 413, 415, 410, 403 `UPLOAD_TOKEN_INVALID`, 409, 503. Security: bearer or management session, like the other dual-auth operations; only the account that created the intent may send the bytes.
+- **Nothing returned the token that `AssetCompleteRequest.uploadToken` requires.** The one-time token now travels in `requiredHeaders['X-Upload-Token']` of the intent answer and is copied into the complete request.
+- **The management intent (`POST /admin/assets/upload-intents`) answered `ActionResult`**, which cannot carry `uploadUrl`. It now answers `AssetUploadResourceEnvelope`, as the customer intent does.
+- **Refusals were not described.** Intent and complete now document 422 `UPLOAD_REJECTED` with a fixed `meta.reason` code, 409 `UPLOAD_NOT_RECEIVED`, 503 `SCANNER_UNAVAILABLE`; the descriptions of `requiredHeaders`, `status` and `checksumRequired` were completed.
+- 237 operations (one added). Lint: 0 errors, 40 warnings. This is a seventh operation with the dual-auth rule beyond the six the owner named in Q-11 (D-0102 records why).
+
+## draft.12 (2026-12-08, customer sign-in by email or mobile number; D-0100)
+- `POST /auth/login`: the request field `email` is replaced by `identifier` (required, 6 to 254 characters): an email address, or an Indian mobile number (10 digits, optionally +91). Text with an "@" is read as an email, anything else as a mobile number; only the main mobile counts. The old `email` field is now an unknown field and answers 422. Summary and description updated. Every failure still answers the same 401 `INVALID_CREDENTIALS`.
+- `POST /auth/admin/login` is unchanged (email only). No operation added or removed. 236 operations. Lint: 0 errors, 40 warnings.
+
+## draft.11 (2026-12-08, found by the response-conformance check; D-0099)
+- `CashCollectionResource` now declares `version` (integer). The bank-number operation has always returned it, because the next change must send it back as `expectedVersion` (412 otherwise), but the schema forbids extra fields and did not list it, so a real answer did not match the contract. The conformance check flagged it by name against draft.10.
+- No operation, path or status was added or removed. 236 operations. Lint: 0 errors, 40 warnings.
+
+## draft.10 (2026-12-08, 19:08 IST owner answers; D-0095 to D-0098)
+- One operation added: `POST /admin/users/{id}/mfa/reset` (`post_admin_users_id_mfa_reset`), Super Admin only, critical re-authentication, `Idempotency-Key` required, request `MfaResetRequest` (`reason`, 3 to 500 characters, nothing else), answer `UserResource` of the person reset. It removes the authenticator and recovery codes, ends that user's sessions, audits the reason and queues a notice; it does not change the password. Refusals: 403 `SELF_MFA_RESET_REFUSED` (the Super Admin's own reset is an operator script that needs database access), 404 for an id that is not a management user, 409 `MFA_NOT_ENROLLED`. Audit event name `auth.admin.mfa.reset`.
+- No other contract text changed. `get_me_sessions` and `delete_me_sessions_sessionId` were already in the contract; the server now serves them as written (list answers with the page envelope `items`, `nextCursor`, `requestId`; the optional `ipMasked` and `platform` are not filled).
+- 236 operations. Lint: 0 errors, 40 warnings.
+
+## draft.9 (2026-12-08, sign-in, sessions and management MFA built; D-0088 to D-0093)
+Found while writing the handlers, not owner rulings; each is a correction of text that could not describe a working server.
+- `bearerAuth` was described as a JWT. Access tokens are opaque random strings stored as hashes (revocable at once, nothing to forge); `bearerFormat` is now `opaque`.
+- `POST /auth/admin/mfa/enrol` returned a challenge with nowhere to put the authenticator seed: new `MfaEnrolResource` (adds `provisioning.secret` and `otpauthUri`, shown once). `POST /auth/admin/mfa/confirm` could not return recovery codes: new `MfaConfirmResource` (adds ten `recoveryCodes`, shown once). WEBAUTHN is accepted by the schema but answers 422 `MFA_METHOD_UNSUPPORTED` (not built).
+- `POST /auth/admin/mfa/challenge` now documents both uses: finishing a sign-in (answer `AdminLoginResult`, which carries the session) and re-authentication with `challengeId: "reauth"` under a management session (answer `AuthChallengeResource`). There is no separate re-authentication endpoint.
+- Bank-number operation: the 412 text referred to an `If-Match` header the operation does not have; it now refers to `expectedVersion`.
+- Registration documents its two 422 refusals made before anything is stored: `PASSWORD_REJECTED` and `PIN_NOT_SERVICEABLE` (no PIN is served until the geography master exists).
+- No operation added or removed (235). Lint: 0 errors, 40 warnings.
+
+## draft.8 (2026-12-08, 17:57 IST owner answers)
+- Mobile numbers are Indian only (D-0086): every mobile input (registration mobile and alternate, hand-off draft patch, address create and patch, customer profile patch alternate, management user create and patch) takes 10 digits with an optional `+91`, pattern `^(\+91)?[0-9]{10}$`. The last four inputs took any string before. Spaces, dashes, other countries and other lengths are refused. **This reverses the draft.1 to draft.7 rule below ("Mobile number pattern no longer forces +91"), which is superseded.**
+- Registration: only the main mobile is checked for duplicates, compared on the 10 digits; `alternateMobile` is not compared with any other account (D-0087). No operation added or removed (235).
+
+## draft.7 (2026-12-08, 17:46 IST owner answers)
+- Bank transaction number: a number can be used once (D-0083). `post_admin_cash_collections_id_bank_transaction_number` now says a number already recorded on any entry, including a replaced one, is refused with 409, numbers differing only in case, spaces or separators are the same, and fewer than 4 letters or digits gives 422. The earlier text that accepted repeats is gone.
+- Public routes: the rate limits and link lifetimes are marked owner-accepted (`x-public-route-policy.status` is `owner-accepted-2026-12-08`; `x-rate-limit` text says so). Registration states the no-duplicate-mobile rule: no account is created for a number or email already in use and the answer stays the identical 202 (D-0084, SEC-044).
+- No operation added or removed (235).
+
+## draft.6 (2026-12-08, 17:08 IST owner answers)
+- New operation `POST /admin/cash-collections/{id}/bank-transaction-number` (`post_admin_cash_collections_id_bank_transaction_number`): Super Admin types the bank transaction number against an approved counter-cash entry (D-0079). Standard re-authentication, idempotent, audited with old and new value. Not a bank check.
+- `CashCollectionResource` gains `reconciliationStatus` (`CashReconciliationStatus`: NOT_APPLICABLE, AWAITING_BANK_NUMBER, BANK_NUMBER_RECORDED), `bankTransactionNumber`, `bankNumberRecordedAt`, `bankNumberRecordedBy`; `GET /admin/cash-collections` gains the `reconciliationStatus` filter. New schema `CashBankNumberRequest`.
+- Public account routes (register, verify, resend, password forgot, password reset): one fixed answer (`PublicAcknowledgement`, request id and a fixed message only) whether or not an account exists; one token failure (`LINK_INVALID_OR_EXPIRED`, 400); the statuses 401, 403, 404, 409, 410, 412, 423 and 428 are removed from these five operations (BREAKING for any client that relied on them); `x-rate-limit` is now derived text with numbers, plus `x-uniform-answer` and `x-public-route-policy` (D-0080). The numbers are my recommendations, not owner values. `RegistrationAcknowledgement` and `ActionResult` are no longer used by these routes.
+- Operations 234 to 235; lint 0 errors, 40 warnings (39 before; the extra one is an unused schema left by the change).
 
 ## Status
 DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediation spec, completion needs runtime evidence that does not exist yet.
@@ -13,7 +66,7 @@ DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediatio
 - `ExportRequest.format` is `XLSX` only; `POST /admin/exports` is Super Admin only.
 - `POST /admin/onboarding/drafts/{id}/submit` is deprecated: staff cannot consent or submit for a customer.
 - `Idempotency-Key` header is now required on 52 state-changing POST operations.
-- Mobile number pattern no longer forces +91. `customerNote` and `WEIGHING_SCALE` removed. `taxInclusive` removed (GST-inclusive invariant); `gstRateBps` removed from price rules.
+- Mobile number pattern no longer forces +91 (superseded in draft.8: Indian numbers only). `customerNote` and `WEIGHING_SCALE` removed. `taxInclusive` removed (GST-inclusive invariant); `gstRateBps` removed from price rules.
 - `businessName` is required at registration for every customer type.
 
 ## Defect list from the spec (section 4) and how each was handled
@@ -32,7 +85,7 @@ DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediatio
 - D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
 - N00 admin onboarding submit deprecated (BREAKING intent)
 - M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99
-- M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix
+- M02 (draft.1) x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marked 123 operations whose per-role scope was still to be derived. CLOSED in draft.2, see below.
 - M03 x-field-policy NOT YET ADDED
 
 ## New operations (47)
@@ -48,11 +101,43 @@ Customer catalogue GET operations in v1.0 accepted only the admin session cookie
 SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (already true in v1.0) (D-0042). Customer collected operation added (D-0043).
 
 ## Open items (honest list)
-1. `x-record-scope` is `pending-policy-matrix` on 123 admin operations. The per-role scope for General Manager and Assistant Manager must be derived from PRD 6.6 and entered in the `rolePermissionPolicies` data. Not guessed here.
+1. (Closed 2026-12-08 as a DRAFT) The per-role scope is now derived from PRD 6.6 into `packages/shared/src/authz/policy.js`. 30 of its 86 grants are readings or inferences, and 19 questions are open: `docs/AUTHZ_POLICY_REVIEW.md`. Not approved by the owner.
 2. `x-field-policy` is not added anywhere.
 3. Typed, discriminated settings schemas per key (`SettingsPatchRequest.value`) are not done; needs the settings key inventory.
 4. (Closed 2026-12-07) Customer "mark my order Collected" added as `post_orders_id_collected` (D-0043).
 5. Hand-off email verification operation (`post_handoff_email_verify`) may overlap `/auth/email/verify`; keep or merge when the auth module is built.
 6. Order-address binding for the Marketing PIN scope needs checking against the Blueprint order schema.
-7. Spec section 7 items 5 to 10 (schema tests for all operations, authorisation matrix tests, idempotency replay tests, runtime conformance, security review, traceability regeneration) are NOT done.
+7. Spec section 7 items 5 to 10: authorisation matrix tests now exist (engine and contract consistency, 2026-12-08). Schema tests for all operations, idempotency replay tests, runtime conformance, security review and traceability regeneration are NOT done.
 8. (Closed 2026-12-07) Audit log operations are Super Admin only (D-0042). They already were in v1.0; the earlier claim in this changelog's first draft that they were broader was wrong.
+9. Six customer operations list an adminSession alternative with no defined meaning (D-0058, Q-11). Owner answer 2026-12-08: do NOT remove it, behaviour still undefined (D-0062); the engine denies management users there.
+
+## draft.2 changes (2026-12-08)
+- `x-required-roles` on 150 management operations is derived from the policy table. 75 operations changed: 67 had listed a role the PRD does not give, 8 had omitted a role it gives (full list: section 5 of `docs/AUTHZ_POLICY_REVIEW.md`). The old lists are frozen in `docs/generated/contract-roles-v1.1.0-draft.1.json`.
+- `x-record-scope` has no pending values left: `role-policy` (scope per role in `x-authz-scope`), `global` (Super Admin only), `own-account`, `customer-owned`, `catalogue-filtered-by-customer-type-and-pin`, `public`, `handoff-session-bound`, `deprecated-disabled`. Counts: role-policy 109, global 42, customer-owned 50, public 19, own-account 5, catalogue-filtered 4, handoff-session-bound 4, deprecated-disabled 1.
+- New extensions on every operation: `x-authz-kind`; on management operations `x-authz-function`, `x-authz-level`, `x-authz-scope`, `x-authz-conditions`; on customer operations `x-authz-gate`, `x-authz-owned-object`, `x-authz-filter`, `x-authz-customer-purposes`; `x-authz-step-up` on 8 operations.
+- `x-self-approval-policy: false` now on 16 operations (was 9): adds onboarding reject, order reject, inventory exception resolve, cash reject, dispute, reverse and correct.
+- DEFECT FIXED: `post_admin_onboarding_drafts_id_submit` was declared public (`security: []`) with all four roles. Now adminSession, no roles, `deprecated-disabled`.
+- The six customer operations that still list adminSession: behaviour defined in draft.4 (see below).
+
+## draft.5 changes (2026-12-08, owner answers of 16:29 and 16:42 IST)
+- `post_admin_pricing_rules_id_publish` roles are `SUPER_ADMIN, GENERAL_MANAGER` (the General Manager publishes base prices too, D-0073); the eight base-price `x-data-scope` strings and the `commercialRules` note say so.
+- `get_catalogue_products_id_price` (D-0072 fixed, D-0076): new query parameters `variantId`, `quantity` (decimal string), `unitCode`, `addressId`, `customerType`; the 200 response is `PriceQuoteResourceEnvelope` (was `ProductResourceEnvelope`). A customer sends the selection and never a PIN; the PIN comes from the saved address. A management preview may also send `variantId`, `quantity` and `unitCode`. No configured price answers 409 with no price fields (my mapping). Existing preview parameters unchanged.
+- No change to Draft and Pending-email handling in the contract (D-0077): no customer session; the public and hand-off routes already exist.
+- Version is `1.1.0-draft.5`. Still draft: `x-field-policy`, typed settings and runtime conformance are open. `npm run contract:lint:v1.1`: 0 errors (39 unused-component warnings).
+
+## draft.4 changes (2026-12-08, owner second round)
+- Base prices (owner Q-02, PRD amended): `x-required-roles` now `SUPER_ADMIN, GENERAL_MANAGER` on `post_admin_pricing_rules`, `patch_admin_pricing_rules_id`, `post_admin_pricing_classes`, `patch_admin_pricing_classes_id`. Publishing (`post_admin_pricing_rules_id_publish`) is `SUPER_ADMIN, GENERAL_MANAGER` (owner, 2026-12-08 16:29 IST, D-0073) and stays a critical step-up operation. Eight `x-data-scope` strings that said "Super Admin only; no GM base-price modification" and the `commercialRules` note "only Super Admin manages base prices" were rewritten (migration step M-Q02).
+- Read parity (owner: Assistant Manager and General Manager read equal data): `get_admin_audit_events`, `get_admin_audit_events_id` and `get_admin_geo_nodes` now list `GENERAL_MANAGER` as well. Export stays Super Admin only.
+- Two-tier re-authentication (Q-13, D-0066): new `x-authz-step-up-tier` (`critical` or `standard`). 22 operations carry step-up: 20 critical, 2 standard (`post_auth_logout_all`, `post_admin_onboarding_id_override_approve`). `x-authz-step-up: true` is now on 22 operations (was 11).
+- Counter cash (owner): `x-approval-waived-for: [SUPER_ADMIN]` on `post_admin_cash_collections`; new schema `CashApprovalMode` and `CashCollectionResource.approvalMode` (`APPROVER_REQUIRED`, `WAIVED_SUPER_ADMIN_COUNTER`). The customer in-app confirmation is kept (my baseline).
+- Six dual-auth operations (Q-11, D-0068): `adminSession` stays; each now carries `x-authz-management` with the roles and behaviour. Catalogue reads give a customer-view preview; the price read takes `previewCustomerType` and `previewPin` for a management session; uploads follow the admin upload rules; completing an upload is limited to the uploader.
+- Found, NOT fixed (D-0072): the customer price-quote operation lists no input parameters for variant, quantity, unit, address or customer type, and its response schema is the product resource, not `PriceQuoteResource`. The owner answered that Super Admin defines the input parameters in the web application; that does not say what the customer sends, so the contract is unchanged (OPEN-12).
+- Version is `1.1.0-draft.4`. Still draft: `x-field-policy`, typed settings and runtime conformance are open.
+
+## draft.3 changes (2026-12-08, owner answers Q-01..Q-19)
+- `x-required-roles` changed on 3 operations: `post_admin_cash_collections` now `SUPER_ADMIN, MARKETING` (Q-03); `get_admin_audit_events` and `get_admin_audit_events_id` now `SUPER_ADMIN, ASSISTANT_MANAGER` (Q-17; `post_admin_audit_events_export` stays Super Admin only). Descriptions of the two audit read operations updated to match.
+- `x-authz-gate` is `rights` (was `active`) on the 6 customer grievance and privacy-request operations, so Pending, Rejected and Suspended customers can use them (Q-07, my reading, D-0064).
+- `x-authz-step-up: true` added to the three archive operations (products, categories, advertisements), which are delete-level (Q-05, Q-13 reading, D-0063). 11 operations now carry it.
+- Condition `gmCreatedOffer` renamed `adminOffer` (offers created by Super Admin or General Manager, Q-15) in `x-authz-conditions`.
+- NOT changed, on purpose: `adminSession` stays on the six customer operations (revised Q-11, D-0062). Base-price create/edit stays Super Admin only because Q-02's "GM can create/edit" contradicts the PRD (D-0061).
+- Grant counts in `docs/AUTHZ_POLICY_REVIEW.md`: PRD 55, OWNER 22, PRD-INTERPRETED 6, INFERRED 6 (89).

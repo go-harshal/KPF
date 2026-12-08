@@ -1,0 +1,67 @@
+GitHub Actions run 48127150766, branch phase1/authz-owner-answers-2, commit 6e57577 (read 2026-12-08T18:13:56Z)
+status=completed conclusion=success event=push created=2026-12-08T18:11:08Z
+job mobile: success
+job verify: success
+job api-db: success
+
+== verify job totals
+# tests 258
+# suites 4
+# pass 258
+# fail 0
+# cancelled 0
+# skipped 0
+== api-db job totals (MongoDB 8.0 replica set, KPF_REQUIRE_DB=1)
+# tests 203
+# suites 20
+# pass 203
+# fail 0
+# cancelled 0
+# skipped 0
+== api-db job: location master suite (geography.integration.test.js), lines as printed
+        ok 1 - every picker answers an empty list and registration is refused: nothing is served until someone adds places
+        ok 2 - the file shipped with the project is the header and no rows, and importing it does nothing
+    ok 1 - an EMPTY master (as shipped)
+        ok 1 - only a signed-in Super Admin writes; General Manager and Assistant Manager read; a customer and a stranger do neither
+    ok 2 - who may do what
+        ok 1 - a full chain is created; each answer carries the version and an ETag; the public pickers show it without the version
+        ok 2 - every create is audited with the actor, in the same commit
+        ok 3 - codes are tidied and names are normalised; a PIN code is six digits; hidden characters in a name are refused
+        ok 4 - the parent rules: a state has none; every other level needs one level up that exists
+        ok 5 - a level and code can be used once; the same code at another level is a different place; a repeat is 409 and changes nothing
+        ok 6 - a request the contract does not allow is refused before it reaches the rules
+    ok 3 - create
+        ok 1 - a place is listed only while it and every place above it is active; switching it back on brings everything back
+        ok 2 - the parent must be a valid id; an unknown parent, a parent of the wrong level and no parent at all are told apart correctly
+        ok 3 - paging follows sort order then code, never skips or repeats, and a bad limit or cursor is refused
+        ok 4 - the public pickers are limited to 300 requests a minute for each address
+    ok 4 - public pickers
+        ok 1 - filters by level, parent and status; shows every status with the version; refuses values it does not know
+    ok 5 - admin list
+        ok 1 - names, sort order and status change; the version goes up by one; the audit event holds before and after
+        ok 2 - sending the same values again changes nothing: no new version, no audit event; a missing sortOrder leaves it as it was
+        ok 3 - If-Match is required (428), must be a quoted number (400) and must be current (412); an unknown or malformed id is 404
+        ok 4 - level, code and parent never change
+    ok 6 - update
+        ok 1 - an address is accepted only while its five places exist, form one chain and are all active
+    ok 7 - registration uses the chain
+        ok 1 - a guard that reports pending orders blocks every deactivation (any level) and nothing changes; switching on is never blocked
+        ok 2 - with the stand-in guard (no orders module yet) a deactivation goes through and is audited
+        ok 3 - a service built without a guard is refused
+    ok 8 - the pending-orders guard (PRD 8.3)
+        ok 1 - a chain listed backwards is created parents first; the file status is used for new places; the batch is audited with every place
+        ok 2 - a changed name or sort order updates the stored place; a different status is reported and never applied
+        ok 3 - refused lines are listed with a fixed reason and the rest still plan; a place never moves
+        ok 4 - a file the tool cannot use gives a file error, not a plan
+        ok 5 - more than 500 new places go in batches of 500: one transaction and one audit event each
+        ok 6 - a place edited after the preview is skipped and reported, never overwritten
+        ok 7 - a place added by someone else during the run stops it with 409 and the batch is saved all or nothing
+    ok 9 - the import service
+        ok 1 - a dry run of the shipped empty list says so, writes no place and leaves a run log; the connection string is never printed
+        ok 2 - a dry run reports what would be done and writes nothing; --yes writes; the same file again creates nothing
+        ok 3 - refused lines: exit 3 and a reject file; --yes alone writes nothing; --allow-partial writes the lines that are fine
+        ok 4 - a file that cannot be used at all exits 2 and says why; a missing operator or a flag without a value is a usage error
+    ok 10 - the import command-line tool
+    ok 11 - every answer from the geography operations matches the contract, and no log line carries a request body
+ok 39 - location master on a real replica set
+== real skips in the api-db job: none (the only '# SKIP' text in the log is the workflow's own grep command)

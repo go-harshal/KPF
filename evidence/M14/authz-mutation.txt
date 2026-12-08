@@ -1,0 +1,5 @@
+$ node tools/authz/mutation-check.mjs
+KILLED    rate limit not applied
+
+70/70 mutants killed, 0 survived
+unmutated sources: tests pass

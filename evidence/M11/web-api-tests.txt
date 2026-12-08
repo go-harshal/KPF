@@ -1,0 +1,7 @@
+$ (cd apps/api && node --test test/*.test.js); (cd apps/web && node --test test/*.test.js)
+# tests 23
+# pass 23
+# fail 0
+# tests 9
+# pass 9
+# fail 0

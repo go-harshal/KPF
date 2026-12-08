@@ -1,0 +1,221 @@
+# cmd: npm test
+# date: 2026-12-07T16:48:35Z  node: v22.23.5
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js" "apps/web/test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 36.834457
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 7.247805
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 81.091369
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 5.924044
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 1.023312
+  type: 'test'
+  ...
+# Subtest: four fixed roles only
+ok 6 - four fixed roles only
+  ---
+  duration_ms: 1.381128
+  type: 'test'
+  ...
+# Subtest: every matrix row has a cell for every role
+ok 7 - every matrix row has a cell for every role
+  ---
+  duration_ms: 0.330805
+  type: 'test'
+  ...
+# Subtest: Super Admin sees every module
+ok 8 - Super Admin sees every module
+  ---
+  duration_ms: 1.492144
+  type: 'test'
+  ...
+# Subtest: General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+ok 9 - General Manager cannot see base prices, area/PIN master, refunds or audit log by default
+  ---
+  duration_ms: 0.297452
+  type: 'test'
+  ...
+# Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 10 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+  ---
+  duration_ms: 0.278507
+  type: 'test'
+  ...
+# Subtest: Assistant Manager cannot see refunds, audit log or onboarding approval
+ok 11 - Assistant Manager cannot see refunds, audit log or onboarding approval
+  ---
+  duration_ms: 0.222114
+  type: 'test'
+  ...
+# Subtest: unknown role or module is hidden
+ok 12 - unknown role or module is hidden
+  ---
+  duration_ms: 0.174319
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 13 - formatPaise is exact
+  ---
+  duration_ms: 0.745785
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 14 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.367869
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 15 - problem body has the required contract fields
+  ---
+  duration_ms: 0.199602
+  type: 'test'
+  ...
+# Subtest: app id: Android namespace, applicationId and every iOS bundle id are the same value
+ok 16 - app id: Android namespace, applicationId and every iOS bundle id are the same value
+  ---
+  duration_ms: 0.557606
+  type: 'test'
+  ...
+# Subtest: app id: valid shape, no reserved word segment, not the placeholder
+ok 17 - app id: valid shape, no reserved word segment, not the placeholder
+  ---
+  duration_ms: 0.213813
+  type: 'test'
+  ...
+# Subtest: app id: Kotlin sources sit in a directory matching their package and declare the same package
+ok 18 - app id: Kotlin sources sit in a directory matching their package and declare the same package
+  ---
+  duration_ms: 1.842639
+  type: 'test'
+  ...
+# Subtest: v1.1 is structurally valid and counts are as migrated
+ok 19 - v1.1 is structurally valid and counts are as migrated
+  ---
+  duration_ms: 15.468212
+  type: 'test'
+  ...
+# Subtest: no v1.0 operationId was dropped or re-pathed
+ok 20 - no v1.0 operationId was dropped or re-pathed
+  ---
+  duration_ms: 0.925744
+  type: 'test'
+  ...
+# Subtest: every operation carries x-permission-action and x-record-scope
+ok 21 - every operation carries x-permission-action and x-record-scope
+  ---
+  duration_ms: 0.268527
+  type: 'test'
+  ...
+# Subtest: every x-idempotency-required POST declares the Idempotency-Key header
+ok 22 - every x-idempotency-required POST declares the Idempotency-Key header
+  ---
+  duration_ms: 0.273119
+  type: 'test'
+  ...
+# Subtest: spec section 4 defects are corrected
+ok 23 - spec section 4 defects are corrected
+  ---
+  duration_ms: 6.147865
+  type: 'test'
+  ...
+# Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 24 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+  ---
+  duration_ms: 0.131608
+  type: 'test'
+  ...
+# Subtest: financial export is the only SA-only export action; refunds stay SA-only
+ok 25 - financial export is the only SA-only export action; refunds stay SA-only
+  ---
+  duration_ms: 0.160131
+  type: 'test'
+  ...
+# Subtest: new operations do not duplicate an existing method+path
+ok 26 - new operations do not duplicate an existing method+path
+  ---
+  duration_ms: 0.149797
+  type: 'test'
+  ...
+# Subtest: owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+ok 27 - owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected
+  ---
+  duration_ms: 3.871455
+  type: 'test'
+  ...
+# Subtest: structure: clean doc passes
+ok 28 - structure: clean doc passes
+  ---
+  duration_ms: 1.494366
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 29 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.308255
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 30 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.371711
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 31 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.557992
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 32 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.719782
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 33 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 4.227309
+  type: 'test'
+  ...
+# Subtest: js-only: ignores generated .next output but flags a tracked TS file inside it
+ok 34 - js-only: ignores generated .next output but flags a tracked TS file inside it
+  ---
+  duration_ms: 17.288296
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3707.036581
+exit=0

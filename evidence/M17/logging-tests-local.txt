@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: redact: a secret-looking field name loses its value, at any depth and in arrays
+ok 1 - redact: a secret-looking field name loses its value, at any depth and in arrays
+  ---
+  duration_ms: 0.975898
+  type: 'test'
+  ...
+# Subtest: redact: one rule decides what a secret name is, for the audit writer and for the log
+ok 2 - redact: one rule decides what a secret name is, for the audit writer and for the log
+  ---
+  duration_ms: 0.425027
+  type: 'test'
+  ...
+# Subtest: redact: emails, mobile numbers, bearer headers and token-shaped strings are masked inside any text
+ok 3 - redact: emails, mobile numbers, bearer headers and token-shaped strings are masked inside any text
+  ---
+  duration_ms: 0.260037
+  type: 'test'
+  ...
+# Subtest: redact: request ids, uuids, database ids and short numbers stay readable
+ok 4 - redact: request ids, uuids, database ids and short numbers stay readable
+  ---
+  duration_ms: 0.257119
+  type: 'test'
+  ...
+# Subtest: redact: never throws, and bounds depth, keys, array length and string length
+ok 5 - redact: never throws, and bounds depth, keys, array length and string length
+  ---
+  duration_ms: 1.161797
+  type: 'test'
+  ...
+# Subtest: logger: one JSON object per line, time and service from the logger, reserved fields cannot be overridden
+ok 6 - logger: one JSON object per line, time and service from the logger, reserved fields cannot be overridden
+  ---
+  duration_ms: 0.581489
+  type: 'test'
+  ...
+# Subtest: logger: a newline in a value cannot start a fake log line, and secrets never reach the line
+ok 7 - logger: a newline in a value cannot start a fake log line, and secrets never reach the line
+  ---
+  duration_ms: 0.145189
+  type: 'test'
+  ...
+# Subtest: logger: an oversized line is cut down, a failing writer or odd input never throws
+ok 8 - logger: an oversized line is cut down, a failing writer or odd input never throws
+  ---
+  duration_ms: 5.161611
+  type: 'test'
+  ...
+# Subtest: logger: a request id of safe characters is kept whole even when it is long enough to look like a token
+ok 9 - logger: a request id of safe characters is kept whole even when it is long enough to look like a token
+  ---
+  duration_ms: 0.348172
+  type: 'test'
+  ...
+# Subtest: security events carry the security tag and nothing sends an alert
+ok 10 - security events carry the security tag and nothing sends an alert
+  ---
+  duration_ms: 0.341228
+  type: 'test'
+  ...
+# Subtest: describeError: a database error is described by name and code only, so a quoted stored value cannot leak
+ok 11 - describeError: a database error is described by name and code only, so a quoted stored value cannot leak
+  ---
+  duration_ms: 0.339691
+  type: 'test'
+  ...
+# Subtest: access log: one line per request with the operation, status, time, address and actor; never a query string or a header
+ok 12 - access log: one line per request with the operation, status, time, address and actor; never a query string or a header
+  ---
+  duration_ms: 261.985427
+  type: 'test'
+  ...
+# Subtest: access log: refusals are tagged as security events, with the actor as an id and a role only
+ok 13 - access log: refusals are tagged as security events, with the actor as an id and a role only
+  ---
+  duration_ms: 152.920837
+  type: 'test'
+  ...
+# Subtest: a 500 is logged by error name and code, never with the stored value a database error quotes, and the client sees no detail
+ok 14 - a 500 is logged by error name and code, never with the stored value a database error quotes, and the client sees no detail
+  ---
+  duration_ms: 126.642994
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 682.234419

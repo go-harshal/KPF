@@ -1,0 +1,387 @@
+
+> @kpf/shared@0.0.0 test
+> node --test "test/*.test.js"
+
+TAP version 13
+# Subtest: lockout: nothing before 5 failures, 15 minutes at 5, doubling every further 5, capped at 24 hours
+ok 1 - lockout: nothing before 5 failures, 15 minutes at 5, doubling every further 5, capped at 24 hours
+  ---
+  duration_ms: 1.181983
+  type: 'test'
+  ...
+# Subtest: password policy: length is the rule; common, repeated and personal passwords are refused
+ok 2 - password policy: length is the rule; common, repeated and personal passwords are refused
+  ---
+  duration_ms: 1.459282
+  type: 'test'
+  ...
+# Subtest: session settings: Blueprint 4.3 baseline defaults, bounds enforced
+ok 3 - session settings: Blueprint 4.3 baseline defaults, bounds enforced
+  ---
+  duration_ms: 0.671735
+  type: 'test'
+  ...
+# Subtest: mobile storage form is +91 and the 10 digits, or null
+ok 4 - mobile storage form is +91 and the 10 digits, or null
+  ---
+  duration_ms: 0.277903
+  type: 'test'
+  ...
+# Subtest: email key: trimmed, normalised and lower-cased; malformed addresses give null; plus tags stay distinct
+ok 5 - email key: trimmed, normalised and lower-cased; malformed addresses give null; plus tags stay distinct
+  ---
+  duration_ms: 0.487722
+  type: 'test'
+  ...
+# Subtest: createAuthorizer refuses to run without a configured step-up window (no invented default)
+ok 6 - createAuthorizer refuses to run without a configured step-up window (no invented default)
+  ---
+  duration_ms: 0.947861
+  type: 'test'
+  ...
+# Subtest: deny by default: unknown, deprecated, anonymous and wrong principal
+ok 7 - deny by default: unknown, deprecated, anonymous and wrong principal
+  ---
+  duration_ms: 0.436813
+  type: 'test'
+  ...
+# Subtest: management session gates: inactive account, MFA, step-up
+ok 8 - management session gates: inactive account, MFA, step-up
+  ---
+  duration_ms: 0.640026
+  type: 'test'
+  ...
+# Subtest: re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
+ok 9 - re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
+  ---
+  duration_ms: 0.461305
+  type: 'test'
+  ...
+# Subtest: 6.6 management accounts
+ok 10 - 6.6 management accounts
+  ---
+  duration_ms: 1.207804
+  type: 'test'
+  ...
+# Subtest: 6.6 end users, onboarding drafts and onboarding approval
+ok 11 - 6.6 end users, onboarding drafts and onboarding approval
+  ---
+  duration_ms: 0.82522
+  type: 'test'
+  ...
+# Subtest: base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
+ok 12 - base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
+  ---
+  duration_ms: 0.351608
+  type: 'test'
+  ...
+# Subtest: 6.6 catalogue, coupons, advertisements, CMS, area/PIN
+ok 13 - 6.6 catalogue, coupons, advertisements, CMS, area/PIN
+  ---
+  duration_ms: 0.339435
+  type: 'test'
+  ...
+# Subtest: 6.6 orders and inventory (including no self-approval)
+ok 14 - 6.6 orders and inventory (including no self-approval)
+  ---
+  duration_ms: 0.288538
+  type: 'test'
+  ...
+# Subtest: 6.6 cash collection, refunds, audit log
+ok 15 - 6.6 cash collection, refunds, audit log
+  ---
+  duration_ms: 0.499921
+  type: 'test'
+  ...
+# Subtest: 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
+ok 16 - 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
+  ---
+  duration_ms: 0.216677
+  type: 'test'
+  ...
+# Subtest: ledgers, payments, reports, settings and other functions follow the policy table
+ok 17 - ledgers, payments, reports, settings and other functions follow the policy table
+  ---
+  duration_ms: 0.150961
+  type: 'test'
+  ...
+# Subtest: upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
+ok 18 - upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
+  ---
+  duration_ms: 0.264487
+  type: 'test'
+  ...
+# Subtest: customer ownership is enforced per object and fails closed
+ok 19 - customer ownership is enforced per object and fails closed
+  ---
+  duration_ms: 0.211622
+  type: 'test'
+  ...
+# Subtest: customer account status gates (PRD 7.4, 7.6)
+ok 20 - customer account status gates (PRD 7.4, 7.6)
+  ---
+  duration_ms: 0.323762
+  type: 'test'
+  ...
+# Subtest: Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
+ok 21 - Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
+  ---
+  duration_ms: 0.410529
+  type: 'test'
+  ...
+# Subtest: a customer operation that admits management but defines no management behaviour is denied (defence in depth)
+ok 22 - a customer operation that admits management but defines no management behaviour is denied (defence in depth)
+  ---
+  duration_ms: 0.096264
+  type: 'test'
+  ...
+# Subtest: management users cannot use customer operations, except the six that define a management behaviour (Q-11, D-0067)
+ok 23 - management users cannot use customer operations, except the six that define a management behaviour (Q-11, D-0067)
+  ---
+  duration_ms: 0.19745
+  type: 'test'
+  ...
+# Subtest: management preview of the customer catalogue and of a base price (Q-11, D-0067)
+ok 24 - management preview of the customer catalogue and of a base price (Q-11, D-0067)
+  ---
+  duration_ms: 0.233838
+  type: 'test'
+  ...
+# Subtest: management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
+ok 25 - management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
+  ---
+  duration_ms: 0.614474
+  type: 'test'
+  ...
+# Subtest: hand-off sessions reach only hand-off operations and only their own draft
+ok 26 - hand-off sessions reach only hand-off operations and only their own draft
+  ---
+  duration_ms: 0.106127
+  type: 'test'
+  ...
+# Subtest: per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
+ok 27 - per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
+  ---
+  duration_ms: 0.160915
+  type: 'test'
+  ...
+# Subtest: no operation can ever edit or delete the audit log, even with an injected operation and a grant
+ok 28 - no operation can ever edit or delete the audit log, even with an injected operation and a grant
+  ---
+  duration_ms: 0.452093
+  type: 'test'
+  ...
+# Subtest: canGrant: Super Admin and General Manager only, never above own rights, never to self
+ok 29 - canGrant: Super Admin and General Manager only, never above own rights, never to self
+  ---
+  duration_ms: 0.21788
+  type: 'test'
+  ...
+# Subtest: policy table is well formed and every function is used by an operation
+ok 30 - policy table is well formed and every function is used by an operation
+  ---
+  duration_ms: 1.316051
+  type: 'test'
+  ...
+# Subtest: Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
+ok 31 - Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
+  ---
+  duration_ms: 0.660524
+  type: 'test'
+  ...
+# Subtest: policy invariants from the PRD hold for every grant in the table
+ok 32 - policy invariants from the PRD hold for every grant in the table
+  ---
+  duration_ms: 0.589579
+  type: 'test'
+  ...
+# Subtest: exhaustive: engine decision equals policy table for all management operations x roles
+ok 33 - exhaustive: engine decision equals policy table for all management operations x roles
+  ---
+  duration_ms: 3.07645
+  type: 'test'
+  ...
+# Subtest: exhaustive: Marketing is never allowed an item operation on a foreign record
+ok 34 - exhaustive: Marketing is never allowed an item operation on a foreign record
+  ---
+  duration_ms: 0.436283
+  type: 'test'
+  ...
+# Subtest: MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts
+ok 35 - MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts
+  ---
+  duration_ms: 0.200966
+  type: 'test'
+  ...
+# Subtest: bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
+ok 36 - bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
+  ---
+  duration_ms: 0.171568
+  type: 'test'
+  ...
+# Subtest: the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+ok 37 - the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+  ---
+  duration_ms: 1.051196
+  type: 'test'
+  ...
+# Subtest: no policed route may return a status that tells a caller about an account or a token
+ok 38 - no policed route may return a status that tells a caller about an account or a token
+  ---
+  duration_ms: 0.266141
+  type: 'test'
+  ...
+# Subtest: the success answer is identical for any account state: it carries only the request id and a fixed message
+ok 39 - the success answer is identical for any account state: it carries only the request id and a fixed message
+  ---
+  duration_ms: 0.324993
+  type: 'test'
+  ...
+# Subtest: verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+ok 40 - verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+  ---
+  duration_ms: 0.306026
+  type: 'test'
+  ...
+# Subtest: the recommended numbers are what the review and contract say they are
+ok 41 - the recommended numbers are what the review and contract say they are
+  ---
+  duration_ms: 0.212993
+  type: 'test'
+  ...
+# Subtest: lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
+ok 42 - lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
+  ---
+  duration_ms: 0.08751
+  type: 'test'
+  ...
+# Subtest: rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+ok 43 - rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+  ---
+  duration_ms: 0.297338
+  type: 'test'
+  ...
+# Subtest: rate limiter: a refused attempt is not counted and a different caller is unaffected
+ok 44 - rate limiter: a refused attempt is not counted and a different caller is unaffected
+  ---
+  duration_ms: 0.090828
+  type: 'test'
+  ...
+# Subtest: rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+ok 45 - rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+  ---
+  duration_ms: 0.19244
+  type: 'test'
+  ...
+# Subtest: rate limiter: missing or empty subjects are a programming error, not an open door
+ok 46 - rate limiter: missing or empty subjects are a programming error, not an open door
+  ---
+  duration_ms: 0.331564
+  type: 'test'
+  ...
+# Subtest: rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+ok 47 - rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+  ---
+  duration_ms: 0.14071
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 48 - formatPaise is exact
+  ---
+  duration_ms: 0.565869
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 49 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.267209
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 50 - problem body has the required contract fields
+  ---
+  duration_ms: 0.120991
+  type: 'test'
+  ...
+# Subtest: hotp matches the RFC 4226 test vectors
+ok 51 - hotp matches the RFC 4226 test vectors
+  ---
+  duration_ms: 1.21143
+  type: 'test'
+  ...
+# Subtest: totp matches the RFC 6238 SHA-1 test vectors (8 digits)
+ok 52 - totp matches the RFC 6238 SHA-1 test vectors (8 digits)
+  ---
+  duration_ms: 0.32157
+  type: 'test'
+  ...
+# Subtest: base32 round trips and refuses bad input
+ok 53 - base32 round trips and refuses bad input
+  ---
+  duration_ms: 1.249948
+  type: 'test'
+  ...
+# Subtest: verifyTotp accepts the current step and one step either side, and nothing further
+ok 54 - verifyTotp accepts the current step and one step either side, and nothing further
+  ---
+  duration_ms: 0.860952
+  type: 'test'
+  ...
+# Subtest: verifyTotp refuses a step that was already used, and returns the step to store
+ok 55 - verifyTotp refuses a step that was already used, and returns the step to store
+  ---
+  duration_ms: 1.071429
+  type: 'test'
+  ...
+# Subtest: verifyTotp refuses malformed codes without throwing
+ok 56 - verifyTotp refuses malformed codes without throwing
+  ---
+  duration_ms: 0.441902
+  type: 'test'
+  ...
+# Subtest: otpauth uri carries issuer, account, secret and the 30 second period
+ok 57 - otpauth uri carries issuer, account, secret and the 30 second period
+  ---
+  duration_ms: 0.268207
+  type: 'test'
+  ...
+# Subtest: mobile key: Indian numbers only; the key is the 10 digits, with or without +91
+ok 58 - mobile key: Indian numbers only; the key is the 10 digits, with or without +91
+  ---
+  duration_ms: 0.696683
+  type: 'test'
+  ...
+# Subtest: mobile pattern matches what the key accepts
+ok 59 - mobile pattern matches what the key accepts
+  ---
+  duration_ms: 0.1736
+  type: 'test'
+  ...
+# Subtest: bank number key: case, spaces and separators do not make a different number
+ok 60 - bank number key: case, spaces and separators do not make a different number
+  ---
+  duration_ms: 0.223228
+  type: 'test'
+  ...
+# Subtest: bank number key: too short, punctuation-only, bad characters and non-strings are refused
+ok 61 - bank number key: too short, punctuation-only, bad characters and non-strings are refused
+  ---
+  duration_ms: 0.123829
+  type: 'test'
+  ...
+# Subtest: bank number pattern matches what the key accepts, apart from the length rules
+ok 62 - bank number pattern matches what the key accepts, apart from the length rules
+  ---
+  duration_ms: 0.301286
+  type: 'test'
+  ...
+1..62
+# tests 62
+# suites 0
+# pass 62
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 354.27614
+exit=0

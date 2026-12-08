@@ -1,0 +1,15 @@
+$ node --test packages/shared/test/public-route-policy.test.js
+ok 1 - the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+ok 2 - no policed route may return a status that tells a caller about an account or a token
+ok 3 - the success answer is identical for any account state: it carries only the request id and a fixed message
+ok 4 - verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+ok 5 - the recommended numbers are what the review and contract say they are
+ok 6 - lifetime settings: 30 days purge is the owner number; the two link lifetimes are recommendations; all are bounded
+ok 7 - rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+ok 8 - rate limiter: a refused attempt is not counted and a different caller is unaffected
+ok 9 - rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+ok 10 - rate limiter: missing or empty subjects are a programming error, not an open door
+ok 11 - rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+# tests 11
+# pass 11
+# fail 0

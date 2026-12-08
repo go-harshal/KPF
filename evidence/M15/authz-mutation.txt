@@ -1,0 +1,77 @@
+KILLED    self-approval check removed
+KILLED    Marketing intersection becomes union
+KILLED    customer ownership check removed
+KILLED    step-up window ignored
+KILLED    step-up accepts timestamps from the future
+KILLED    mandatory MFA ignored
+KILLED    non-grantable rule ignored
+KILLED    explicit deny ignored
+KILLED    customer status gate removed
+KILLED    inactive management account allowed
+KILLED    deprecated operation allowed
+KILLED    conditions not evaluated
+KILLED    hand-off draft binding removed
+KILLED    OWN_CREATED scope always true
+KILLED    customer upload purposes unchecked
+KILLED    canGrant allows escalation beyond own rights
+KILLED    canGrant allows granting to self
+KILLED    level algebra accepts any level
+KILLED    principal kind not checked
+KILLED    Marketing list filter drops the PIN predicate
+KILLED    offer condition accepts any creator (Q-15)
+KILLED    offer condition drops Super Admin offers (Q-15)
+KILLED    rights gate opened to Deactivated customers (Q-07)
+KILLED    rights gate removed from Pending customers (Q-07)
+KILLED    critical tier uses the standard window
+KILLED    permission changes (ctx.sensitive) no longer critical
+KILLED    critical operations skip step-up
+KILLED    standard step-up operations skip step-up
+KILLED    counter-cash approval waiver given to every role
+KILLED    management preview filter dropped
+KILLED    base-price preview returns more than base prices
+KILLED    upload completion not limited to the uploader
+KILLED    upload completion ignores the role upload right
+KILLED    management calls to a customer operation without a definition allowed
+KILLED    Draft accounts given customer access (OPEN-8)
+KILLED    Pending-email accounts given customer access (OPEN-8)
+KILLED    approval ops no longer need the record
+KILLED    General Manager given the right to enter the bank transaction number
+KILLED    bank transaction number rule removed from the non-grantable list
+KILLED    General Manager given the right to reset a management user MFA
+KILLED    MFA reset rule removed from the non-grantable list
+KILLED    MFA reset needs no critical re-authentication
+KILLED    bank transaction number needs no re-authentication
+KILLED    verify route may answer 404
+KILLED    success answer carries the account state
+KILLED    email budget ignored by the limiter
+KILLED    cooldown ignored by the limiter
+KILLED    refused attempts are counted
+KILLED    purge default changed from the owner number
+KILLED    bank number key is case sensitive
+KILLED    bank number key keeps separators
+KILLED    bank number key accepts fewer than 4 letters or digits
+KILLED    mobile key keeps the +91 prefix
+KILLED    mobile key accepts spaces
+KILLED    mobile key accepts a bare 91 prefix
+KILLED    mobile key accepts other lengths
+KILLED    mobile pattern accepts other lengths
+KILLED    lockout never locks
+KILLED    lockout threshold raised
+KILLED    lockout does not double
+KILLED    lockout has no cap
+KILLED    TOTP code can be used twice
+KILLED    TOTP accepts an older step than the last used
+KILLED    TOTP window widened
+KILLED    TOTP accepts any code
+KILLED    password minimum lowered
+KILLED    Super Admin password minimum lowered
+KILLED    common-password list ignored
+KILLED    password may contain the email name
+KILLED    CSRF check skipped
+KILLED    denied request still reaches the handler
+KILLED    body not validated
+KILLED    rate limit not applied
+
+73/73 mutants killed, 0 survived
+unmutated sources: tests pass
+exit=0

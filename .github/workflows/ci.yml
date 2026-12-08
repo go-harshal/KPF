@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, 'phase1/**']
   pull_request:
 permissions:
   contents: read
@@ -28,3 +28,35 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm run mobile:ci
+  api-db:
+    # Real MongoDB replica set: the only place transactions, the stock race and idempotency are actually exercised.
+    runs-on: ubuntu-latest
+    env:
+      KPF_REQUIRE_DB: '1'
+      MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Start a single-node MongoDB replica set (test only, no real data)
+        run: |
+          docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec kpf-mongo mongosh --quiet --eval 'db.hello().ok' >/dev/null 2>&1 && break; sleep 2; done
+          docker exec kpf-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 30); do [ "$(docker exec kpf-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 2; done
+          docker exec kpf-mongo mongosh --quiet --eval 'db.version() + " primary=" + db.hello().isWritablePrimary'
+      - run: npm ci
+      - name: API tests including MongoDB integration tests
+        run: |
+          set +e
+          npm test --workspace=@kpf/api > api-test.tap 2>&1
+          code=$?
+          cat api-test.tap
+          grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo)' api-test.tap | while read -r line; do echo "::notice title=api-db::$line"; done
+          grep -E '^ok .*# SKIP' api-test.tap | while read -r line; do echo "::warning title=api-db skipped::$line"; done
+          exit $code
+      - name: MongoDB logs on failure
+        if: failure()
+        run: docker logs kpf-mongo 2>&1 | tail -60
