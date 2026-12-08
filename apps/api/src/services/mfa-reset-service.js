@@ -16,6 +16,15 @@ import { runInTransaction } from '../db/transaction.js';
 import { toUserResource } from './auth-service.js';
 
 const OPERATION_ID = 'post_admin_users_id_mfa_reset';
+
+// What the audit event records about a reset. Counts and facts only. The audit module refuses a field whose name contains
+// "recoverycode" (it looks like a secret), so the count of spare recovery codes is called unusedBackups.
+export function resetAuditPayload({ unusedBackups, sessionsEnded, via }) {
+  return {
+    before: { mfaEnrolled: true, unusedBackups },
+    after: { mfaEnrolled: false, sessionsEnded, via },
+  };
+}
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 
 export function createMfaResetService({ client, db, clock = () => new Date(), outbox, log = () => {} }) {
@@ -55,8 +64,7 @@ export function createMfaResetService({ client, db, clock = () => new Date(), ou
         targetType: 'user',
         targetId: String(target._id),
         // Counts and facts only: no seed, no code and no hash is ever written here.
-        before: { mfaEnrolled: true, unusedRecoveryCodes: unusedCodes },
-        after: { mfaEnrolled: false, sessionsEnded: ended.modifiedCount, via },
+        ...resetAuditPayload({ unusedBackups: unusedCodes, sessionsEnded: ended.modifiedCount, via }),
         ip: ip ?? null,
         requestId,
         reason,

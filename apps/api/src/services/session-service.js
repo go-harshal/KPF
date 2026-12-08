@@ -10,6 +10,9 @@ import { ApiError } from '@kpf/shared';
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 const HEX24 = /^[0-9a-f]{24}$/i;
+// The authorisation engine refuses an empty owner id as "record not loaded" (403), so a missing record needs a real value that
+// can never be a person's id (those are 24 hex characters).
+export const NO_OWNER = '-';
 
 const invalid = (field, message) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
@@ -55,12 +58,12 @@ export function createSessionService({ db, clock = () => new Date(), auditAuth }
   const sessions = db.collection('authSessions');
 
   return Object.freeze({
-    // The owner of a session, for the authorisation step. An id that is not an id, or a session that does not exist, gives ''
-    // which never equals a person, so the answer is the same 404 as for someone else's session.
+    // The owner of a session, for the authorisation step. An id that is not an id, or a session that does not exist, gives
+    // NO_OWNER, which never equals a person, so the answer is the same 404 as for someone else's session.
     async ownerOf(sessionId) {
-      if (typeof sessionId !== 'string' || !HEX24.test(sessionId)) return '';
+      if (typeof sessionId !== 'string' || !HEX24.test(sessionId)) return NO_OWNER;
       const row = await sessions.findOne({ _id: new ObjectId(sessionId) }, { projection: { userId: 1 } });
-      return row ? String(row.userId) : '';
+      return row ? String(row.userId) : NO_OWNER;
     },
 
     async list({ user, currentSessionId, query = {} }) {

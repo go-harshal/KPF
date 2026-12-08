@@ -4,6 +4,7 @@ import { authz, publicRoutes, authRouteLimits } from '@kpf/shared';
 import { createApp } from '../src/app.js';
 import { buildOperationRouter, toExpressPath } from '../src/http/operation-router.js';
 import { createBodyValidators } from '../src/http/validators.js';
+import { NO_OWNER } from '../src/services/session-service.js';
 
 const authorizer = authz.createAuthorizer({ stepUpMaxAgeSeconds: 86400, criticalStepUpMaxAgeSeconds: 900 });
 const validators = createBodyValidators();
@@ -228,7 +229,11 @@ test('handler path: a handler that loads a record has it judged by the engine (o
 test('handler path: a list answers with the contract page envelope (items, nextCursor, requestId), not { data }', async () => {
   await start({
     get_me_sessions: { handle: async () => ({ status: 200, page: { items: [{ id: 'a' }], nextCursor: undefined } }) },
-    delete_me_sessions_sessionId: { load: async () => ({ resource: { ownerId: 'c1' } }), handle: async () => ({ status: 204 }) },
+    delete_me_sessions_sessionId: {
+      // the real handler gives NO_OWNER for a session that does not exist
+      load: async (req) => ({ resource: { ownerId: req.params.sessionId === 'missing' ? NO_OWNER : 'c1' } }),
+      handle: async () => ({ status: 204 }),
+    },
   });
   try {
     const customer = { kind: 'customer', id: 'c1', status: 'PENDING_APPROVAL' };
@@ -241,6 +246,8 @@ test('handler path: a list answers with the contract page envelope (items, nextC
     assert.equal((await send('DELETE', '/me/sessions/abc', { principal: customer })).status, 204);
     // another person's session id: 404, the handler never runs
     assert.equal((await send('DELETE', '/me/sessions/abc', { principal: { ...customer, id: 'c2' } })).status, 404);
+    // a session that does not exist looks exactly like someone else's: 404, never 403
+    assert.equal((await send('DELETE', '/me/sessions/missing', { principal: customer })).status, 404);
     assert.equal((await send('GET', '/me/sessions')).status, 401);
   } finally {
     await stop();

@@ -73,3 +73,19 @@ test('sessions: the listed form carries no token, hash or address, marks the cur
   assert.equal(bare.current, false);
   assert.ok(!('deviceName' in bare) && !('lastSeenAt' in bare));
 });
+
+test('sessions: the "no such session" owner is a non-empty value that cannot be a person id (the engine refuses an empty one with 403)', async () => {
+  const { NO_OWNER } = await import('../src/services/session-service.js');
+  assert.equal(typeof NO_OWNER, 'string');
+  assert.ok(NO_OWNER.length > 0);
+  assert.ok(!/^[0-9a-f]{24}$/i.test(NO_OWNER));
+});
+
+test('mfa reset: the audit payload passes the audit module secret check and holds counts and facts only', async () => {
+  const { resetAuditPayload } = await import('../src/services/mfa-reset-service.js');
+  const { assertNoSecrets } = await import('../src/db/audit.js');
+  const p = resetAuditPayload({ unusedBackups: 10, sessionsEnded: 2, via: 'API' });
+  assertNoSecrets(p.before);
+  assertNoSecrets(p.after);
+  assert.deepEqual(p, { before: { mfaEnrolled: true, unusedBackups: 10 }, after: { mfaEnrolled: false, sessionsEnded: 2, via: 'API' } });
+});

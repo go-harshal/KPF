@@ -639,7 +639,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       const audits = await ctx.db.collection('auditEvents').find({ action: 'auth.admin.mfa.reset', targetId: gm.id }).toArray();
       assert.equal(audits.length, 1);
       assert.equal(audits[0].reason, 'phone lost');
-      assert.equal(audits[0].before.unusedRecoveryCodes, 10);
+      assert.equal(audits[0].before.unusedBackups, 10);
       assert.equal(audits[0].after.via, 'API');
       assert.equal(audits[0].actorRole, 'SUPER_ADMIN');
       const auditText = JSON.stringify(audits[0]);
