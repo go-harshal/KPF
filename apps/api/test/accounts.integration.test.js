@@ -11,6 +11,7 @@ import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createBootstrapClaim } from '../src/services/bootstrap-service.js';
 import { createMfaResetService } from '../src/services/mfa-reset-service.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -33,6 +34,8 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
   let env;
   let ipCounter = 10;
   const transport = createCaptureTransport();
+  // Every response this suite provokes is also compared with the contract (see the last test of this suite).
+  const conformance = createConformanceMiddleware();
 
   before(async () => {
     assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
@@ -41,7 +44,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     await ensureCollections(ctx.db);
     env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
     const geography = { isServiceablePin: async (id) => id === 'pin-ok' };
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test' });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -842,5 +845,15 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       assert.equal(parked.lastError, 'EBROKEN');
       assert.ok(parked.nextAttemptAt > new Date(), 'retried later, not at once');
     });
+  });
+
+  // Must stay the LAST test of this suite: node:test runs a suite's tests in order, and this one judges all the responses before it.
+  test('every response this suite provoked matched the declared status, media type and schema of the v1.1 contract', () => {
+    assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
+    const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);
+    assert.deepEqual(lines, [], `contract drift:\n${lines.join('\n')}`);
+    // Anything answered 501 here is an operation without a handler yet; list it so it is never silently counted as covered.
+    const notImplemented = [...new Set(conformance.tolerated.map((v) => v.operationId))];
+    assert.deepEqual(notImplemented, [], `answered 501 NOT_IMPLEMENTED: ${notImplemented.join(', ')}`);
   });
 });

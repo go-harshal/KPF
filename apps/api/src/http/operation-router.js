@@ -53,6 +53,7 @@ export function buildOperationRouter({
   for (const [operationId, op] of entries) {
     const handler = handlers[operationId];
     const gate = async (req, res) => {
+      res.locals.operationId = operationId;
       const resolved = await resolvePrincipal(req);
       if (resolved.csrfOk === false) throw new ApiError(403, 'CSRF_FAILED', 'Request refused', 'The CSRF token is missing or not valid.');
       const principal = resolved.principal;

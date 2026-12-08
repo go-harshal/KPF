@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.10
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.11
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.10';
+d.info.version = '1.1.0-draft.11';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1804,6 +1804,16 @@ note(
 note(
   'N03 draft.10: POST /admin/users/{id}/mfa/reset added (Super Admin only, critical step-up, Idempotency-Key); my-sessions operations are served as written',
 );
+// ---------------------------------------------------------------- draft.11: found by the response-conformance check (D-0099)
+// The bank-number operation answers with the entry's version because the next change must send it back as expectedVersion
+// (412 otherwise). CashCollectionResource forbade extra fields and did not declare it, so the real answer did not match the contract.
+S.CashCollectionResource.properties.version = {
+  type: 'integer',
+  description: 'Concurrency version of the entry. Send it back as expectedVersion on the next change (bank transaction number).',
+};
+note(
+  'N04 draft.11: CashCollectionResource declares version (the server returns it; the next bank-number change needs it as expectedVersion)',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1821,7 +1831,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.10:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.11:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -1,8 +1,12 @@
-# OpenAPI v1.1.0-draft.10 changelog
+# OpenAPI v1.1.0-draft.11 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 236 operations (187 existing + 49 new), 200 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.11 (2026-12-08, found by the response-conformance check; D-0099)
+- `CashCollectionResource` now declares `version` (integer). The bank-number operation has always returned it, because the next change must send it back as `expectedVersion` (412 otherwise), but the schema forbids extra fields and did not list it, so a real answer did not match the contract. The conformance check flagged it by name against draft.10.
+- No operation, path or status was added or removed. 236 operations. Lint: 0 errors, 40 warnings.
 
 ## draft.10 (2026-12-08, 19:08 IST owner answers; D-0095 to D-0098)
 - One operation added: `POST /admin/users/{id}/mfa/reset` (`post_admin_users_id_mfa_reset`), Super Admin only, critical re-authentication, `Idempotency-Key` required, request `MfaResetRequest` (`reason`, 3 to 500 characters, nothing else), answer `UserResource` of the person reset. It removes the authenticator and recovery codes, ends that user's sessions, audits the reason and queues a notice; it does not change the password. Refusals: 403 `SELF_MFA_RESET_REFUSED` (the Super Admin's own reset is an operator script that needs database access), 404 for an id that is not a management user, 409 `MFA_NOT_ENROLLED`. Audit event name `auth.admin.mfa.reset`.

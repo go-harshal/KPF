@@ -1,0 +1,5 @@
+
+> kpf-platform@0.0.0 authz:review:check
+> node tools/authz/generate-review.mjs
+
+docs/AUTHZ_POLICY_REVIEW.md is current

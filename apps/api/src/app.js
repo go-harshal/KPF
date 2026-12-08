@@ -4,12 +4,15 @@ import { notFound, errorHandler } from './middleware/errors.js';
 import { healthRouter } from './routes/health.js';
 import { buildOperationRouter } from './http/operation-router.js';
 
-export function createApp({ version = '0.0.0', log = () => {}, operations, trustProxyHops = 0 } = {}) {
+// responseCheck is a test aid (see http/response-conformance.js): a middleware that compares every response with the contract.
+// It is only ever passed in by a test; nothing in the environment or config switches it on.
+export function createApp({ version = '0.0.0', log = () => {}, operations, trustProxyHops = 0, responseCheck } = {}) {
   const app = express();
   app.disable('x-powered-by');
   // Client IP for rate limits and audit comes from X-Forwarded-For only for this many trusted proxy hops (the load balancer).
   app.set('trust proxy', trustProxyHops);
   app.use(requestId);
+  if (responseCheck) app.use(responseCheck);
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
     next();

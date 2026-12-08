@@ -21,7 +21,16 @@ import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
 import { createSessionService } from './services/session-service.js';
 
-export function buildApp({ env, db, client, log = () => {}, clock = () => new Date(), geography = createFailClosedGeography(), version }) {
+export function buildApp({
+  env,
+  db,
+  client,
+  log = () => {},
+  clock = () => new Date(),
+  geography = createFailClosedGeography(),
+  version,
+  responseCheck,
+}) {
   const auth = createAuthService({ db, config: env, clock, log });
   const mfa = createMfaService({ db, config: env, clock, auth });
   const bootstrap = createBootstrapService({ db, config: env, clock, auth });
@@ -50,6 +59,7 @@ export function buildApp({ env, db, client, log = () => {}, clock = () => new Da
     version,
     log,
     trustProxyHops: env.trustProxyHops,
+    responseCheck,
     operations: {
       handlers,
       authorizer,
