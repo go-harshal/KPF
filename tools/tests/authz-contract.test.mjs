@@ -262,6 +262,10 @@ test('counter cash bank transaction number (owner 2026-12-08, OPEN-13): operatio
   assert.equal(S.CashBankNumberRequest.additionalProperties, false);
   assert.deepEqual(S.CashBankNumberRequest.required, ['bankTransactionNumber', 'expectedVersion']);
   assert.match(o.op.description, /does not check the number against the bank/);
+  assert.match(o.op.description, /can be used once/);
+  assert.match(o.op.description, /including an entry where it was recorded and later replaced/);
+  assert.doesNotMatch(o.op.description, /is not rejected/);
+  assert.ok(o.op.responses['409'] && o.op.responses['422'], 'duplicate (409) and too-short (422) answers are documented');
   const list = byId.get_admin_cash_collections.op.parameters.find((x) => x.name === 'reconciliationStatus');
   assert.ok(list, 'list filter');
   assert.equal(list.schema.$ref, '#/components/schemas/CashReconciliationStatus');
@@ -279,10 +283,22 @@ test('public account routes (PRD 7.4, D-0080): same answer whether or not an acc
     assert.equal(ok.content['application/json'].schema.$ref, '#/components/schemas/PublicAcknowledgementEnvelope', id);
     assert.equal(op['x-rate-limit'], publicRoutes.describeLimits(id), id);
     assert.equal(op['x-public-route-policy'].countedWhenAccountMissing, true, id);
+    assert.equal(op['x-public-route-policy'].status, 'owner-accepted-2026-12-08', id);
+    assert.doesNotMatch(op['x-rate-limit'], /not owner values/, id);
     assert.deepEqual(op['x-public-route-policy'].statuses, r.statuses, id);
     if (r.failure) assert.equal(op.responses['400'].$ref, '#/components/responses/PublicLinkInvalid', id);
   }
   const ack = doc.components.schemas.PublicAcknowledgement;
   assert.deepEqual(Object.keys(ack.properties).sort(), ['message', 'requestId']);
   assert.equal(ack.additionalProperties, false);
+});
+
+test('registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer', () => {
+  const d = byId.post_auth_customer_register.op.description;
+  assert.match(d, /no duplicate mobile numbers/);
+  assert.match(d, /identical 202/);
+  assert.match(d, /SEC-044/);
+  assert.equal(byId.post_auth_customer_register.op.responses['409'], undefined);
+  for (const id of ['post_auth_email_verify', 'post_auth_email_resend', 'post_auth_password_forgot', 'post_auth_password_reset'])
+    assert.doesNotMatch(byId[id].op.description, /no duplicate mobile numbers/, id);
 });

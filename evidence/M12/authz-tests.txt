@@ -1,0 +1,7 @@
+$ node --test packages/shared/test/*.test.js tools/tests/*.test.mjs
+# tests 91
+# suites 0
+# pass 91
+# fail 0
+# cancelled 0
+# skipped 0

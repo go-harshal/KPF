@@ -64,15 +64,15 @@ test('the recommended numbers are what the review and contract say they are', ()
   assert.equal(P.post_auth_email_resend.cooldownSeconds, 60);
   assert.equal(P.post_auth_password_forgot.cooldownSeconds, 60);
   assert.equal(lim('post_auth_password_reset', 'ip').max, 10);
-  assert.match(describeLimits('post_auth_email_resend'), /3 per hour per email address.*60 s.*not owner values/);
+  assert.match(describeLimits('post_auth_email_resend'), /3 per hour per email address.*60 s.*Owner accepted these numbers/);
 });
 
-test('lifetime settings: 30 days purge is the owner number; the two link lifetimes are recommendations; all are bounded', () => {
+test('lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded', () => {
   const L = LIFETIME_SETTINGS;
   assert.equal(L.unverifiedRegistrationPurgeDays.default, 30);
   assert.equal(L.unverifiedRegistrationPurgeDays.source, 'owner');
-  assert.equal(L.emailVerificationTtlMinutes.source, 'recommended');
-  assert.equal(L.passwordResetTtlMinutes.source, 'recommended');
+  assert.equal(L.emailVerificationTtlMinutes.source, 'owner-accepted');
+  assert.equal(L.passwordResetTtlMinutes.source, 'owner-accepted');
   for (const s of Object.values(L)) assert.ok(s.min >= 1 && s.default >= s.min && s.default <= s.max, s.env);
 });
 

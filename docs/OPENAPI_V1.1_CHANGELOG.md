@@ -1,8 +1,13 @@
-# OpenAPI v1.1.0-draft.6 changelog
+# OpenAPI v1.1.0-draft.7 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 235 operations (187 existing + 48 new), 199 paths, 317 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.7 (2026-12-08, 17:46 IST owner answers)
+- Bank transaction number: a number can be used once (D-0083). `post_admin_cash_collections_id_bank_transaction_number` now says a number already recorded on any entry, including a replaced one, is refused with 409, numbers differing only in case, spaces or separators are the same, and fewer than 4 letters or digits gives 422. The earlier text that accepted repeats is gone.
+- Public routes: the rate limits and link lifetimes are marked owner-accepted (`x-public-route-policy.status` is `owner-accepted-2026-12-08`; `x-rate-limit` text says so). Registration states the no-duplicate-mobile rule: no account is created for a number or email already in use and the answer stays the identical 202 (D-0084, SEC-044).
+- No operation added or removed (235).
 
 ## draft.6 (2026-12-08, 17:08 IST owner answers)
 - New operation `POST /admin/cash-collections/{id}/bank-transaction-number` (`post_admin_cash_collections_id_bank_transaction_number`): Super Admin types the bank transaction number against an approved counter-cash entry (D-0079). Standard re-authentication, idempotent, audited with old and new value. Not a bank check.

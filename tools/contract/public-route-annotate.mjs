@@ -1,6 +1,6 @@
 // Writes the public-route policy (packages/shared/src/security/public-route-policy.js) into the OpenAPI document, so the
 // contract and the numbers cannot drift apart. Called by migrate-v1.1.mjs. Pure function of (document, policy).
-// Owner 2026-12-08 17:08 IST: "Do the recommended according to the best of your knowledge." Numbers are recommended defaults (D-0080).
+// Owner 2026-12-08 17:08 IST: "Do the recommended according to the best of your knowledge." The numbers were accepted at 17:46 IST (D-0082).
 import { publicRoutes } from '../../packages/shared/src/index.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
@@ -53,13 +53,14 @@ export function annotatePublicRoutes(d) {
       cooldownSeconds: r.cooldownSeconds,
       statuses: [...r.statuses],
       countedWhenAccountMissing: true,
-      status: 'recommended-default-not-owner-value',
+      status: 'owner-accepted-2026-12-08',
     };
     op.description +=
       ' PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists.' +
       (r.failure
         ? ' A token that is unknown, expired, used or tied to a missing account gets the one answer LINK_INVALID_OR_EXPIRED.'
-        : '');
+        : '') +
+      (r.note ? ` ${r.note}` : '');
     n++;
   }
   return { routes: n };

@@ -11,6 +11,8 @@ const POLICY_FILE = 'packages/shared/src/authz/policy.js';
 const OPS_FILE = 'packages/shared/src/authz/operations.js';
 const PUBLIC_FILE = 'packages/shared/src/security/public-route-policy.js';
 const PUBLIC_TESTS = ['packages/shared/test/public-route-policy.test.js'];
+const UNIQ_FILE = 'packages/shared/src/security/uniqueness-keys.js';
+const UNIQ_TESTS = ['packages/shared/test/uniqueness-keys.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -153,6 +155,12 @@ const MUTANTS = [
     PUBLIC_FILE,
     PUBLIC_TESTS,
   ],
+  // no repeat bank number, no duplicate mobile (owner 2026-12-08 17:46 IST)
+  ['bank number key is case sensitive', 'raw.toUpperCase().replace', 'raw.replace', UNIQ_FILE, UNIQ_TESTS],
+  ['bank number key keeps separators', "replace(/[^A-Z0-9]/g, '')", "replace(/[ ]/g, '')", UNIQ_FILE, UNIQ_TESTS],
+  ['bank number key accepts fewer than 4 letters or digits', 'key.length >= 4 ? key : null', 'key', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key keeps the leading plus', 'return m ? m[1] : null;', 'return m ? raw : null;', UNIQ_FILE, UNIQ_TESTS],
+  ['mobile key accepts spaces', '/^\\+?([0-9]{7,15})$/', '/^\\+?([0-9 ]{7,15})$/', UNIQ_FILE, UNIQ_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
@@ -175,6 +183,6 @@ try {
 }
 console.log(rows.join('\n'));
 console.log(`\n${MUTANTS.length - survived}/${MUTANTS.length} mutants killed, ${survived} survived`);
-const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS], { encoding: 'utf8' });
+const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS], { encoding: 'utf8' });
 console.log(`unmutated sources: tests ${clean.status === 0 ? 'pass' : 'FAIL'}`);
 process.exit(survived === 0 && clean.status === 0 ? 0 : 1);

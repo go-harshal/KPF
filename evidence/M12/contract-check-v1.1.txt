@@ -1,0 +1,7 @@
+$ npm run contract:check && npm run contract:check:v1.1
+paths=158 operations=187 schemas=241 refs=220
+x- extension counts: x-permission-action=0/187 x-record-scope=0/187 x-field-policy=0/187 x-idempotency-required=0/187 x-audit-event=0/187
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+paths=199 operations=235 schemas=317 refs=297
+x- extension counts: x-permission-action=235/235 x-record-scope=235/235 x-field-policy=0/235 x-idempotency-required=53/235 x-audit-event=100/235
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML

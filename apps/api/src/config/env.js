@@ -31,7 +31,7 @@ export function loadEnv(source = process.env) {
   else if (/^\d+$/.test(String(stepUpRaw)) && stepUpCriticalMaxAgeSeconds > stepUpMaxAgeSeconds)
     errors.push('STEP_UP_CRITICAL_MAX_AGE_SECONDS must not exceed STEP_UP_MAX_AGE_SECONDS');
   // Lifetimes of the public account flows. Purge: owner answer 2026-12-08 17:08 IST is 30 days; the 1..365 bound is mine.
-  // The two link lifetimes are my recommended defaults (the PRD says "single-use and expire" and sets no duration; D-0080).
+  // The two link lifetimes were proposed by me and accepted by the owner on 2026-12-08 17:46 IST (the PRD sets no duration; D-0080, D-0082).
   const lifetimes = {};
   for (const [key, spec] of Object.entries(publicRoutes.LIFETIME_SETTINGS)) {
     const raw = source[spec.env] ?? String(spec.default);

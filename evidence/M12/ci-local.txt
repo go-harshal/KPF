@@ -1,0 +1,842 @@
+
+> kpf-platform@0.0.0 ci
+> npm run lint && npm run format:check && npm run verify && npm test && npm run web:build
+
+
+> kpf-platform@0.0.0 lint
+> eslint . && npm run lint --workspace=@kpf/web
+
+
+> @kpf/web@0.0.0 lint
+> eslint .
+
+
+> kpf-platform@0.0.0 format:check
+> prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> kpf-platform@0.0.0 verify
+> npm run contract:check && npm run contract:check:v1.1 && npm run authz:review:check && npm run policy:js-only && npm run policy:test-matrix
+
+
+> kpf-platform@0.0.0 contract:check
+> node tools/contract/check.mjs --v=1.0
+
+paths=158 operations=187 schemas=241 refs=220
+x- extension counts: x-permission-action=0/187 x-record-scope=0/187 x-field-policy=0/187 x-idempotency-required=0/187 x-audit-event=0/187
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+
+> kpf-platform@0.0.0 contract:check:v1.1
+> node tools/contract/check.mjs --v=1.1
+
+paths=199 operations=235 schemas=317 refs=297
+x- extension counts: x-permission-action=235/235 x-record-scope=235/235 x-field-policy=0/235 x-idempotency-required=53/235 x-audit-event=100/235
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+
+> kpf-platform@0.0.0 authz:review:check
+> node tools/authz/generate-review.mjs
+
+docs/AUTHZ_POLICY_REVIEW.md is current
+
+> kpf-platform@0.0.0 policy:js-only
+> node tools/policy/check-js-only.mjs
+
+PASS: no TypeScript files, configs or dependencies
+
+> kpf-platform@0.0.0 policy:test-matrix
+> node tools/policy/check-test-matrix.mjs
+
+rows=142 PASS 73, NOT RUN 68, BLOCKED 1
+PASS: test matrix gate
+
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js" "apps/web/test/*.test.js"
+
+TAP version 13
+# Subtest: GET /api/v1/health returns the contract envelope
+ok 1 - GET /api/v1/health returns the contract envelope
+  ---
+  duration_ms: 36.152761
+  type: 'test'
+  ...
+# Subtest: unknown route returns problem+json 404 with requestId
+ok 2 - unknown route returns problem+json 404 with requestId
+  ---
+  duration_ms: 6.956738
+  type: 'test'
+  ...
+# Subtest: malformed JSON yields 400 without a stack trace
+ok 3 - malformed JSON yields 400 without a stack trace
+  ---
+  duration_ms: 13.633723
+  type: 'test'
+  ...
+# Subtest: unsafe incoming x-request-id is replaced
+ok 4 - unsafe incoming x-request-id is replaced
+  ---
+  duration_ms: 4.767829
+  type: 'test'
+  ...
+# Subtest: loadEnv validates and rejects bad values
+ok 5 - loadEnv validates and rejects bad values
+  ---
+  duration_ms: 0.837175
+  type: 'test'
+  ...
+# Subtest: loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects values outside 60..86400
+ok 6 - loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects values outside 60..86400
+  ---
+  duration_ms: 0.361719
+  type: 'test'
+  ...
+# Subtest: loadEnv: critical step-up window defaults to 15 minutes, uses the same 60..86400 bounds and may not exceed the standard window
+ok 7 - loadEnv: critical step-up window defaults to 15 minutes, uses the same 60..86400 bounds and may not exceed the standard window
+  ---
+  duration_ms: 0.29957
+  type: 'test'
+  ...
+# Subtest: loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded
+ok 8 - loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded
+  ---
+  duration_ms: 0.33246
+  type: 'test'
+  ...
+# Subtest: env: MONGODB settings are optional in development and never echoed in errors
+ok 9 - env: MONGODB settings are optional in development and never echoed in errors
+  ---
+  duration_ms: 1.309793
+  type: 'test'
+  ...
+# Subtest: env: staging and production require a TLS, non-local MONGODB_URI
+ok 10 - env: staging and production require a TLS, non-local MONGODB_URI
+  ---
+  duration_ms: 0.649722
+  type: 'test'
+  ...
+# Subtest: client: connection strings are redacted from messages
+ok 11 - client: connection strings are redacted from messages
+  ---
+  duration_ms: 0.24274
+  type: 'test'
+  ...
+# Subtest: transaction: passes majority/snapshot options, returns the work result and always ends the session
+ok 12 - transaction: passes majority/snapshot options, returns the work result and always ends the session
+  ---
+  duration_ms: 0.826931
+  type: 'test'
+  ...
+# Subtest: idempotency: key header validation
+ok 13 - idempotency: key header validation
+  ---
+  duration_ms: 0.261245
+  type: 'test'
+  ...
+# Subtest: idempotency: request hash ignores key order, notices every real difference
+ok 14 - idempotency: request hash ignores key order, notices every real difference
+  ---
+  duration_ms: 0.883999
+  type: 'test'
+  ...
+# Subtest: idempotency: classify an existing record
+ok 15 - idempotency: classify an existing record
+  ---
+  duration_ms: 0.576188
+  type: 'test'
+  ...
+# Subtest: idempotency: spec has a unique claim index and a TTL on expiresAt only
+ok 16 - idempotency: spec has a unique claim index and a TTL on expiresAt only
+  ---
+  duration_ms: 0.134338
+  type: 'test'
+  ...
+# Subtest: audit: required fields, secret refusal, system actor rule
+ok 17 - audit: required fields, secret refusal, system actor rule
+  ---
+  duration_ms: 1.450566
+  type: 'test'
+  ...
+# Subtest: audit: no update or delete path exists in the module or anywhere else in src
+ok 18 - audit: no update or delete path exists in the module or anywhere else in src
+  ---
+  duration_ms: 1.055469
+  type: 'test'
+  ...
+# Subtest: audit: spec has the Blueprint 5.4 indexes and no TTL
+ok 19 - audit: spec has the Blueprint 5.4 indexes and no TTL
+  ---
+  duration_ms: 0.222855
+  type: 'test'
+  ...
+# Subtest: version: If-Match parsing and ETag format
+ok 20 - version: If-Match parsing and ETag format
+  ---
+  duration_ms: 0.326209
+  type: 'test'
+  ...
+# Subtest: version: updateVersioned maps results and refuses unsafe updates
+ok 21 - version: updateVersioned maps results and refuses unsafe updates
+  ---
+  duration_ms: 0.568173
+  type: 'test'
+  ...
+# Subtest: indexes: every collection spec is well formed and names are unique
+ok 22 - indexes: every collection spec is well formed and names are unique
+  ---
+  duration_ms: 0.116796
+  type: 'test'
+  ...
+# Subtest: client: an unreachable server fails with a DbError that does not leak credentials
+ok 23 - client: an unreachable server fails with a DbError that does not leak credentials
+  ---
+  duration_ms: 5009.445671
+  type: 'test'
+  ...
+# Subtest: MongoDB core on a real replica set
+ok 24 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
+  ---
+  duration_ms: 0.30524
+  type: 'suite'
+  ...
+# Subtest: four fixed roles only
+ok 25 - four fixed roles only
+  ---
+  duration_ms: 0.997841
+  type: 'test'
+  ...
+# Subtest: every matrix row has a cell for every role
+ok 26 - every matrix row has a cell for every role
+  ---
+  duration_ms: 0.267563
+  type: 'test'
+  ...
+# Subtest: Super Admin sees every module
+ok 27 - Super Admin sees every module
+  ---
+  duration_ms: 0.336007
+  type: 'test'
+  ...
+# Subtest: General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)
+ok 28 - General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)
+  ---
+  duration_ms: 0.210806
+  type: 'test'
+  ...
+# Subtest: Assistant Manager and General Manager see the same read-only modules (owner parity)
+ok 29 - Assistant Manager and General Manager see the same read-only modules (owner parity)
+  ---
+  duration_ms: 0.099795
+  type: 'test'
+  ...
+# Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 30 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+  ---
+  duration_ms: 0.080648
+  type: 'test'
+  ...
+# Subtest: Assistant Manager cannot see refunds or onboarding approval but can read the audit log (owner Q-17)
+ok 31 - Assistant Manager cannot see refunds or onboarding approval but can read the audit log (owner Q-17)
+  ---
+  duration_ms: 0.069252
+  type: 'test'
+  ...
+# Subtest: every owner-amended cell exists and cites an owner answer
+ok 32 - every owner-amended cell exists and cites an owner answer
+  ---
+  duration_ms: 0.424393
+  type: 'test'
+  ...
+# Subtest: unknown role or module is hidden
+ok 33 - unknown role or module is hidden
+  ---
+  duration_ms: 0.196925
+  type: 'test'
+  ...
+# Subtest: createAuthorizer refuses to run without a configured step-up window (no invented default)
+ok 34 - createAuthorizer refuses to run without a configured step-up window (no invented default)
+  ---
+  duration_ms: 0.9738
+  type: 'test'
+  ...
+# Subtest: deny by default: unknown, deprecated, anonymous and wrong principal
+ok 35 - deny by default: unknown, deprecated, anonymous and wrong principal
+  ---
+  duration_ms: 0.466482
+  type: 'test'
+  ...
+# Subtest: management session gates: inactive account, MFA, step-up
+ok 36 - management session gates: inactive account, MFA, step-up
+  ---
+  duration_ms: 0.600011
+  type: 'test'
+  ...
+# Subtest: re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
+ok 37 - re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
+  ---
+  duration_ms: 0.491921
+  type: 'test'
+  ...
+# Subtest: 6.6 management accounts
+ok 38 - 6.6 management accounts
+  ---
+  duration_ms: 0.356597
+  type: 'test'
+  ...
+# Subtest: 6.6 end users, onboarding drafts and onboarding approval
+ok 39 - 6.6 end users, onboarding drafts and onboarding approval
+  ---
+  duration_ms: 0.842594
+  type: 'test'
+  ...
+# Subtest: base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
+ok 40 - base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
+  ---
+  duration_ms: 0.285433
+  type: 'test'
+  ...
+# Subtest: 6.6 catalogue, coupons, advertisements, CMS, area/PIN
+ok 41 - 6.6 catalogue, coupons, advertisements, CMS, area/PIN
+  ---
+  duration_ms: 1.041238
+  type: 'test'
+  ...
+# Subtest: 6.6 orders and inventory (including no self-approval)
+ok 42 - 6.6 orders and inventory (including no self-approval)
+  ---
+  duration_ms: 0.405691
+  type: 'test'
+  ...
+# Subtest: 6.6 cash collection, refunds, audit log
+ok 43 - 6.6 cash collection, refunds, audit log
+  ---
+  duration_ms: 0.443218
+  type: 'test'
+  ...
+# Subtest: 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
+ok 44 - 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
+  ---
+  duration_ms: 0.269245
+  type: 'test'
+  ...
+# Subtest: ledgers, payments, reports, settings and other functions follow the policy table
+ok 45 - ledgers, payments, reports, settings and other functions follow the policy table
+  ---
+  duration_ms: 0.160172
+  type: 'test'
+  ...
+# Subtest: upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
+ok 46 - upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
+  ---
+  duration_ms: 0.21179
+  type: 'test'
+  ...
+# Subtest: customer ownership is enforced per object and fails closed
+ok 47 - customer ownership is enforced per object and fails closed
+  ---
+  duration_ms: 0.144701
+  type: 'test'
+  ...
+# Subtest: customer account status gates (PRD 7.4, 7.6)
+ok 48 - customer account status gates (PRD 7.4, 7.6)
+  ---
+  duration_ms: 0.361866
+  type: 'test'
+  ...
+# Subtest: Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
+ok 49 - Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
+  ---
+  duration_ms: 0.324484
+  type: 'test'
+  ...
+# Subtest: a customer operation that admits management but defines no management behaviour is denied (defence in depth)
+ok 50 - a customer operation that admits management but defines no management behaviour is denied (defence in depth)
+  ---
+  duration_ms: 0.083209
+  type: 'test'
+  ...
+# Subtest: management users cannot use customer operations, except the six that define a management behaviour (Q-11, D-0067)
+ok 51 - management users cannot use customer operations, except the six that define a management behaviour (Q-11, D-0067)
+  ---
+  duration_ms: 0.181526
+  type: 'test'
+  ...
+# Subtest: management preview of the customer catalogue and of a base price (Q-11, D-0067)
+ok 52 - management preview of the customer catalogue and of a base price (Q-11, D-0067)
+  ---
+  duration_ms: 0.222209
+  type: 'test'
+  ...
+# Subtest: management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
+ok 53 - management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
+  ---
+  duration_ms: 0.588375
+  type: 'test'
+  ...
+# Subtest: hand-off sessions reach only hand-off operations and only their own draft
+ok 54 - hand-off sessions reach only hand-off operations and only their own draft
+  ---
+  duration_ms: 0.122114
+  type: 'test'
+  ...
+# Subtest: per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
+ok 55 - per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
+  ---
+  duration_ms: 0.165793
+  type: 'test'
+  ...
+# Subtest: no operation can ever edit or delete the audit log, even with an injected operation and a grant
+ok 56 - no operation can ever edit or delete the audit log, even with an injected operation and a grant
+  ---
+  duration_ms: 0.244534
+  type: 'test'
+  ...
+# Subtest: canGrant: Super Admin and General Manager only, never above own rights, never to self
+ok 57 - canGrant: Super Admin and General Manager only, never above own rights, never to self
+  ---
+  duration_ms: 0.234696
+  type: 'test'
+  ...
+# Subtest: policy table is well formed and every function is used by an operation
+ok 58 - policy table is well formed and every function is used by an operation
+  ---
+  duration_ms: 0.479559
+  type: 'test'
+  ...
+# Subtest: Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
+ok 59 - Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
+  ---
+  duration_ms: 1.054791
+  type: 'test'
+  ...
+# Subtest: policy invariants from the PRD hold for every grant in the table
+ok 60 - policy invariants from the PRD hold for every grant in the table
+  ---
+  duration_ms: 0.698257
+  type: 'test'
+  ...
+# Subtest: exhaustive: engine decision equals policy table for all management operations x roles
+ok 61 - exhaustive: engine decision equals policy table for all management operations x roles
+  ---
+  duration_ms: 2.894034
+  type: 'test'
+  ...
+# Subtest: exhaustive: Marketing is never allowed an item operation on a foreign record
+ok 62 - exhaustive: Marketing is never allowed an item operation on a foreign record
+  ---
+  duration_ms: 0.466081
+  type: 'test'
+  ...
+# Subtest: bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
+ok 63 - bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
+  ---
+  duration_ms: 0.262904
+  type: 'test'
+  ...
+# Subtest: the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+ok 64 - the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+  ---
+  duration_ms: 1.044734
+  type: 'test'
+  ...
+# Subtest: no policed route may return a status that tells a caller about an account or a token
+ok 65 - no policed route may return a status that tells a caller about an account or a token
+  ---
+  duration_ms: 0.267915
+  type: 'test'
+  ...
+# Subtest: the success answer is identical for any account state: it carries only the request id and a fixed message
+ok 66 - the success answer is identical for any account state: it carries only the request id and a fixed message
+  ---
+  duration_ms: 0.324448
+  type: 'test'
+  ...
+# Subtest: verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+ok 67 - verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+  ---
+  duration_ms: 1.129474
+  type: 'test'
+  ...
+# Subtest: the recommended numbers are what the review and contract say they are
+ok 68 - the recommended numbers are what the review and contract say they are
+  ---
+  duration_ms: 0.299718
+  type: 'test'
+  ...
+# Subtest: lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
+ok 69 - lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
+  ---
+  duration_ms: 0.105007
+  type: 'test'
+  ...
+# Subtest: rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+ok 70 - rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+  ---
+  duration_ms: 0.318883
+  type: 'test'
+  ...
+# Subtest: rate limiter: a refused attempt is not counted and a different caller is unaffected
+ok 71 - rate limiter: a refused attempt is not counted and a different caller is unaffected
+  ---
+  duration_ms: 0.095462
+  type: 'test'
+  ...
+# Subtest: rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+ok 72 - rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+  ---
+  duration_ms: 0.191821
+  type: 'test'
+  ...
+# Subtest: rate limiter: missing or empty subjects are a programming error, not an open door
+ok 73 - rate limiter: missing or empty subjects are a programming error, not an open door
+  ---
+  duration_ms: 0.320485
+  type: 'test'
+  ...
+# Subtest: rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+ok 74 - rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+  ---
+  duration_ms: 0.207453
+  type: 'test'
+  ...
+# Subtest: formatPaise is exact
+ok 75 - formatPaise is exact
+  ---
+  duration_ms: 0.58722
+  type: 'test'
+  ...
+# Subtest: toPaise rejects floats, negatives and unsafe integers
+ok 76 - toPaise rejects floats, negatives and unsafe integers
+  ---
+  duration_ms: 0.261425
+  type: 'test'
+  ...
+# Subtest: problem body has the required contract fields
+ok 77 - problem body has the required contract fields
+  ---
+  duration_ms: 0.171396
+  type: 'test'
+  ...
+# Subtest: mobile key: a leading plus does not make a different number; spaces and letters are not numbers
+ok 78 - mobile key: a leading plus does not make a different number; spaces and letters are not numbers
+  ---
+  duration_ms: 0.873726
+  type: 'test'
+  ...
+# Subtest: mobile key: the same number with and without its country code is NOT caught (OPEN-17, no country rule in the PRD)
+ok 79 - mobile key: the same number with and without its country code is NOT caught (OPEN-17, no country rule in the PRD)
+  ---
+  duration_ms: 0.167222
+  type: 'test'
+  ...
+# Subtest: bank number key: case, spaces and separators do not make a different number
+ok 80 - bank number key: case, spaces and separators do not make a different number
+  ---
+  duration_ms: 0.254666
+  type: 'test'
+  ...
+# Subtest: bank number key: too short, punctuation-only, bad characters and non-strings are refused
+ok 81 - bank number key: too short, punctuation-only, bad characters and non-strings are refused
+  ---
+  duration_ms: 0.140597
+  type: 'test'
+  ...
+# Subtest: bank number pattern matches what the key accepts, apart from the length rules
+ok 82 - bank number pattern matches what the key accepts, apart from the length rules
+  ---
+  duration_ms: 1.357352
+  type: 'test'
+  ...
+# Subtest: app id: Android namespace, applicationId and every iOS bundle id are the same value
+ok 83 - app id: Android namespace, applicationId and every iOS bundle id are the same value
+  ---
+  duration_ms: 0.543137
+  type: 'test'
+  ...
+# Subtest: app id: valid shape, no reserved word segment, not the placeholder
+ok 84 - app id: valid shape, no reserved word segment, not the placeholder
+  ---
+  duration_ms: 0.229273
+  type: 'test'
+  ...
+# Subtest: app id: Kotlin sources sit in a directory matching their package and declare the same package
+ok 85 - app id: Kotlin sources sit in a directory matching their package and declare the same package
+  ---
+  duration_ms: 1.669362
+  type: 'test'
+  ...
+# Subtest: every contract operation has exactly one authz map entry and the map lists nothing else
+ok 86 - every contract operation has exactly one authz map entry and the map lists nothing else
+  ---
+  duration_ms: 1.637458
+  type: 'test'
+  ...
+# Subtest: authz kind agrees with the contract security scheme
+ok 87 - authz kind agrees with the contract security scheme
+  ---
+  duration_ms: 2.246644
+  type: 'test'
+  ...
+# Subtest: the deprecated staff submit operation is disabled and no longer advertised as public
+ok 88 - the deprecated staff submit operation is disabled and no longer advertised as public
+  ---
+  duration_ms: 0.112528
+  type: 'test'
+  ...
+# Subtest: no operation still carries the pending-policy-matrix marker; every management scope is explicit
+ok 89 - no operation still carries the pending-policy-matrix marker; every management scope is explicit
+  ---
+  duration_ms: 8.63429
+  type: 'test'
+  ...
+# Subtest: x-required-roles on every management operation is derived from the policy table (D-0011)
+ok 90 - x-required-roles on every management operation is derived from the policy table (D-0011)
+  ---
+  duration_ms: 1.08148
+  type: 'test'
+  ...
+# Subtest: x-self-approval-policy:false is on exactly the approval-controlled operations the engine enforces
+ok 91 - x-self-approval-policy:false is on exactly the approval-controlled operations the engine enforces
+  ---
+  duration_ms: 0.256349
+  type: 'test'
+  ...
+# Subtest: step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract
+ok 92 - step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract
+  ---
+  duration_ms: 0.544323
+  type: 'test'
+  ...
+# Subtest: mutating management operations carry an audit event and idempotency where money or stock moves
+ok 93 - mutating management operations carry an audit event and idempotency where money or stock moves
+  ---
+  duration_ms: 0.081006
+  type: 'test'
+  ...
+# Subtest: base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)
+ok 94 - base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)
+  ---
+  duration_ms: 0.577344
+  type: 'test'
+  ...
+# Subtest: counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema
+ok 95 - counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema
+  ---
+  duration_ms: 0.403788
+  type: 'test'
+  ...
+# Subtest: counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine
+ok 96 - counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine
+  ---
+  duration_ms: 0.174249
+  type: 'test'
+  ...
+# Subtest: public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy
+ok 97 - public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy
+  ---
+  duration_ms: 0.335625
+  type: 'test'
+  ...
+# Subtest: registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer
+ok 98 - registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer
+  ---
+  duration_ms: 0.072617
+  type: 'test'
+  ...
+# Subtest: docs/AUTHZ_POLICY_REVIEW.md is current (regenerate with: node tools/authz/generate-review.mjs --write)
+ok 99 - docs/AUTHZ_POLICY_REVIEW.md is current (regenerate with: node tools/authz/generate-review.mjs --write)
+  ---
+  duration_ms: 4.179875
+  type: 'test'
+  ...
+# Subtest: the frozen draft.1 role baseline covers every operation and open questions are uniquely numbered
+ok 100 - the frozen draft.1 role baseline covers every operation and open questions are uniquely numbered
+  ---
+  duration_ms: 0.391918
+  type: 'test'
+  ...
+# Subtest: v1.1 is structurally valid and counts are as migrated
+ok 101 - v1.1 is structurally valid and counts are as migrated
+  ---
+  duration_ms: 12.375633
+  type: 'test'
+  ...
+# Subtest: no v1.0 operationId was dropped or re-pathed
+ok 102 - no v1.0 operationId was dropped or re-pathed
+  ---
+  duration_ms: 0.391511
+  type: 'test'
+  ...
+# Subtest: every operation carries x-permission-action and x-record-scope
+ok 103 - every operation carries x-permission-action and x-record-scope
+  ---
+  duration_ms: 0.240023
+  type: 'test'
+  ...
+# Subtest: every x-idempotency-required POST declares the Idempotency-Key header
+ok 104 - every x-idempotency-required POST declares the Idempotency-Key header
+  ---
+  duration_ms: 0.291491
+  type: 'test'
+  ...
+# Subtest: spec section 4 defects are corrected
+ok 105 - spec section 4 defects are corrected
+  ---
+  duration_ms: 7.057365
+  type: 'test'
+  ...
+# Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 106 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+  ---
+  duration_ms: 0.121542
+  type: 'test'
+  ...
+# Subtest: financial export is the only SA-only export action; refunds stay SA-only
+ok 107 - financial export is the only SA-only export action; refunds stay SA-only
+  ---
+  duration_ms: 0.150115
+  type: 'test'
+  ...
+# Subtest: new operations do not duplicate an existing method+path
+ok 108 - new operations do not duplicate an existing method+path
+  ---
+  duration_ms: 0.166666
+  type: 'test'
+  ...
+# Subtest: owner decisions: SMS dropped, audit log read by Super Admin, General Manager and Assistant Manager (Q-17 and parity), export Super Admin only, customer can mark own order collected
+ok 109 - owner decisions: SMS dropped, audit log read by Super Admin, General Manager and Assistant Manager (Q-17 and parity), export Super Admin only, customer can mark own order collected
+  ---
+  duration_ms: 6.151406
+  type: 'test'
+  ...
+# Subtest: customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)
+ok 110 - customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)
+  ---
+  duration_ms: 0.499962
+  type: 'test'
+  ...
+# Subtest: structure: clean doc passes
+ok 111 - structure: clean doc passes
+  ---
+  duration_ms: 1.129302
+  type: 'test'
+  ...
+# Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 112 - structure: detects duplicate operationId, undeclared param, unresolved ref
+  ---
+  duration_ms: 0.23141
+  type: 'test'
+  ...
+# Subtest: csv: BOM + CRLF + quoting
+ok 113 - csv: BOM + CRLF + quoting
+  ---
+  duration_ms: 0.299924
+  type: 'test'
+  ...
+# Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 114 - matrix gate: PASS needs evidence; duplicate and bad status caught
+  ---
+  duration_ms: 0.262835
+  type: 'test'
+  ...
+# Subtest: matrix gate: missing evidence file caught, existing accepted
+ok 115 - matrix gate: missing evidence file caught, existing accepted
+  ---
+  duration_ms: 0.332382
+  type: 'test'
+  ...
+# Subtest: js-only: flags .ts, tsconfig and TS deps
+ok 116 - js-only: flags .ts, tsconfig and TS deps
+  ---
+  duration_ms: 4.477944
+  type: 'test'
+  ...
+# Subtest: js-only: ignores generated .next output but flags a tracked TS file inside it
+ok 117 - js-only: ignores generated .next output but flags a tracked TS file inside it
+  ---
+  duration_ms: 13.501197
+  type: 'test'
+  ...
+# Subtest: CLAUDE.md states the owner ruling on base prices and counter cash
+ok 118 - CLAUDE.md states the owner ruling on base prices and counter cash
+  ---
+  duration_ms: 0.570037
+  type: 'test'
+  ...
+# Subtest: the PRD no longer says only Super Admin edits or publishes base prices, and carries the amendment log
+ok 119 - the PRD no longer says only Super Admin edits or publishes base prices, and carries the amendment log
+  ---
+  duration_ms: 1.404351
+  type: 'test'
+  ...
+# Subtest: the payment-ledger skill states counter cash without approval and the manual bank transaction number (D-0079, D-0081)
+ok 120 - the payment-ledger skill states counter cash without approval and the manual bank transaction number (D-0079, D-0081)
+  ---
+  duration_ms: 0.997482
+  type: 'test'
+  ...
+# Subtest: the nextjs-admin skill no longer says General Manager cannot modify base prices
+ok 121 - the nextjs-admin skill no longer says General Manager cannot modify base prices
+  ---
+  duration_ms: 0.180352
+  type: 'test'
+  ...
+# Subtest: the Blueprint carries the amendment banner and none of the superseded base-price, audit-log or SMS rules (D-0081)
+ok 122 - the Blueprint carries the amendment banner and none of the superseded base-price, audit-log or SMS rules (D-0081)
+  ---
+  duration_ms: 0.947785
+  type: 'test'
+  ...
+# Subtest: OpenAPI v1.0 is marked superseded and no longer states that only Super Admin manages base prices (D-0081)
+ok 123 - OpenAPI v1.0 is marked superseded and no longer states that only Super Admin manages base prices (D-0081)
+  ---
+  duration_ms: 5.10766
+  type: 'test'
+  ...
+# Subtest: the design screens no longer say base price is Super Admin only or that only Super Admin searches the audit log (D-0081)
+ok 124 - the design screens no longer say base price is Super Admin only or that only Super Admin searches the audit log (D-0081)
+  ---
+  duration_ms: 1.434019
+  type: 'test'
+  ...
+1..124
+# tests 123
+# suites 1
+# pass 123
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7216.49189
+
+> kpf-platform@0.0.0 web:build
+> npm run build --workspace=@kpf/web
+
+
+> @kpf/web@0.0.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.mjs took 13ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 464ms
+  Running TypeScript ...
+  Finished TypeScript in 1ms ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/4) ...
+  Generating static pages using 1 worker (1/4) 
+  Generating static pages using 1 worker (2/4) 
+  Generating static pages using 1 worker (3/4) 
+✓ Generating static pages using 1 worker (4/4) in 155ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+└ ○ /login
+
+
+○  (Static)  prerendered as static content
+
+ci exit: 0

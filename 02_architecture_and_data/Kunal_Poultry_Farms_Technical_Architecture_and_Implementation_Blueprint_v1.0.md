@@ -874,7 +874,7 @@ At minimum implement:
 | invoices | unique `{financialYear:1,series:1,serialNumber:1}`; unique `{orderId:1}` where one invoice/order is the rule |
 | paymentAttempts | unique sparse `{razorpayOrderId:1}`; sparse `{razorpayPaymentId:1}`; `{orderId:1,createdAt:-1}` |
 | webhookEvents | unique `{provider:1,providerEventId:1}`; `{processingState:1,receivedAt:1}` |
-| cashCollectionRequests | `{status:1,createdAt:1}`; `{collectorUserId:1,createdAt:-1}`; unique `{receiptNumber:1}` where present |
+| cashCollectionRequests | `{status:1,createdAt:1}`; `{collectorUserId:1,createdAt:-1}`; unique `{receiptNumber:1}` where present; bank transaction numbers (amended 2026-12-08, D-0083): a separate reservation collection with a unique `{key:1}` over every number ever recorded, written in the same transaction as the cash record, so a replaced number stays reserved |
 | ledgerEntries | `{ledgerAccountId:1,txnDate:1,_id:1}`; unique partial source idempotency key `{sourceType:1,sourceId:1,entryType:1}` |
 | couponRedemptions | unique `{couponId:1,orderId:1}`; `{customerUserId:1,couponId:1}` |
 | auditEvents | `{createdAt:-1}`; `{targetType:1,targetId:1,createdAt:-1}`; `{actorUserId:1,createdAt:-1}` |

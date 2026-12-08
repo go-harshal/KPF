@@ -2,8 +2,8 @@
 //
 // Owner (2026-12-08 17:08 IST): "Do the recommended according to the best of your knowledge." PRD 7.4 requires that
 // verification, resend and password-reset requests are public, rate-limited and answer the same way whether or not an
-// account exists. The numbers below are MY recommended defaults, not owner values and not PRD values (D-0080). They are
-// configuration, not law: the API takes them from here until a settings store exists.
+// account exists. I proposed the numbers below (D-0080) and the owner accepted them at 17:46 IST: "Proceed with the numbers
+// you have suggested" (D-0082). They are configuration, not law: the API takes them from here until a settings store exists.
 //
 // Two rules do the work:
 //  1. UNIFORM ANSWER. For one operation, the success answer is byte-identical (apart from requestId) for a known and an unknown
@@ -29,6 +29,8 @@ export const PUBLIC_ROUTE_POLICY = Object.freeze({
     successStatus: 202,
     statuses: Object.freeze([202, 400, 413, 415, 422, 429, 500, 503]),
     message: 'Please check your email for the next step.',
+    // Owner 17:46 IST (D-0084): no duplicate mobile numbers. PRD and Blueprint 5.4 already block a repeated mobile or email.
+    note: 'Duplicate rule (owner 2026-12-08 17:46 IST: no duplicate mobile numbers; the same holds for email addresses): a mobile number or email address that already belongs to an account creates no new account. The HTTP answer is still the identical 202 so it cannot be used to find out who is registered; the person is told by email at the address entered that the details are already in use. Residual risk (SEC-044): a caller who owns a mailbox can still learn from that email whether a number is registered; the per-IP and per-email limits slow this down but do not stop it.',
   }),
   post_auth_email_verify: Object.freeze({
     limits: Object.freeze([Object.freeze({ key: 'ip', max: 10, windowSeconds: HOUR })]),
@@ -81,17 +83,17 @@ export const PUBLIC_ROUTE_IDS = Object.freeze(Object.keys(PUBLIC_ROUTE_POLICY));
 // Statuses that would tell a caller something about an account or a token and so must never be returned by these routes.
 export const FORBIDDEN_PUBLIC_STATUSES = Object.freeze([401, 403, 404, 409, 410, 412, 423, 428]);
 
-// Recommended defaults for link and registration lifetimes. The PRD says the links are "single-use and expire" (7.4, 7.5) and
-// names no duration; these are my recommendation (D-0080), bounded so a bad setting cannot disable expiry or make links useless.
+// Link and registration lifetimes. The PRD says the links are "single-use and expire" (7.4, 7.5) and names no duration; I proposed
+// these (D-0080), the owner accepted them (D-0082), and the bounds stop a bad setting from disabling expiry or making links useless.
 export const LIFETIME_SETTINGS = Object.freeze({
   emailVerificationTtlMinutes: Object.freeze({
     env: 'EMAIL_VERIFICATION_TTL_MINUTES',
     default: 1440,
     min: 15,
     max: 4320,
-    source: 'recommended',
+    source: 'owner-accepted',
   }),
-  passwordResetTtlMinutes: Object.freeze({ env: 'PASSWORD_RESET_TTL_MINUTES', default: 30, min: 5, max: 120, source: 'recommended' }),
+  passwordResetTtlMinutes: Object.freeze({ env: 'PASSWORD_RESET_TTL_MINUTES', default: 30, min: 5, max: 120, source: 'owner-accepted' }),
   // 30 days is the owner's number (2026-12-08 17:08 IST); the 1..365 bound is mine.
   unverifiedRegistrationPurgeDays: Object.freeze({
     env: 'UNVERIFIED_REGISTRATION_PURGE_DAYS',
@@ -132,7 +134,7 @@ export function describeLimits(operationId) {
       `${l.max} per ${l.windowSeconds === HOUR ? 'hour' : `${l.windowSeconds} s`} per ${l.key === 'ip' ? 'IP address' : 'email address'}`,
   );
   if (r.cooldownSeconds) per.push(`at least ${r.cooldownSeconds} s between two requests for the same email address`);
-  return `${per.join('; ')}. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).`;
+  return `${per.join('; ')}. Every attempt is counted whether or not the account exists. Owner accepted these numbers on 2026-12-08 17:46 IST (D-0082); they are settings.`;
 }
 
 // Fixed-window counters. `store` is anything with get(key) and set(key, value); an in-memory Map-like object is used in tests.

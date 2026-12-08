@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.6
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.7
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -16,7 +16,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.6';
+d.info.version = '1.1.0-draft.7';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1131,7 +1131,7 @@ defs({
         maxLength: 64,
         pattern: '^[A-Za-z0-9][A-Za-z0-9 ./_-]*$',
         description:
-          'Typed by hand from the bank record. Length and character set are my proposal (D-0079); the owner has not set a format.',
+          'Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number.',
       },
       expectedVersion: ev,
       reason: {
@@ -1148,7 +1148,7 @@ add({
   id: 'post_admin_cash_collections_id_bank_transaction_number',
   tag: 'Cash collection administration',
   summary: 'Record the bank transaction number for counter cash',
-  desc: 'Super Admin types the bank transaction number against counter cash that Super Admin entered (owner 2026-12-08, OPEN-13). Allowed only when the collection is APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER (409 otherwise). Sets the number, or replaces it when a reason is given; the audit event keeps the old and the new value. The system does not check the number against the bank. The same number is not rejected when it is already on another entry. Requires Idempotency-Key.',
+  desc: 'Super Admin types the bank transaction number against counter cash that Super Admin entered (owner 2026-12-08, OPEN-13). Allowed only when the collection is APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER (409 otherwise). Sets the number, or replaces it when a reason is given; the audit event keeps the old and the new value. The system does not check the number against the bank. A bank transaction number can be used once (owner 2026-12-08 17:46 IST, D-0083): a number already recorded on any entry, including an entry where it was recorded and later replaced, is refused with 409; two numbers that differ only in case, spaces or separators are the same number; fewer than 4 letters or digits gives 422. Requires Idempotency-Key.',
   sec: 'admin',
   req: 'CashBankNumberRequest',
   res: 'CashCollectionResource',
@@ -1700,7 +1700,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.6:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.7:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
