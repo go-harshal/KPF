@@ -25,6 +25,7 @@ M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on 8
 N02 draft.9: opaque access tokens (not JWT); MfaEnrolResource and MfaConfirmResource carry the seed and recovery codes once; mfa/challenge also re-authenticates with challengeId "reauth"; bank-number 412 refers to expectedVersion; registration 422 cases described
 N03 draft.10: POST /admin/users/{id}/mfa/reset added (Super Admin only, critical step-up, Idempotency-Key); my-sessions operations are served as written
 N04 draft.11: CashCollectionResource declares version (the server returns it; the next bank-number change needs it as expectedVersion)
+N05 draft.12: LoginRequest takes identifier (email or Indian mobile number) in place of email; management sign-in unchanged (email only); no operation added or removed
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 49
 post_handoff_redeem

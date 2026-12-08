@@ -16,8 +16,10 @@ import { appendAuditEvent } from '../db/audit.js';
 const SECOND = 1000;
 const CUSTOMER_LOGIN_STATUSES = Object.freeze(['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED']);
 
-export const invalidCredentials = () =>
-  new ApiError(401, 'INVALID_CREDENTIALS', 'Sign-in failed', 'The email address or password is not correct.');
+export const invalidCredentials = (detail = 'The email address or password is not correct.') =>
+  new ApiError(401, 'INVALID_CREDENTIALS', 'Sign-in failed', detail);
+// Customers may sign in with an email address or a mobile number (D-0100), so their wording names both; it is the same for every failure.
+const invalidCustomerCredentials = () => invalidCredentials('The email address, mobile number or password is not correct.');
 export const unauthenticated = () => new ApiError(401, 'UNAUTHENTICATED', 'Authentication required', 'Sign in again.');
 
 export function maskMobile(mobile) {
@@ -118,22 +120,24 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
   }
 
   // ---- customer ----------------------------------------------------------------------------------------------
-  async function loginCustomer({ email, password, deviceName }) {
-    const emailKey = uniquenessKeys.emailKey(email);
-    const user = emailKey ? await users.findOne({ emailKey, principalType: 'CUSTOMER' }) : null;
+  // One field, "identifier": an email address or an Indian mobile number (D-0100). Whatever is wrong with it (not an email, not a
+  // mobile number, no such account, wrong password, locked, a status with no session) the answer and the work done are the same.
+  async function loginCustomer({ identifier, password, deviceName }) {
+    const lookup = uniquenessKeys.loginLookup(identifier);
+    const user = lookup ? await users.findOne({ [lookup.field]: lookup.key, principalType: 'CUSTOMER' }) : null;
     if (!user || !user.passwordHash) {
       await dummyVerify(password);
-      throw invalidCredentials();
+      throw invalidCustomerCredentials();
     }
     if (isLocked(user)) {
       await dummyVerify(password);
-      throw invalidCredentials();
+      throw invalidCustomerCredentials();
     }
     if (!(await verifyPassword(user.passwordHash, password))) {
       await recordFailure(user);
-      throw invalidCredentials();
+      throw invalidCustomerCredentials();
     }
-    if (!CUSTOMER_LOGIN_STATUSES.includes(user.accountStatus)) throw invalidCredentials();
+    if (!CUSTOMER_LOGIN_STATUSES.includes(user.accountStatus)) throw invalidCustomerCredentials();
     await clearFailures(user);
     const created = await createSession(user, { channel: 'MOBILE', deviceName });
     return sessionResource(user, created);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mobileKey, MOBILE_PATTERN, bankNumberKey, BANK_NUMBER_PATTERN } from '../src/security/uniqueness-keys.js';
+import { mobileKey, MOBILE_PATTERN, bankNumberKey, BANK_NUMBER_PATTERN, loginLookup, emailKey } from '../src/security/uniqueness-keys.js';
 
 test('mobile key: Indian numbers only; the key is the 10 digits, with or without +91', () => {
   assert.equal(mobileKey('9876543210'), '9876543210');
@@ -57,4 +57,38 @@ test('bank number pattern matches what the key accepts, apart from the length ru
   const re = new RegExp(BANK_NUMBER_PATTERN);
   for (const good of ['UTR1234', 'utr-1234', 'A 1 2 3']) assert.ok(re.test(good), good);
   for (const bad of ['-UTR', ' UTR', 'UTR#1', '']) assert.equal(re.test(bad), false, bad);
+});
+
+test('sign-in lookup: an "@" is an email, anything else must be an Indian mobile number, and nothing else is guessed', () => {
+  assert.deepEqual(loginLookup('Person@Example.IN'), { field: 'emailKey', key: 'person@example.in' });
+  assert.deepEqual(loginLookup('  person@example.in  '), { field: 'emailKey', key: 'person@example.in' });
+  assert.deepEqual(loginLookup('9876543210'), { field: 'mobileKey', key: '9876543210' });
+  assert.deepEqual(loginLookup('+919876543210'), { field: 'mobileKey', key: '9876543210' });
+  assert.deepEqual(loginLookup(' 9876543210 '), { field: 'mobileKey', key: '9876543210' });
+  assert.equal(loginLookup('9876543210').key, mobileKey('+919876543210'), 'same number, same key');
+  assert.equal(loginLookup('x@y.in')?.key, emailKey('x@y.in') ?? undefined);
+  // Neither an email nor a mobile number: no lookup at all.
+  for (const bad of [
+    '',
+    '   ',
+    'person',
+    '987654321',
+    '919876543210',
+    '98765 43210',
+    '+449876543210',
+    'a@b',
+    '@',
+    '12345@67890',
+    null,
+    undefined,
+    9876543210,
+    {},
+    ['9876543210'],
+  ])
+    assert.equal(loginLookup(bad), null, JSON.stringify(bad));
+  // A digit string with an "@" in it is an email attempt, never a mobile number, so it cannot reach the mobile index.
+  assert.equal(loginLookup('9876543210@'), null);
+  // The two kinds can never be confused for each other's field.
+  assert.equal(loginLookup('9876543210').field, 'mobileKey');
+  assert.equal(loginLookup('a1@example.in').field, 'emailKey');
 });

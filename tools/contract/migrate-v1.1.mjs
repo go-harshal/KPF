@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.11
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.12
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.11';
+d.info.version = '1.1.0-draft.12';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1814,6 +1814,31 @@ S.CashCollectionResource.properties.version = {
 note(
   'N04 draft.11: CashCollectionResource declares version (the server returns it; the next bank-number change needs it as expectedVersion)',
 );
+// ---------------------------------------------------------------- draft.12: customer sign-in by email or mobile number (D-0100)
+// PRD 7.2 allows "the configured combination of username, email address or mobile number with password"; the owner approved the
+// suggestion to sign in with email or mobile number (18:25 IST). One field, "identifier", replaces "email" in the customer request.
+// An "@" means email, anything else must be an Indian mobile number. Management sign-in (AdminLoginRequest) stays email only.
+S.LoginRequest.required = ['identifier', 'password'];
+delete S.LoginRequest.properties.email;
+S.LoginRequest.properties = {
+  identifier: {
+    type: 'string',
+    minLength: 6,
+    maxLength: 254,
+    description:
+      'The email address OR the Indian mobile number the account was registered with (10 digits, optionally with +91 in front, no spaces inside). Text containing "@" is read as an email address, anything else as a mobile number. Leading and trailing spaces are ignored. Only the main mobile number counts, never the alternate one. Whatever is wrong with it, the answer is the same 401.',
+  },
+  ...S.LoginRequest.properties,
+};
+{
+  const login = d.paths['/auth/login'].post;
+  login.summary = 'Email or mobile number + password login';
+  login.description =
+    'Email or mobile number + password login (customers). The body field `identifier` is an email address or an Indian mobile number; a wrong identifier, a wrong password, a locked account and an account in a status with no session all answer the same 401 INVALID_CREDENTIALS, so the answer says nothing about whether an account exists. No OTP: there is no one-time-code sign-in (PRD 7.2). Management users sign in with `POST /auth/admin/login` by email only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.';
+}
+note(
+  'N05 draft.12: LoginRequest takes identifier (email or Indian mobile number) in place of email; management sign-in unchanged (email only); no operation added or removed',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1831,7 +1856,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.11:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.12:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

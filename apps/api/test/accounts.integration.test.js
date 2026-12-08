@@ -194,12 +194,12 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       const body = registration();
       await call('POST', '/auth/customer/register', { body });
       await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(body.email)) } });
-      const login = await call('POST', '/auth/login', { body: { email: body.email, password: PASSWORD, deviceName: 'phone' } });
+      const login = await call('POST', '/auth/login', { body: { identifier: body.email, password: PASSWORD, deviceName: 'phone' } });
       assert.equal(login.status, 200);
       const { accessToken, refreshToken } = login.json.data;
       assert.equal((await call('POST', '/auth/logout', { token: accessToken })).status, 204);
 
-      const second = await call('POST', '/auth/login', { body: { email: body.email, password: PASSWORD, deviceName: 'tablet' } });
+      const second = await call('POST', '/auth/login', { body: { identifier: body.email, password: PASSWORD, deviceName: 'tablet' } });
       const known = await call('POST', '/auth/password/forgot', { body: { email: body.email } });
       const unknown = await call('POST', '/auth/password/forgot', { body: { email: `nobody-${rand(4)}@example.test` } });
       assert.equal(known.status, 200);
@@ -218,8 +218,8 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
 
       // The device that was signed in before the reset is signed out; the old password stops working; the new one works.
       assert.equal((await call('POST', '/auth/refresh', { body: { refreshToken: second.json.data.refreshToken } })).status, 401);
-      assert.equal((await call('POST', '/auth/login', { body: { email: body.email, password: PASSWORD } })).status, 401);
-      assert.equal((await call('POST', '/auth/login', { body: { email: body.email, password: newPassword } })).status, 200);
+      assert.equal((await call('POST', '/auth/login', { body: { identifier: body.email, password: PASSWORD } })).status, 401);
+      assert.equal((await call('POST', '/auth/login', { body: { identifier: body.email, password: newPassword } })).status, 200);
       assert.ok(refreshToken);
     });
 
@@ -255,8 +255,8 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     });
 
     test('wrong password, unknown account and a locked account all look the same', async () => {
-      const unknown = await call('POST', '/auth/login', { body: { email: `x-${rand(4)}@example.test`, password: PASSWORD } });
-      const wrong = await call('POST', '/auth/login', { body: { email: account.email, password: 'not the right one 99' } });
+      const unknown = await call('POST', '/auth/login', { body: { identifier: `x-${rand(4)}@example.test`, password: PASSWORD } });
+      const wrong = await call('POST', '/auth/login', { body: { identifier: account.email, password: 'not the right one 99' } });
       assert.equal(unknown.status, 401);
       assert.equal(wrong.status, 401);
       assert.deepEqual({ ...unknown.json, requestId: 'x' }, { ...wrong.json, requestId: 'x' });
@@ -267,15 +267,62 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       await call('POST', '/auth/customer/register', { body: locked });
       await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(locked.email)) } });
       for (let i = 0; i < 5; i++)
-        await call('POST', '/auth/login', { body: { email: locked.email, password: 'wrong password number ' + i } });
+        await call('POST', '/auth/login', { body: { identifier: locked.email, password: 'wrong password number ' + i } });
       const row = await users().findOne({ emailKey: locked.email });
       assert.ok(row.lockedUntil > new Date());
-      const right = await call('POST', '/auth/login', { body: { email: locked.email, password: PASSWORD } });
+      const right = await call('POST', '/auth/login', { body: { identifier: locked.email, password: PASSWORD } });
       assert.equal(right.status, 401);
     });
 
+    test('a customer signs in with the registered mobile number as well as the email, written either way', async () => {
+      const key = account.mobile; // the 10 digits as registered
+      const byEmail = await call('POST', '/auth/login', { body: { identifier: account.email, password: PASSWORD } });
+      assert.equal(byEmail.status, 200);
+      for (const written of [key, `+91${key}`, ` ${key} `]) {
+        const r = await call('POST', '/auth/login', { body: { identifier: written, password: PASSWORD, deviceName: 'phone' } });
+        assert.equal(r.status, 200, `identifier written as "${written}"`);
+        assert.equal(r.json.data.user.id, byEmail.json.data.user.id, 'the same account');
+        assert.equal(r.json.data.user.email, account.email);
+      }
+    });
+
+    test('mobile-number sign-in gives the same generic answer for every failure and shares the lockout with the email', async () => {
+      const a = registration();
+      await call('POST', '/auth/customer/register', { body: a });
+      await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(a.email)) } });
+      const unknownNumber = await call('POST', '/auth/login', { body: { identifier: mobile(), password: PASSWORD } });
+      const wrongPassword = await call('POST', '/auth/login', { body: { identifier: a.mobile, password: 'not the right one 99' } });
+      const notANumber = await call('POST', '/auth/login', { body: { identifier: '98765 43210', password: PASSWORD } });
+      const sameShape = (r) => ({ ...r.json, requestId: 'x' });
+      for (const r of [unknownNumber, wrongPassword, notANumber]) assert.equal(r.status, 401);
+      assert.deepEqual(sameShape(unknownNumber), sameShape(wrongPassword));
+      assert.deepEqual(sameShape(notANumber), sameShape(wrongPassword));
+      assert.equal(wrongPassword.json.code, 'INVALID_CREDENTIALS');
+      // Failures typed with the number and with the email count against the same account: 2 by mobile + 3 by email = locked.
+      for (let i = 0; i < 2; i++) await call('POST', '/auth/login', { body: { identifier: a.mobile, password: 'wrong number ' + i } });
+      for (let i = 0; i < 3; i++) await call('POST', '/auth/login', { body: { identifier: a.email, password: 'wrong email ' + i } });
+      const row = await users().findOne({ emailKey: a.email });
+      assert.ok(row.lockedUntil > new Date(), 'the account is locked');
+      for (const identifier of [a.mobile, a.email]) {
+        const right = await call('POST', '/auth/login', { body: { identifier, password: PASSWORD } });
+        assert.equal(right.status, 401, 'locked: the right password is refused by either identifier');
+      }
+    });
+
+    test('only the main mobile number signs in: the alternate number does not, and a number cannot be injected as a query', async () => {
+      const a = registration({ alternateMobile: mobile() });
+      await call('POST', '/auth/customer/register', { body: a });
+      await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(a.email)) } });
+      const alternate = await call('POST', '/auth/login', { body: { identifier: a.alternateMobile, password: PASSWORD } });
+      assert.equal(alternate.status, 401);
+      const injected = await call('POST', '/auth/login', { body: { identifier: { $ne: '' }, password: PASSWORD } });
+      assert.equal(injected.status, 422, 'an object is refused by the contract schema before any lookup');
+      const oldField = await call('POST', '/auth/login', { body: { email: a.email, password: PASSWORD } });
+      assert.equal(oldField.status, 422, 'the old "email" field is not accepted any more');
+    });
+
     test('refresh rotates the token; replaying an old refresh token ends the session', async () => {
-      const login = await call('POST', '/auth/login', { body: { email: account.email, password: PASSWORD, deviceName: 'phone' } });
+      const login = await call('POST', '/auth/login', { body: { identifier: account.email, password: PASSWORD, deviceName: 'phone' } });
       assert.equal(login.status, 200);
       const first = login.json.data;
       const rotated = await call('POST', '/auth/refresh', { body: { refreshToken: first.refreshToken } });
@@ -288,7 +335,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     });
 
     test('a customer waiting for approval cannot reach management routes', async () => {
-      const login = await call('POST', '/auth/login', { body: { email: account.email, password: PASSWORD } });
+      const login = await call('POST', '/auth/login', { body: { identifier: account.email, password: PASSWORD } });
       const r = await call('POST', '/admin/cash-collections/' + new ObjectId() + '/bank-transaction-number', {
         token: login.json.data.accessToken,
         headers: { 'Idempotency-Key': 'k'.repeat(20) },
@@ -306,7 +353,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       return a;
     };
     const signIn = async (a, deviceName) => {
-      const r = await call('POST', '/auth/login', { body: { email: a.email, password: PASSWORD, deviceName } });
+      const r = await call('POST', '/auth/login', { body: { identifier: a.email, password: PASSWORD, deviceName } });
       assert.equal(r.status, 200);
       return r.json.data.accessToken;
     };
@@ -682,7 +729,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       const buyer = registration();
       await call('POST', '/auth/customer/register', { body: buyer });
       await call('POST', '/auth/email/verify', { body: { token: tokenFrom(await lastMailTo(buyer.email)) } });
-      const buyerLogin = await call('POST', '/auth/login', { body: { email: buyer.email, password: PASSWORD } });
+      const buyerLogin = await call('POST', '/auth/login', { body: { identifier: buyer.email, password: PASSWORD } });
       assert.equal(buyerLogin.status, 200);
       const buyerRow = await users().findOne({ emailKey: buyer.email });
       assert.equal((await resetCall(String(buyerRow._id), { reason: 'not a manager' })).status, 404, 'a customer id is not a manager');

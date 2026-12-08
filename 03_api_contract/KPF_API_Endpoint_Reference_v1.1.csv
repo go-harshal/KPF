@@ -2,7 +2,7 @@
 POST,/auth/customer/register,post_auth_customer_register,Authentication,Create customer account in Pending Email Verification / Approval workflow,CustomerRegistrationRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/email/verify,post_auth_email_verify,Authentication,Consume one-time email verification token,EmailTokenRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/email/resend,post_auth_email_resend,Authentication,Resend verification email,EmailAddressRequest,PublicAcknowledgementEnvelope,Public / one-time token,
-POST,/auth/login,post_auth_login,Authentication,Email + password login,LoginRequest,AuthSessionResourceEnvelope,Public / one-time token,
+POST,/auth/login,post_auth_login,Authentication,Email or mobile number + password login,LoginRequest,AuthSessionResourceEnvelope,Public / one-time token,
 POST,/auth/password/forgot,post_auth_password_forgot,Authentication,Start password reset,EmailAddressRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/password/reset,post_auth_password_reset,Authentication,Consume reset token and set new password,PasswordResetRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/refresh,post_auth_refresh,Authentication,Rotate refresh token,RefreshRequest,AuthSessionResourceEnvelope,Public / one-time token,

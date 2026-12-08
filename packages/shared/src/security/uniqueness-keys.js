@@ -30,6 +30,21 @@ export function emailKey(raw) {
   return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(key) ? key : null;
 }
 
+// Customer sign-in takes ONE field that is either an email address or a mobile number (PRD 7.2; owner-approved suggestion, D-0100).
+// An "@" means email; anything else is read as an Indian mobile number. Leading and trailing spaces are ignored (a typing slip at
+// sign-in is not worth a refusal); everything else follows the same rules as registration. Returns which stored key to look up
+// and its value, or null when the text is neither. The caller must treat null exactly like "no such account".
+export function loginLookup(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (text.includes('@')) {
+    const key = emailKey(text);
+    return key === null ? null : { field: 'emailKey', key };
+  }
+  const key = mobileKey(text);
+  return key === null ? null : { field: 'mobileKey', key };
+}
+
 // Bank transaction number: typed by hand from a bank record. The key is the letters and digits only, in upper case, so "utr-1234",
 // "UTR 1234" and "UTR1234" are the same number. A number with fewer than 4 letters or digits is refused (null): punctuation-only
 // input would otherwise collide with everything.

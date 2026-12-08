@@ -52,6 +52,9 @@ KILLED    bank number key keeps separators
 KILLED    bank number key accepts fewer than 4 letters or digits
 KILLED    mobile key keeps the +91 prefix
 KILLED    mobile key accepts spaces
+KILLED    sign-in lookup does not trim
+KILLED    sign-in lookup reads an email as a mobile number
+KILLED    sign-in lookup sends a mobile number to the email index
 KILLED    mobile key accepts a bare 91 prefix
 KILLED    mobile key accepts other lengths
 KILLED    mobile pattern accepts other lengths
@@ -72,5 +75,5 @@ KILLED    denied request still reaches the handler
 KILLED    body not validated
 KILLED    rate limit not applied
 
-73/73 mutants killed, 0 survived
+76/76 mutants killed, 0 survived
 unmutated sources: tests pass

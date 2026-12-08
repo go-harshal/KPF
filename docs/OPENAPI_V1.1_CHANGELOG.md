@@ -1,8 +1,12 @@
-# OpenAPI v1.1.0-draft.11 changelog
+# OpenAPI v1.1.0-draft.12 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 236 operations (187 existing + 49 new), 200 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.12 (2026-12-08, customer sign-in by email or mobile number; D-0100)
+- `POST /auth/login`: the request field `email` is replaced by `identifier` (required, 6 to 254 characters): an email address, or an Indian mobile number (10 digits, optionally +91). Text with an "@" is read as an email, anything else as a mobile number; only the main mobile counts. The old `email` field is now an unknown field and answers 422. Summary and description updated. Every failure still answers the same 401 `INVALID_CREDENTIALS`.
+- `POST /auth/admin/login` is unchanged (email only). No operation added or removed. 236 operations. Lint: 0 errors, 40 warnings.
 
 ## draft.11 (2026-12-08, found by the response-conformance check; D-0099)
 - `CashCollectionResource` now declares `version` (integer). The bank-number operation has always returned it, because the next change must send it back as `expectedVersion` (412 otherwise), but the schema forbids extra fields and did not list it, so a real answer did not match the contract. The conformance check flagged it by name against draft.10.

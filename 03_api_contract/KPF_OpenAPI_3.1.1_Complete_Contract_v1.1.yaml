@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.11
+  version: 1.1.0-draft.12
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.11:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.12:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -270,8 +270,8 @@ paths:
       tags:
         - Authentication
       operationId: post_auth_login
-      summary: Email + password login
-      description: Email + password login. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      summary: Email or mobile number + password login
+      description: "Email or mobile number + password login (customers). The body field `identifier` is an email address or an Indian mobile number; a wrong identifier, a wrong password, a locked account and an account in a status with no session all answer the same 401 INVALID_CREDENTIALS, so the answer says nothing about whether an account exists. No OTP: there is no one-time-code sign-in (PRD 7.2). Management users sign in with `POST /auth/admin/login` by email only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative."
       responses:
         "200":
           description: Authenticated session or MFA challenge. Pending approval customer accounts receive restricted profile-only access; management users must complete MFA.
@@ -18254,12 +18254,14 @@ components:
     LoginRequest:
       type: object
       required:
-        - email
+        - identifier
         - password
       properties:
-        email:
+        identifier:
           type: string
-          format: email
+          minLength: 6
+          maxLength: 254
+          description: The email address OR the Indian mobile number the account was registered with (10 digits, optionally with +91 in front, no spaces inside). Text containing "@" is read as an email address, anything else as a mobile number. Leading and trailing spaces are ignored. Only the main mobile number counts, never the alternate one. Whatever is wrong with it, the answer is the same 401.
         password:
           type: string
           minLength: 1

@@ -148,7 +148,7 @@ test('gate: allowed but not built yet answers 501 after authorisation; public op
     const res = await send('GET', listOp[1].p, { principal: SA });
     assert.equal(res.status, 501);
     assert.equal((await res.json()).code, 'NOT_IMPLEMENTED');
-    const pub = await send('POST', '/auth/login', { body: { email: 'a@example.in', password: 'x' } });
+    const pub = await send('POST', '/auth/login', { body: { identifier: 'a@example.in', password: 'x' } });
     assert.equal(pub.status, 501);
     // the same operation without credentials is still refused first
     const anon = await send('GET', listOp[1].p);
@@ -175,24 +175,28 @@ test('handler path: media type 415, contract validation 422 without echoing valu
     post_auth_login: {
       rateLimit: (req, { ip }) => ({ ip }),
       handle: async ({ req, ip }) => {
-        calls.push({ email: req.body.email, ip });
+        calls.push({ identifier: req.body.identifier, ip });
         return { status: 200, data: { ok: true } };
       },
     },
   };
   await start(handlers);
   try {
-    const good = { email: 'asha@example.in', password: 'a-long-enough-password' };
+    const good = { identifier: 'asha@example.in', password: 'a-long-enough-password' };
     const wrongType = await fetch(`${base}/auth/login`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x' });
     assert.equal(wrongType.status, 415);
-    const bad = await send('POST', '/auth/login', { body: { email: 'not-an-email', password: 'SECRET-VALUE-123', extra: 1 } });
+    const bad = await send('POST', '/auth/login', { body: { identifier: 'q1x2z', password: 'SECRET-VALUE-123', extra: 1 } });
     assert.equal(bad.status, 422);
     const text = await bad.text();
-    assert.ok(!text.includes('SECRET-VALUE-123') && !text.includes('not-an-email'), 'submitted values are never echoed');
+    assert.ok(!text.includes('SECRET-VALUE-123') && !text.includes('q1x2z'), 'submitted values are never echoed');
     const body = JSON.parse(text);
     assert.equal(body.code, 'VALIDATION_ERROR');
     assert.ok(body.meta.errors.some((e) => e.rule === 'additionalProperties'));
-    assert.ok(body.meta.errors.some((e) => e.rule === 'format'));
+    assert.ok(body.meta.errors.some((e) => e.rule === 'minLength'));
+    // The old field name is gone: sending "email" to the customer sign-in is refused, not quietly accepted (D-0100).
+    const old = await send('POST', '/auth/login', { body: { email: 'asha@example.in', password: 'a-long-enough-password' } });
+    assert.equal(old.status, 422);
+    assert.equal(calls.length, 0, 'the handler never saw the old field');
     const ok = await send('POST', '/auth/login', { body: good });
     assert.equal(ok.status, 200);
     assert.deepEqual(Object.keys(await ok.json()).sort(), ['data', 'requestId']);
