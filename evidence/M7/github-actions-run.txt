@@ -1,0 +1,6 @@
+# GitHub Actions run 48027458974, commit b942a1a38ecfbff84e7e25f3cc2c5c73f1a7ff23, branch phase1/authz-owner-answers, read 2026-12-08T09:16:29Z
+workflow: ci  status: completed  conclusion: success  url: https://github.com/go-harshal/KPF/actions/runs/48027458974
+job mobile: success (7/7 steps ok)
+job verify: success (8/8 steps ok)
+job api-db: success (9/10 steps ok)
+note: api-db step 7 "MongoDB logs on failure" is skipped by design (runs only on failure); every other step succeeded.
