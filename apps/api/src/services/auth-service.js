@@ -12,6 +12,7 @@ import { ApiError, lockout, uniquenessKeys } from '@kpf/shared';
 import { hashPassword, verifyPassword, dummyVerify } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { appendAuditEvent } from '../db/audit.js';
+import { describeError, securityEvent } from '../logging/logger.js';
 
 const SECOND = 1000;
 const CUSTOMER_LOGIN_STATUSES = Object.freeze(['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED']);
@@ -55,7 +56,10 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
       { returnDocument: 'after' },
     );
     const secs = lockout.lockSeconds(after.failedLoginCount);
-    if (secs > 0) await users.updateOne({ _id: user._id }, { $set: { lockedUntil: plus(now(), secs) } });
+    if (secs > 0) {
+      await users.updateOne({ _id: user._id }, { $set: { lockedUntil: plus(now(), secs) } });
+      securityEvent(log, 'auth.account_locked', { userId: String(user._id), lockSeconds: secs, failedCount: after.failedLoginCount });
+    }
   }
 
   const clearFailures = (user) =>
@@ -222,7 +226,7 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
         { clock },
       );
     } catch (err) {
-      log('error', { message: `audit failed for ${action}: ${err.message}` });
+      log('error', { event: 'audit.failed', action, ...describeError(err) });
     }
   }
 

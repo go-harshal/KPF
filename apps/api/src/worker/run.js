@@ -4,10 +4,11 @@ import { connect } from '../db/client.js';
 import { ensureCollections } from '../db/indexes.js';
 import { createCaptureTransport } from '../email/outbox.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
+import { createLogger } from '../logging/logger.js';
 import { purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
 
 const env = loadEnv();
-const log = (level, o) => process.stderr.write(JSON.stringify({ level, time: new Date().toISOString(), ...o }) + '\n');
+const log = createLogger({ service: 'kpf-worker' });
 
 // Email transport. smtp sends through whatever provider or relay the owner names at deployment time (settings: SMTP_*, the
 // password comes from a secrets manager). capture keeps messages in memory and is for development and test only.

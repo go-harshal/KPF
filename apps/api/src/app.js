@@ -1,5 +1,6 @@
 import express from 'express';
 import { requestId } from './middleware/requestId.js';
+import { accessLog } from './logging/access-log.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 import { healthRouter } from './routes/health.js';
 import { buildOperationRouter } from './http/operation-router.js';
@@ -12,6 +13,7 @@ export function createApp({ version = '0.0.0', log = () => {}, operations, trust
   // Client IP for rate limits and audit comes from X-Forwarded-For only for this many trusted proxy hops (the load balancer).
   app.set('trust proxy', trustProxyHops);
   app.use(requestId);
+  app.use(accessLog(log));
   if (responseCheck) app.use(responseCheck);
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });

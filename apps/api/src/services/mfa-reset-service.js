@@ -12,6 +12,7 @@ import { ObjectId } from 'mongodb';
 import { ApiError, uniquenessKeys } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
+import { securityEvent } from '../logging/logger.js';
 import { runInTransaction } from '../db/transaction.js';
 import { toUserResource } from './auth-service.js';
 
@@ -106,7 +107,10 @@ export function createMfaResetService({ client, db, clock = () => new Date(), ou
       },
       { clock },
     );
-    if (!result.replayed) await notify(await users.findOne({ _id }, { projection: { email: 1 } }));
+    if (!result.replayed) {
+      securityEvent(log, 'mfa.reset', { targetUserId: id, byUserId: String(actor.id), via: 'API', requestId });
+      await notify(await users.findOne({ _id }, { projection: { email: 1 } }));
+    }
     return { status: result.status, data: result.body };
   }
 
@@ -130,6 +134,7 @@ export function createMfaResetService({ client, db, clock = () => new Date(), ou
         via: 'OPERATOR_SCRIPT',
       }),
     );
+    securityEvent(log, 'mfa.reset', { targetUserId: summary.userId, via: 'OPERATOR_SCRIPT' });
     await notify(target);
     return { ...summary, changed: true };
   }

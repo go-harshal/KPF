@@ -1,9 +1,10 @@
 import { loadEnv } from './config/env.js';
 import { createApp } from './app.js';
 import { startApi } from './compose.js';
+import { createLogger } from './logging/logger.js';
 
 const env = loadEnv();
-const log = (level, o) => process.stderr.write(JSON.stringify({ level, time: new Date().toISOString(), ...o }) + '\n');
+const log = createLogger({ service: 'kpf-api' });
 
 // With a database configured the full API is served. Without one, only the health route is (useful for a first smoke test);
 // every other route then answers 404, never a fake success.

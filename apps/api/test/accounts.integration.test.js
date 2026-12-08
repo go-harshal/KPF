@@ -12,6 +12,7 @@ import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
 import { createBootstrapClaim } from '../src/services/bootstrap-service.js';
 import { createMfaResetService } from '../src/services/mfa-reset-service.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -36,6 +37,9 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
   const transport = createCaptureTransport();
   // Every response this suite provokes is also compared with the contract (see the last test of this suite).
   const conformance = createConformanceMiddleware();
+  // Every log line the API writes during this suite is kept, and the second-to-last test reads them all back.
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
 
   before(async () => {
     assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
@@ -44,7 +48,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     await ensureCollections(ctx.db);
     env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
     const geography = { isServiceablePin: async (id) => id === 'pin-ok' };
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -892,6 +896,25 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       assert.equal(parked.lastError, 'EBROKEN');
       assert.ok(parked.nextAttemptAt > new Date(), 'retried later, not at once');
     });
+  });
+
+  test('the log lines written during this suite name no password, email address or mobile number, and the expected security events are there', () => {
+    const text = logLines.join('');
+    assert.ok(logLines.length > 100, `only ${logLines.length} log lines were written`);
+    assert.ok(!text.includes(PASSWORD) && !text.includes('a much longer admin passphrase 2026'), 'a password reached the log');
+    const emails = text.match(/[A-Za-z0-9._%+-]{2,}@example\.test/g) ?? [];
+    assert.deepEqual(emails, [], 'an unmasked email address reached the log');
+    const mobiles = text.match(/(?<![0-9A-Za-z])[6-9][0-9]{9}(?![0-9A-Za-z])/g) ?? [];
+    assert.deepEqual(mobiles, [], 'an unmasked mobile number reached the log');
+    const parsed = logLines.map((l) => JSON.parse(l));
+    assert.ok(parsed.every((l) => l.service === 'kpf-test' && typeof l.time === 'string'));
+    const events = new Set(parsed.filter((l) => l.category === 'security').map((l) => l.event));
+    for (const wanted of ['access.refused', 'auth.account_locked', 'mfa.reset'])
+      assert.ok(events.has(wanted), `no ${wanted} event was logged`);
+    assert.ok(
+      parsed.some((l) => l.category === 'access' && l.status === 200 && typeof l.operationId === 'string' && l.operationId !== 'unmatched'),
+    );
+    assert.ok(!parsed.some((l) => l.event === 'request.failed'), 'a request failed with a 500 during the suite');
   });
 
   // Must stay the LAST test of this suite: node:test runs a suite's tests in order, and this one judges all the responses before it.

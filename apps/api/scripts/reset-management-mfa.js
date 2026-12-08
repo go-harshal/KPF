@@ -7,6 +7,7 @@
 // bypassed: at the next sign-in the person still needs the password, then sets up a new authenticator. Prints no secret.
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
+import { createLogger } from '../src/logging/logger.js';
 import { createMfaResetService } from '../src/services/mfa-reset-service.js';
 
 function arg(name) {
@@ -25,7 +26,7 @@ if (!email || !reason || !operator) {
 const config = loadEnv();
 const { client, db, close } = await connect({ uri: config.mongodbUri, dbName: config.mongodbDb, appName: 'kpf-mfa-reset' });
 try {
-  const service = createMfaResetService({ client, db });
+  const service = createMfaResetService({ client, db, log: createLogger({ service: 'kpf-ops' }) });
   const result = await service.resetByOperator({ email, reason, operator, dryRun: !flag('yes') });
   if (!result.mfaEnrolled) console.log('This user has not set up two-step verification; there is nothing to reset.');
   else if (!result.changed)

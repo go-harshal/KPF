@@ -55,6 +55,8 @@ export function buildOperationRouter({
     const gate = async (req, res) => {
       res.locals.operationId = operationId;
       const resolved = await resolvePrincipal(req);
+      // For the access log only: who asked, as an id and a role. Never a token, never any other part of the principal.
+      res.locals.actor = { kind: resolved.principal?.kind, id: resolved.principal?.id, role: resolved.principal?.role };
       if (resolved.csrfOk === false) throw new ApiError(403, 'CSRF_FAILED', 'Request refused', 'The CSRF token is missing or not valid.');
       const principal = resolved.principal;
       const ctx = {};

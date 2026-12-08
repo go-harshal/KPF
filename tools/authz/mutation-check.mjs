@@ -19,6 +19,10 @@ const PW_FILE = 'packages/shared/src/security/password-policy.js';
 const AUTH_TESTS = ['packages/shared/test/auth-policies.test.js', 'packages/shared/test/totp.test.js'];
 const ROUTER_FILE = 'apps/api/src/http/operation-router.js';
 const ROUTER_TESTS = ['apps/api/test/operation-router.test.js'];
+const REDACT_FILE = 'apps/api/src/logging/redact.js';
+const LOGGER_FILE = 'apps/api/src/logging/logger.js';
+const ACCESS_LOG_FILE = 'apps/api/src/logging/access-log.js';
+const LOG_TESTS = ['apps/api/test/logging.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -221,6 +225,31 @@ const MUTANTS = [
   ['denied request still reaches the handler', 'if (!decision.allow) {', 'if (false) {', ROUTER_FILE, ROUTER_TESTS],
   ['body not validated', 'if (rule?.hasBody && BODY_METHODS.has(op.m)) {', 'if (false) {', ROUTER_FILE, ROUTER_TESTS],
   ['rate limit not applied', 'if (!r.allowed)', 'if (false)', ROUTER_FILE, ROUTER_TESTS],
+  ['log keeps the value of a secret-named field', 'if (looksLikeSecretName(key)) {', 'if (false) {', REDACT_FILE, LOG_TESTS],
+  ['log keeps email addresses', 'out = out.replace(EMAIL, (_m, first, domain) => `${first}***@${domain}`);', '', REDACT_FILE, LOG_TESTS],
+  ['log keeps mobile numbers', 'out = out.replace(MOBILE, (_m, _head, tail) => `XXXXXX${tail}`);', '', REDACT_FILE, LOG_TESTS],
+  ['log keeps token-shaped strings', "out = out.replace(OPAQUE, (m) => (UUID.test(m) ? m : '[token]'));", '', REDACT_FILE, LOG_TESTS],
+  [
+    'caller can forge the time, level or service of a log line',
+    'if (!RESERVED.has(k)) body[k] = v;',
+    'body[k] = v;',
+    LOGGER_FILE,
+    LOG_TESTS,
+  ],
+  [
+    'database error message is logged',
+    "if (!database && typeof err?.message === 'string')",
+    "if (typeof err?.message === 'string')",
+    LOGGER_FILE,
+    LOG_TESTS,
+  ],
+  [
+    'refusals are not tagged as security events',
+    'const REFUSALS = new Set([401, 403, 423, 429]);',
+    'const REFUSALS = new Set([]);',
+    ACCESS_LOG_FILE,
+    LOG_TESTS,
+  ],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];

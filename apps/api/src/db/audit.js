@@ -1,23 +1,11 @@
 import crypto from 'node:crypto';
+import { looksLikeSecretName } from '../security/secret-names.js';
 
 // Business audit log (Blueprint 4.7, 5.3.12). INSERT-ONLY: this module deliberately exports no update or delete path,
 // and a test enforces that. The database-level control (an audit principal with insert and find only) is an
 // infrastructure task and is NOT provided by this file.
 export const AUDIT_COLLECTION = 'auditEvents';
 
-const LONG_SECRET_WORDS = [
-  'password',
-  'passwd',
-  'secret',
-  'token',
-  'authorization',
-  'cookie',
-  'apikey',
-  'privatekey',
-  'recoverycode',
-  'cardnumber',
-];
-const SHORT_SECRET_KEYS = new Set(['otp', 'totp', 'cvv', 'cvc', 'pan']);
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 
 /** Refuse to write credentials or payment secrets into before/after. Redact in the caller; do not rely on this alone. */
@@ -25,8 +13,7 @@ export function assertNoSecrets(value, path = 'payload') {
   if (value === null || typeof value !== 'object') return;
   if (Array.isArray(value)) return value.forEach((v, i) => assertNoSecrets(v, `${path}[${i}]`));
   for (const [key, inner] of Object.entries(value)) {
-    const norm = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (SHORT_SECRET_KEYS.has(norm) || LONG_SECRET_WORDS.some((w) => norm.includes(w))) {
+    if (looksLikeSecretName(key)) {
       throw new TypeError(`audit payload field "${path}.${key}" looks like a secret; redact it before auditing`);
     }
     assertNoSecrets(inner, `${path}.${key}`);
