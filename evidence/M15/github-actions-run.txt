@@ -1,0 +1,19 @@
+GitHub Actions, repository go-harshal/KPF, branch phase1/authz-owner-answers-2
+Read with the REST API (gh api repos/go-harshal/KPF/actions/runs and /actions/jobs/{id}/logs) on 2026-12-08.
+
+Run 48075284008  commit 99e7d08  conclusion: failure
+  verify  success
+  mobile  success
+  api-db  FAILURE - 3 tests failed on the real MongoDB replica set:
+    - ending a session ... another person's session ... looks missing: expected 404, got 403 (empty owner id treated as "record not loaded")
+    - Super Admin resets a manager ...: 500 INTERNAL_ERROR (audit field "before.unusedRecoveryCodes" looks like a secret)
+    - operator script path ...: same audit field error
+  Cause and fix: see commit 2af33a1 and BUILD_STATUS.
+
+Run 48075929050  commit 2af33a1  conclusion: success
+  verify  success   (job 147510798104)
+  mobile  success   (job 147510798148)
+  api-db  success   (job 147510797652): 91 tests, 91 pass, 0 fail, 0 skipped, on a MongoDB 8.0 replica set (KPF_REQUIRE_DB=1)
+  Database tests added in this change, all passed in that run:
+    my sessions: list and mark current / paging / ending a session
+    MFA reset: reset and replay / refusals / stale re-authentication / operator script and Super Admin self-loss path
