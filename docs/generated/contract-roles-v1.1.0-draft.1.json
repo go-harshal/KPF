@@ -1,0 +1,837 @@
+{
+ "source": "x-required-roles in KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml version 1.1.0-draft.1 (commit 31b33da); frozen baseline for the policy review",
+ "roles": {
+  "post_auth_customer_register": [],
+  "post_auth_email_verify": [],
+  "post_auth_email_resend": [],
+  "post_auth_login": [],
+  "post_auth_password_forgot": [],
+  "post_auth_password_reset": [],
+  "post_auth_refresh": [],
+  "post_auth_logout": [],
+  "post_auth_logout_all": [],
+  "post_auth_admin_mfa_enrol": [],
+  "post_auth_admin_mfa_confirm": [],
+  "post_auth_admin_mfa_challenge": [],
+  "get_me": [],
+  "get_me_sessions": [],
+  "delete_me_sessions_sessionId": [],
+  "get_geo_states": [],
+  "get_geo_districts": [],
+  "get_geo_talukas": [],
+  "get_geo_villages": [],
+  "get_geo_pincodes": [],
+  "get_customers_me": [],
+  "patch_customers_me": [],
+  "get_customers_me_addresses": [],
+  "post_customers_me_addresses": [],
+  "patch_customers_me_addresses_id": [],
+  "delete_customers_me_addresses_id": [],
+  "post_admin_onboarding_drafts": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_onboarding_drafts": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_onboarding_drafts_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_onboarding_drafts_id_handoff": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_onboarding_drafts_id_handoff": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_onboarding_drafts_id_submit": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_onboarding": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_onboarding_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_onboarding_id_approve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_onboarding_id_reject": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_onboarding_id_override_approve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_users": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_users": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "patch_admin_users_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_users_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_users_id_deactivate": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_users_id_reactivate": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_users_id_delete": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_geo_nodes": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_geo_nodes": [
+   "SUPER_ADMIN"
+  ],
+  "patch_admin_geo_nodes_id": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_marketing_pin_assignments": [
+   "SUPER_ADMIN"
+  ],
+  "patch_admin_marketing_pin_assignments_id": [
+   "SUPER_ADMIN"
+  ],
+  "get_catalogue_categories": [],
+  "get_catalogue_products": [],
+  "get_catalogue_products_id": [],
+  "get_catalogue_products_id_price": [],
+  "get_admin_catalogue_products": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_products": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_catalogue_products_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_catalogue_products_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_products_id_variants": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_products_id_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_products_id_unpublish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_categories": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_catalogue_categories": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_catalogue_categories_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_catalogue_categories_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_categories_id_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_pricing_rules": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_pricing_rules": [
+   "SUPER_ADMIN"
+  ],
+  "patch_admin_pricing_rules_id": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_pricing_rules_id_publish": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_pricing_history": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_inventory_balances": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_opening_balance": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_receipts": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_adjustments": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_inventory_adjustments": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_adjustments_id_approve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_inventory_movements": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_stock_counts": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_inventory_stock_counts": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_stock_counts_id_submit": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_stock_counts_id_reconcile": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_cart": [],
+  "put_cart": [],
+  "post_cart_coupons_validate": [],
+  "post_orders_quote": [],
+  "post_orders": [],
+  "get_orders": [],
+  "get_orders_id": [],
+  "patch_orders_id": [],
+  "post_orders_id_cancel": [],
+  "post_admin_orders_id_approve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_reject": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_reprice": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_orders_id_price_acceptance": [],
+  "post_admin_orders_id_set_actual_quantity": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_partial_fulfilment": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_ready_for_pickup": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_collected": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_complete": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_orders": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_orders_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "patch_admin_orders_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_orders_id_payments_razorpay": [],
+  "get_payments_id": [],
+  "post_webhooks_razorpay": [],
+  "post_admin_payments_id_reconcile": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_payments_reconciliation": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_cash_collections": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_cash_collections": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_cash_collections_id_customer_confirmation": [],
+  "post_admin_cash_collections_id_approve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_cash_collections_id_reject": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_refunds": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_refunds": [
+   "SUPER_ADMIN"
+  ],
+  "get_customers_me_ledgers": [],
+  "get_customers_me_ledgers_id_statement": [],
+  "get_admin_ledgers": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_ledgers_id_statement": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_ledgers_id_opening_balance": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_ledger_adjustments": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_invoices_id": [],
+  "get_invoices_id_download": [],
+  "get_admin_reports_sales_monthly": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_reports_sales_yearly": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_reports_kpi_catalogue": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_dashboard": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "put_admin_dashboard_preferences": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_exports": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_exports_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_coupons": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_coupons": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_coupons_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_coupons_id_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_coupons_id_assign": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_ads_active": [],
+  "get_admin_ads": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_ads": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_ads_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_ads_id_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_cms_key": [],
+  "post_admin_cms_key_draft": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_cms_key_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_tickets": [],
+  "get_tickets": [],
+  "post_admin_tickets": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_tickets": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_tickets_id_messages": [],
+  "post_admin_tickets_id_assign": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_tickets_id_reopen": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_tickets_id_resolve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_notifications": [],
+  "post_notifications_id_read": [],
+  "get_admin_settings": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_settings_key": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_settings_key": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_audit_events": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_catalogue_categories_id_archive": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_products_id_archive": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_catalogue_units": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_catalogue_units": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_catalogue_units_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_pricing_classes": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_pricing_classes": [
+   "SUPER_ADMIN"
+  ],
+  "patch_admin_pricing_classes_id": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_ads_id_pause": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_ads_id_archive": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_cms_key_versions": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_cms_key_restore": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_orders_id_processing": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_hold": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_tickets_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_customers": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "get_admin_customers_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "patch_admin_customers_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_auth_admin_login": [],
+  "post_admin_assets_upload_intents": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_assets_upload_intents": [],
+  "post_assets_id_complete": [],
+  "get_admin_audit_events_id": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_audit_events_export": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_imports": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_imports": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_imports_id": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_imports_id_validate": [
+   "SUPER_ADMIN"
+  ],
+  "post_admin_imports_id_commit": [
+   "SUPER_ADMIN"
+  ],
+  "post_customers_me_grievances": [],
+  "get_customers_me_grievances": [],
+  "get_customers_me_grievances_id": [],
+  "post_auth_admin_bootstrap_claim": [],
+  "post_handoff_redeem": [],
+  "get_handoff_draft": [],
+  "patch_handoff_draft": [],
+  "post_handoff_email_verify": [],
+  "post_handoff_submit": [],
+  "post_admin_onboarding_drafts_id_handoff_revoke": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "MARKETING"
+  ],
+  "get_customers_me_favourites": [],
+  "put_customers_me_favourites_productId": [],
+  "delete_customers_me_favourites_productId": [],
+  "get_offers": [],
+  "get_customers_me_offers": [],
+  "post_customers_me_devices": [],
+  "put_customers_me_devices_deviceId": [],
+  "delete_customers_me_devices_deviceId": [],
+  "get_tickets_id": [],
+  "post_customers_me_privacy_requests": [],
+  "get_customers_me_privacy_requests": [],
+  "get_customers_me_privacy_requests_id": [],
+  "get_admin_inventory_exceptions": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_inventory_exceptions_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_inventory_exceptions_id_resolve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_orders_id_cancel": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_cash_collections_id_dispute": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_cash_collections_id_reverse": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_cash_collections_id_correct": [
+   "SUPER_ADMIN"
+  ],
+  "get_admin_coupons_id_assignments": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER",
+   "MARKETING"
+  ],
+  "post_admin_coupons_id_assignments_assignmentId_revoke": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_tickets_id_escalate": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_privacy_requests": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_privacy_requests_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_privacy_requests_id_process": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_grievances": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "get_admin_grievances_id": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "post_admin_grievances_id_acknowledge": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_grievances_id_resolve": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_grievances_id_escalate": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_notification_templates": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "put_admin_notification_templates_key_channel_language": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "post_admin_notification_templates_key_channel_language_publish": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_notification_routing": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "put_admin_notification_routing": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER"
+  ],
+  "get_admin_notification_providers": [
+   "SUPER_ADMIN",
+   "GENERAL_MANAGER",
+   "ASSISTANT_MANAGER"
+  ],
+  "put_admin_notification_providers_channel": [
+   "SUPER_ADMIN"
+  ],
+  "post_orders_id_collected": [],
+  "get_health": []
+ }
+}

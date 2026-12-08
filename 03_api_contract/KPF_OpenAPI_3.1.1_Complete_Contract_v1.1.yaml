@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.1
+  version: 1.1.0-draft.2
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items.
+    **v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -133,6 +133,12 @@ paths:
       x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
       x-permission-action: public:register:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/email/verify:
     post:
       tags:
@@ -192,6 +198,12 @@ paths:
               $ref: "#/components/schemas/EmailTokenRequest"
       x-permission-action: public:verify:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/email/resend:
     post:
       tags:
@@ -252,6 +264,12 @@ paths:
       x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
       x-permission-action: public:resend:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/login:
     post:
       tags:
@@ -312,6 +330,12 @@ paths:
       x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
       x-permission-action: public:login:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/password/forgot:
     post:
       tags:
@@ -372,6 +396,12 @@ paths:
       x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
       x-permission-action: public:forgot:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/password/reset:
     post:
       tags:
@@ -432,6 +462,12 @@ paths:
       x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
       x-permission-action: public:reset:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/refresh:
     post:
       tags:
@@ -491,6 +527,12 @@ paths:
               $ref: "#/components/schemas/RefreshRequest"
       x-permission-action: public:refresh:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /auth/logout:
     post:
       tags:
@@ -542,6 +584,10 @@ paths:
         - adminSession: []
       x-permission-action: self:logout:create
       x-record-scope: own-account
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
   /auth/logout-all:
     post:
       tags:
@@ -593,6 +639,11 @@ paths:
         - adminSession: []
       x-permission-action: self:logout_all:create
       x-record-scope: own-account
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
+      x-authz-step-up: true
   /auth/admin/mfa/enrol:
     post:
       tags:
@@ -655,6 +706,10 @@ paths:
         - $ref: "#/components/parameters/CsrfToken"
       x-permission-action: self:enrol:create
       x-record-scope: own-account
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+      x-authz-step-up: true
   /auth/admin/mfa/confirm:
     post:
       tags:
@@ -717,6 +772,10 @@ paths:
         - $ref: "#/components/parameters/CsrfToken"
       x-permission-action: self:confirm:create
       x-record-scope: own-account
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+      x-authz-step-up: true
   /auth/admin/mfa/challenge:
     post:
       tags:
@@ -776,6 +835,12 @@ paths:
               $ref: "#/components/schemas/MfaChallengeRequest"
       x-permission-action: public:challenge:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /me:
     get:
       tags:
@@ -825,6 +890,10 @@ paths:
         - adminSession: []
       x-permission-action: self:me:list
       x-record-scope: customer-owned
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
   /me/sessions:
     get:
       tags:
@@ -888,6 +957,10 @@ paths:
             type: string
       x-permission-action: self:sessions:list
       x-record-scope: customer-owned
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
   /me/sessions/{sessionId}:
     delete:
       tags:
@@ -940,6 +1013,10 @@ paths:
             minLength: 1
       x-permission-action: self:sessions:delete
       x-record-scope: customer-owned
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
   /geo/states:
     get:
       tags:
@@ -1001,6 +1078,12 @@ paths:
             type: string
       x-permission-action: public:states:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /geo/districts:
     get:
       tags:
@@ -1067,6 +1150,12 @@ paths:
             type: string
       x-permission-action: public:districts:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /geo/talukas:
     get:
       tags:
@@ -1133,6 +1222,12 @@ paths:
             type: string
       x-permission-action: public:talukas:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /geo/villages:
     get:
       tags:
@@ -1199,6 +1294,12 @@ paths:
             type: string
       x-permission-action: public:villages:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /geo/pincodes:
     get:
       tags:
@@ -1265,6 +1366,12 @@ paths:
             type: string
       x-permission-action: public:pincodes:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /customers/me:
     get:
       tags:
@@ -1313,6 +1420,10 @@ paths:
         - bearerAuth: []
       x-permission-action: self:me:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: profile
     patch:
       tags:
         - Customers
@@ -1372,6 +1483,10 @@ paths:
               $ref: "#/components/schemas/CustomerProfilePatch"
       x-permission-action: self:me:update
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/addresses:
     get:
       tags:
@@ -1434,6 +1549,10 @@ paths:
             type: string
       x-permission-action: self:addresses:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     post:
       tags:
         - Customers
@@ -1493,6 +1612,10 @@ paths:
               $ref: "#/components/schemas/AddressCreateRequest"
       x-permission-action: self:addresses:create
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/addresses/{id}:
     patch:
       tags:
@@ -1560,6 +1683,11 @@ paths:
               $ref: "#/components/schemas/AddressPatchRequest"
       x-permission-action: self:addresses:update
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
     delete:
       tags:
         - Customers
@@ -1610,6 +1738,11 @@ paths:
             minLength: 1
       x-permission-action: self:addresses:delete
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/onboarding/drafts:
     post:
       tags:
@@ -1673,12 +1806,11 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: drafts:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: drafts.create
         fields:
@@ -1688,6 +1820,15 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-authz-conditions:
+        - recordStatus:DRAFT
     get:
       tags:
         - Onboarding
@@ -1755,7 +1896,15 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: drafts:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/onboarding/drafts/{id}:
     patch:
       tags:
@@ -1826,12 +1975,11 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: drafts:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: drafts.update
         fields:
@@ -1841,6 +1989,15 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-authz-conditions:
+        - recordStatus:DRAFT
   /admin/onboarding/drafts/{id}/handoff:
     post:
       tags:
@@ -1911,12 +2068,11 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: drafts:handoff
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: drafts.handoff
@@ -1927,6 +2083,15 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-authz-conditions:
+        - recordStatus:DRAFT
     get:
       tags:
         - Onboarding
@@ -1968,12 +2133,18 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
         - MARKETING
-      x-record-scope:
-        SUPER_ADMIN: global
-        GENERAL_MANAGER: pending-policy-matrix
-        MARKETING: marketing-owned-and-assigned-pin
+      x-record-scope: role-policy
       x-permission-action: handoff:list
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/onboarding/drafts/{id}/submit:
     post:
       tags:
@@ -2024,7 +2195,8 @@ paths:
           $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: []
+      security:
+        - adminSession: []
       parameters:
         - name: id
           in: path
@@ -2040,16 +2212,12 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/OnboardingSubmitRequest"
-      x-required-roles:
-        - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
+      x-required-roles: []
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       deprecated: true
       x-permission-action: drafts:submit
-      x-record-scope: public
+      x-record-scope: deprecated-disabled
       x-idempotency-required: true
       x-audit-event:
         name: drafts.submit
@@ -2060,6 +2228,7 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: deprecated
   /admin/onboarding:
     get:
       tags:
@@ -2138,7 +2307,15 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: onboarding:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/onboarding/{id}:
     get:
       tags:
@@ -2223,7 +2400,15 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: onboarding:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/onboarding/{id}/approve:
     post:
       tags:
@@ -2295,12 +2480,10 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: onboarding:review:approve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: onboarding.review.approve
@@ -2312,6 +2495,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: onboardingApproval
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/onboarding/{id}/reject:
     post:
       tags:
@@ -2382,12 +2571,10 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: onboarding:review:reject
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: onboarding.review.reject
@@ -2398,6 +2585,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: onboardingApproval
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/onboarding/{id}/override-approve:
     post:
       tags:
@@ -2467,13 +2661,10 @@ paths:
               $ref: "#/components/schemas/RejectRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.
       x-permission-action: onboarding:review:override_approve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: onboarding.review.override_approve
@@ -2485,6 +2676,11 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: onboardingApproval
+      x-authz-level: override
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/users:
     get:
       tags:
@@ -2563,9 +2759,17 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - User administration
@@ -2645,7 +2849,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: users.create
         fields:
@@ -2655,6 +2859,14 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
   /admin/users/{id}:
     patch:
       tags:
@@ -2742,7 +2954,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: users.update
         fields:
@@ -2752,6 +2964,14 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
     get:
       tags:
         - User administration
@@ -2835,9 +3055,17 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/users/{id}/deactivate:
     post:
       tags:
@@ -2910,7 +3138,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:deactivate
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: users.deactivate
         fields:
@@ -2920,6 +3148,14 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
   /admin/users/{id}/reactivate:
     post:
       tags:
@@ -2992,7 +3228,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:reactivate
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: users.reactivate
         fields:
@@ -3002,6 +3238,14 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
   /admin/users/{id}/delete:
     post:
       tags:
@@ -3070,10 +3314,9 @@ paths:
               $ref: "#/components/schemas/AdminDeleteRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:delete
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: users.delete
         fields:
@@ -3083,6 +3326,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-function: managementAccounts
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/geo/nodes:
     get:
       tags:
@@ -3160,9 +3409,16 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: nodes:list
-      x-record-scope: global
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: areaPin
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Geography administration
@@ -3251,6 +3507,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: areaPin
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/geo/nodes/{id}:
     patch:
       tags:
@@ -3347,6 +3608,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: areaPin
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/marketing-pin-assignments:
     post:
       tags:
@@ -3422,6 +3688,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: pinAssignments
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/marketing-pin-assignments/{id}:
     patch:
       tags:
@@ -3504,6 +3775,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: pinAssignments
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /catalogue/categories:
     get:
       tags:
@@ -3553,6 +3829,11 @@ paths:
         - adminSession: []
       x-permission-action: self:categories:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-filter: catalogue
   /catalogue/products:
     get:
       tags:
@@ -3602,6 +3883,11 @@ paths:
         - adminSession: []
       x-permission-action: self:products:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-filter: catalogue
   /catalogue/products/{id}:
     get:
       tags:
@@ -3658,6 +3944,11 @@ paths:
             minLength: 1
       x-permission-action: self:products:read
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-filter: catalogue
   /catalogue/products/{id}/price:
     get:
       tags:
@@ -3714,6 +4005,11 @@ paths:
             minLength: 1
       x-permission-action: self:price:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-filter: catalogue
   /admin/catalogue/products:
     get:
       tags:
@@ -3793,10 +4089,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Catalogue administration
@@ -3859,11 +4161,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: products.create
         fields:
@@ -3873,6 +4173,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/catalogue/products/{id}:
     patch:
       tags:
@@ -3958,11 +4264,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: products.update
         fields:
@@ -3972,6 +4276,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
     get:
       tags:
         - Catalogue administration
@@ -4056,10 +4366,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/catalogue/products/{id}/variants:
     post:
       tags:
@@ -4129,11 +4445,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:variants
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: products.variants
         fields:
@@ -4143,6 +4457,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/catalogue/products/{id}/publish:
     post:
       tags:
@@ -4213,11 +4533,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: products.publish
         fields:
@@ -4227,6 +4545,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/catalogue/products/{id}/unpublish:
     post:
       tags:
@@ -4296,11 +4620,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:unpublish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: products.unpublish
         fields:
@@ -4310,6 +4632,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/catalogue/categories:
     post:
       tags:
@@ -4378,11 +4706,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: categories.create
         fields:
@@ -4392,6 +4718,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
     get:
       tags:
         - Catalogue administration
@@ -4460,10 +4792,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/catalogue/categories/{id}:
     patch:
       tags:
@@ -4539,11 +4877,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: categories.update
         fields:
@@ -4553,6 +4889,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
     get:
       tags:
         - Catalogue administration
@@ -4627,10 +4969,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/catalogue/categories/{id}/publish:
     post:
       tags:
@@ -4701,11 +5049,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: categories.publish
         fields:
@@ -4715,6 +5061,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/rules:
     get:
       tags:
@@ -4797,10 +5149,19 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Super Admin only; no GM base-price modification.
       x-permission-action: rules:list
-      x-record-scope: global
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Pricing
@@ -4895,6 +5256,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/pricing/rules/{id}:
     patch:
       tags:
@@ -4997,6 +5363,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/pricing/rules/{id}/publish:
     post:
       tags:
@@ -5079,6 +5450,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-function: basePrice
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/pricing/history:
     get:
       tags:
@@ -5156,10 +5533,19 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Super Admin only; no GM base-price modification.
       x-permission-action: history:list
-      x-record-scope: global
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/balances:
     get:
       tags:
@@ -5236,7 +5622,14 @@ paths:
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: balances:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/opening-balance:
     post:
       tags:
@@ -5300,11 +5693,9 @@ paths:
         - $ref: "#/components/parameters/CsrfToken"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: opening_balance:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: opening_balance.create
@@ -5315,6 +5706,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/inventory/receipts:
     post:
       tags:
@@ -5379,10 +5775,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: receipts:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: receipts.create
@@ -5393,6 +5788,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/inventory/adjustments:
     post:
       tags:
@@ -5463,10 +5864,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: adjustments:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: adjustments.create
@@ -5477,6 +5877,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
     get:
       tags:
         - Inventory
@@ -5547,7 +5953,14 @@ paths:
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: adjustments:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/adjustments/{id}/approve:
     post:
       tags:
@@ -5619,10 +6032,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: adjustments:approve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: adjustments.approve
@@ -5634,6 +6046,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/inventory/movements:
     get:
       tags:
@@ -5715,7 +6133,14 @@ paths:
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: movements:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/stock-counts:
     post:
       tags:
@@ -5786,10 +6211,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: stock_counts:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: stock_counts.create
@@ -5800,6 +6224,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
     get:
       tags:
         - Inventory
@@ -5870,7 +6300,14 @@ paths:
         - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: stock_counts:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/stock-counts/{id}/submit:
     post:
       tags:
@@ -5942,10 +6379,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: stock_counts:submit
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: stock_counts.submit
@@ -5956,6 +6392,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/inventory/stock-counts/{id}/reconcile:
     post:
       tags:
@@ -6027,10 +6469,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: stock_counts:reconcile
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: stock_counts.reconcile
@@ -6042,6 +6483,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /cart:
     get:
       tags:
@@ -6090,6 +6537,10 @@ paths:
         - bearerAuth: []
       x-permission-action: self:cart:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     put:
       tags:
         - Cart
@@ -6151,6 +6602,10 @@ paths:
         - $ref: "#/components/parameters/IdempotencyKey"
       x-permission-action: self:cart:update
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /cart/coupons/validate:
     post:
       tags:
@@ -6211,6 +6666,10 @@ paths:
               $ref: "#/components/schemas/CouponValidationRequest"
       x-permission-action: self:validate:create
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /orders/quote:
     post:
       tags:
@@ -6271,6 +6730,10 @@ paths:
               $ref: "#/components/schemas/OrderQuoteRequest"
       x-permission-action: self:quote:create
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /orders:
     post:
       tags:
@@ -6339,6 +6802,10 @@ paths:
       x-permission-action: self:orders:create
       x-record-scope: customer-owned
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     get:
       tags:
         - Orders
@@ -6405,6 +6872,10 @@ paths:
             type: string
       x-permission-action: self:orders:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /orders/{id}:
     get:
       tags:
@@ -6465,6 +6936,11 @@ paths:
             type: string
       x-permission-action: self:orders:read
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
     patch:
       tags:
         - Orders
@@ -6536,6 +7012,11 @@ paths:
               $ref: "#/components/schemas/OrderEditRequest"
       x-permission-action: self:orders:update
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /orders/{id}/cancel:
     post:
       tags:
@@ -6605,6 +7086,11 @@ paths:
       x-permission-action: self:orders:cancel
       x-record-scope: customer-owned
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/orders/{id}/approve:
     post:
       tags:
@@ -6678,7 +7164,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:approve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.approve
@@ -6690,6 +7176,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/reject:
     post:
       tags:
@@ -6762,7 +7254,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:reject
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.reject
@@ -6773,6 +7265,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: orders
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/reprice:
     post:
       tags:
@@ -6845,7 +7344,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:reprice
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.reprice
@@ -6856,6 +7355,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /orders/{id}/price-acceptance:
     post:
       tags:
@@ -6925,6 +7430,11 @@ paths:
       x-permission-action: self:orders:price_acceptance
       x-record-scope: customer-owned
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/orders/{id}/set-actual-quantity:
     post:
       tags:
@@ -6997,7 +7507,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:set_actual_quantity
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.set_actual_quantity
@@ -7008,6 +7518,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/partial-fulfilment:
     post:
       tags:
@@ -7080,7 +7596,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:partial_fulfilment
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.partial_fulfilment
@@ -7091,6 +7607,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/ready-for-pickup:
     post:
       tags:
@@ -7163,7 +7685,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:ready_for_pickup
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.ready_for_pickup
@@ -7174,6 +7696,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/collected:
     post:
       tags:
@@ -7246,7 +7774,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:collected
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.collected
@@ -7257,6 +7785,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/complete:
     post:
       tags:
@@ -7329,7 +7863,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:complete
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.complete
@@ -7340,6 +7874,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders:
     get:
       tags:
@@ -7432,7 +7972,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/orders/{id}:
     get:
       tags:
@@ -7527,9 +8075,19 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
     patch:
       tags:
         - Order administration
@@ -7582,11 +8140,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AdminOrderEditRequest"
-      x-required-roles: &a8
+      x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
       x-permission-action: orders:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: orders.update
         fields:
@@ -7596,6 +8154,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /orders/{id}/payments/razorpay:
     post:
       tags:
@@ -7665,6 +8229,11 @@ paths:
       x-permission-action: self:razorpay:create
       x-record-scope: customer-owned
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /payments/{id}:
     get:
       tags:
@@ -7720,6 +8289,11 @@ paths:
             minLength: 1
       x-permission-action: self:payments:read
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /webhooks/razorpay:
     post:
       tags:
@@ -7790,6 +8364,12 @@ paths:
             type: string
       x-permission-action: webhook:razorpay:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/payments/{id}/reconcile:
     post:
       tags:
@@ -7860,12 +8440,9 @@ paths:
               $ref: "#/components/schemas/PaymentReconcileRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: payments:reconcile
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: payments.reconcile
@@ -7877,6 +8454,11 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: payments
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/payments/reconciliation:
     get:
       tags:
@@ -7946,10 +8528,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: reconciliation:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: payments
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/cash-collections:
     post:
       tags:
@@ -8017,13 +8605,10 @@ paths:
             schema:
               $ref: "#/components/schemas/CashCollectionRequest"
       x-required-roles:
-        - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cash-collections:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: cash-collections.create
@@ -8034,6 +8619,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: cashCollection
+      x-authz-level: create
+      x-authz-scope:
+        MARKETING: MARKETING_SCOPE
     get:
       tags:
         - Cash collection administration
@@ -8105,7 +8695,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cash_collections:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: cashCollection
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /cash-collections/{id}/customer-confirmation:
     post:
       tags:
@@ -8175,6 +8773,11 @@ paths:
       x-permission-action: self:cash_collections:customer_confirmation
       x-record-scope: customer-owned
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/cash-collections/{id}/approve:
     post:
       tags:
@@ -8248,7 +8851,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cash-collections:approve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: cash-collections.approve
@@ -8260,6 +8863,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: cashCollection
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/cash-collections/{id}/reject:
     post:
       tags:
@@ -8327,7 +8936,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cash_collections:reject
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: cash_collections.reject
@@ -8338,6 +8947,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: cashCollection
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/refunds:
     post:
       tags:
@@ -8419,6 +9035,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-function: refunds
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
     get:
       tags:
         - Refunds
@@ -8488,6 +9110,11 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: refunds:list
       x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: refunds
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /customers/me/ledgers:
     get:
       tags:
@@ -8555,6 +9182,10 @@ paths:
             type: string
       x-permission-action: self:ledgers:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/ledgers/{id}/statement:
     get:
       tags:
@@ -8610,6 +9241,11 @@ paths:
             minLength: 1
       x-permission-action: self:statement:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/ledgers:
     get:
       tags:
@@ -8687,7 +9323,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ledgers:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: ledgers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/ledgers/{id}/statement:
     get:
       tags:
@@ -8761,7 +9405,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: statement:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: ledgers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/ledgers/{id}/opening-balance:
     post:
       tags:
@@ -8831,12 +9483,9 @@ paths:
               $ref: "#/components/schemas/OpeningBalanceRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ledgers:opening_balance
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: ledgers.opening_balance
@@ -8847,6 +9496,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: ledgers
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/ledger-adjustments:
     post:
       tags:
@@ -8910,12 +9564,9 @@ paths:
         - $ref: "#/components/parameters/CsrfToken"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ledger_adjustments:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: ledger_adjustments.create
@@ -8926,6 +9577,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: ledgers
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /invoices/{id}:
     get:
       tags:
@@ -8981,6 +9637,11 @@ paths:
             minLength: 1
       x-permission-action: self:invoices:read
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /invoices/{id}/download:
     get:
       tags:
@@ -9045,6 +9706,11 @@ paths:
             minLength: 1
       x-permission-action: self:download:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/reports/sales/monthly:
     get:
       tags:
@@ -9129,10 +9795,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: monthly:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: reports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/reports/sales/yearly:
     get:
       tags:
@@ -9212,10 +9884,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: yearly:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: reports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/reports/kpi-catalogue:
     get:
       tags:
@@ -9288,7 +9966,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: kpi_catalogue:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: dashboard
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/dashboard:
     get:
       tags:
@@ -9356,7 +10042,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: dashboard:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: dashboard
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/dashboard/preferences:
     put:
       tags:
@@ -9425,7 +10119,7 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: preferences:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: own-account
       x-audit-event:
         name: preferences.update
         fields:
@@ -9435,6 +10129,9 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: self
+      x-authz-principals:
+        - management
   /admin/exports:
     post:
       tags:
@@ -9516,6 +10213,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-function: exports
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/exports/{id}:
     get:
       tags:
@@ -9589,12 +10292,14 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: exports:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: exports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/coupons:
     get:
       tags:
@@ -9672,7 +10377,17 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: coupons:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: coupons
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: ALL
+      x-authz-conditions:
+        - gmCreatedOffer
     post:
       tags:
         - Promotions
@@ -9745,11 +10460,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: coupons:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: coupons.create
         fields:
@@ -9759,6 +10472,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: coupons
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/coupons/{id}:
     patch:
       tags:
@@ -9839,11 +10558,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: coupons:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: coupons.update
         fields:
@@ -9853,6 +10570,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: coupons
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/coupons/{id}/publish:
     post:
       tags:
@@ -9923,11 +10646,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: coupons:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: coupons.publish
         fields:
@@ -9937,6 +10658,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: coupons
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/coupons/{id}/assign:
     post:
       tags:
@@ -10007,11 +10734,10 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: coupons:assign
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: coupons.assign
@@ -10022,6 +10748,15 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: couponAssignments
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-authz-conditions:
+        - gmCreatedOffer
   /ads/active:
     get:
       tags:
@@ -10070,6 +10805,10 @@ paths:
         - bearerAuth: []
       x-permission-action: self:active:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /admin/ads:
     get:
       tags:
@@ -10139,10 +10878,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Advertisement administration
@@ -10210,11 +10955,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: ads.create
         fields:
@@ -10224,6 +10967,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/ads/{id}:
     patch:
       tags:
@@ -10299,11 +11048,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: ads.update
         fields:
@@ -10313,6 +11060,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/ads/{id}/publish:
     post:
       tags:
@@ -10383,11 +11136,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: ads.publish
         fields:
@@ -10397,6 +11148,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /cms/{key}:
     get:
       tags:
@@ -10451,6 +11208,12 @@ paths:
             minLength: 1
       x-permission-action: public:cms:read
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/cms/{key}/draft:
     post:
       tags:
@@ -10520,11 +11283,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cms:draft
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: cms.draft
         fields:
@@ -10534,6 +11295,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: cms
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/cms/{key}/publish:
     post:
       tags:
@@ -10604,11 +11371,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cms:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: cms.publish
         fields:
@@ -10618,6 +11383,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: cms
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /tickets:
     post:
       tags:
@@ -10684,6 +11455,10 @@ paths:
               $ref: "#/components/schemas/TicketCreateRequest"
       x-permission-action: self:tickets:create
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     get:
       tags:
         - Support
@@ -10750,6 +11525,10 @@ paths:
             type: string
       x-permission-action: self:tickets:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /admin/tickets:
     post:
       tags:
@@ -10832,7 +11611,7 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: tickets.create
         fields:
@@ -10842,6 +11621,17 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: OWN_CREATED
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
     get:
       tags:
         - Support administration
@@ -10923,7 +11713,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: OWN_CREATED
   /tickets/{id}/messages:
     post:
       tags:
@@ -10991,6 +11789,11 @@ paths:
               $ref: "#/components/schemas/TicketMessageRequest"
       x-permission-action: self:tickets:messages
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/tickets/{id}/assign:
     post:
       tags:
@@ -11060,11 +11863,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:assign
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: tickets.assign
         fields:
@@ -11074,6 +11875,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/tickets/{id}/reopen:
     post:
       tags:
@@ -11144,10 +11951,9 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:reopen
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: tickets.reopen
         fields:
@@ -11157,6 +11963,16 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
   /admin/tickets/{id}/resolve:
     post:
       tags:
@@ -11227,10 +12043,9 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:resolve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: tickets.resolve
         fields:
@@ -11240,6 +12055,16 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
   /notifications:
     get:
       tags:
@@ -11307,6 +12132,10 @@ paths:
             type: string
       x-permission-action: self:notifications:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /notifications/{id}/read:
     post:
       tags:
@@ -11364,6 +12193,11 @@ paths:
             minLength: 1
       x-permission-action: self:notifications:read
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/settings:
     get:
       tags:
@@ -11431,12 +12265,14 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: settings:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: settings
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/settings/{key}:
     patch:
       tags:
@@ -11511,12 +12347,9 @@ paths:
               $ref: "#/components/schemas/SettingsPatchRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: settings:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: settings.update
         fields:
@@ -11526,6 +12359,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: settings
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
     get:
       tags:
         - Settings
@@ -11598,12 +12436,14 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: settings:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: settings
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/audit-events:
     get:
       tags:
@@ -11695,6 +12535,11 @@ paths:
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
       x-permission-action: audit_events:list
       x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: auditLog
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/catalogue/categories/{id}/archive:
     post:
       tags:
@@ -11763,12 +12608,9 @@ paths:
               $ref: "#/components/schemas/CatalogueLifecycleRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: categories:archive
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: categories.archive
         fields:
@@ -11778,6 +12620,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/catalogue/products/{id}/archive:
     post:
       tags:
@@ -11846,12 +12693,9 @@ paths:
               $ref: "#/components/schemas/CatalogueLifecycleRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: products:archive
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: products.archive
         fields:
@@ -11861,6 +12705,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/catalogue/units:
     get:
       tags:
@@ -11930,10 +12779,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: units:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Catalogue administration
@@ -12001,11 +12856,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: units:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: units.create
         fields:
@@ -12015,6 +12868,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/catalogue/units/{id}:
     patch:
       tags:
@@ -12090,11 +12949,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: units:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: units.update
         fields:
@@ -12104,6 +12961,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: catalogue
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/pricing/classes:
     get:
       tags:
@@ -12166,10 +13029,19 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-data-scope: Super Admin only; no GM base-price modification.
       x-permission-action: classes:list
-      x-record-scope: global
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
     post:
       tags:
         - Pricing
@@ -12244,6 +13116,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/pricing/classes/{id}:
     patch:
       tags:
@@ -12326,6 +13203,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/ads/{id}/pause:
     post:
       tags:
@@ -12395,11 +13277,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:pause
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: ads.pause
         fields:
@@ -12409,6 +13289,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/ads/{id}/archive:
     post:
       tags:
@@ -12477,12 +13363,9 @@ paths:
               $ref: "#/components/schemas/AdLifecycleRequest"
       x-required-roles:
         - SUPER_ADMIN
-        - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: ads:archive
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: ads.archive
         fields:
@@ -12492,6 +13375,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: advertisements
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/cms/{key}/versions:
     get:
       tags:
@@ -12562,10 +13450,16 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: versions:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: cms
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/cms/{key}/restore:
     post:
       tags:
@@ -12635,11 +13529,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cms:restore
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: cms.restore
         fields:
@@ -12649,6 +13541,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: cms
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/processing:
     post:
       tags:
@@ -12721,7 +13619,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:processing
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.processing
@@ -12733,6 +13631,12 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/hold:
     post:
       tags:
@@ -12805,7 +13709,7 @@ paths:
         - GENERAL_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: orders:hold
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.hold
@@ -12816,6 +13720,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/tickets/{id}:
     get:
       tags:
@@ -12904,7 +13814,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: tickets:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: OWN_CREATED
   /admin/customers:
     get:
       tags:
@@ -12972,7 +13890,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: customers:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/customers/{id}:
     get:
       tags:
@@ -13046,7 +13972,15 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: customers:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
     patch:
       tags:
         - Administration
@@ -13116,11 +14050,9 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
-        - ASSISTANT_MANAGER
-        - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: customers:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: customers.update
         fields:
@@ -13130,6 +14062,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /auth/admin/login:
     post:
       tags:
@@ -13189,6 +14127,12 @@ paths:
               $ref: "#/components/schemas/AdminLoginRequest"
       x-permission-action: public:login:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/assets/upload-intents:
     post:
       tags:
@@ -13256,7 +14200,7 @@ paths:
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: upload_intents:create
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: upload_intents.create
         fields:
@@ -13266,6 +14210,22 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: uploads
+      x-authz-level: create
+      x-authz-purpose-functions:
+        PRODUCT_IMAGE:
+          - catalogue
+        AD_BANNER:
+          - advertisements
+        PROFILE_IMAGE:
+          - endUsers
+          - onboardingDrafts
+          - managementAccounts
+        TICKET_ATTACHMENT:
+          - tickets
+        IMPORT_FILE:
+          - imports
   /assets/upload-intents:
     post:
       tags:
@@ -13327,6 +14287,13 @@ paths:
               $ref: "#/components/schemas/FileUploadIntentRequest"
       x-permission-action: self:upload_intents:create
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-customer-purposes:
+        - PROFILE_IMAGE
+        - TICKET_ATTACHMENT
   /assets/{id}/complete:
     post:
       tags:
@@ -13396,6 +14363,11 @@ paths:
               $ref: "#/components/schemas/AssetCompleteRequest"
       x-permission-action: self:assets:complete
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/audit-events/{id}:
     get:
       tags:
@@ -13493,6 +14465,11 @@ paths:
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
       x-permission-action: audit_events:read
       x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: auditLog
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/audit-events/export:
     post:
       tags:
@@ -13570,6 +14547,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: auditLog
+      x-authz-level: export
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/imports:
     get:
       tags:
@@ -13640,6 +14622,11 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: imports:list
       x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: imports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
     post:
       tags:
         - Data import
@@ -13720,6 +14707,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: imports
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/imports/{id}:
     get:
       tags:
@@ -13796,6 +14788,11 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: imports:read
       x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: imports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/imports/{id}/validate:
     post:
       tags:
@@ -13877,6 +14874,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: imports
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/imports/{id}/commit:
     post:
       tags:
@@ -13959,6 +14961,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: imports
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /customers/me/grievances:
     post:
       tags:
@@ -14022,6 +15029,10 @@ paths:
       x-idempotency-required: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     get:
       tags:
         - Customers
@@ -14083,6 +15094,10 @@ paths:
             type: string
       x-permission-action: self:grievances:list
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/grievances/{id}:
     get:
       tags:
@@ -14138,6 +15153,11 @@ paths:
             minLength: 1
       x-permission-action: self:grievances:read
       x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /auth/admin/bootstrap/claim:
     post:
       tags:
@@ -14185,6 +15205,12 @@ paths:
       x-rate-limit: Strict IP + token fingerprint limits; apply abuse detection and progressive delay.
       x-permission-action: public:claim:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /handoff/redeem:
     post:
       tags:
@@ -14217,7 +15243,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a10 []
+      security: &a7 []
       requestBody:
         required: true
         content:
@@ -14226,6 +15252,12 @@ paths:
               $ref: "#/components/schemas/HandoffRedeemRequest"
       x-permission-action: public:redeem:create
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /handoff/draft:
     get:
       tags:
@@ -14262,6 +15294,9 @@ paths:
         - handoffSession: []
       x-record-scope: handoff-session-bound
       x-permission-action: self:draft:list
+      x-authz-kind: handoff
+      x-authz-principals:
+        - handoff
     patch:
       tags:
         - Onboarding
@@ -14305,6 +15340,9 @@ paths:
               $ref: "#/components/schemas/HandoffDraftPatchRequest"
       x-record-scope: handoff-session-bound
       x-permission-action: self:draft:update
+      x-authz-kind: handoff
+      x-authz-principals:
+        - handoff
   /handoff/email/verify:
     post:
       tags:
@@ -14346,6 +15384,9 @@ paths:
               $ref: "#/components/schemas/HandoffEmailVerifyRequest"
       x-record-scope: handoff-session-bound
       x-permission-action: self:verify:create
+      x-authz-kind: handoff
+      x-authz-principals:
+        - handoff
   /handoff/submit:
     post:
       tags:
@@ -14393,6 +15434,9 @@ paths:
       x-idempotency-required: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      x-authz-kind: handoff
+      x-authz-principals:
+        - handoff
   /admin/onboarding/drafts/{id}/handoff/revoke:
     post:
       tags:
@@ -14443,10 +15487,7 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - MARKETING
-      x-record-scope:
-        SUPER_ADMIN: global
-        GENERAL_MANAGER: pending-policy-matrix
-        MARKETING: marketing-owned-and-assigned-pin
+      x-record-scope: role-policy
       x-permission-action: revoke:create
       x-idempotency-required: true
       x-audit-event:
@@ -14458,6 +15499,15 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: onboardingDrafts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-authz-conditions:
+        - recordStatus:DRAFT
   /customers/me/favourites:
     get:
       tags:
@@ -14508,6 +15558,10 @@ paths:
             type: string
       x-record-scope: customer-owned
       x-permission-action: self:favourites:list
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/favourites/{productId}:
     put:
       tags:
@@ -14548,6 +15602,10 @@ paths:
             minLength: 1
       x-record-scope: customer-owned
       x-permission-action: self:favourites:update
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     delete:
       tags:
         - Customers
@@ -14583,6 +15641,10 @@ paths:
             minLength: 1
       x-record-scope: customer-owned
       x-permission-action: self:favourites:delete
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /offers:
     get:
       tags:
@@ -14619,6 +15681,10 @@ paths:
         - *a6
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/offers:
     get:
       tags:
@@ -14655,6 +15721,10 @@ paths:
         - *a6
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/devices:
     post:
       tags:
@@ -14694,6 +15764,10 @@ paths:
               $ref: "#/components/schemas/DeviceRegistrationRequest"
       x-record-scope: customer-owned
       x-permission-action: self:devices:create
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/devices/{deviceId}:
     put:
       tags:
@@ -14740,6 +15814,11 @@ paths:
               $ref: "#/components/schemas/DeviceTokenRotateRequest"
       x-record-scope: customer-owned
       x-permission-action: self:devices:update
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
     delete:
       tags:
         - Notifications
@@ -14775,6 +15854,11 @@ paths:
             minLength: 1
       x-record-scope: customer-owned
       x-permission-action: self:devices:delete
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /tickets/{id}:
     get:
       tags:
@@ -14815,6 +15899,11 @@ paths:
             minLength: 1
       x-record-scope: customer-owned
       x-permission-action: self:tickets:read
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /customers/me/privacy-requests:
     post:
       tags:
@@ -14857,6 +15946,10 @@ paths:
       x-idempotency-required: true
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
     get:
       tags:
         - Customers
@@ -14892,6 +15985,10 @@ paths:
         - *a6
       x-record-scope: customer-owned
       x-permission-action: self:privacy_requests:list
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
   /customers/me/privacy-requests/{id}:
     get:
       tags:
@@ -14932,6 +16029,11 @@ paths:
             minLength: 1
       x-record-scope: customer-owned
       x-permission-action: self:privacy_requests:read
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /admin/inventory/exceptions:
     get:
       tags:
@@ -14974,12 +16076,19 @@ paths:
               - RESOLVED
         - *a5
         - *a6
-      x-required-roles: &a7
+      x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
       x-permission-action: exceptions:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/exceptions/{id}:
     get:
       tags:
@@ -15018,9 +16127,19 @@ paths:
           schema:
             type: string
             minLength: 1
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: exceptions:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/inventory/exceptions/{id}/resolve:
     post:
       tags:
@@ -15070,9 +16189,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/StockExceptionResolveRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: exceptions:resolve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: exceptions.resolve
@@ -15083,6 +16204,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: inventory
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/orders/{id}/cancel:
     post:
       tags:
@@ -15132,9 +16260,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AdminOrderCancelRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: orders:cancel
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: orders.cancel
@@ -15145,6 +16275,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/cash-collections/{id}/dispute:
     post:
       tags:
@@ -15194,9 +16330,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CashDisputeRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: cash_collections:dispute
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: cash_collections.dispute
@@ -15207,6 +16345,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: cashCollection
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/cash-collections/{id}/reverse:
     post:
       tags:
@@ -15256,9 +16401,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CashReversalRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: cash_collections:reverse
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: cash_collections.reverse
@@ -15269,6 +16416,13 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: cashCollection
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/cash-collections/{id}/correct:
     post:
       tags:
@@ -15318,7 +16472,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CashCorrectionRequest"
-      x-required-roles: &a9
+      x-required-roles:
         - SUPER_ADMIN
       x-permission-action: cash_collections:correct
       x-record-scope: global
@@ -15332,6 +16486,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-self-approval-policy: false
+      x-authz-function: cashCollection
+      x-authz-level: override
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/coupons/{id}/assignments:
     get:
       tags:
@@ -15377,12 +16537,16 @@ paths:
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
         - MARKETING
-      x-record-scope:
-        SUPER_ADMIN: global
-        GENERAL_MANAGER: global
-        ASSISTANT_MANAGER: global
-        MARKETING: marketing-owned-and-assigned-pin
+      x-record-scope: role-policy
       x-permission-action: assignments:list
+      x-authz-kind: management
+      x-authz-function: couponAssignments
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
   /admin/coupons/{id}/assignments/{assignmentId}/revoke:
     post:
       tags:
@@ -15435,9 +16599,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CouponAssignmentRevokeRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: assignments:revoke
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: assignments.revoke
@@ -15448,6 +16614,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: couponAssignments
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/tickets/{id}/escalate:
     post:
       tags:
@@ -15493,9 +16665,12 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/TicketEscalateRequest"
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: tickets:escalate
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: tickets.escalate
         fields:
@@ -15505,6 +16680,16 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
   /admin/privacy-requests:
     get:
       tags:
@@ -15544,9 +16729,19 @@ paths:
             type: string
         - *a5
         - *a6
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: privacy_requests:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: privacyRequests
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/privacy-requests/{id}:
     get:
       tags:
@@ -15585,9 +16780,19 @@ paths:
           schema:
             type: string
             minLength: 1
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: privacy_requests:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: privacyRequests
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/privacy-requests/{id}/process:
     post:
       tags:
@@ -15637,9 +16842,10 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/PrivacyRequestProcessRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: privacy_requests:process
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-idempotency-required: true
       x-audit-event:
         name: privacy_requests.process
@@ -15651,6 +16857,11 @@ paths:
           - reason
           - requestId
       x-self-approval-policy: false
+      x-authz-kind: management
+      x-authz-function: privacyRequests
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/grievances:
     get:
       tags:
@@ -15685,9 +16896,19 @@ paths:
       parameters:
         - *a5
         - *a6
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: grievances:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: grievances
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/grievances/{id}:
     get:
       tags:
@@ -15726,9 +16947,19 @@ paths:
           schema:
             type: string
             minLength: 1
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
       x-permission-action: grievances:read
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: grievances
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/grievances/{id}/acknowledge:
     post:
       tags:
@@ -15777,9 +17008,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/GrievanceAcknowledgeRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: grievances:acknowledge
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: grievances.acknowledge
         fields:
@@ -15789,6 +17022,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: grievances
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/grievances/{id}/resolve:
     post:
       tags:
@@ -15838,9 +17077,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/GrievanceResolveRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: grievances:resolve
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-idempotency-required: true
       x-audit-event:
         name: grievances.resolve
@@ -15851,6 +17092,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: grievances
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/grievances/{id}/escalate:
     post:
       tags:
@@ -15899,9 +17146,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/GrievanceEscalateRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
       x-permission-action: grievances:escalate
-      x-record-scope: pending-policy-matrix
+      x-record-scope: role-policy
       x-audit-event:
         name: grievances.escalate
         fields:
@@ -15911,6 +17160,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: grievances
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/notification-templates:
     get:
       tags:
@@ -15945,9 +17200,15 @@ paths:
       parameters:
         - *a5
         - *a6
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_templates:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/notification-templates/{key}/{channel}/{language}:
     put:
       tags:
@@ -16008,9 +17269,10 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NotificationTemplateUpsertRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_templates:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: notification_templates.update
         fields:
@@ -16020,6 +17282,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/notification-templates/{key}/{channel}/{language}/publish:
     post:
       tags:
@@ -16080,9 +17347,10 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NotificationTemplatePublishRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_templates:publish
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: notification_templates.publish
         fields:
@@ -16092,6 +17360,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/notification-routing:
     get:
       tags:
@@ -16123,9 +17396,15 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
       security: *a1
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_routing:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
     put:
       tags:
         - Settings
@@ -16167,9 +17446,10 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NotificationRoutingPutRequest"
-      x-required-roles: *a8
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_routing:update
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
       x-audit-event:
         name: notification_routing.update
         fields:
@@ -16179,6 +17459,11 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/notification-providers:
     get:
       tags:
@@ -16213,9 +17498,15 @@ paths:
       parameters:
         - *a5
         - *a6
-      x-required-roles: *a7
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_providers:list
-      x-record-scope: pending-policy-matrix
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: notificationConfig
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/notification-providers/{channel}:
     put:
       tags:
@@ -16264,7 +17555,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NotificationProviderPutRequest"
-      x-required-roles: *a9
+      x-required-roles:
+        - SUPER_ADMIN
       x-permission-action: notification_providers:update
       x-record-scope: global
       x-audit-event:
@@ -16276,6 +17568,12 @@ paths:
           - after
           - reason
           - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-function: providerConfig
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /orders/{id}/collected:
     post:
       tags:
@@ -16327,6 +17625,11 @@ paths:
       x-record-scope: customer-owned
       x-permission-action: self:orders:collected
       x-idempotency-required: true
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
   /health:
     get:
       tags:
@@ -16357,9 +17660,15 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a10
+      security: *a7
       x-permission-action: public:health:list
       x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
 components:
   securitySchemes:
     bearerAuth:
@@ -17516,7 +18825,7 @@ components:
           type: string
           maxLength: 500
       additionalProperties: false
-    CashCustomerConfirmationRequest: &a11
+    CashCustomerConfirmationRequest: &a8
       type: object
       required:
         - confirmed
@@ -18032,7 +19341,7 @@ components:
           minLength: 3
           maxLength: 1000
       additionalProperties: false
-    CashCollectionConfirmationRequest: *a11
+    CashCollectionConfirmationRequest: *a8
     AdminDeleteRequest:
       type: object
       required:
@@ -19778,14 +21087,14 @@ components:
         createdAt:
           type: string
           format: date-time
-        complaintCopyIssuedAt: &a15
+        complaintCopyIssuedAt: &a12
           type: string
           format: date-time
         escalationLevel:
           type: integer
           minimum: 1
           maximum: 3
-        version: &a12
+        version: &a9
           type: integer
           minimum: 1
       additionalProperties: false
@@ -21423,8 +22732,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: &a13
+        expectedVersion: *a9
+        reason: &a10
           type: string
           minLength: 3
           maxLength: 500
@@ -21434,16 +22743,16 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion: *a9
+        reason: *a10
       additionalProperties: false
     InventoryAdjustmentApprovalRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: &a14
+        expectedVersion: *a9
+        note: &a11
           type: string
           maxLength: 500
       additionalProperties: false
@@ -21452,8 +22761,8 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: *a14
+        expectedVersion: *a9
+        note: *a11
       additionalProperties: false
     CustomerOrderCancelRequest:
       type: object
@@ -21461,16 +22770,16 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion: *a9
+        reason: *a10
       additionalProperties: false
     OrderApproveRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        notes: *a14
+        expectedVersion: *a9
+        notes: *a11
       additionalProperties: false
     OrderRepriceRequest:
       type: object
@@ -21478,17 +22787,17 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
-        notes: *a14
+        expectedVersion: *a9
+        reason: *a10
+        notes: *a11
       additionalProperties: false
     OrderTransitionRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        notes: *a14
+        expectedVersion: *a9
+        notes: *a11
       additionalProperties: false
     OrderHoldRequest:
       type: object
@@ -21496,24 +22805,24 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion: *a9
+        reason: *a10
       additionalProperties: false
     PaymentReconcileRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: *a14
+        expectedVersion: *a9
+        note: *a11
       additionalProperties: false
     AdLifecycleRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion: *a9
+        reason: *a10
       additionalProperties: false
     CmsRestoreRequest:
       type: object
@@ -21521,11 +22830,11 @@ components:
         - versionId
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion: *a9
         versionId:
           type: string
           minLength: 1
-        reason: *a13
+        reason: *a10
       additionalProperties: false
     HandoffRedeemRequest:
       type: object
@@ -21554,8 +22863,8 @@ components:
           enum:
             - DRAFT
             - SUBMITTED
-        version: *a12
-        expiresAt: *a15
+        version: *a9
+        expiresAt: *a12
         emailVerified:
           type: boolean
         fullName:
@@ -21592,7 +22901,7 @@ components:
         sessionToken:
           type: string
           description: Returned once. Must not be logged.
-        expiresAt: *a15
+        expiresAt: *a12
         draft:
           $ref: "#/components/schemas/HandoffDraftResource"
       additionalProperties: false
@@ -21602,7 +22911,7 @@ components:
         - expectedVersion
       minProperties: 2
       properties:
-        expectedVersion: *a12
+        expectedVersion: *a9
         fullName:
           type: string
           minLength: 2
@@ -21664,7 +22973,7 @@ components:
           writeOnly: true
         consent:
           $ref: "#/components/schemas/ConsentInput"
-        expectedVersion: *a12
+        expectedVersion: *a9
       additionalProperties: false
     HandoffStateResource:
       type: object
@@ -21683,10 +22992,10 @@ components:
             - EXPIRED
             - REVOKED
             - SUBMITTED
-        issuedAt: *a15
-        expiresAt: *a15
-        redeemedAt: *a15
-        revokedAt: *a15
+        issuedAt: *a12
+        expiresAt: *a12
+        redeemedAt: *a12
+        revokedAt: *a12
       additionalProperties: false
       description: State only. The token is never returned after issue.
     HandoffRevokeRequest:
@@ -21694,7 +23003,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a13
+        reason: *a10
       additionalProperties: false
     HandoffDraftResourceEnvelope:
       type: object
@@ -21737,7 +23046,7 @@ components:
       properties:
         productId:
           type: string
-        addedAt: *a15
+        addedAt: *a12
       additionalProperties: false
     OfferResource:
       type: object
@@ -21756,8 +23065,8 @@ components:
           type: string
         assignedToMe:
           type: boolean
-        validFrom: *a15
-        validTo: *a15
+        validFrom: *a12
+        validTo: *a12
         eligibility:
           type: object
           required:
@@ -21824,8 +23133,8 @@ components:
             - IOS
         appVersion:
           type: string
-        registeredAt: *a15
-        lastRotatedAt: *a15
+        registeredAt: *a12
+        lastRotatedAt: *a12
       additionalProperties: false
     TicketThreadResource:
       type: object
@@ -21858,7 +23167,7 @@ components:
                 type: array
                 items:
                   type: string
-              createdAt: *a15
+              createdAt: *a12
             additionalProperties: false
       additionalProperties: false
     PrivacyRequestCreateRequest:
@@ -21905,9 +23214,9 @@ components:
             - PARTIALLY_FULFILLED
             - REJECTED
             - WITHDRAWN
-        receivedAt: *a15
-        dueAt: *a15
-        completedAt: *a15
+        receivedAt: *a12
+        dueAt: *a12
+        completedAt: *a12
         outcomeSummary:
           type: string
         legalHoldApplied:
@@ -21915,7 +23224,7 @@ components:
         customerId:
           type: string
           description: Present on admin responses only.
-        version: *a12
+        version: *a9
       additionalProperties: false
     PrivacyRequestProcessRequest:
       type: object
@@ -21931,14 +23240,14 @@ components:
             - FULFIL
             - PARTIALLY_FULFIL
             - REJECT
-        reason: *a13
+        reason: *a10
         legalHoldReason:
           type: string
           maxLength: 500
         outcomeSummary:
           type: string
           maxLength: 1000
-        expectedVersion: *a12
+        expectedVersion: *a9
       if:
         properties:
           action:
@@ -22088,9 +23397,9 @@ components:
             - BACKORDER
             - CANCEL_LINE
             - ADJUST_AND_FULFIL
-        createdAt: *a15
-        resolvedAt: *a15
-        version: *a12
+        createdAt: *a12
+        resolvedAt: *a12
+        version: *a9
       additionalProperties: false
     StockExceptionResolveRequest:
       type: object
@@ -22111,7 +23420,7 @@ components:
         note:
           type: string
           maxLength: 500
-        expectedVersion: *a12
+        expectedVersion: *a9
       if:
         properties:
           resolution:
@@ -22129,8 +23438,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
         lines:
           type: array
           minItems: 1
@@ -22156,8 +23465,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
         customerConsentConfirmed:
           type: boolean
       additionalProperties: false
@@ -22167,8 +23476,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
       additionalProperties: false
     CashReversalRequest:
       type: object
@@ -22176,8 +23485,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
       additionalProperties: false
     CashCorrectionRequest:
       type: object
@@ -22186,8 +23495,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
         amountPaise:
           type: integer
           minimum: 1
@@ -22220,7 +23529,7 @@ components:
           type: string
         assignedBy:
           $ref: "#/components/schemas/ActorResource"
-        assignedAt: *a15
+        assignedAt: *a12
         status:
           type: string
           enum:
@@ -22228,7 +23537,7 @@ components:
             - REVOKED
             - REDEEMED
             - EXPIRED
-        revokedAt: *a15
+        revokedAt: *a12
         revokedBy:
           $ref: "#/components/schemas/ActorResource"
         revokeReason:
@@ -22239,7 +23548,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a13
+        reason: *a10
       additionalProperties: false
     TicketEscalateRequest:
       type: object
@@ -22251,7 +23560,7 @@ components:
           type: integer
           minimum: 2
           maximum: 3
-        reason: *a13
+        reason: *a10
       additionalProperties: false
     StockExceptionResourceEnvelope:
       type: object
@@ -22314,7 +23623,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion: *a9
         note:
           type: string
           maxLength: 500
@@ -22329,7 +23638,7 @@ components:
           type: string
           minLength: 3
           maxLength: 2000
-        expectedVersion: *a12
+        expectedVersion: *a9
       additionalProperties: false
     GrievanceEscalateRequest:
       type: object
@@ -22337,8 +23646,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason: *a10
+        expectedVersion: *a9
       additionalProperties: false
     NotificationTemplateResource:
       type: object
@@ -22376,8 +23685,8 @@ components:
           enum:
             - DRAFT
             - PUBLISHED
-        version: *a12
-        updatedAt: *a15
+        version: *a9
+        updatedAt: *a12
       additionalProperties: false
     NotificationTemplateUpsertRequest:
       type: object
@@ -22401,7 +23710,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion: *a9
       additionalProperties: false
     NotificationRoutingResource:
       type: object
@@ -22409,7 +23718,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a16
+        routes: &a13
           type: array
           items:
             type: object
@@ -22432,7 +23741,7 @@ components:
               enabled:
                 type: boolean
             additionalProperties: false
-        version: *a12
+        version: *a9
       additionalProperties: false
       description: In-app is the source of history; other channels are delivery channels.
     NotificationRoutingPutRequest:
@@ -22441,7 +23750,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a16
+        routes: *a13
         expectedVersion:
           type: integer
           minimum: 0
@@ -22465,7 +23774,7 @@ components:
           type: string
         healthy:
           type: boolean
-        version: *a12
+        version: *a9
       additionalProperties: false
       description: Non-secret settings only. Provider credentials live in the secret manager, never in this API.
     NotificationProviderPutRequest:
@@ -22555,7 +23864,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion: *a9
       additionalProperties: false
       description: Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).
     HealthResource:
@@ -22570,7 +23879,7 @@ components:
             - ok
         version:
           type: string
-        time: *a15
+        time: *a12
       additionalProperties: false
     HealthResourceEnvelope:
       type: object
@@ -22650,22 +23959,22 @@ components:
             $ref: "#/components/schemas/Problem"
     PayloadTooLarge:
       description: Payload exceeds configured secure upload/request size limit.
-      content: &a17
+      content: &a14
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     UnsupportedMediaType:
       description: Media type is not permitted.
-      content: *a17
+      content: *a14
     PreconditionRequired:
       description: If-Match must be supplied for a version-sensitive mutation.
-      content: *a17
+      content: *a14
     UpstreamError:
       description: An upstream provider failed; no provider secrets or internals are returned.
-      content: *a17
+      content: *a14
     ServiceUnavailable:
       description: Temporarily unavailable; retry only with idempotent semantics and the same Idempotency-Key.
-      content: *a17
+      content: *a14
 security:
   - bearerAuth: []
 x-contract-notes:

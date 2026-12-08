@@ -1,0 +1,26 @@
+# authz mutation check 2026-12-08T05:48:30Z
+KILLED    self-approval check removed
+KILLED    Marketing intersection becomes union
+KILLED    customer ownership check removed
+KILLED    step-up window ignored
+KILLED    step-up accepts timestamps from the future
+KILLED    mandatory MFA ignored
+KILLED    non-grantable rule ignored
+KILLED    explicit deny ignored
+KILLED    customer status gate removed
+KILLED    inactive management account allowed
+KILLED    deprecated operation allowed
+KILLED    conditions not evaluated
+KILLED    hand-off draft binding removed
+KILLED    OWN_CREATED scope always true
+KILLED    customer upload purposes unchecked
+KILLED    canGrant allows escalation beyond own rights
+KILLED    canGrant allows granting to self
+KILLED    level algebra accepts any level
+KILLED    principal kind not checked
+KILLED    Marketing list filter drops the PIN predicate
+KILLED    approval ops no longer need the record
+
+21/21 mutants killed, 0 survived
+unmutated engine: tests pass
+exit=0

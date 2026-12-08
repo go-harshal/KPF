@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 234);
-  assert.equal(v11.info.version, '1.1.0-draft.1');
+  assert.equal(v11.info.version, '1.1.0-draft.2');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {

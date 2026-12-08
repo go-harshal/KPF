@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.1",
+    "version": "1.1.0-draft.2",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -220,7 +220,14 @@
         },
         "x-rate-limit": "Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.",
         "x-permission-action": "public:register:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/email/verify": {
@@ -310,7 +317,14 @@
           }
         },
         "x-permission-action": "public:verify:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/email/resend": {
@@ -401,7 +415,14 @@
         },
         "x-rate-limit": "Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.",
         "x-permission-action": "public:resend:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/login": {
@@ -492,7 +513,14 @@
         },
         "x-rate-limit": "Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.",
         "x-permission-action": "public:login:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/password/forgot": {
@@ -583,7 +611,14 @@
         },
         "x-rate-limit": "Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.",
         "x-permission-action": "public:forgot:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/password/reset": {
@@ -674,7 +709,14 @@
         },
         "x-rate-limit": "Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.",
         "x-permission-action": "public:reset:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/refresh": {
@@ -764,7 +806,14 @@
           }
         },
         "x-permission-action": "public:refresh:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/auth/logout": {
@@ -844,7 +893,12 @@
           }
         ],
         "x-permission-action": "self:logout:create",
-        "x-record-scope": "own-account"
+        "x-record-scope": "own-account",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management",
+          "customer"
+        ]
       }
     },
     "/auth/logout-all": {
@@ -924,7 +978,13 @@
           }
         ],
         "x-permission-action": "self:logout_all:create",
-        "x-record-scope": "own-account"
+        "x-record-scope": "own-account",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management",
+          "customer"
+        ],
+        "x-authz-step-up": true
       }
     },
     "/auth/admin/mfa/enrol": {
@@ -1023,7 +1083,12 @@
           }
         ],
         "x-permission-action": "self:enrol:create",
-        "x-record-scope": "own-account"
+        "x-record-scope": "own-account",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management"
+        ],
+        "x-authz-step-up": true
       }
     },
     "/auth/admin/mfa/confirm": {
@@ -1122,7 +1187,12 @@
           }
         ],
         "x-permission-action": "self:confirm:create",
-        "x-record-scope": "own-account"
+        "x-record-scope": "own-account",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management"
+        ],
+        "x-authz-step-up": true
       }
     },
     "/auth/admin/mfa/challenge": {
@@ -1212,7 +1282,14 @@
           }
         },
         "x-permission-action": "public:challenge:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/me": {
@@ -1289,7 +1366,12 @@
           }
         ],
         "x-permission-action": "self:me:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management",
+          "customer"
+        ]
       }
     },
     "/me/sessions": {
@@ -1387,7 +1469,12 @@
           }
         ],
         "x-permission-action": "self:sessions:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management",
+          "customer"
+        ]
       }
     },
     "/me/sessions/{sessionId}": {
@@ -1468,7 +1555,12 @@
           }
         ],
         "x-permission-action": "self:sessions:delete",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management",
+          "customer"
+        ]
       }
     },
     "/geo/states": {
@@ -1559,7 +1651,14 @@
           }
         ],
         "x-permission-action": "public:states:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/geo/districts": {
@@ -1658,7 +1757,14 @@
           }
         ],
         "x-permission-action": "public:districts:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/geo/talukas": {
@@ -1757,7 +1863,14 @@
           }
         ],
         "x-permission-action": "public:talukas:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/geo/villages": {
@@ -1856,7 +1969,14 @@
           }
         ],
         "x-permission-action": "public:villages:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/geo/pincodes": {
@@ -1955,7 +2075,14 @@
           }
         ],
         "x-permission-action": "public:pincodes:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/customers/me": {
@@ -2029,7 +2156,12 @@
           }
         ],
         "x-permission-action": "self:me:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "profile"
       },
       "patch": {
         "tags": [
@@ -2121,7 +2253,12 @@
           }
         },
         "x-permission-action": "self:me:update",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/addresses": {
@@ -2216,7 +2353,12 @@
           }
         ],
         "x-permission-action": "self:addresses:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "post": {
         "tags": [
@@ -2308,7 +2450,12 @@
           }
         },
         "x-permission-action": "self:addresses:create",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/addresses/{id}": {
@@ -2413,7 +2560,13 @@
           }
         },
         "x-permission-action": "self:addresses:update",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       },
       "delete": {
         "tags": [
@@ -2489,7 +2642,13 @@
           }
         ],
         "x-permission-action": "self:addresses:delete",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/onboarding/drafts": {
@@ -2590,13 +2749,12 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "drafts:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "drafts.create",
           "fields": [
@@ -2607,7 +2765,18 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-authz-conditions": [
+          "recordStatus:DRAFT"
+        ]
       },
       "get": {
         "tags": [
@@ -2708,7 +2877,16 @@
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "drafts:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/onboarding/drafts/{id}": {
@@ -2821,13 +2999,12 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "drafts:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "drafts.update",
           "fields": [
@@ -2838,7 +3015,18 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-authz-conditions": [
+          "recordStatus:DRAFT"
+        ]
       }
     },
     "/admin/onboarding/drafts/{id}/handoff": {
@@ -2951,13 +3139,12 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "drafts:handoff",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "drafts.handoff",
@@ -2969,7 +3156,18 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-authz-conditions": [
+          "recordStatus:DRAFT"
+        ]
       },
       "get": {
         "tags": [
@@ -3033,14 +3231,20 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
-        "x-record-scope": {
-          "SUPER_ADMIN": "global",
-          "GENERAL_MANAGER": "pending-policy-matrix",
-          "MARKETING": "marketing-owned-and-assigned-pin"
-        },
-        "x-permission-action": "handoff:list"
+        "x-record-scope": "role-policy",
+        "x-permission-action": "handoff:list",
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/onboarding/drafts/{id}/submit": {
@@ -3118,7 +3322,11 @@
             "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
-        "security": [],
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3146,17 +3354,12 @@
             }
           }
         },
-        "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
-        ],
+        "x-required-roles": [],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "deprecated": true,
         "x-permission-action": "drafts:submit",
-        "x-record-scope": "public",
+        "x-record-scope": "deprecated-disabled",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "drafts.submit",
@@ -3168,7 +3371,8 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "deprecated"
       }
     },
     "/admin/onboarding": {
@@ -3287,7 +3491,16 @@
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "onboarding:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "endUsers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/onboarding/{id}": {
@@ -3415,7 +3628,16 @@
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "onboarding:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "endUsers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/onboarding/{id}/approve": {
@@ -3530,14 +3752,12 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "onboarding:review:approve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "onboarding.review.approve",
@@ -3550,7 +3770,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingApproval",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/admin/onboarding/{id}/reject": {
@@ -3662,14 +3889,12 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "onboarding:review:reject",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "onboarding.review.reject",
@@ -3681,6 +3906,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "onboardingApproval",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -3792,15 +4025,12 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Marketing may see only their own onboarded customers, assigned PIN codes and related orders/ledger entries; GM/SA scope is wider.",
         "x-permission-action": "onboarding:review:override_approve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "onboarding.review.override_approve",
@@ -3813,7 +4043,13 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingApproval",
+        "x-authz-level": "override",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/users": {
@@ -3933,11 +4169,20 @@
         ],
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -4063,7 +4308,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "users.create",
           "fields": [
@@ -4074,7 +4319,17 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "targetBelowActor"
+        ]
       }
     },
     "/admin/users/{id}": {
@@ -4214,7 +4469,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "users.update",
           "fields": [
@@ -4225,7 +4480,17 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "targetBelowActor"
+        ]
       },
       "get": {
         "tags": [
@@ -4352,11 +4617,20 @@
         ],
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/users/{id}/deactivate": {
@@ -4472,7 +4746,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:deactivate",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "users.deactivate",
           "fields": [
@@ -4483,7 +4757,17 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "targetBelowActor"
+        ]
       }
     },
     "/admin/users/{id}/reactivate": {
@@ -4599,7 +4883,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:reactivate",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "users.reactivate",
           "fields": [
@@ -4610,7 +4894,17 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "targetBelowActor"
+        ]
       }
     },
     "/admin/users/{id}/delete": {
@@ -4718,12 +5012,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "users:delete",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "users.delete",
           "fields": [
@@ -4734,6 +5027,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-function": "managementAccounts",
+        "x-authz-level": "delete",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -4853,11 +5153,19 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "nodes:list",
-        "x-record-scope": "global"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "areaPin",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -4993,6 +5301,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "areaPin",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -5143,6 +5457,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "areaPin",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -5258,6 +5578,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "pinAssignments",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -5385,6 +5711,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "pinAssignments",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -5462,7 +5794,13 @@
           }
         ],
         "x-permission-action": "self:categories:list",
-        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin"
+        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-filter": "catalogue"
       }
     },
     "/catalogue/products": {
@@ -5539,7 +5877,13 @@
           }
         ],
         "x-permission-action": "self:products:list",
-        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin"
+        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-filter": "catalogue"
       }
     },
     "/catalogue/products/{id}": {
@@ -5627,7 +5971,13 @@
           }
         ],
         "x-permission-action": "self:products:read",
-        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin"
+        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-filter": "catalogue"
       }
     },
     "/catalogue/products/{id}/price": {
@@ -5715,7 +6065,13 @@
           }
         ],
         "x-permission-action": "self:price:list",
-        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin"
+        "x-record-scope": "catalogue-filtered-by-customer-type-and-pin",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-filter": "catalogue"
       }
     },
     "/admin/catalogue/products": {
@@ -5836,12 +6192,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -5939,13 +6302,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "products.create",
           "fields": [
@@ -5956,6 +6317,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -6092,13 +6460,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "products.update",
           "fields": [
@@ -6109,6 +6475,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       },
       "get": {
@@ -6237,12 +6610,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/catalogue/products/{id}/variants": {
@@ -6351,13 +6731,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:variants",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "products.variants",
           "fields": [
@@ -6368,6 +6746,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -6480,13 +6865,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "products.publish",
           "fields": [
@@ -6497,6 +6880,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -6606,13 +6996,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:unpublish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "products.unpublish",
           "fields": [
@@ -6623,6 +7011,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -6731,13 +7126,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "categories.create",
           "fields": [
@@ -6748,6 +7141,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       },
       "get": {
@@ -6851,12 +7251,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/catalogue/categories/{id}": {
@@ -6976,13 +7383,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "categories.update",
           "fields": [
@@ -6993,6 +7398,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       },
       "get": {
@@ -7105,12 +7517,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/catalogue/categories/{id}/publish": {
@@ -7222,13 +7641,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "categories.publish",
           "fields": [
@@ -7239,6 +7656,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -7366,12 +7790,22 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Super Admin only; no GM base-price modification.",
         "x-permission-action": "rules:list",
-        "x-record-scope": "global"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -7516,6 +7950,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -7675,6 +8115,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -7802,6 +8248,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-function": "basePrice",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -7921,12 +8374,22 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Super Admin only; no GM base-price modification.",
         "x-permission-action": "history:list",
-        "x-record-scope": "global"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/balances": {
@@ -8043,7 +8506,15 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "balances:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/opening-balance": {
@@ -8145,13 +8616,11 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "opening_balance:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "opening_balance.create",
@@ -8163,6 +8632,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "configure",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -8266,12 +8741,11 @@
         ],
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "receipts:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "receipts.create",
@@ -8283,6 +8757,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -8397,12 +8878,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "adjustments:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "adjustments.create",
@@ -8414,6 +8894,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       },
       "get": {
@@ -8521,7 +9008,15 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "adjustments:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/adjustments/{id}/approve": {
@@ -8636,12 +9131,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "adjustments:approve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "adjustments.approve",
@@ -8654,7 +9148,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/movements": {
@@ -8779,7 +9280,15 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "movements:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/stock-counts": {
@@ -8893,12 +9402,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "stock_counts:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "stock_counts.create",
@@ -8910,6 +9418,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       },
       "get": {
@@ -9017,7 +9532,15 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "stock_counts:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/stock-counts/{id}/submit": {
@@ -9132,12 +9655,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "stock_counts:submit",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "stock_counts.submit",
@@ -9149,6 +9671,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -9264,12 +9793,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "stock_counts:reconcile",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "stock_counts.reconcile",
@@ -9282,7 +9810,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/cart": {
@@ -9356,7 +9891,12 @@
           }
         ],
         "x-permission-action": "self:cart:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "put": {
         "tags": [
@@ -9453,7 +9993,12 @@
           }
         ],
         "x-permission-action": "self:cart:update",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/cart/coupons/validate": {
@@ -9547,7 +10092,12 @@
           }
         },
         "x-permission-action": "self:validate:create",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/orders/quote": {
@@ -9641,7 +10191,12 @@
           }
         },
         "x-permission-action": "self:quote:create",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/orders": {
@@ -9749,7 +10304,12 @@
         },
         "x-permission-action": "self:orders:create",
         "x-record-scope": "customer-owned",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "get": {
         "tags": [
@@ -9850,7 +10410,12 @@
           }
         ],
         "x-permission-action": "self:orders:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/orders/{id}": {
@@ -9943,7 +10508,13 @@
           }
         ],
         "x-permission-action": "self:orders:read",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       },
       "patch": {
         "tags": [
@@ -10054,7 +10625,13 @@
           }
         },
         "x-permission-action": "self:orders:update",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/orders/{id}/cancel": {
@@ -10163,7 +10740,13 @@
         },
         "x-permission-action": "self:orders:cancel",
         "x-record-scope": "customer-owned",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/orders/{id}/approve": {
@@ -10282,7 +10865,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:approve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.approve",
@@ -10295,7 +10878,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/admin/orders/{id}/reject": {
@@ -10411,7 +11001,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:reject",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.reject",
@@ -10423,6 +11013,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "orders",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -10539,7 +11137,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:reprice",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.reprice",
@@ -10551,6 +11149,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -10660,7 +11265,13 @@
         },
         "x-permission-action": "self:orders:price_acceptance",
         "x-record-scope": "customer-owned",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/orders/{id}/set-actual-quantity": {
@@ -10776,7 +11387,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:set_actual_quantity",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.set_actual_quantity",
@@ -10788,6 +11399,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -10904,7 +11522,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:partial_fulfilment",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.partial_fulfilment",
@@ -10916,6 +11534,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -11032,7 +11657,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:ready_for_pickup",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.ready_for_pickup",
@@ -11044,6 +11669,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -11160,7 +11792,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:collected",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.collected",
@@ -11172,6 +11804,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -11288,7 +11927,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:complete",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.complete",
@@ -11300,6 +11939,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -11442,7 +12088,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/orders/{id}": {
@@ -11587,11 +12242,22 @@
         ],
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER",
+          "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       },
       "patch": {
         "tags": [
@@ -11683,7 +12349,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "orders:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "orders.update",
           "fields": [
@@ -11694,6 +12360,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -11803,7 +12476,13 @@
         },
         "x-permission-action": "self:razorpay:create",
         "x-record-scope": "customer-owned",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/payments/{id}": {
@@ -11888,7 +12567,13 @@
           }
         ],
         "x-permission-action": "self:payments:read",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/webhooks/razorpay": {
@@ -11996,7 +12681,14 @@
           }
         ],
         "x-permission-action": "webhook:razorpay:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/admin/payments/{id}/reconcile": {
@@ -12110,14 +12802,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "payments:reconcile",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "payments.reconcile",
@@ -12130,7 +12819,13 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "payments",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/payments/reconciliation": {
@@ -12235,12 +12930,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "reconciliation:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "payments",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/cash-collections": {
@@ -12350,14 +13052,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cash-collections:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "cash-collections.create",
@@ -12369,6 +13068,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "MARKETING": "MARKETING_SCOPE"
         }
       },
       "get": {
@@ -12477,7 +13182,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cash_collections:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/cash-collections/{id}/customer-confirmation": {
@@ -12586,7 +13300,13 @@
         },
         "x-permission-action": "self:cash_collections:customer_confirmation",
         "x-record-scope": "customer-owned",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/cash-collections/{id}/approve": {
@@ -12705,7 +13425,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cash-collections:approve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "cash-collections.approve",
@@ -12718,7 +13438,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/admin/cash-collections/{id}/reject": {
@@ -12834,7 +13561,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cash_collections:reject",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "cash_collections.reject",
@@ -12846,6 +13573,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -12972,6 +13707,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-function": "refunds",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       },
       "get": {
@@ -13077,7 +13819,13 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "refunds:list",
-        "x-record-scope": "global"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "refunds",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/customers/me/ledgers": {
@@ -13180,7 +13928,12 @@
           }
         ],
         "x-permission-action": "self:ledgers:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/ledgers/{id}/statement": {
@@ -13265,7 +14018,13 @@
           }
         ],
         "x-permission-action": "self:statement:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/ledgers": {
@@ -13383,7 +14142,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ledgers:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "ledgers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/ledgers/{id}/statement": {
@@ -13494,7 +14262,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "statement:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "ledgers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/ledgers/{id}/opening-balance": {
@@ -13605,14 +14382,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ledgers:opening_balance",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "ledgers.opening_balance",
@@ -13624,6 +14398,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "ledgers",
+        "x-authz-level": "configure",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -13726,14 +14506,11 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ledger_adjustments:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "ledger_adjustments.create",
@@ -13745,6 +14522,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "ledgers",
+        "x-authz-level": "configure",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -13830,7 +14613,13 @@
           }
         ],
         "x-permission-action": "self:invoices:read",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/invoices/{id}/download": {
@@ -13929,7 +14718,13 @@
           }
         ],
         "x-permission-action": "self:download:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/reports/sales/monthly": {
@@ -14058,12 +14853,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "monthly:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "reports",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/reports/sales/yearly": {
@@ -14184,12 +14986,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "yearly:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "reports",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/reports/kpi-catalogue": {
@@ -14299,7 +15108,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "kpi_catalogue:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "dashboard",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/dashboard": {
@@ -14401,7 +15219,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "dashboard:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "dashboard",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/dashboard/preferences": {
@@ -14510,7 +15337,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "preferences:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "own-account",
         "x-audit-event": {
           "name": "preferences.update",
           "fields": [
@@ -14521,7 +15348,11 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "self",
+        "x-authz-principals": [
+          "management"
+        ]
       }
     },
     "/admin/exports": {
@@ -14647,6 +15478,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-function": "exports",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -14759,14 +15597,17 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "exports:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "exports",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/coupons": {
@@ -14884,7 +15725,19 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "coupons:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "coupons",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "ALL"
+        },
+        "x-authz-conditions": [
+          "gmCreatedOffer"
+        ]
       },
       "post": {
         "tags": [
@@ -14998,13 +15851,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "coupons:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "coupons.create",
           "fields": [
@@ -15015,6 +15866,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "coupons",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -15143,13 +16001,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "coupons:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "coupons.update",
           "fields": [
@@ -15160,6 +16016,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "coupons",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -15272,13 +16135,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "coupons:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "coupons.publish",
           "fields": [
@@ -15289,6 +16150,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "coupons",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -15402,12 +16270,11 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "coupons:assign",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "coupons.assign",
@@ -15419,7 +16286,18 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "couponAssignments",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-authz-conditions": [
+          "gmCreatedOffer"
+        ]
       }
     },
     "/ads/active": {
@@ -15493,7 +16371,12 @@
           }
         ],
         "x-permission-action": "self:active:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/admin/ads": {
@@ -15598,12 +16481,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -15709,13 +16599,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "ads.create",
           "fields": [
@@ -15726,6 +16614,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -15846,13 +16741,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "ads.update",
           "fields": [
@@ -15863,6 +16756,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -15975,13 +16875,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "ads.publish",
           "fields": [
@@ -15992,6 +16890,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -16073,7 +16978,14 @@
           }
         ],
         "x-permission-action": "public:cms:read",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/admin/cms/{key}/draft": {
@@ -16182,13 +17094,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cms:draft",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "cms.draft",
           "fields": [
@@ -16199,6 +17109,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "cms",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -16311,13 +17228,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cms:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "cms.publish",
           "fields": [
@@ -16328,6 +17243,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "cms",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -16432,7 +17354,12 @@
           }
         },
         "x-permission-action": "self:tickets:create",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "get": {
         "tags": [
@@ -16533,7 +17460,12 @@
           }
         ],
         "x-permission-action": "self:tickets:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/admin/tickets": {
@@ -16663,7 +17595,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "tickets.create",
           "fields": [
@@ -16674,7 +17606,20 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "OWN_CREATED"
+        },
+        "x-authz-conditions": [
+          "ticketLevelAtMost:1",
+          "ticketLevelAtMost:2"
+        ]
       },
       "get": {
         "tags": [
@@ -16798,7 +17743,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "OWN_CREATED"
+        }
       }
     },
     "/tickets/{id}/messages": {
@@ -16903,7 +17857,13 @@
           }
         },
         "x-permission-action": "self:tickets:messages",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/tickets/{id}/assign": {
@@ -17012,13 +17972,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:assign",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "tickets.assign",
           "fields": [
@@ -17029,6 +17987,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -17139,12 +18104,11 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:reopen",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "tickets.reopen",
           "fields": [
@@ -17155,7 +18119,19 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "ticketLevelAtMost:1",
+          "ticketLevelAtMost:2"
+        ]
       }
     },
     "/admin/tickets/{id}/resolve": {
@@ -17265,12 +18241,11 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:resolve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "tickets.resolve",
           "fields": [
@@ -17281,7 +18256,19 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "ticketLevelAtMost:1",
+          "ticketLevelAtMost:2"
+        ]
       }
     },
     "/notifications": {
@@ -17384,7 +18371,12 @@
           }
         ],
         "x-permission-action": "self:notifications:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/notifications/{id}/read": {
@@ -17472,7 +18464,13 @@
           }
         ],
         "x-permission-action": "self:notifications:read",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/settings": {
@@ -17575,14 +18573,17 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "settings:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "settings",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/settings/{key}": {
@@ -17701,14 +18702,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "settings:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "settings.update",
           "fields": [
@@ -17719,6 +18717,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "settings",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       },
       "get": {
@@ -17829,14 +18833,17 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "settings:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "settings",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/audit-events": {
@@ -17976,7 +18983,13 @@
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-immutability": "Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.",
         "x-permission-action": "audit_events:list",
-        "x-record-scope": "global"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "auditLog",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/catalogue/categories/{id}/archive": {
@@ -18084,14 +19097,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "categories:archive",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "categories.archive",
           "fields": [
@@ -18102,6 +19112,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "delete",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -18210,14 +19226,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "products:archive",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "products.archive",
           "fields": [
@@ -18228,6 +19241,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "delete",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -18333,12 +19352,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "units:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -18444,13 +19470,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "units:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "units.create",
           "fields": [
@@ -18461,6 +19485,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -18581,13 +19612,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "units:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "units.update",
           "fields": [
@@ -18598,6 +19627,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "catalogue",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -18693,12 +19729,22 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-data-scope": "Super Admin only; no GM base-price modification.",
         "x-permission-action": "classes:list",
-        "x-record-scope": "global"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -18811,6 +19857,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -18938,6 +19990,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "basePrice",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -19047,13 +20105,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:pause",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "ads.pause",
           "fields": [
@@ -19064,6 +20120,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -19172,14 +20235,11 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "SUPER_ADMIN"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "ads:archive",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "ads.archive",
           "fields": [
@@ -19190,6 +20250,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "advertisements",
+        "x-authz-level": "delete",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -19296,12 +20362,19 @@
         "x-required-roles": [
           "SUPER_ADMIN",
           "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "versions:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "cms",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/cms/{key}/restore": {
@@ -19410,13 +20483,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "cms:restore",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "cms.restore",
           "fields": [
@@ -19427,6 +20498,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "cms",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -19543,7 +20621,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:processing",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.processing",
@@ -19556,7 +20634,14 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
+        }
       }
     },
     "/admin/orders/{id}/hold": {
@@ -19672,7 +20757,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "orders:hold",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.hold",
@@ -19684,6 +20769,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -19819,7 +20911,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "tickets:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "OWN_CREATED"
+        }
       }
     },
     "/admin/customers": {
@@ -19921,7 +21022,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "customers:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "endUsers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/customers/{id}": {
@@ -20032,7 +21142,16 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "customers:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "endUsers",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       },
       "patch": {
         "tags": [
@@ -20142,13 +21261,11 @@
         },
         "x-required-roles": [
           "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER",
-          "MARKETING"
+          "GENERAL_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "customers:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "customers.update",
           "fields": [
@@ -20159,6 +21276,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "endUsers",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -20249,7 +21373,14 @@
           }
         },
         "x-permission-action": "public:login:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/admin/assets/upload-intents": {
@@ -20355,7 +21486,7 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "upload_intents:create",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "upload_intents.create",
           "fields": [
@@ -20365,6 +21496,28 @@
             "after",
             "reason",
             "requestId"
+          ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "uploads",
+        "x-authz-level": "create",
+        "x-authz-purpose-functions": {
+          "PRODUCT_IMAGE": [
+            "catalogue"
+          ],
+          "AD_BANNER": [
+            "advertisements"
+          ],
+          "PROFILE_IMAGE": [
+            "endUsers",
+            "onboardingDrafts",
+            "managementAccounts"
+          ],
+          "TICKET_ATTACHMENT": [
+            "tickets"
+          ],
+          "IMPORT_FILE": [
+            "imports"
           ]
         }
       }
@@ -20463,7 +21616,16 @@
           }
         },
         "x-permission-action": "self:upload_intents:create",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-customer-purposes": [
+          "PROFILE_IMAGE",
+          "TICKET_ATTACHMENT"
+        ]
       }
     },
     "/assets/{id}/complete": {
@@ -20574,7 +21736,13 @@
           }
         },
         "x-permission-action": "self:assets:complete",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/audit-events/{id}": {
@@ -20723,7 +21891,13 @@
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-immutability": "Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.",
         "x-permission-action": "audit_events:read",
-        "x-record-scope": "global"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "auditLog",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/audit-events/export": {
@@ -20842,6 +22016,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "auditLog",
+        "x-authz-level": "export",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -20949,7 +22129,13 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "imports:list",
-        "x-record-scope": "global"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "imports",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       },
       "post": {
         "tags": [
@@ -21073,6 +22259,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "imports",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -21189,7 +22381,13 @@
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-permission-action": "imports:read",
-        "x-record-scope": "global"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "imports",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/imports/{id}/validate": {
@@ -21315,6 +22513,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "imports",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -21442,6 +22646,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "imports",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -21542,7 +22752,12 @@
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
-        ]
+        ],
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "get": {
         "tags": [
@@ -21635,7 +22850,12 @@
           }
         ],
         "x-permission-action": "self:grievances:list",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/grievances/{id}": {
@@ -21720,7 +22940,13 @@
           }
         ],
         "x-permission-action": "self:grievances:read",
-        "x-record-scope": "customer-owned"
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/auth/admin/bootstrap/claim": {
@@ -21788,7 +23014,14 @@
         ],
         "x-rate-limit": "Strict IP + token fingerprint limits; apply abuse detection and progressive delay.",
         "x-permission-action": "public:claim:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/handoff/redeem": {
@@ -21850,7 +23083,14 @@
           }
         },
         "x-permission-action": "public:redeem:create",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     },
     "/handoff/draft": {
@@ -21906,7 +23146,11 @@
           }
         ],
         "x-record-scope": "handoff-session-bound",
-        "x-permission-action": "self:draft:list"
+        "x-permission-action": "self:draft:list",
+        "x-authz-kind": "handoff",
+        "x-authz-principals": [
+          "handoff"
+        ]
       },
       "patch": {
         "tags": [
@@ -21983,7 +23227,11 @@
           }
         },
         "x-record-scope": "handoff-session-bound",
-        "x-permission-action": "self:draft:update"
+        "x-permission-action": "self:draft:update",
+        "x-authz-kind": "handoff",
+        "x-authz-principals": [
+          "handoff"
+        ]
       }
     },
     "/handoff/email/verify": {
@@ -22049,7 +23297,11 @@
           }
         },
         "x-record-scope": "handoff-session-bound",
-        "x-permission-action": "self:verify:create"
+        "x-permission-action": "self:verify:create",
+        "x-authz-kind": "handoff",
+        "x-authz-principals": [
+          "handoff"
+        ]
       }
     },
     "/handoff/submit": {
@@ -22134,6 +23386,10 @@
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
+        ],
+        "x-authz-kind": "handoff",
+        "x-authz-principals": [
+          "handoff"
         ]
       }
     },
@@ -22218,11 +23474,7 @@
           "GENERAL_MANAGER",
           "MARKETING"
         ],
-        "x-record-scope": {
-          "SUPER_ADMIN": "global",
-          "GENERAL_MANAGER": "pending-policy-matrix",
-          "MARKETING": "marketing-owned-and-assigned-pin"
-        },
+        "x-record-scope": "role-policy",
         "x-permission-action": "revoke:create",
         "x-idempotency-required": true,
         "x-audit-event": {
@@ -22235,7 +23487,18 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "onboardingDrafts",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-authz-conditions": [
+          "recordStatus:DRAFT"
+        ]
       }
     },
     "/customers/me/favourites": {
@@ -22309,7 +23572,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:favourites:list"
+        "x-permission-action": "self:favourites:list",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/favourites/{productId}": {
@@ -22373,7 +23641,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:favourites:update"
+        "x-permission-action": "self:favourites:update",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "delete": {
         "tags": [
@@ -22428,7 +23701,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:favourites:delete"
+        "x-permission-action": "self:favourites:delete",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/offers": {
@@ -22502,7 +23780,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:offers:list"
+        "x-permission-action": "self:offers:list",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/offers": {
@@ -22576,7 +23859,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:offers:list"
+        "x-permission-action": "self:offers:list",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/devices": {
@@ -22639,7 +23927,12 @@
           }
         },
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:devices:create"
+        "x-permission-action": "self:devices:create",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/devices/{deviceId}": {
@@ -22713,7 +24006,13 @@
           }
         },
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:devices:update"
+        "x-permission-action": "self:devices:update",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       },
       "delete": {
         "tags": [
@@ -22768,7 +24067,13 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:devices:delete"
+        "x-permission-action": "self:devices:delete",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/tickets/{id}": {
@@ -22832,7 +24137,13 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:tickets:read"
+        "x-permission-action": "self:tickets:read",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/customers/me/privacy-requests": {
@@ -22901,7 +24212,12 @@
           {
             "$ref": "#/components/parameters/IdempotencyKey"
           }
-        ]
+        ],
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       },
       "get": {
         "tags": [
@@ -22973,7 +24289,12 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:privacy_requests:list"
+        "x-permission-action": "self:privacy_requests:list",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active"
       }
     },
     "/customers/me/privacy-requests/{id}": {
@@ -23037,7 +24358,13 @@
           }
         ],
         "x-record-scope": "customer-owned",
-        "x-permission-action": "self:privacy_requests:read"
+        "x-permission-action": "self:privacy_requests:read",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/admin/inventory/exceptions": {
@@ -23128,7 +24455,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "exceptions:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/exceptions/{id}": {
@@ -23197,7 +24532,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "exceptions:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "inventory",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/inventory/exceptions/{id}/resolve": {
@@ -23294,7 +24637,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "exceptions:resolve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "exceptions.resolve",
@@ -23306,6 +24649,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "inventory",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -23403,7 +24754,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "orders:cancel",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "orders.cancel",
@@ -23415,6 +24766,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "orders",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -23512,7 +24870,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "cash_collections:dispute",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "cash_collections.dispute",
@@ -23524,6 +24882,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -23621,7 +24987,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "cash_collections:reverse",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "cash_collections.reverse",
@@ -23633,6 +24999,14 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -23741,6 +25115,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-self-approval-policy": false,
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "override",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -23829,13 +25210,17 @@
           "ASSISTANT_MANAGER",
           "MARKETING"
         ],
-        "x-record-scope": {
-          "SUPER_ADMIN": "global",
-          "GENERAL_MANAGER": "global",
-          "ASSISTANT_MANAGER": "global",
-          "MARKETING": "marketing-owned-and-assigned-pin"
-        },
-        "x-permission-action": "assignments:list"
+        "x-record-scope": "role-policy",
+        "x-permission-action": "assignments:list",
+        "x-authz-kind": "management",
+        "x-authz-function": "couponAssignments",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        }
       }
     },
     "/admin/coupons/{id}/assignments/{assignmentId}/revoke": {
@@ -23928,7 +25313,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "assignments:revoke",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "assignments.revoke",
@@ -23940,6 +25325,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "couponAssignments",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -24022,7 +25414,7 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "tickets:escalate",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "tickets.escalate",
           "fields": [
@@ -24033,7 +25425,19 @@
             "reason",
             "requestId"
           ]
-        }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "ticketLevelAtMost:1",
+          "ticketLevelAtMost:2"
+        ]
       }
     },
     "/admin/privacy-requests": {
@@ -24120,7 +25524,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "privacy_requests:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "privacyRequests",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/privacy-requests/{id}": {
@@ -24189,7 +25601,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "privacy_requests:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "privacyRequests",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/privacy-requests/{id}/process": {
@@ -24282,11 +25702,10 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "privacy_requests:process",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "privacy_requests.process",
@@ -24299,7 +25718,13 @@
             "requestId"
           ]
         },
-        "x-self-approval-policy": false
+        "x-self-approval-policy": false,
+        "x-authz-kind": "management",
+        "x-authz-function": "privacyRequests",
+        "x-authz-level": "decide",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/grievances": {
@@ -24378,7 +25803,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "grievances:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "grievances",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/grievances/{id}": {
@@ -24447,7 +25880,15 @@
           "ASSISTANT_MANAGER"
         ],
         "x-permission-action": "grievances:read",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "grievances",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        }
       }
     },
     "/admin/grievances/{id}/acknowledge": {
@@ -24541,7 +25982,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "grievances:acknowledge",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "grievances.acknowledge",
           "fields": [
@@ -24552,6 +25993,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "grievances",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -24649,7 +26097,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "grievances:resolve",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-idempotency-required": true,
         "x-audit-event": {
           "name": "grievances.resolve",
@@ -24661,6 +26109,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "grievances",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -24755,7 +26210,7 @@
           "GENERAL_MANAGER"
         ],
         "x-permission-action": "grievances:escalate",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "role-policy",
         "x-audit-event": {
           "name": "grievances.escalate",
           "fields": [
@@ -24766,6 +26221,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "grievances",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL"
         }
       }
     },
@@ -24840,12 +26302,16 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_templates:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/notification-templates/{key}/{channel}/{language}": {
@@ -24953,11 +26419,10 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_templates:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "notification_templates.update",
           "fields": [
@@ -24968,6 +26433,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -25076,11 +26547,10 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_templates:publish",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "notification_templates.publish",
           "fields": [
@@ -25091,6 +26561,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -25144,12 +26620,16 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_routing:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       },
       "put": {
         "tags": [
@@ -25228,11 +26708,10 @@
           }
         },
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_routing:update",
-        "x-record-scope": "pending-policy-matrix",
+        "x-record-scope": "global",
         "x-audit-event": {
           "name": "notification_routing.update",
           "fields": [
@@ -25243,6 +26722,12 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -25317,12 +26802,16 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN",
-          "GENERAL_MANAGER",
-          "ASSISTANT_MANAGER"
+          "SUPER_ADMIN"
         ],
         "x-permission-action": "notification_providers:list",
-        "x-record-scope": "pending-policy-matrix"
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "notificationConfig",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
       }
     },
     "/admin/notification-providers/{channel}": {
@@ -25426,6 +26915,13 @@
             "reason",
             "requestId"
           ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-function": "providerConfig",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
         }
       }
     },
@@ -25517,7 +27013,13 @@
         },
         "x-record-scope": "customer-owned",
         "x-permission-action": "self:orders:collected",
-        "x-idempotency-required": true
+        "x-idempotency-required": true,
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true
       }
     },
     "/health": {
@@ -25566,7 +27068,14 @@
         },
         "security": [],
         "x-permission-action": "public:health:list",
-        "x-record-scope": "public"
+        "x-record-scope": "public",
+        "x-authz-kind": "public",
+        "x-authz-principals": [
+          "anonymous",
+          "management",
+          "customer",
+          "handoff"
+        ]
       }
     }
   },

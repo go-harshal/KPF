@@ -1,4 +1,4 @@
-# OpenAPI v1.1.0-draft.1 changelog
+# OpenAPI v1.1.0-draft.2 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
 Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
@@ -32,7 +32,7 @@ DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediatio
 - D17 NEW DEFECT FOUND: customer catalogue GETs accepted only the admin session cookie; now bearer (customer) or admin session
 - N00 admin onboarding submit deprecated (BREAKING intent)
 - M01 x-permission-action on all operations; x-idempotency-required on 52; x-audit-event on 99
-- M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix
+- M02 (draft.1) x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marked 123 operations whose per-role scope was still to be derived. CLOSED in draft.2, see below.
 - M03 x-field-policy NOT YET ADDED
 
 ## New operations (47)
@@ -48,11 +48,20 @@ Customer catalogue GET operations in v1.0 accepted only the admin session cookie
 SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (already true in v1.0) (D-0042). Customer collected operation added (D-0043).
 
 ## Open items (honest list)
-1. `x-record-scope` is `pending-policy-matrix` on 123 admin operations. The per-role scope for General Manager and Assistant Manager must be derived from PRD 6.6 and entered in the `rolePermissionPolicies` data. Not guessed here.
+1. (Closed 2026-12-08 as a DRAFT) The per-role scope is now derived from PRD 6.6 into `packages/shared/src/authz/policy.js`. 30 of its 86 grants are readings or inferences, and 19 questions are open: `docs/AUTHZ_POLICY_REVIEW.md`. Not approved by the owner.
 2. `x-field-policy` is not added anywhere.
 3. Typed, discriminated settings schemas per key (`SettingsPatchRequest.value`) are not done; needs the settings key inventory.
 4. (Closed 2026-12-07) Customer "mark my order Collected" added as `post_orders_id_collected` (D-0043).
 5. Hand-off email verification operation (`post_handoff_email_verify`) may overlap `/auth/email/verify`; keep or merge when the auth module is built.
 6. Order-address binding for the Marketing PIN scope needs checking against the Blueprint order schema.
-7. Spec section 7 items 5 to 10 (schema tests for all operations, authorisation matrix tests, idempotency replay tests, runtime conformance, security review, traceability regeneration) are NOT done.
+7. Spec section 7 items 5 to 10: authorisation matrix tests now exist (engine and contract consistency, 2026-12-08). Schema tests for all operations, idempotency replay tests, runtime conformance, security review and traceability regeneration are NOT done.
 8. (Closed 2026-12-07) Audit log operations are Super Admin only (D-0042). They already were in v1.0; the earlier claim in this changelog's first draft that they were broader was wrong.
+9. Six customer operations also list an adminSession alternative with no defined meaning (D-0058, Q-11).
+
+## draft.2 changes (2026-12-08)
+- `x-required-roles` on 150 management operations is derived from the policy table. 75 operations changed: 67 had listed a role the PRD does not give, 8 had omitted a role it gives (full list: section 5 of `docs/AUTHZ_POLICY_REVIEW.md`). The old lists are frozen in `docs/generated/contract-roles-v1.1.0-draft.1.json`.
+- `x-record-scope` has no pending values left: `role-policy` (scope per role in `x-authz-scope`), `global` (Super Admin only), `own-account`, `customer-owned`, `catalogue-filtered-by-customer-type-and-pin`, `public`, `handoff-session-bound`, `deprecated-disabled`. Counts: role-policy 109, global 42, customer-owned 50, public 19, own-account 5, catalogue-filtered 4, handoff-session-bound 4, deprecated-disabled 1.
+- New extensions on every operation: `x-authz-kind`; on management operations `x-authz-function`, `x-authz-level`, `x-authz-scope`, `x-authz-conditions`; on customer operations `x-authz-gate`, `x-authz-owned-object`, `x-authz-filter`, `x-authz-customer-purposes`; `x-authz-step-up` on 8 operations.
+- `x-self-approval-policy: false` now on 16 operations (was 9): adds onboarding reject, order reject, inventory exception resolve, cash reject, dispute, reverse and correct.
+- DEFECT FIXED: `post_admin_onboarding_drafts_id_submit` was declared public (`security: []`) with all four roles. Now adminSession, no roles, `deprecated-disabled`.
+- Not changed: the six customer operations that still list adminSession (item 9).

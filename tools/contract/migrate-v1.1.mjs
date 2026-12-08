@@ -1,7 +1,8 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.1
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.2
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
+import { annotateAuthz } from './authz-annotate.mjs';
 
 const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
 const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
@@ -14,7 +15,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.1';
+d.info.version = '1.1.0-draft.2';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -452,7 +453,7 @@ add({
   res: 'HandoffStateResource',
   params: ['id'],
   roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
-  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'role-policy', MARKETING: 'marketing-owned-and-assigned-pin' },
 });
 add({
   method: 'post',
@@ -466,7 +467,7 @@ add({
   res: 'HandoffStateResource',
   params: ['id'],
   roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'],
-  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'pending-policy-matrix', MARKETING: 'marketing-owned-and-assigned-pin' },
+  scope: { SUPER_ADMIN: 'global', GENERAL_MANAGER: 'role-policy', MARKETING: 'marketing-owned-and-assigned-pin' },
 });
 
 // ---------------------------------------------------------------- 2. customer app
@@ -1434,7 +1435,7 @@ for (const [path, item] of Object.entries(d.paths))
         op['x-record-scope'] = 'marketing-owned-and-assigned-pin';
       else if (isAdmin && op['x-required-roles']?.length === 1 && op['x-required-roles'][0] === 'SUPER_ADMIN')
         op['x-record-scope'] = 'global';
-      else if (isAdmin) op['x-record-scope'] = 'pending-policy-matrix';
+      else if (isAdmin) op['x-record-scope'] = 'role-policy';
     }
     if (m === 'post' && IDEM.test(op.operationId)) {
       op['x-idempotency-required'] = true;
@@ -1450,9 +1451,14 @@ for (const [path, item] of Object.entries(d.paths))
     if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
   }
 note(`M01 x-permission-action on all operations; x-idempotency-required on ${nIdem}; x-audit-event on ${nAudit}`);
+// Authorisation map (packages/shared/src/authz): x-authz-*, derived x-required-roles, x-record-scope, self-approval flags.
+const az = annotateAuthz(d);
 note(
-  'M02 x-record-scope: set for customer-owned, public, Marketing-only, SA-only and the new operations; "pending-policy-matrix" marks operations whose per-role scope still has to be derived from the PRD 6.6 matrix',
+  `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
+    `${az.management} management, ${az.customer} customer, ${az.self} self, ${az.public} public, ${az.handoff} hand-off, ${az.deprecated} deprecated operations mapped; ` +
+    `x-required-roles re-derived from the policy on ${az.rolesChanged} operations; x-self-approval-policy:false on ${az.selfApprovalOps} operations`,
 );
+note('M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)');
 note('M03 x-field-policy NOT YET ADDED');
 
 for (const n of [
@@ -1478,7 +1484,7 @@ must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsR
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
 d.info.description =
   (d.info.description || '') +
-  '\n\n**v1.1.0-draft.1:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings, x-field-policy and complete per-role x-record-scope are open items.';
+  '\n\n**v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
