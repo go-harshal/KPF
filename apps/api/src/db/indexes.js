@@ -2,10 +2,11 @@ import { idempotencySpec } from './idempotency.js';
 import { auditSpec } from './audit.js';
 import { usersSpec } from './users.js';
 import { AUTH_SPECS } from './auth-collections.js';
+import { fileAssetsSpec } from './assets.js';
 
 // Each module owns its collection spec; later modules add theirs here. Explicit and repeatable:
 // run it on purpose (npm run db:ensure), never implicitly at API start-up.
-export const COLLECTION_SPECS = Object.freeze([idempotencySpec, auditSpec, usersSpec, ...AUTH_SPECS]);
+export const COLLECTION_SPECS = Object.freeze([idempotencySpec, auditSpec, usersSpec, ...AUTH_SPECS, fileAssetsSpec]);
 
 export async function ensureCollections(db, specs = COLLECTION_SPECS) {
   const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));

@@ -1,11 +1,13 @@
 // Worker process: sends queued email and purges unverified registrations. Run: npm run -w apps/api worker
+import { uploadPolicy } from '@kpf/shared';
 import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
 import { ensureCollections } from '../db/indexes.js';
 import { createCaptureTransport } from '../email/outbox.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
-import { purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
+import { createFileStorage } from '../uploads/storage.js';
+import { purgeAbandonedUploads, purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
 
 const env = loadEnv();
 const log = createLogger({ service: 'kpf-worker' });
@@ -31,6 +33,9 @@ if (env.emailTransport === 'smtp') {
 const { db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-worker' });
 await ensureCollections(db);
 
+// The worker must see the same private directory as the API (a shared volume), because it deletes abandoned files.
+const storage = createFileStorage({ rootDir: env.assetStorageDir });
+
 const running = new Set();
 const every = (ms, name, job) =>
   setInterval(async () => {
@@ -49,6 +54,7 @@ const every = (ms, name, job) =>
 const timers = [
   every(15_000, 'email', () => sendQueuedEmails({ db, transport })),
   every(60 * 60 * 1000, 'purge', () => purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays })),
+  every(60 * 60 * 1000, 'uploads', () => purgeAbandonedUploads({ db, storage, hours: uploadPolicy.ABANDONED_UPLOAD_HOURS })),
 ];
 log('info', { message: 'worker started', purgeDays: env.unverifiedRegistrationPurgeDays });
 purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays }).catch((err) =>

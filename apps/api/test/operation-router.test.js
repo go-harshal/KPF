@@ -1,6 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { authz, publicRoutes, authRouteLimits } from '@kpf/shared';
+import { authz, publicRoutes, authRouteLimits, uploadPolicy } from '@kpf/shared';
 import { createApp } from '../src/app.js';
 import { buildOperationRouter, toExpressPath } from '../src/http/operation-router.js';
 import { createBodyValidators } from '../src/http/validators.js';
@@ -8,7 +8,7 @@ import { NO_OWNER } from '../src/services/session-service.js';
 
 const authorizer = authz.createAuthorizer({ stepUpMaxAgeSeconds: 86400, criticalStepUpMaxAgeSeconds: 900 });
 const validators = createBodyValidators();
-const policy = { ...publicRoutes.PUBLIC_ROUTE_POLICY, ...authRouteLimits.AUTH_ATTEMPT_POLICY };
+const policy = { ...publicRoutes.PUBLIC_ROUTE_POLICY, ...authRouteLimits.AUTH_ATTEMPT_POLICY, ...uploadPolicy.UPLOAD_ATTEMPT_POLICY };
 
 const SA = {
   kind: 'management',
@@ -63,7 +63,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
   const router = buildOperationRouter({ handlers: {}, authorizer, resolvePrincipal, validators });
   const routes = router.stack.filter((l) => l.route).map((l) => l.route);
   assert.equal(routes.length, Object.keys(authz.OPERATIONS).length);
-  assert.equal(routes.length, 236);
+  assert.equal(routes.length, 237);
   const seen = new Set();
   for (const [id, op] of Object.entries(authz.OPERATIONS)) {
     const r = routes.find((x) => x.path === toExpressPath(op.p) && x.methods[op.m.toLowerCase()]);
@@ -77,7 +77,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
 
 test('conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each', () => {
   const ids = [...validators.keys()];
-  assert.equal(ids.length, 236);
+  assert.equal(ids.length, 237);
   for (const id of ids) assert.ok(authz.OPERATIONS[id], `${id} missing from the authorisation map`);
 });
 
@@ -260,3 +260,49 @@ test('handler path: a list answers with the contract page envelope (items, nextC
 
 after(() => {});
 before(() => {});
+
+test('handler path: an upload takes the file types the contract lists (never JSON), reaches the handler as a stream, and the rate limit sees who is asking', async () => {
+  let seen = null;
+  await start({
+    put_assets_id_content: {
+      load: async () => ({ resource: { ownerId: 'c1', purpose: 'PROFILE_IMAGE' } }),
+      rateLimit: (_req, { principal }) => ({ user: principal.id }),
+      handle: async ({ req }) => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        seen = Buffer.concat(chunks);
+        return { status: 200, data: { received: seen.length } };
+      },
+    },
+  });
+  try {
+    const customer = { kind: 'customer', id: 'c1', status: 'ACTIVE' };
+    const url = `${base}/assets/abc123/content`;
+    const headers = { 'x-test-principal': JSON.stringify(customer) };
+    const json = await fetch(url, { method: 'PUT', headers: { ...headers, 'content-type': 'application/json' }, body: '{"a":1}' });
+    assert.equal(json.status, 415, 'JSON is not a file');
+    assert.match((await json.json()).detail, /image\/jpeg/);
+    const none = await fetch(url, { method: 'PUT', headers });
+    assert.equal(none.status, 415, 'no body');
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+    const ok = await fetch(url, { method: 'PUT', headers: { ...headers, 'content-type': 'image/jpeg' }, body: bytes });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(seen, bytes, 'the handler read the raw bytes untouched');
+    const other = await fetch(url, {
+      method: 'PUT',
+      headers: { 'x-test-principal': JSON.stringify({ ...customer, id: 'c2' }), 'content-type': 'image/jpeg' },
+      body: bytes,
+    });
+    assert.equal(other.status, 404, "somebody else's upload");
+    // the limit counts per signed-in account: 120 uploads in the hour, then 429, and another account is not affected
+    let last;
+    for (let i = 0; i < 125 && !last; i++) {
+      const r = await fetch(url, { method: 'PUT', headers: { ...headers, 'content-type': 'image/jpeg' }, body: bytes });
+      if (r.status === 429) last = r;
+    }
+    assert.ok(last, 'a 429 came');
+    assert.ok(Number(last.headers.get('retry-after')) > 0);
+  } finally {
+    await stop();
+  }
+});

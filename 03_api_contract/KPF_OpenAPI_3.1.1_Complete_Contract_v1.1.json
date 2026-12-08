@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.12",
+    "version": "1.1.0-draft.13",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.12:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.13:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -21531,14 +21531,14 @@
         ],
         "operationId": "post_admin_assets_upload_intents",
         "summary": "Post  admin assets upload-intents",
-        "description": "Post  admin assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Post  admin assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActionResultEnvelope"
+                  "$ref": "#/components/schemas/AssetUploadResourceEnvelope"
                 }
               }
             }
@@ -21673,7 +21673,7 @@
         ],
         "operationId": "post_assets_upload_intents",
         "summary": "Post  assets upload-intents",
-        "description": "Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT.",
+        "description": "Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT. Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -21811,7 +21811,7 @@
         ],
         "operationId": "post_assets_id_complete",
         "summary": "Post  assets record complete",
-        "description": "Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose.",
+        "description": "Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose. Send the uploadToken from the intent and the SHA-256 of the file as you sent it. The server compares the checksum with the bytes it received, checks the real type from the file content (never from the name or the declared type alone), re-encodes pictures to remove hidden data, scans where a scanner is configured, and only then makes the file AVAILABLE; the answer carries that status. 409 UPLOAD_NOT_RECEIVED when no bytes arrived yet; 422 UPLOAD_REJECTED with meta.reason (CHECKSUM_MISMATCH, TYPE_MISMATCH, NOT_A_VALID_FILE, IMAGE_TOO_LARGE, ACTIVE_CONTENT, MALWARE_FOUND, EXPIRED) ends the upload for good; 503 SCANNER_UNAVAILABLE means try again later. Completing a file that is already AVAILABLE answers the same 200 again. width and height are optional hints: the server measures the picture itself and its numbers win.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -25564,6 +25564,168 @@
         }
       }
     },
+    "/assets/{id}/content": {
+      "put": {
+        "tags": [
+          "Platform"
+        ],
+        "operationId": "put_assets_id_content",
+        "summary": "Send the bytes of an upload",
+        "description": "Sends the file for an upload intent created by POST /assets/upload-intents or POST /admin/assets/upload-intents. The body is the raw file (not JSON). Send exactly the headers listed in the intent's requiredHeaders: Content-Type must be the contentType declared in the intent and X-Upload-Token the one-time token returned there. Only the person who created the intent may send the bytes, and only once, before expiresAt. The server counts bytes while it receives them: more than maxBytes answers 413 and a count that differs from the declared sizeBytes answers 422 UPLOAD_REJECTED; both end the upload (ask for a new intent). Nothing is published here: the file is held in private quarantine as UPLOADED until POST /assets/{id}/complete checks it. 403 UPLOAD_TOKEN_INVALID for a missing or wrong token, 409 when the bytes were already received, 410 when the intent expired.",
+        "responses": {
+          "200": {
+            "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetUploadResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "423": {
+            "$ref": "#/components/responses/Locked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/UploadToken"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The raw file. Only the media types the intent declared are accepted; JSON is not.",
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "x-permission-action": "self:content:update",
+        "x-record-scope": "customer-owned",
+        "x-authz-kind": "customer",
+        "x-authz-principals": [
+          "customer",
+          "management"
+        ],
+        "x-authz-gate": "active",
+        "x-authz-owned-object": true,
+        "x-authz-management": {
+          "rule": "own-upload-only",
+          "roles": [
+            "SUPER_ADMIN",
+            "GENERAL_MANAGER",
+            "ASSISTANT_MANAGER",
+            "MARKETING"
+          ],
+          "purposeFunctions": {
+            "PRODUCT_IMAGE": [
+              "catalogue"
+            ],
+            "AD_BANNER": [
+              "advertisements"
+            ],
+            "PROFILE_IMAGE": [
+              "endUsers",
+              "onboardingDrafts",
+              "managementAccounts"
+            ],
+            "TICKET_ATTACHMENT": [
+              "tickets"
+            ],
+            "IMPORT_FILE": [
+              "imports"
+            ],
+            "INVOICE": [
+              "invoices"
+            ]
+          }
+        }
+      }
+    },
     "/admin/coupons/{id}/assignments": {
       "get": {
         "tags": [
@@ -27569,6 +27731,17 @@
           "minLength": 16
         },
         "description": "Required for cookie-authenticated admin mutations."
+      },
+      "UploadToken": {
+        "name": "X-Upload-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "description": "The one-time token returned in requiredHeaders of the upload intent. Never logged. Also sent as uploadToken when completing."
       }
     },
     "schemas": {
@@ -32229,7 +32402,8 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "Headers to send with the file, exactly as given. Includes Content-Type and X-Upload-Token (copy the token into uploadToken when completing)."
           },
           "expiresAt": {
             "type": "string",
@@ -32239,7 +32413,8 @@
             "type": "integer"
           },
           "checksumRequired": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Always true: complete must carry the SHA-256 of the file."
           },
           "status": {
             "type": "string",
@@ -32249,7 +32424,8 @@
               "SCANNING",
               "AVAILABLE",
               "REJECTED"
-            ]
+            ],
+            "description": "PENDING_UPLOAD (waiting for the bytes), UPLOADED (received, not yet checked), SCANNING (being checked), AVAILABLE (checked and stored privately), REJECTED (refused). Only AVAILABLE files can be used."
           }
         },
         "additionalProperties": false

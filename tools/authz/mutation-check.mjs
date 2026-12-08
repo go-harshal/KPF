@@ -23,6 +23,14 @@ const REDACT_FILE = 'apps/api/src/logging/redact.js';
 const LOGGER_FILE = 'apps/api/src/logging/logger.js';
 const ACCESS_LOG_FILE = 'apps/api/src/logging/access-log.js';
 const LOG_TESTS = ['apps/api/test/logging.test.js'];
+const STORAGE_FILE = 'apps/api/src/uploads/storage.js';
+const INSPECT_FILE = 'apps/api/src/uploads/inspect.js';
+const SCANNER_FILE = 'apps/api/src/uploads/scanner.js';
+const ASSET_SERVICE_FILE = 'apps/api/src/services/asset-service.js';
+const UPLOAD_POLICY_FILE = 'packages/shared/src/security/upload-policy.js';
+const JOBS_FILE = 'apps/api/src/worker/jobs.js';
+const UPLOAD_TESTS = ['apps/api/test/uploads.test.js'];
+const UPLOAD_POLICY_TESTS = ['packages/shared/test/upload-policy.test.js', 'apps/api/test/uploads.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -250,6 +258,206 @@ const MUTANTS = [
     ACCESS_LOG_FILE,
     LOG_TESTS,
   ],
+  // private upload pipeline (D-0102)
+  [
+    'management upload owner check removed',
+    '      const own = ownership(mp, { owned: true }, ctx);\n      if (own) return wrap(own);\n      const purpose = ctx.resource.purpose;',
+    '      const purpose = ctx.resource.purpose;',
+  ],
+  [
+    'upload bytes operation loses the upload-owner rule for management users',
+    "    management: { uploadOwner: true }, // the bytes of an upload: only whoever started it, same rule as completing it (D-0102)\n    gate: 'active',",
+    "    gate: 'active',",
+    OPS_FILE,
+  ],
+  ['storage accepts any key text', 'const KEY = /^[a-f0-9]{32}$/;', 'const KEY = /^.+$/;', STORAGE_FILE, UPLOAD_TESTS],
+  [
+    'body is not stopped at the byte cap',
+    "if (bytes > maxBytes) return cb(new StorageError('TOO_LARGE'));",
+    '',
+    STORAGE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'a stored file can be overwritten',
+    'await fsp.link(tmpPath, target);',
+    'await fsp.copyFile(tmpPath, target);',
+    STORAGE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'quarantined file is readable by other accounts',
+    "fs.createWriteStream(tmpPath, { flags: 'wx', mode: 0o600 })",
+    "fs.createWriteStream(tmpPath, { flags: 'wx', mode: 0o666 })",
+    STORAGE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'picture is stored as received instead of re-encoded',
+    'output: data, width: info.width',
+    'output: buffer, width: info.width',
+    INSPECT_FILE,
+    UPLOAD_TESTS,
+  ],
+  // Not a mutant on purpose: removing the first-bytes check of a picture (`sniffed !== type`) changes nothing a caller can see,
+  // because the decoder's own format check (`meta.format !== SHARP_FORMAT[type]`) refuses the same files with the same reason.
+  // Two independent checks for one rule is deliberate; each alone is enough, so neither can be a surviving-mutant test.
+  ['animated picture accepted', "if ((meta.pages ?? 1) > 1) return fail('NOT_A_VALID_FILE'); // animated", '', INSPECT_FILE, UPLOAD_TESTS],
+  ['PDF with a script accepted', "if (PDF_ACTIVE.test(text)) return fail('ACTIVE_CONTENT');", '', INSPECT_FILE, UPLOAD_TESTS],
+  [
+    'PDF name escapes not decoded before the script check',
+    "const text = buffer.toString('latin1').replace(/#([0-9A-Fa-f]{2})/g, (_m, h) => String.fromCharCode(parseInt(h, 16)));",
+    "const text = buffer.toString('latin1');",
+    INSPECT_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['truncated PDF accepted', "if (!tail.includes('%%EOF')) return fail('NOT_A_VALID_FILE');", '', INSPECT_FILE, UPLOAD_TESTS],
+  [
+    'CSV with control characters accepted',
+    'if (/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(text))',
+    'if (false)',
+    INSPECT_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['CSV that is not UTF-8 accepted', 'fatal: true', 'fatal: false', INSPECT_FILE, UPLOAD_TESTS],
+  ['CSV that is really another known file type accepted', "if (other) return fail('TYPE_MISMATCH');", '', INSPECT_FILE, UPLOAD_TESTS],
+  [
+    'unknown file type accepted',
+    "return fail('TYPE_MISMATCH'); // anything else",
+    'return { ok: true, type: declaredType, output: buffer, reencoded: false }; // anything else',
+    INSPECT_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'malware answer treated as clean',
+    "if (found) return done(resolve, { result: 'INFECTED', signature: found[1].slice(0, 100) });",
+    "if (found) return done(resolve, { result: 'CLEAN' });",
+    SCANNER_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'unknown scanner answer treated as clean',
+    "return done(reject, new ScannerUnavailableError('SCANNER_BAD_ANSWER'));\n        });",
+    "return done(resolve, { result: 'CLEAN' });\n        });",
+    SCANNER_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'scanner outage publishes the file',
+    'scan = await scanner.scan(buffer);',
+    "scan = await scanner.scan(buffer).catch(() => ({ result: 'NOT_SCANNED' }));",
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['infected file published', "if (scan.result === 'INFECTED') {", 'if (false) {', ASSET_SERVICE_FILE, UPLOAD_TESTS],
+  ['upload token not checked for the bytes', 'if (!tokenOk(asset, token)) throw badToken();', '', ASSET_SERVICE_FILE, UPLOAD_TESTS],
+  [
+    'upload token not checked for complete',
+    'if (!tokenOk(asset, body.uploadToken)) throw badToken();',
+    '',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['any upload token accepted', 'constantTimeEqual(sha256Hex(token), asset.tokenHash)', 'true', ASSET_SERVICE_FILE, UPLOAD_TESTS],
+  [
+    'declared Content-Type of the bytes not compared',
+    'if (mediaType !== asset.declaredType)',
+    'if (false)',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['too-large Content-Length read anyway', 'if (contentLength > asset.maxBytes) {', 'if (false) {', ASSET_SERVICE_FILE, UPLOAD_TESTS],
+  [
+    'Content-Length that differs from the declared size accepted',
+    'if (contentLength !== asset.declaredSize) {',
+    'if (false) {',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'received size that differs from the declared size accepted',
+    'if (stored.bytes !== asset.declaredSize) {',
+    'if (false) {',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'byte cap not passed to storage',
+    'storage.receive(stream, { maxBytes: asset.maxBytes })',
+    'storage.receive(stream, { maxBytes: Infinity })',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'bytes can be sent again after they were received',
+    "if (asset.status !== 'PENDING_UPLOAD')\n        throw new ApiError(409, 'UPLOAD_ALREADY_RECEIVED'",
+    "if (false)\n        throw new ApiError(409, 'UPLOAD_ALREADY_RECEIVED'",
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['expired upload address still accepts bytes', 'if (asset.expiresAt <= now) throw gone();', '', ASSET_SERVICE_FILE, UPLOAD_TESTS],
+  [
+    'checksum not compared',
+    'if (String(body.checksumSha256).toLowerCase() !== claimed.receivedSha256) {',
+    'if (false) {',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'two complete calls can both claim the same upload',
+    "{ _id: asset._id, $or: [{ status: 'UPLOADED' }, { status: 'SCANNING', scanLockUntil: { $lte: now } }] },",
+    '{ _id: asset._id },',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'rejected upload keeps its bytes',
+    "if (key) await storage.remove('quarantine', key).catch(() => {});",
+    '',
+    ASSET_SERVICE_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'file name extension may disagree with the file type',
+    'if (!TYPE_EXTENSIONS[type].includes(name.extension)) return',
+    'if (false) return',
+    UPLOAD_POLICY_FILE,
+    UPLOAD_POLICY_TESTS,
+  ],
+  ['file type allow-list ignored', 'if (!rules.types.includes(type)) return', 'if (false) return', UPLOAD_POLICY_FILE, UPLOAD_POLICY_TESTS],
+  [
+    'declared size not checked against the cap',
+    'if (sizeBytes > maxBytes) return',
+    'if (false) return',
+    UPLOAD_POLICY_FILE,
+    UPLOAD_POLICY_TESTS,
+  ],
+  ['path characters kept in file names', '.replace(/[\\\\/:*?"<>|', '.replace(/[:*?"<>|', UPLOAD_POLICY_FILE, UPLOAD_POLICY_TESTS],
+  ['control and direction characters kept in file names', '[\\p{C}\\p{Zl}\\p{Zp}]', '[]', UPLOAD_POLICY_FILE, UPLOAD_POLICY_TESTS],
+  ['leading dots kept in file names', ".replace(/^[.\\s_]+/, '')", ".replace(/^[\\s_]+/, '')", UPLOAD_POLICY_FILE, UPLOAD_POLICY_TESTS],
+  ['size cap setting may exceed the ceiling', 'n < 1024 || n > UPLOAD_CEILING_BYTES', 'n < 1024', UPLOAD_POLICY_FILE, UPLOAD_POLICY_TESTS],
+  [
+    'picture pixel limit removed',
+    'export const MAX_IMAGE_PIXELS = 40_000_000;',
+    'export const MAX_IMAGE_PIXELS = 4_000_000_000;',
+    UPLOAD_POLICY_FILE,
+    UPLOAD_POLICY_TESTS,
+  ],
+  [
+    'abandoned uploads are not closed',
+    "const stuck = { status: { $in: ['UPLOADED', 'SCANNING'] }, updatedAt: { $lt: cutoff } };",
+    'const stuck = { status: { $in: [] }, updatedAt: { $lt: cutoff } };',
+    JOBS_FILE,
+    UPLOAD_TESTS,
+  ],
+  [
+    'clean-up leaves bytes of closed uploads',
+    "if (before.quarantineKey) await storage.remove('quarantine', before.quarantineKey);",
+    '',
+    JOBS_FILE,
+    UPLOAD_TESTS,
+  ],
+  ['wrong body media type accepted', 'if (!rule.mediaTypes.length || !req.is(rule.mediaTypes))', 'if (false)', ROUTER_FILE, ROUTER_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
@@ -261,7 +469,8 @@ try {
     const original = originals[file];
     if (!original.includes(from)) throw new Error(`mutation target not found (${file} changed?): ${name}`);
     fs.writeFileSync(file, original.replace(from, to));
-    const r = spawnSync(process.execPath, ['--test', ...tests], { encoding: 'utf8' });
+    // A mutant that makes a test hang (not fail) is also caught: the run is stopped after two minutes.
+    const r = spawnSync(process.execPath, ['--test', ...tests], { encoding: 'utf8', timeout: 120_000, killSignal: 'SIGKILL' });
     fs.writeFileSync(file, original);
     const killed = r.status !== 0;
     if (!killed) survived++;

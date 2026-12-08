@@ -1,0 +1,40 @@
+Command: npm run ci (2026-12-08, local workspace; the three MongoDB suites are SKIPPED here: no MongoDB)
+Result: exit 0; node --test counted 223 tests, 223 pass, 0 fail (3 database suites skipped)
+-----
+> kpf-platform@0.0.0 ci
+> npm run lint && npm run format:check && npm run verify && npm test && npm run web:build
+> kpf-platform@0.0.0 lint
+> eslint . && npm run lint --workspace=@kpf/web
+> @kpf/web@0.0.0 lint
+> eslint .
+> kpf-platform@0.0.0 format:check
+> prettier --check .
+> kpf-platform@0.0.0 verify
+> npm run contract:check && npm run contract:check:v1.1 && npm run authz:review:check && npm run policy:js-only && npm run policy:test-matrix
+> kpf-platform@0.0.0 contract:check
+> node tools/contract/check.mjs --v=1.0
+> kpf-platform@0.0.0 contract:check:v1.1
+> node tools/contract/check.mjs --v=1.1
+> kpf-platform@0.0.0 authz:review:check
+> node tools/authz/generate-review.mjs
+> kpf-platform@0.0.0 policy:js-only
+> node tools/policy/check-js-only.mjs
+> kpf-platform@0.0.0 policy:test-matrix
+> node tools/policy/check-test-matrix.mjs
+> kpf-platform@0.0.0 test
+> node --test "tools/tests/*.test.mjs" "apps/api/test/*.test.js" "packages/shared/test/*.test.js" "apps/web/test/*.test.js"
+ok 1 - accounts, sessions, MFA, bank number and purge on a real replica set # SKIP MONGODB_URI not set
+ok 10 - private uploads on a real replica set # SKIP MONGODB_URI not set
+ok 30 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
+# tests 223
+# suites 3
+# pass 223
+# fail 0
+# cancelled 0
+# skipped 0
+> kpf-platform@0.0.0 web:build
+> npm run build --workspace=@kpf/web
+> @kpf/web@0.0.0 build
+> next build
+✓ Compiled successfully in 425ms
+exit 0

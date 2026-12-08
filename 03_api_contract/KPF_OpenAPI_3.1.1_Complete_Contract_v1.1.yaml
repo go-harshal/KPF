@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.12
+  version: 1.1.0-draft.13
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.12:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.13:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -14271,14 +14271,14 @@ paths:
         - Administration
       operationId: post_admin_assets_upload_intents
       summary: Post  admin assets upload-intents
-      description: Post  admin assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Post  admin assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActionResultEnvelope"
+                $ref: "#/components/schemas/AssetUploadResourceEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -14366,7 +14366,7 @@ paths:
         - Platform
       operationId: post_assets_upload_intents
       summary: Post  assets upload-intents
-      description: "Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT."
+      description: "Post  assets upload-intents. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) follow the same rules as POST /admin/assets/upload-intents: the role must hold the create right of the purpose function (x-authz-purpose-functions). Customers may only use PROFILE_IMAGE and TICKET_ATTACHMENT. Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14457,7 +14457,7 @@ paths:
         - Platform
       operationId: post_assets_id_complete
       summary: Post  assets record complete
-      description: Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose.
+      description: "Post  assets record complete. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) may complete only an upload they started themselves, and only while their role may still upload for that purpose. Send the uploadToken from the intent and the SHA-256 of the file as you sent it. The server compares the checksum with the bytes it received, checks the real type from the file content (never from the name or the declared type alone), re-encodes pictures to remove hidden data, scans where a scanner is configured, and only then makes the file AVAILABLE; the answer carries that status. 409 UPLOAD_NOT_RECEIVED when no bytes arrived yet; 422 UPLOAD_REJECTED with meta.reason (CHECKSUM_MISMATCH, TYPE_MISMATCH, NOT_A_VALID_FILE, IMAGE_TOO_LARGE, ACTIVE_CONTENT, MALWARE_FOUND, EXPIRED) ends the upload for good; 503 SCANNER_UNAVAILABLE means try again later. Completing a file that is already AVAILABLE answers the same 200 again. width and height are optional hints: the server measures the picture itself and its numbers win."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -15431,7 +15431,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a7 []
+      security: &a8 []
       requestBody:
         required: true
         content:
@@ -16826,6 +16826,100 @@ paths:
       x-authz-level: write
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /assets/{id}/content:
+    put:
+      tags:
+        - Platform
+      operationId: put_assets_id_content
+      summary: Send the bytes of an upload
+      description: "Sends the file for an upload intent created by POST /assets/upload-intents or POST /admin/assets/upload-intents. The body is the raw file (not JSON). Send exactly the headers listed in the intent's requiredHeaders: Content-Type must be the contentType declared in the intent and X-Upload-Token the one-time token returned there. Only the person who created the intent may send the bytes, and only once, before expiresAt. The server counts bytes while it receives them: more than maxBytes answers 413 and a count that differs from the declared sizeBytes answers 422 UPLOAD_REJECTED; both end the upload (ask for a new intent). Nothing is published here: the file is held in private quarantine as UPLOADED until POST /assets/{id}/complete checks it. 403 UPLOAD_TOKEN_INVALID for a missing or wrong token, 409 when the bytes were already received, 410 when the intent expired."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetUploadResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - bearerAuth: []
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/UploadToken"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        description: The raw file. Only the media types the intent declared are accepted; JSON is not.
+        content:
+          image/jpeg: &a7
+            schema:
+              type: string
+              format: binary
+          image/png: *a7
+          image/webp: *a7
+          application/pdf: *a7
+          text/csv: *a7
+      x-permission-action: self:content:update
+      x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+        - management
+      x-authz-gate: active
+      x-authz-owned-object: true
+      x-authz-management:
+        rule: own-upload-only
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
+          - MARKETING
+        purposeFunctions:
+          PRODUCT_IMAGE:
+            - catalogue
+          AD_BANNER:
+            - advertisements
+          PROFILE_IMAGE:
+            - endUsers
+            - onboardingDrafts
+            - managementAccounts
+          TICKET_ATTACHMENT:
+            - tickets
+          IMPORT_FILE:
+            - imports
+          INVOICE:
+            - invoices
   /admin/coupons/{id}/assignments:
     get:
       tags:
@@ -17995,7 +18089,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a7
+      security: *a8
       x-permission-action: public:health:list
       x-record-scope: public
       x-authz-kind: public
@@ -18045,6 +18139,15 @@ components:
         type: string
         minLength: 16
       description: Required for cookie-authenticated admin mutations.
+    UploadToken:
+      name: X-Upload-Token
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 512
+      description: The one-time token returned in requiredHeaders of the upload intent. Never logged. Also sent as uploadToken when completing.
   schemas:
     CustomerType:
       type: string
@@ -19171,7 +19274,7 @@ components:
           type: string
           maxLength: 500
       additionalProperties: false
-    CashCustomerConfirmationRequest: &a8
+    CashCustomerConfirmationRequest: &a9
       type: object
       required:
         - confirmed
@@ -19687,7 +19790,7 @@ components:
           minLength: 3
           maxLength: 1000
       additionalProperties: false
-    CashCollectionConfirmationRequest: *a8
+    CashCollectionConfirmationRequest: *a9
     AdminDeleteRequest:
       type: object
       required:
@@ -19926,16 +20029,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a14
+        challengeId: &a15
           type: string
-        methods: &a15
+        methods: &a16
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a16
+        expiresAt: &a17
           type: string
           format: date-time
       additionalProperties: false
@@ -21380,6 +21483,7 @@ components:
           type: object
           additionalProperties:
             type: string
+          description: Headers to send with the file, exactly as given. Includes Content-Type and X-Upload-Token (copy the token into uploadToken when completing).
         expiresAt:
           type: string
           format: date-time
@@ -21387,6 +21491,7 @@ components:
           type: integer
         checksumRequired:
           type: boolean
+          description: "Always true: complete must carry the SHA-256 of the file."
         status:
           type: string
           enum:
@@ -21395,6 +21500,7 @@ components:
             - SCANNING
             - AVAILABLE
             - REJECTED
+          description: PENDING_UPLOAD (waiting for the bytes), UPLOADED (received, not yet checked), SCANNING (being checked), AVAILABLE (checked and stored privately), REJECTED (refused). Only AVAILABLE files can be used.
       additionalProperties: false
     PricingClassResource:
       type: object
@@ -21450,14 +21556,14 @@ components:
         createdAt:
           type: string
           format: date-time
-        complaintCopyIssuedAt: &a12
+        complaintCopyIssuedAt: &a13
           type: string
           format: date-time
         escalationLevel:
           type: integer
           minimum: 1
           maximum: 3
-        version: &a9
+        version: &a10
           type: integer
           minimum: 1
       additionalProperties: false
@@ -23095,8 +23201,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: &a10
+        expectedVersion: *a10
+        reason: &a11
           type: string
           minLength: 3
           maxLength: 500
@@ -23106,16 +23212,16 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: *a10
+        expectedVersion: *a10
+        reason: *a11
       additionalProperties: false
     InventoryAdjustmentApprovalRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        note: &a11
+        expectedVersion: *a10
+        note: &a12
           type: string
           maxLength: 500
       additionalProperties: false
@@ -23124,8 +23230,8 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        note: *a11
+        expectedVersion: *a10
+        note: *a12
       additionalProperties: false
     CustomerOrderCancelRequest:
       type: object
@@ -23133,16 +23239,16 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: *a10
+        expectedVersion: *a10
+        reason: *a11
       additionalProperties: false
     OrderApproveRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        notes: *a11
+        expectedVersion: *a10
+        notes: *a12
       additionalProperties: false
     OrderRepriceRequest:
       type: object
@@ -23150,17 +23256,17 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: *a10
-        notes: *a11
+        expectedVersion: *a10
+        reason: *a11
+        notes: *a12
       additionalProperties: false
     OrderTransitionRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        notes: *a11
+        expectedVersion: *a10
+        notes: *a12
       additionalProperties: false
     OrderHoldRequest:
       type: object
@@ -23168,24 +23274,24 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: *a10
+        expectedVersion: *a10
+        reason: *a11
       additionalProperties: false
     PaymentReconcileRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        note: *a11
+        expectedVersion: *a10
+        note: *a12
       additionalProperties: false
     AdLifecycleRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
-        reason: *a10
+        expectedVersion: *a10
+        reason: *a11
       additionalProperties: false
     CmsRestoreRequest:
       type: object
@@ -23193,11 +23299,11 @@ components:
         - versionId
         - expectedVersion
       properties:
-        expectedVersion: *a9
+        expectedVersion: *a10
         versionId:
           type: string
           minLength: 1
-        reason: *a10
+        reason: *a11
       additionalProperties: false
     CashApprovalMode:
       type: string
@@ -23239,8 +23345,8 @@ components:
           enum:
             - DRAFT
             - SUBMITTED
-        version: *a9
-        expiresAt: *a12
+        version: *a10
+        expiresAt: *a13
         emailVerified:
           type: boolean
         fullName:
@@ -23277,7 +23383,7 @@ components:
         sessionToken:
           type: string
           description: Returned once. Must not be logged.
-        expiresAt: *a12
+        expiresAt: *a13
         draft:
           $ref: "#/components/schemas/HandoffDraftResource"
       additionalProperties: false
@@ -23287,7 +23393,7 @@ components:
         - expectedVersion
       minProperties: 2
       properties:
-        expectedVersion: *a9
+        expectedVersion: *a10
         fullName:
           type: string
           minLength: 2
@@ -23349,7 +23455,7 @@ components:
           writeOnly: true
         consent:
           $ref: "#/components/schemas/ConsentInput"
-        expectedVersion: *a9
+        expectedVersion: *a10
       additionalProperties: false
     HandoffStateResource:
       type: object
@@ -23368,10 +23474,10 @@ components:
             - EXPIRED
             - REVOKED
             - SUBMITTED
-        issuedAt: *a12
-        expiresAt: *a12
-        redeemedAt: *a12
-        revokedAt: *a12
+        issuedAt: *a13
+        expiresAt: *a13
+        redeemedAt: *a13
+        revokedAt: *a13
       additionalProperties: false
       description: State only. The token is never returned after issue.
     HandoffRevokeRequest:
@@ -23379,7 +23485,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a10
+        reason: *a11
       additionalProperties: false
     HandoffDraftResourceEnvelope:
       type: object
@@ -23422,7 +23528,7 @@ components:
       properties:
         productId:
           type: string
-        addedAt: *a12
+        addedAt: *a13
       additionalProperties: false
     OfferResource:
       type: object
@@ -23441,8 +23547,8 @@ components:
           type: string
         assignedToMe:
           type: boolean
-        validFrom: *a12
-        validTo: *a12
+        validFrom: *a13
+        validTo: *a13
         eligibility:
           type: object
           required:
@@ -23509,8 +23615,8 @@ components:
             - IOS
         appVersion:
           type: string
-        registeredAt: *a12
-        lastRotatedAt: *a12
+        registeredAt: *a13
+        lastRotatedAt: *a13
       additionalProperties: false
     TicketThreadResource:
       type: object
@@ -23543,7 +23649,7 @@ components:
                 type: array
                 items:
                   type: string
-              createdAt: *a12
+              createdAt: *a13
             additionalProperties: false
       additionalProperties: false
     PrivacyRequestCreateRequest:
@@ -23590,9 +23696,9 @@ components:
             - PARTIALLY_FULFILLED
             - REJECTED
             - WITHDRAWN
-        receivedAt: *a12
-        dueAt: *a12
-        completedAt: *a12
+        receivedAt: *a13
+        dueAt: *a13
+        completedAt: *a13
         outcomeSummary:
           type: string
         legalHoldApplied:
@@ -23600,7 +23706,7 @@ components:
         customerId:
           type: string
           description: Present on admin responses only.
-        version: *a9
+        version: *a10
       additionalProperties: false
     PrivacyRequestProcessRequest:
       type: object
@@ -23616,14 +23722,14 @@ components:
             - FULFIL
             - PARTIALLY_FULFIL
             - REJECT
-        reason: *a10
+        reason: *a11
         legalHoldReason:
           type: string
           maxLength: 500
         outcomeSummary:
           type: string
           maxLength: 1000
-        expectedVersion: *a9
+        expectedVersion: *a10
       if:
         properties:
           action:
@@ -23773,9 +23879,9 @@ components:
             - BACKORDER
             - CANCEL_LINE
             - ADJUST_AND_FULFIL
-        createdAt: *a12
-        resolvedAt: *a12
-        version: *a9
+        createdAt: *a13
+        resolvedAt: *a13
+        version: *a10
       additionalProperties: false
     StockExceptionResolveRequest:
       type: object
@@ -23796,7 +23902,7 @@ components:
         note:
           type: string
           maxLength: 500
-        expectedVersion: *a9
+        expectedVersion: *a10
       if:
         properties:
           resolution:
@@ -23814,8 +23920,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
         lines:
           type: array
           minItems: 1
@@ -23841,8 +23947,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
         customerConsentConfirmed:
           type: boolean
       additionalProperties: false
@@ -23852,8 +23958,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
       additionalProperties: false
     CashReversalRequest:
       type: object
@@ -23861,8 +23967,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
       additionalProperties: false
     CashCorrectionRequest:
       type: object
@@ -23871,8 +23977,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
         amountPaise:
           type: integer
           minimum: 1
@@ -23905,7 +24011,7 @@ components:
           type: string
         assignedBy:
           $ref: "#/components/schemas/ActorResource"
-        assignedAt: *a12
+        assignedAt: *a13
         status:
           type: string
           enum:
@@ -23913,7 +24019,7 @@ components:
             - REVOKED
             - REDEEMED
             - EXPIRED
-        revokedAt: *a12
+        revokedAt: *a13
         revokedBy:
           $ref: "#/components/schemas/ActorResource"
         revokeReason:
@@ -23924,7 +24030,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a10
+        reason: *a11
       additionalProperties: false
     TicketEscalateRequest:
       type: object
@@ -23936,7 +24042,7 @@ components:
           type: integer
           minimum: 2
           maximum: 3
-        reason: *a10
+        reason: *a11
       additionalProperties: false
     StockExceptionResourceEnvelope:
       type: object
@@ -24006,7 +24112,7 @@ components:
           maxLength: 64
           pattern: ^[A-Za-z0-9][A-Za-z0-9 ./_-]*$
           description: "Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number."
-        expectedVersion: *a9
+        expectedVersion: *a10
         reason:
           type: string
           minLength: 3
@@ -24029,7 +24135,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
+        expectedVersion: *a10
         note:
           type: string
           maxLength: 500
@@ -24044,7 +24150,7 @@ components:
           type: string
           minLength: 3
           maxLength: 2000
-        expectedVersion: *a9
+        expectedVersion: *a10
       additionalProperties: false
     GrievanceEscalateRequest:
       type: object
@@ -24052,8 +24158,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a10
-        expectedVersion: *a9
+        reason: *a11
+        expectedVersion: *a10
       additionalProperties: false
     NotificationTemplateResource:
       type: object
@@ -24091,8 +24197,8 @@ components:
           enum:
             - DRAFT
             - PUBLISHED
-        version: *a9
-        updatedAt: *a12
+        version: *a10
+        updatedAt: *a13
       additionalProperties: false
     NotificationTemplateUpsertRequest:
       type: object
@@ -24116,7 +24222,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
+        expectedVersion: *a10
       additionalProperties: false
     NotificationRoutingResource:
       type: object
@@ -24124,7 +24230,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a13
+        routes: &a14
           type: array
           items:
             type: object
@@ -24147,7 +24253,7 @@ components:
               enabled:
                 type: boolean
             additionalProperties: false
-        version: *a9
+        version: *a10
       additionalProperties: false
       description: In-app is the source of history; other channels are delivery channels.
     NotificationRoutingPutRequest:
@@ -24156,7 +24262,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a13
+        routes: *a14
         expectedVersion:
           type: integer
           minimum: 0
@@ -24180,7 +24286,7 @@ components:
           type: string
         healthy:
           type: boolean
-        version: *a9
+        version: *a10
       additionalProperties: false
       description: Non-secret settings only. Provider credentials live in the secret manager, never in this API.
     NotificationProviderPutRequest:
@@ -24270,7 +24376,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a9
+        expectedVersion: *a10
       additionalProperties: false
       description: Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).
     HealthResource:
@@ -24285,7 +24391,7 @@ components:
             - ok
         version:
           type: string
-        time: *a12
+        time: *a13
       additionalProperties: false
     HealthResourceEnvelope:
       type: object
@@ -24329,9 +24435,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a14
-        methods: *a15
-        expiresAt: *a16
+        challengeId: *a15
+        methods: *a16
+        expiresAt: *a17
         provisioning:
           type: object
           required:
@@ -24355,9 +24461,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a14
-        methods: *a15
-        expiresAt: *a16
+        challengeId: *a15
+        methods: *a16
+        expiresAt: *a17
         recoveryCodes:
           type: array
           minItems: 10
@@ -24456,22 +24562,22 @@ components:
             $ref: "#/components/schemas/Problem"
     PayloadTooLarge:
       description: Payload exceeds configured secure upload/request size limit.
-      content: &a17
+      content: &a18
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     UnsupportedMediaType:
       description: Media type is not permitted.
-      content: *a17
+      content: *a18
     PreconditionRequired:
       description: If-Match must be supplied for a version-sensitive mutation.
-      content: *a17
+      content: *a18
     UpstreamError:
       description: An upstream provider failed; no provider secrets or internals are returned.
-      content: *a17
+      content: *a18
     ServiceUnavailable:
       description: Temporarily unavailable; retry only with idempotent semantics and the same Idempotency-Key.
-      content: *a17
+      content: *a18
     PublicLinkInvalid:
       description: The link is not valid or has expired. One answer for an unknown, expired, already used or orphaned token, so the answer reveals nothing about any account.
       content:

@@ -1,0 +1,20 @@
+Commands run 2026-12-08:
+npm run contract:check:v1.1
+> kpf-platform@0.0.0 contract:check:v1.1
+> node tools/contract/check.mjs --v=1.1
+
+paths=201 operations=237 schemas=322 refs=303
+x- extension counts: x-permission-action=237/237 x-record-scope=237/237 x-field-policy=0/237 x-idempotency-required=54/237 x-audit-event=101/237
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+npm run contract:lint:v1.1
+ 22757:35  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.ExportJobResourcePageEnvelope
+ 22785:37  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AssetUploadResourcePageEnvelope
+ 23103:43  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.OnboardingHandoffResourcePageEnvelope
+ 23131:34  warning  oas3-unused-component  Potentially unused component has been detected.  components.schemas.AdminLoginResultPageEnvelope
+✖ 40 problems (0 errors, 40 warnings, 0 infos, 0 hints)
+node tools/authz/generate-review.mjs --write
+wrote docs/AUTHZ_POLICY_REVIEW.md (57472 bytes)
+npm run authz:review:check
+> node tools/authz/generate-review.mjs
+
+docs/AUTHZ_POLICY_REVIEW.md is current

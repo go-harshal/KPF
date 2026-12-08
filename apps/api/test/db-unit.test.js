@@ -41,6 +41,9 @@ const PROTECTED_BASE = {
   EMAIL_TRANSPORT: 'smtp',
   EMAIL_FROM_ADDRESS: 'no-reply@dummy-host.net',
   SMTP_HOST: 'smtp.dummy-host.net',
+  API_PUBLIC_URL: 'https://api.dummy-host.net',
+  ASSET_STORAGE_DIR: '/var/lib/kpf-dummy/assets',
+  UPLOAD_SCANNER: 'none',
 };
 
 test('env: staging and production require a TLS, non-local MONGODB_URI', () => {
@@ -338,5 +341,41 @@ test('env: smtp settings have safe defaults, are checked, and the password never
     const ok = loadEnv({ NODE_ENV, MONGODB_URI: uri, ...PROTECTED_BASE, SMTP_USER: 'u', SMTP_PASSWORD: 'p' });
     assert.equal(ok.smtp.tls, 'starttls');
     assert.equal(ok.smtp.user, 'u');
+  }
+});
+
+test('env: upload settings have safe defaults, are checked, and staging and production must name the storage, the address and the scanner', () => {
+  const dev = loadEnv({});
+  assert.equal(dev.uploadScanner.mode, 'none');
+  assert.equal(dev.uploadUrlTtlSeconds, 900);
+  assert.equal(dev.uploadCaps.PRODUCT_IMAGE, 5 * 1024 * 1024);
+  assert.ok(dev.assetStorageDir.startsWith('/'), 'development gets a private folder under the system temp directory');
+  assert.equal(loadEnv({ UPLOAD_MAX_BYTES_INVOICE: '2097152' }).uploadCaps.INVOICE, 2097152);
+  assert.throws(() => loadEnv({ UPLOAD_MAX_BYTES_INVOICE: '99999999999' }), /UPLOAD_MAX_BYTES_INVOICE/);
+  assert.throws(() => loadEnv({ UPLOAD_URL_TTL_SECONDS: '5' }), /UPLOAD_URL_TTL_SECONDS/);
+  assert.throws(() => loadEnv({ ASSET_STORAGE_DIR: 'relative/dir' }), /ASSET_STORAGE_DIR must be an absolute path/);
+  assert.throws(() => loadEnv({ UPLOAD_SCANNER: 'defender' }), /UPLOAD_SCANNER/);
+  assert.throws(() => loadEnv({ UPLOAD_SCANNER: 'clamd', CLAMD_PORT: '0' }), /CLAMD_PORT/);
+  assert.throws(() => loadEnv({ UPLOAD_SCANNER: 'clamd', CLAMD_HOST: 'bad host!' }), /CLAMD_HOST/);
+  assert.deepEqual(loadEnv({ UPLOAD_SCANNER: 'clamd', CLAMD_HOST: 'scan.dummy-host.net', CLAMD_PORT: '3311' }).uploadScanner, {
+    mode: 'clamd',
+    host: 'scan.dummy-host.net',
+    port: 3311,
+  });
+  assert.throws(() => loadEnv({ API_PUBLIC_URL: 'https://api.dummy-host.net/some/path' }), /API_PUBLIC_URL/);
+  const uri = 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true';
+  for (const NODE_ENV of ['staging', 'production']) {
+    const base = { NODE_ENV, MONGODB_URI: uri, ...PROTECTED_BASE, SMTP_USER: 'u', SMTP_PASSWORD: 'p' };
+    assert.doesNotThrow(() => loadEnv(base));
+    for (const [name, pattern] of [
+      ['API_PUBLIC_URL', /API_PUBLIC_URL is required/],
+      ['ASSET_STORAGE_DIR', /ASSET_STORAGE_DIR is required/],
+      ['UPLOAD_SCANNER', /UPLOAD_SCANNER/],
+    ]) {
+      const without = { ...base };
+      delete without[name];
+      assert.throws(() => loadEnv(without), pattern, `${NODE_ENV} without ${name}`);
+    }
+    assert.throws(() => loadEnv({ ...base, API_PUBLIC_URL: 'http://api.dummy-host.net' }), /must use https/);
   }
 });

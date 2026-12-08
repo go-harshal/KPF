@@ -9,10 +9,11 @@ const ops = listOperations(doc);
 const byId = Object.fromEntries(ops.map((o) => [o.op.operationId, o]));
 const { OPERATIONS, POLICY, ROLES } = authz;
 
-// Owner answer Q-11 (2026-12-08, revised): adminSession stays on these six customer operations in the contract. The owner asked me to
+// Owner answer Q-11 (2026-12-08, revised): adminSession stays on these customer operations (six from the owner, a seventh added in draft.13, D-0102) in the contract. The owner asked me to
 // define what a management user gets from them (D-0067): a customer-view preview, a base-price preview, and the normal upload rules.
 // Contract and engine must say the same thing, which the tests below check.
 const DUAL_AUTH_SIX = [
+  'put_assets_id_content',
   'get_catalogue_categories',
   'get_catalogue_products',
   'get_catalogue_products_id',
@@ -22,7 +23,7 @@ const DUAL_AUTH_SIX = [
 ];
 
 test('every contract operation has exactly one authz map entry and the map lists nothing else', () => {
-  assert.equal(ops.length, 236);
+  assert.equal(ops.length, 237);
   const contractIds = ops.map((o) => o.op.operationId).sort();
   assert.deepEqual(Object.keys(OPERATIONS).sort(), contractIds);
   for (const o of ops) {
@@ -70,7 +71,7 @@ test('authz kind agrees with the contract security scheme', () => {
         }).allow,
     );
     const claimed = byId[id].op['x-authz-management'].roles;
-    if (id.includes('upload') || id.includes('complete'))
+    if (id.includes('upload') || id.includes('complete') || id === 'put_assets_id_content')
       assert.ok(
         allowed.every((r) => claimed.includes(r)),
         `${id}: engine allows a role the contract does not list`,

@@ -1,9 +1,10 @@
 // Composition root: builds the database connection, services, handlers, authorisation and the HTTP app. Nothing else in the API
 // reads the environment or creates a service.
-import { authz, authRouteLimits, publicRoutes } from '@kpf/shared';
+import { authz, authRouteLimits, publicRoutes, uploadPolicy } from '@kpf/shared';
 import { createApp } from './app.js';
 import { connect } from './db/client.js';
 import { createOutbox } from './email/outbox.js';
+import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
@@ -12,6 +13,7 @@ import { createSessionHandlers } from './handlers/session-handlers.js';
 import { createPrincipalResolver } from './http/principal.js';
 import { createMongoRateLimiter } from './http/rate-limiter.js';
 import { createBodyValidators } from './http/validators.js';
+import { createAssetService } from './services/asset-service.js';
 import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
@@ -20,6 +22,8 @@ import { createMfaResetService } from './services/mfa-reset-service.js';
 import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
 import { createSessionService } from './services/session-service.js';
+import { createScanner } from './uploads/scanner.js';
+import { createFileStorage } from './uploads/storage.js';
 
 export function buildApp({
   env,
@@ -28,6 +32,8 @@ export function buildApp({
   log = () => {},
   clock = () => new Date(),
   geography = createFailClosedGeography(),
+  storage = createFileStorage({ rootDir: env.assetStorageDir }),
+  scanner = createScanner(env.uploadScanner),
   version,
   responseCheck,
 }) {
@@ -39,12 +45,14 @@ export function buildApp({
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
+  const assetService = createAssetService({ client, db, config: env, clock, storage, scanner, log });
   const handlers = {
     ...createAuthHandlers({ auth, mfa, bootstrap, config: env }),
     ...createPublicHandlers({ accounts }),
     ...createBankNumberHandlers({ bankNumbers }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
+    ...createAssetHandlers({ assetService, config: env }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,
@@ -52,7 +60,7 @@ export function buildApp({
   });
   const limiter = createMongoRateLimiter({
     db,
-    policy: { ...publicRoutes.PUBLIC_ROUTE_POLICY, ...authRouteLimits.AUTH_ATTEMPT_POLICY },
+    policy: { ...publicRoutes.PUBLIC_ROUTE_POLICY, ...authRouteLimits.AUTH_ATTEMPT_POLICY, ...uploadPolicy.UPLOAD_ATTEMPT_POLICY },
     secret: env.sessionHmacSecret,
   });
   return createApp({

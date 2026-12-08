@@ -1,0 +1,69 @@
+Command: node --test apps/api/test/uploads.test.js packages/shared/test/upload-policy.test.js
+# Subtest: storage: bytes are counted while they arrive, stored under a random key, with private permissions, and never overwritten
+ok 1 - storage: bytes are counted while they arrive, stored under a random key, with private permissions, and never overwritten
+# Subtest: storage: a body over the cap stops at the cap and leaves nothing; a reader refuses a bigger stored file
+ok 2 - storage: a body over the cap stops at the cap and leaves nothing; a reader refuses a bigger stored file
+# Subtest: storage: a key that is not 32 hex characters, or a zone that does not exist, never reaches the file system
+ok 3 - storage: a key that is not 32 hex characters, or a zone that does not exist, never reaches the file system
+# Subtest: storage: old partial files are swept and new ones are kept
+ok 4 - storage: old partial files are swept and new ones are kept
+# Subtest: inspector: a picture is decoded and written again, so hidden data and appended bytes do not survive
+ok 5 - inspector: a picture is decoded and written again, so hidden data and appended bytes do not survive
+# Subtest: inspector: what the content is decides, never what the sender said
+ok 6 - inspector: what the content is decides, never what the sender said
+# Subtest: inspector: a picture with too many pixels, and an animated picture, are refused
+ok 7 - inspector: a picture with too many pixels, and an animated picture, are refused
+# Subtest: inspector: a PDF must look like one and must not name a script, a launch action or an attachment (even hidden by an escape)
+ok 8 - inspector: a PDF must look like one and must not name a script, a launch action or an attachment (even hidden by an escape)
+# Subtest: inspector: a CSV is plain UTF-8 text; binary, other encodings and disguised files are refused
+ok 9 - inspector: a CSV is plain UTF-8 text; binary, other encodings and disguised files are refused
+# Subtest: scanner: with no scanner every file is recorded as not scanned, never as clean
+ok 10 - scanner: with no scanner every file is recorded as not scanned, never as clean
+# Subtest: scanner: clamd answers clean, infected (with the signature name), and every other case fails closed
+ok 11 - scanner: clamd answers clean, infected (with the signature name), and every other case fails closed
+# Subtest: service: an intent returns an address, the headers to send and a one-time token, and stores only the token hash
+ok 12 - service: an intent returns an address, the headers to send and a one-time token, and stores only the token hash
+# Subtest: service: a management intent is audited with the facts and not the file name
+ok 13 - service: a management intent is audited with the facts and not the file name
+# Subtest: service: an intent is refused with a fixed reason and creates nothing
+ok 14 - service: an intent is refused with a fixed reason and creates nothing
+# Subtest: service: the whole path works: bytes, then complete, and the stored file is a new, clean picture
+ok 15 - service: the whole path works: bytes, then complete, and the stored file is a new, clean picture
+# Subtest: service: the token is required for the bytes and for completing, and a wrong one changes nothing
+ok 16 - service: the token is required for the bytes and for completing, and a wrong one changes nothing
+# Subtest: service: bytes are accepted once, only before expiry, and only with the declared type
+ok 17 - service: bytes are accepted once, only before expiry, and only with the declared type
+# Subtest: service: too big or the wrong size ends the upload and removes the bytes
+ok 18 - service: too big or the wrong size ends the upload and removes the bytes
+# Subtest: service: complete refuses a wrong checksum, a disguised file, a bad picture, and a PDF with a script; each ends the upload for good
+ok 19 - service: complete refuses a wrong checksum, a disguised file, a bad picture, and a PDF with a script; each ends the upload for good
+# Subtest: service: complete before the bytes arrive is a conflict and changes nothing
+ok 20 - service: complete before the bytes arrive is a conflict and changes nothing
+# Subtest: service: a file the scanner calls infected is rejected and recorded; an unreachable scanner publishes nothing and can be retried
+ok 21 - service: a file the scanner calls infected is rejected and recorded; an unreachable scanner publishes nothing and can be retried
+# Subtest: service: two requests at once cannot both receive the bytes or both complete
+ok 22 - service: two requests at once cannot both receive the bytes or both complete
+# Subtest: service: only an owner-shaped answer for a real upload; anything else has no owner
+ok 23 - service: only an owner-shaped answer for a real upload; anything else has no owner
+# Subtest: clean-up: expired addresses and stale received files are closed and their bytes deleted; fresh ones and finished files are untouched
+ok 24 - clean-up: expired addresses and stale received files are closed and their bytes deleted; fresh ones and finished files are untouched
+# Subtest: every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list
+ok 25 - every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list
+# Subtest: nothing that can run in a browser or hold a macro is accepted for any purpose (SVG, HTML, GIF, workbooks)
+ok 26 - nothing that can run in a browser or hold a macro is accepted for any purpose (SVG, HTML, GIF, workbooks)
+# Subtest: a file name is cleaned: no path, no control or direction characters, no hidden file, length capped, extension kept
+ok 27 - a file name is cleaned: no path, no control or direction characters, no hidden file, length capped, extension kept
+# Subtest: an intent is refused with a fixed reason code and never with the submitted text
+ok 28 - an intent is refused with a fixed reason code and never with the submitted text
+# Subtest: size caps come from the environment, are whole numbers, and never pass the ceiling
+ok 29 - size caps come from the environment, are whole numbers, and never pass the ceiling
+# Subtest: the attempt policy covers exactly the three upload routes and the admin intent
+ok 30 - the attempt policy covers exactly the three upload routes and the admin intent
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 816.544421

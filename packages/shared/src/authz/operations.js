@@ -674,6 +674,15 @@ export const OPERATIONS = Object.freeze({
     gate: 'active',
     owned: true,
   },
+  put_assets_id_content: {
+    m: 'PUT',
+    p: '/assets/{id}/content',
+    kind: 'customer',
+    principals: ['customer', 'management'],
+    management: { uploadOwner: true }, // the bytes of an upload: only whoever started it, same rule as completing it (D-0102)
+    gate: 'active',
+    owned: true,
+  },
   get_admin_audit_events_id: { m: 'GET', p: '/admin/audit-events/{id}', kind: 'management', fn: 'auditLog', level: 'read' },
   post_admin_audit_events_export: {
     m: 'POST',

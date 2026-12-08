@@ -111,3 +111,79 @@ export async function sendQueuedEmails({ db, transport, clock = () => new Date()
   }
   return { sent, failed };
 }
+
+// Clears out uploads that were never finished (D-0102). Safe to run twice and from several workers: each change is one conditional
+// update, and the row is kept (status REJECTED, reason EXPIRED) so the history stays.
+//   - an upload address that expired without bytes;
+//   - bytes received but never completed for `hours` hours, or a check that died half way: the quarantined file is deleted;
+//   - a quarantined original left behind after a file became AVAILABLE (the removal failed once);
+//   - partial files that a crash left in the temporary folder.
+export async function purgeAbandonedUploads({ db, storage, hours = 24, clock = () => new Date(), batchSize = 200 }) {
+  const assets = db.collection('fileAssets');
+  const now = clock();
+  const cutoff = new Date(now.getTime() - hours * 3600 * 1000);
+  let expired = 0;
+  let abandoned = 0;
+  let leftovers = 0;
+  const expire = {
+    $set: {
+      status: 'REJECTED',
+      rejectReason: 'EXPIRED',
+      rejectedAt: now,
+      updatedAt: now,
+      uploadLockUntil: null,
+      scanLockUntil: null,
+      quarantineKey: null,
+    },
+  };
+  const waiting = {
+    status: 'PENDING_UPLOAD',
+    expiresAt: { $lt: now },
+    $or: [{ uploadLockUntil: null }, { uploadLockUntil: { $lte: now } }],
+  };
+  const stuck = { status: { $in: ['UPLOADED', 'SCANNING'] }, updatedAt: { $lt: cutoff } };
+  for (const [filter, bump] of [
+    [waiting, () => (expired += 1)],
+    [stuck, () => (abandoned += 1)],
+  ]) {
+    for (;;) {
+      const batch = await assets.find(filter, { projection: { _id: 1 }, limit: batchSize }).toArray();
+      if (batch.length === 0) break;
+      let changed = 0;
+      for (const { _id } of batch) {
+        const before = await assets.findOneAndUpdate({ _id, ...filter }, expire, { returnDocument: 'before' });
+        if (!before) continue;
+        changed += 1;
+        bump();
+        if (before.quarantineKey) await storage.remove('quarantine', before.quarantineKey);
+      }
+      if (changed === 0) break;
+    }
+  }
+  const left = await assets
+    .find({ status: 'AVAILABLE', quarantineKey: { $ne: null } }, { projection: { _id: 1, quarantineKey: 1 }, limit: batchSize })
+    .toArray();
+  for (const row of left) {
+    await storage.remove('quarantine', row.quarantineKey);
+    await assets.updateOne({ _id: row._id, quarantineKey: row.quarantineKey }, { $set: { quarantineKey: null } });
+    leftovers += 1;
+  }
+  const temporary = await storage.sweepTemp({ olderThanMs: 3600 * 1000, now: now.getTime() });
+  if (expired + abandoned + leftovers + temporary > 0)
+    await appendAuditEvent(
+      db,
+      {
+        actorUserId: null,
+        actorRole: 'SYSTEM',
+        action: 'UPLOADS_PURGED',
+        module: 'uploads',
+        targetType: 'fileAssets',
+        targetId: null,
+        before: null,
+        after: { expired, abandoned, leftovers, temporaryFiles: temporary }, // counts only
+        requestId: `job-uploads-${now.toISOString()}`,
+      },
+      { clock },
+    );
+  return { expired, abandoned, leftovers, temporaryFiles: temporary };
+}

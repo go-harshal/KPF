@@ -1,6 +1,8 @@
 // Environment validation. Fail fast with a clear message. No secrets have defaults.
 import crypto from 'node:crypto';
-import { publicRoutes, sessionPolicy } from '@kpf/shared';
+import os from 'node:os';
+import path from 'node:path';
+import { publicRoutes, sessionPolicy, uploadPolicy } from '@kpf/shared';
 import { SMTP_TLS_MODES } from '../email/smtp-modes.js';
 import { parseKey } from '../security/seal.js';
 
@@ -117,12 +119,51 @@ export function loadEnv(source = process.env) {
     if (Boolean(user) !== Boolean(password)) errors.push('SMTP_USER and SMTP_PASSWORD must be set together or both left empty');
     smtp = { host, port: smtpPort, tls, user, password };
   }
+  // Uploads (D-0102). Where private files live, how long an upload address works, the size cap per purpose, and the malware scanner.
+  // The size caps, the lifetime and the choice of scanner are my proposals; the owner has approved none of them yet.
+  let apiOrigin = '';
+  if (source.API_PUBLIC_URL) {
+    try {
+      const u = new URL(source.API_PUBLIC_URL);
+      if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password || u.search || u.hash || u.pathname !== '/')
+        throw new Error('shape');
+      if (protectedEnv && u.protocol !== 'https:') errors.push('API_PUBLIC_URL must use https in staging and production');
+      apiOrigin = u.origin;
+    } catch {
+      errors.push('API_PUBLIC_URL must be an origin such as https://host (no path, query or credentials)');
+    }
+  } else if (protectedEnv) errors.push('API_PUBLIC_URL is required in staging and production (upload addresses are built from it)');
+  const storageDirRaw = source.ASSET_STORAGE_DIR ?? '';
+  let assetStorageDir = storageDirRaw;
+  if (!storageDirRaw) {
+    if (protectedEnv) errors.push('ASSET_STORAGE_DIR is required in staging and production');
+    else assetStorageDir = path.join(os.tmpdir(), 'kpf-assets-dev');
+  } else if (!path.isAbsolute(storageDirRaw)) errors.push('ASSET_STORAGE_DIR must be an absolute path');
+  const { caps: uploadCaps, errors: capErrors } = uploadPolicy.loadUploadCaps(source);
+  errors.push(...capErrors);
+  const ttlSpec = uploadPolicy.UPLOAD_URL_TTL_SETTING;
+  const ttlRaw = source[ttlSpec.env] ?? String(ttlSpec.default);
+  const uploadUrlTtlSeconds = Number(ttlRaw);
+  if (!/^\d+$/.test(String(ttlRaw)) || uploadUrlTtlSeconds < ttlSpec.min || uploadUrlTtlSeconds > ttlSpec.max)
+    errors.push(`${ttlSpec.env} must be an integer from ${ttlSpec.min} to ${ttlSpec.max}`);
+  // The scanner must be named on purpose in staging and production, so running without one is a decision and never a default.
+  const scannerRaw = source.UPLOAD_SCANNER ?? (protectedEnv ? '' : 'none');
+  if (!['none', 'clamd'].includes(scannerRaw))
+    errors.push('UPLOAD_SCANNER must be none or clamd (it must be set in staging and production)');
+  const clamdHost = (source.CLAMD_HOST ?? '127.0.0.1').trim();
+  const clamdPortRaw = source.CLAMD_PORT ?? '3310';
+  const clamdPort = Number(clamdPortRaw);
+  if (scannerRaw === 'clamd') {
+    if (!/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(clamdHost)) errors.push('CLAMD_HOST must be a host name or address');
+    if (!/^\d+$/.test(String(clamdPortRaw)) || clamdPort < 1 || clamdPort > 65535)
+      errors.push('CLAMD_PORT must be an integer from 1 to 65535');
+  }
   if (errors.length) throw new Error('Invalid environment:\n- ' + errors.join('\n- '));
   return Object.freeze({
     nodeEnv,
     port,
     logLevel,
-    apiPublicUrl: source.API_PUBLIC_URL ?? '',
+    apiPublicUrl: apiOrigin,
     mongodbUri,
     mongodbDb,
     stepUpMaxAgeSeconds,
@@ -137,5 +178,9 @@ export function loadEnv(source = process.env) {
     emailFromAddress,
     smtp,
     trustProxyHops,
+    assetStorageDir,
+    uploadCaps,
+    uploadUrlTtlSeconds,
+    uploadScanner: { mode: scannerRaw, host: clamdHost, port: clamdPort },
   });
 }

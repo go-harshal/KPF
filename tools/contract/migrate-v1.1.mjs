@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.12
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.13
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.12';
+d.info.version = '1.1.0-draft.13';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1201,6 +1201,35 @@ add({
   params: ['id'],
   roles: SA,
 });
+// draft.13 (D-0102): the contract had an upload intent and a "complete" step but no operation that receives the bytes.
+// The bytes go to the API (not straight to object storage) because the storage host is not chosen (OPEN-19).
+add({
+  method: 'put',
+  path: '/assets/{id}/content',
+  id: 'put_assets_id_content',
+  tag: 'Platform',
+  summary: 'Send the bytes of an upload',
+  desc: "Sends the file for an upload intent created by POST /assets/upload-intents or POST /admin/assets/upload-intents. The body is the raw file (not JSON). Send exactly the headers listed in the intent's requiredHeaders: Content-Type must be the contentType declared in the intent and X-Upload-Token the one-time token returned there. Only the person who created the intent may send the bytes, and only once, before expiresAt. The server counts bytes while it receives them: more than maxBytes answers 413 and a count that differs from the declared sizeBytes answers 422 UPLOAD_REJECTED; both end the upload (ask for a new intent). Nothing is published here: the file is held in private quarantine as UPLOADED until POST /assets/{id}/complete checks it. 403 UPLOAD_TOKEN_INVALID for a missing or wrong token, 409 when the bytes were already received, 410 when the intent expired.",
+  sec: 'cust',
+  res: 'AssetUploadResource',
+  params: ['id'],
+  extraErr: [410, 423],
+});
+{
+  const put = d.paths['/assets/{id}/content'].put;
+  put.security = [{ bearerAuth: [] }, { adminSession: [] }];
+  put.parameters.push({ $ref: '#/components/parameters/UploadToken' }, { $ref: '#/components/parameters/CsrfToken' });
+  const file = { schema: { type: 'string', format: 'binary' } };
+  put.requestBody = {
+    required: true,
+    description: 'The raw file. Only the media types the intent declared are accepted; JSON is not.',
+    content: { 'image/jpeg': file, 'image/png': file, 'image/webp': file, 'application/pdf': file, 'text/csv': file },
+  };
+  put.responses['413'] = { $ref: '#/components/responses/PayloadTooLarge' };
+  put.responses['415'] = { $ref: '#/components/responses/UnsupportedMediaType' };
+  put.responses['503'] = { $ref: '#/components/responses/ServiceUnavailable' };
+  put.responses = Object.fromEntries(Object.entries(put.responses).sort((a, b) => a[0] - b[0]));
+}
 add({
   method: 'get',
   path: '/admin/coupons/{id}/assignments',
@@ -1839,6 +1868,37 @@ S.LoginRequest.properties = {
 note(
   'N05 draft.12: LoginRequest takes identifier (email or Indian mobile number) in place of email; management sign-in unchanged (email only); no operation added or removed',
 );
+// ---------------------------------------------------------------- draft.13: the upload pipeline (D-0102)
+// Found while building it: (1) no operation received the bytes, (2) AssetCompleteRequest requires uploadToken but nothing returned
+// one, (3) the management intent answered with a generic action result that cannot carry the upload address, (4) nothing said how
+// an upload can be refused. Fixes: PUT /assets/{id}/content added above; the token travels in requiredHeaders (X-Upload-Token) and is
+// copied into the complete request; both intent operations answer with AssetUploadResource; the refusals are described.
+d.components.parameters.UploadToken = {
+  name: 'X-Upload-Token',
+  in: 'header',
+  required: true,
+  schema: { type: 'string', minLength: 16, maxLength: 512 },
+  description:
+    'The one-time token returned in requiredHeaders of the upload intent. Never logged. Also sent as uploadToken when completing.',
+};
+{
+  const intentText =
+    ' Returns where and how to send the file: uploadUrl is the absolute address of PUT /assets/{id}/content, requiredHeaders lists the headers to send exactly (Content-Type, and X-Upload-Token, the one-time token that must also be sent as uploadToken when completing), expiresAt is when the intent stops working, maxBytes is the largest file accepted for the purpose, and status is PENDING_UPLOAD. Nothing is accepted from the caller about where the file is stored. 422 UPLOAD_REJECTED with meta.reason: PURPOSE_NOT_SUPPORTED, TYPE_NOT_ALLOWED, EXTENSION_MISMATCH, FILE_NAME_NOT_USABLE, SIZE_NOT_VALID or FILE_TOO_LARGE (a fixed code, never the submitted text). Accepted types, extensions and size caps are server settings that depend on the purpose; the file name is only a label.';
+  const admin = d.paths['/admin/assets/upload-intents'].post;
+  admin.responses['200'].content['application/json'].schema = ref('AssetUploadResourceEnvelope');
+  admin.description += intentText;
+  d.paths['/assets/upload-intents'].post.description += intentText;
+  d.paths['/assets/{id}/complete'].post.description +=
+    ' Send the uploadToken from the intent and the SHA-256 of the file as you sent it. The server compares the checksum with the bytes it received, checks the real type from the file content (never from the name or the declared type alone), re-encodes pictures to remove hidden data, scans where a scanner is configured, and only then makes the file AVAILABLE; the answer carries that status. 409 UPLOAD_NOT_RECEIVED when no bytes arrived yet; 422 UPLOAD_REJECTED with meta.reason (CHECKSUM_MISMATCH, TYPE_MISMATCH, NOT_A_VALID_FILE, IMAGE_TOO_LARGE, ACTIVE_CONTENT, MALWARE_FOUND, EXPIRED) ends the upload for good; 503 SCANNER_UNAVAILABLE means try again later. Completing a file that is already AVAILABLE answers the same 200 again. width and height are optional hints: the server measures the picture itself and its numbers win.';
+  S.AssetUploadResource.properties.requiredHeaders.description =
+    'Headers to send with the file, exactly as given. Includes Content-Type and X-Upload-Token (copy the token into uploadToken when completing).';
+  S.AssetUploadResource.properties.status.description =
+    'PENDING_UPLOAD (waiting for the bytes), UPLOADED (received, not yet checked), SCANNING (being checked), AVAILABLE (checked and stored privately), REJECTED (refused). Only AVAILABLE files can be used.';
+  S.AssetUploadResource.properties.checksumRequired.description = 'Always true: complete must carry the SHA-256 of the file.';
+}
+note(
+  'N06 draft.13: PUT /assets/{id}/content added (raw bytes; X-Upload-Token header; 413/415/410/403 UPLOAD_TOKEN_INVALID); upload intents answer AssetUploadResource (the management intent answered ActionResult, which cannot carry uploadUrl); complete and intent refusals described (422 UPLOAD_REJECTED meta.reason, 409 UPLOAD_NOT_RECEIVED, 503 SCANNER_UNAVAILABLE); token carried in requiredHeaders',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1856,7 +1916,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.12:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.13:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

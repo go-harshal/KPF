@@ -174,7 +174,7 @@ GET,/admin/customers,get_admin_customers,Administration,Get  admin customers,,Cu
 GET,/admin/customers/{id},get_admin_customers_id,Administration,Get  admin customers record,,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 PATCH,/admin/customers/{id},patch_admin_customers_id,Administration,Patch  admin customers record,CustomerProfilePatch,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/auth/admin/login,post_auth_admin_login,Authentication,Post  auth admin login,AdminLoginRequest,AdminLoginResultEnvelope,Public / one-time token,
-POST,/admin/assets/upload-intents,post_admin_assets_upload_intents,Administration,Post  admin assets upload-intents,FileUploadIntentRequest,ActionResultEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/assets/upload-intents,post_admin_assets_upload_intents,Administration,Post  admin assets upload-intents,FileUploadIntentRequest,AssetUploadResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/assets/upload-intents,post_assets_upload_intents,Platform,Post  assets upload-intents,FileUploadIntentRequest,AssetUploadResourceEnvelope,Bearer token,
 POST,/assets/{id}/complete,post_assets_id_complete,Platform,Post  assets record complete,AssetCompleteRequest,AssetUploadResourceEnvelope,Bearer token,
 GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
@@ -215,6 +215,7 @@ POST,/admin/cash-collections/{id}/reverse,post_admin_cash_collections_id_reverse
 POST,/admin/cash-collections/{id}/correct,post_admin_cash_collections_id_correct,Cash collection administration,Super Admin correction and resubmission,CashCorrectionRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/cash-collections/{id}/bank-transaction-number,post_admin_cash_collections_id_bank_transaction_number,Cash collection administration,Record the bank transaction number for counter cash,CashBankNumberRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/users/{id}/mfa/reset,post_admin_users_id_mfa_reset,User administration,Reset a management user's two-step verification,MfaResetRequest,UserResourceEnvelope,Admin session cookie,SUPER_ADMIN
+PUT,/assets/{id}/content,put_assets_id_content,Platform,Send the bytes of an upload,,AssetUploadResourceEnvelope,Bearer token,
 GET,/admin/coupons/{id}/assignments,get_admin_coupons_id_assignments,Promotions,List assignments of a coupon,,CouponAssignmentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/admin/coupons/{id}/assignments/{assignmentId}/revoke,post_admin_coupons_id_assignments_assignmentId_revoke,Promotions,Revoke a coupon assignment,CouponAssignmentRevokeRequest,CouponAssignmentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/tickets/{id}/escalate,post_admin_tickets_id_escalate,Support administration,Escalate a ticket to L2 or L3,TicketEscalateRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"

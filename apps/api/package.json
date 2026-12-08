@@ -19,7 +19,8 @@
     "ajv-formats": "3.0.1",
     "express": "5.3.0",
     "mongodb": "7.10.0",
-    "nodemailer": "10.6.4"
+    "nodemailer": "10.6.4",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "mailparser": "3.15.2",

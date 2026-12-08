@@ -4,7 +4,7 @@
 //   3. the authorisation engine: deny by default, an unknown operation is denied;
 //   4. body checks against the contract schema (415 wrong content type, 422 invalid), then the attempt limit;
 //   5. the handler. An operation with no handler yet answers 501 AFTER authorisation, never before.
-// A handler is { rateLimit?(req), load?(req, principal), purpose?(req), handle(ctx) } and returns { status, data, headers }.
+// A handler is { rateLimit?(req, { ip, principal }), load?(req, principal), purpose?(req), handle(ctx) } and returns { status, data, headers }.
 import express from 'express';
 import { authz, ApiError } from '@kpf/shared';
 import { describeErrors } from './validators.js';
@@ -77,8 +77,14 @@ export function buildOperationRouter({
 
       const rule = validators?.get(operationId);
       if (rule?.hasBody && BODY_METHODS.has(op.m)) {
-        if (!req.is('application/json'))
-          throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported media type', 'Send application/json.');
+        // The contract lists the media types a body may have: application/json for nearly every operation, the file types for an upload.
+        if (!rule.mediaTypes.length || !req.is(rule.mediaTypes))
+          throw new ApiError(
+            415,
+            'UNSUPPORTED_MEDIA_TYPE',
+            'Unsupported media type',
+            rule.mediaTypes.length === 1 ? `Send ${rule.mediaTypes[0]}.` : `Send one of: ${rule.mediaTypes.join(', ')}.`,
+          );
         if (rule.validate && !rule.validate(req.body ?? {})) {
           const e = new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request body does not match the contract.', {
             meta: { errors: describeErrors(rule.validate.errors) },
@@ -87,7 +93,7 @@ export function buildOperationRouter({
         }
       }
       if (limiter && handler.rateLimit) {
-        const subjects = handler.rateLimit(req, { ip: clientIp(req) });
+        const subjects = handler.rateLimit(req, { ip: clientIp(req), principal });
         const r = await limiter.check(operationId, subjects);
         if (!r.allowed)
           throw new ApiError(429, 'RATE_LIMITED', 'Too many requests', 'Try again later.', {

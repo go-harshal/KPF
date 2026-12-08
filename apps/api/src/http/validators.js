@@ -23,6 +23,8 @@ export function createBodyValidators(doc = loadContract()) {
         method: method.toUpperCase(),
         hasBody: Boolean(op.requestBody),
         bodyRequired: op.requestBody?.required === true,
+        // The media types the contract allows for the body. JSON for almost every operation; a file upload lists the file types.
+        mediaTypes: Object.keys(op.requestBody?.content ?? {}),
         validate: json ? ajv.compile(json.$ref ? { $ref: `kpf${json.$ref}` } : json) : null,
       });
     }

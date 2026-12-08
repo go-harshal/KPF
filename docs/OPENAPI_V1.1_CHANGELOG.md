@@ -1,8 +1,16 @@
-# OpenAPI v1.1.0-draft.12 changelog
+# OpenAPI v1.1.0-draft.13 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
-Result: 236 operations (187 existing + 49 new), 200 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
+Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.13 (2026-12-08, the private upload pipeline; D-0102)
+Four gaps found in the contract while building uploads (none was in the Blueprint's list of defects):
+- **No operation received the bytes.** `POST /assets/upload-intents` handed out an address and `POST /assets/{id}/complete` finished the upload, but nothing in between accepted the file. Added `PUT /assets/{id}/content` (`put_assets_id_content`): the raw file, `Content-Type` equal to the type declared in the intent, header `X-Upload-Token` (new parameter `UploadToken`), media types image/jpeg, image/png, image/webp, application/pdf, text/csv; answers 413, 415, 410, 403 `UPLOAD_TOKEN_INVALID`, 409, 503. Security: bearer or management session, like the other dual-auth operations; only the account that created the intent may send the bytes.
+- **Nothing returned the token that `AssetCompleteRequest.uploadToken` requires.** The one-time token now travels in `requiredHeaders['X-Upload-Token']` of the intent answer and is copied into the complete request.
+- **The management intent (`POST /admin/assets/upload-intents`) answered `ActionResult`**, which cannot carry `uploadUrl`. It now answers `AssetUploadResourceEnvelope`, as the customer intent does.
+- **Refusals were not described.** Intent and complete now document 422 `UPLOAD_REJECTED` with a fixed `meta.reason` code, 409 `UPLOAD_NOT_RECEIVED`, 503 `SCANNER_UNAVAILABLE`; the descriptions of `requiredHeaders`, `status` and `checksumRequired` were completed.
+- 237 operations (one added). Lint: 0 errors, 40 warnings. This is a seventh operation with the dual-auth rule beyond the six the owner named in Q-11 (D-0102 records why).
 
 ## draft.12 (2026-12-08, customer sign-in by email or mobile number; D-0100)
 - `POST /auth/login`: the request field `email` is replaced by `identifier` (required, 6 to 254 characters): an email address, or an Indian mobile number (10 digits, optionally +91). Text with an "@" is read as an email, anything else as a mobile number; only the main mobile counts. The old `email` field is now an unknown field and answers 422. Summary and description updated. Every failure still answers the same 401 `INVALID_CREDENTIALS`.
