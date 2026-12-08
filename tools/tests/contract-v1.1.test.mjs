@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 234);
-  assert.equal(v11.info.version, '1.1.0-draft.2');
+  assert.equal(v11.info.version, '1.1.0-draft.3');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -79,11 +79,12 @@ test('new operations do not duplicate an existing method+path', () => {
   }
 });
 
-test('owner decisions 2026-12-07: SMS dropped, audit log Super Admin only, customer can mark own order collected', () => {
+test('owner decisions: SMS dropped, audit log Super Admin + Assistant Manager read (Q-17), export Super Admin only, customer can mark own order collected', () => {
   assert.ok(!JSON.stringify(v11).includes('SMS'));
-  for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
-    assert.deepEqual(byId[id].op['x-required-roles'], ['SUPER_ADMIN'], id);
+  for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id']) {
+    assert.deepEqual(byId[id].op['x-required-roles'], ['SUPER_ADMIN', 'ASSISTANT_MANAGER'], id);
   }
+  assert.deepEqual(byId.post_admin_audit_events_export.op['x-required-roles'], ['SUPER_ADMIN']);
   const c = byId.post_orders_id_collected;
   assert.equal(c.path, '/orders/{id}/collected');
   assert.deepEqual(c.op.security, [{ bearerAuth: [] }]);

@@ -51,3 +51,9 @@ test('loadEnv validates and rejects bad values', () => {
   assert.throws(() => loadEnv({ NODE_ENV: 'prod' }), /NODE_ENV/);
   assert.throws(() => loadEnv({ NODE_ENV: 'production', API_PUBLIC_URL: 'https://api.example.invalid' }), /API_PUBLIC_URL/);
 });
+test('loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects values outside 60..86400', () => {
+  assert.equal(loadEnv({}).stepUpMaxAgeSeconds, 86400);
+  assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '300' }).stepUpMaxAgeSeconds, 300);
+  for (const bad of ['0', '59', '86401', '-5', '1.5', 'abc', ''])
+    assert.throws(() => loadEnv({ STEP_UP_MAX_AGE_SECONDS: bad }), /STEP_UP_MAX_AGE_SECONDS/, JSON.stringify(bad));
+});

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.2
+  version: 1.1.0-draft.3
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.3:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -8605,6 +8605,7 @@ paths:
             schema:
               $ref: "#/components/schemas/CashCollectionRequest"
       x-required-roles:
+        - SUPER_ADMIN
         - MARKETING
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: cash-collections:create
@@ -8623,6 +8624,7 @@ paths:
       x-authz-function: cashCollection
       x-authz-level: create
       x-authz-scope:
+        SUPER_ADMIN: ALL
         MARKETING: MARKETING_SCOPE
     get:
       tags:
@@ -10387,7 +10389,7 @@ paths:
         ASSISTANT_MANAGER: ALL
         MARKETING: ALL
       x-authz-conditions:
-        - gmCreatedOffer
+        - adminOffer
     post:
       tags:
         - Promotions
@@ -10756,7 +10758,7 @@ paths:
         GENERAL_MANAGER: ALL
         MARKETING: MARKETING_SCOPE
       x-authz-conditions:
-        - gmCreatedOffer
+        - adminOffer
   /ads/active:
     get:
       tags:
@@ -12450,7 +12452,7 @@ paths:
         - Administration
       operationId: get_admin_audit_events
       summary: Search/export audit log
-      description: Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.
+      description: Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08). Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.
       responses:
         "200":
           description: Filtered, permission-scoped page. Sensitive fields are masked before serialization.
@@ -12531,15 +12533,17 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
       x-permission-action: audit_events:list
-      x-record-scope: global
+      x-record-scope: role-policy
       x-authz-kind: management
       x-authz-function: auditLog
       x-authz-level: read
       x-authz-scope:
         SUPER_ADMIN: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/catalogue/categories/{id}/archive:
     post:
       tags:
@@ -12621,6 +12625,7 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
       x-authz-function: catalogue
       x-authz-level: delete
       x-authz-scope:
@@ -12706,6 +12711,7 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
       x-authz-function: catalogue
       x-authz-level: delete
       x-authz-scope:
@@ -13376,6 +13382,7 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
       x-authz-function: advertisements
       x-authz-level: delete
       x-authz-scope:
@@ -14226,6 +14233,8 @@ paths:
           - tickets
         IMPORT_FILE:
           - imports
+        INVOICE:
+          - invoices
   /assets/upload-intents:
     post:
       tags:
@@ -14374,7 +14383,7 @@ paths:
         - Administration
       operationId: get_admin_audit_events_id
       summary: Get  admin audit-events record
-      description: Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.
+      description: Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08). Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14461,15 +14470,17 @@ paths:
             type: string
       x-required-roles:
         - SUPER_ADMIN
+        - ASSISTANT_MANAGER
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-immutability: Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.
       x-permission-action: audit_events:read
-      x-record-scope: global
+      x-record-scope: role-policy
       x-authz-kind: management
       x-authz-function: auditLog
       x-authz-level: read
       x-authz-scope:
         SUPER_ADMIN: ALL
+        ASSISTANT_MANAGER: ALL
   /admin/audit-events/export:
     post:
       tags:
@@ -15032,7 +15043,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
     get:
       tags:
         - Customers
@@ -15097,7 +15108,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
   /customers/me/grievances/{id}:
     get:
       tags:
@@ -15156,7 +15167,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
       x-authz-owned-object: true
   /auth/admin/bootstrap/claim:
     post:
@@ -15949,7 +15960,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
     get:
       tags:
         - Customers
@@ -15988,7 +15999,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
   /customers/me/privacy-requests/{id}:
     get:
       tags:
@@ -16032,7 +16043,7 @@ paths:
       x-authz-kind: customer
       x-authz-principals:
         - customer
-      x-authz-gate: active
+      x-authz-gate: rights
       x-authz-owned-object: true
   /admin/inventory/exceptions:
     get:

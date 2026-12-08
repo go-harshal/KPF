@@ -28,6 +28,22 @@ const MUTANTS = [
   ['principal kind not checked', '!allowedKinds.includes(p.kind)', 'false'],
   ['Marketing list filter drops the PIN predicate', 'pins: [...(Array.isArray(p.assignedPins) ? p.assignedPins : [])]', 'pins: []'],
   [
+    'offer condition accepts any creator (Q-15)',
+    'check: (p, ctx) => ADMIN_OFFER_ROLES.includes(ctx.resource?.createdByRole),',
+    'check: () => true,',
+  ],
+  [
+    'offer condition drops Super Admin offers (Q-15)',
+    "const ADMIN_OFFER_ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);",
+    "const ADMIN_OFFER_ROLES = Object.freeze(['GENERAL_MANAGER']);",
+  ],
+  ['rights gate opened to Deactivated customers (Q-07)', 'DEACTIVATED: Object.freeze([]),', "DEACTIVATED: Object.freeze(['rights']),"],
+  [
+    'rights gate removed from Pending customers (Q-07)',
+    "PENDING_APPROVAL: Object.freeze(['profile', 'session', 'rights']),",
+    "PENDING_APPROVAL: Object.freeze(['profile', 'session']),",
+  ],
+  [
     'approval ops no longer need the record',
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL' || isApproval;",
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL';",

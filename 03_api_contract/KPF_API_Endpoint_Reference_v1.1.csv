@@ -106,7 +106,7 @@ GET,/payments/{id},get_payments_id,Payments,Fetch payment status,,PaymentResourc
 POST,/webhooks/razorpay,post_webhooks_razorpay,Payment webhooks,Receive provider webhooks,WebhookEvent,WebhookAcknowledgementEnvelope,Public / one-time token,
 POST,/admin/payments/{id}/reconcile,post_admin_payments_id_reconcile,Payment administration,Query Razorpay and reconcile state,PaymentReconcileRequest,PaymentResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/payments/reconciliation,get_admin_payments_reconciliation,Payment administration,Mismatch/pending reconciliation queue,,PaymentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
-POST,/admin/cash-collections,post_admin_cash_collections,Cash collection administration,Create cash collection request against invoice,CashCollectionRequest,CashCollectionResourceEnvelope,Admin session cookie,MARKETING
+POST,/admin/cash-collections,post_admin_cash_collections,Cash collection administration,Create cash collection request against invoice,CashCollectionRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,MARKETING"
 GET,/admin/cash-collections,get_admin_cash_collections,Cash collection administration,Pending cash approval queue,,CashCollectionResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/cash-collections/{id}/customer-confirmation,post_cash_collections_id_customer_confirmation,Cash collection,Confirm exact cash amount in customer app,CashCustomerConfirmationRequest,CashCollectionResourceEnvelope,Bearer token,
 POST,/admin/cash-collections/{id}/approve,post_admin_cash_collections_id_approve,Cash collection administration,"Approve exact amount, no edit",CashDecisionRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
@@ -154,7 +154,7 @@ POST,/notifications/{id}/read,post_notifications_id_read,Notifications,Mark read
 GET,/admin/settings,get_admin_settings,Settings,Read allowed configuration,,SettingResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/settings/{key},patch_admin_settings_key,Settings,Update configurable settings,SettingsPatchRequest,SettingResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/settings/{key},get_admin_settings_key,Settings,Get  admin settings {key},,SettingResourceEnvelope,Admin session cookie,SUPER_ADMIN
-GET,/admin/audit-events,get_admin_audit_events,Administration,Search/export audit log,,AuditEventResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/audit-events,get_admin_audit_events,Administration,Search/export audit log,,AuditEventResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,ASSISTANT_MANAGER"
 POST,/admin/catalogue/categories/{id}/archive,post_admin_catalogue_categories_id_archive,Catalogue administration,Post  admin catalogue categories record archive,CatalogueLifecycleRequest,CategoryResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/catalogue/products/{id}/archive,post_admin_catalogue_products_id_archive,Catalogue administration,Post  admin catalogue products record archive,CatalogueLifecycleRequest,ProductResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/catalogue/units,get_admin_catalogue_units,Catalogue administration,Get  admin catalogue units,,UnitResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
@@ -177,7 +177,7 @@ POST,/auth/admin/login,post_auth_admin_login,Authentication,Post  auth admin log
 POST,/admin/assets/upload-intents,post_admin_assets_upload_intents,Administration,Post  admin assets upload-intents,FileUploadIntentRequest,ActionResultEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/assets/upload-intents,post_assets_upload_intents,Platform,Post  assets upload-intents,FileUploadIntentRequest,AssetUploadResourceEnvelope,Bearer token,
 POST,/assets/{id}/complete,post_assets_id_complete,Platform,Post  assets record complete,AssetCompleteRequest,AssetUploadResourceEnvelope,Bearer token,
-GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/audit-events/{id},get_admin_audit_events_id,Administration,Get  admin audit-events record,,AuditEventResourceEnvelope,Admin session cookie,"SUPER_ADMIN,ASSISTANT_MANAGER"
 POST,/admin/audit-events/export,post_admin_audit_events_export,Administration,Post  admin audit-events export,ExportRequest,ExportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/imports,get_admin_imports,Data import,Get  admin imports,,ImportJobResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/imports,post_admin_imports,Data import,Post  admin imports,ImportCreateRequest,ImportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN

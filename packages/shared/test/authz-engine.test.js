@@ -2,7 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { authz } from '../src/index.js';
 
-const { createAuthorizer, POLICY, OPERATIONS, ROLES, LEVELS, SCOPES, NON_GRANTABLE, CUSTOMER_STATUS_ACCESS, LEVEL_IMPLIES } = authz;
+const {
+  createAuthorizer,
+  POLICY,
+  UPLOAD_PURPOSE_FUNCTIONS,
+  OPERATIONS,
+  ROLES,
+  LEVELS,
+  SCOPES,
+  NON_GRANTABLE,
+  CUSTOMER_STATUS_ACCESS,
+  LEVEL_IMPLIES,
+} = authz;
 
 // 300 s is a TEST value only. Production must supply a configured value (D-0055).
 const STEP_UP = 300;
@@ -153,6 +164,12 @@ test('6.6 catalogue, coupons, advertisements, CMS, area/PIN', () => {
   ok(az.authorize(GM, 'post_admin_catalogue_products_id_publish', { resource: {} }));
   no(az.authorize(GM, 'post_admin_catalogue_products_id_archive', { resource: {} }), 'NO_GRANT'); // GM has no delete operations
   ok(az.authorize(SA, 'post_admin_catalogue_products_id_archive', { resource: {} }));
+  // Q-05, Q-13: archive is the delete operation, Super Admin only, and needs recent re-authentication
+  no(
+    az.authorize({ ...SA, recentAuthAt: NOW - (STEP_UP + 1) * 1000 }, 'post_admin_catalogue_products_id_archive', { resource: {} }),
+    'STEP_UP_REQUIRED',
+  );
+  no(az.authorize({ ...SA, recentAuthAt: undefined }, 'post_admin_catalogue_categories_id_archive', { resource: {} }), 'STEP_UP_REQUIRED');
   no(az.authorize(AM, 'post_admin_catalogue_products'), 'NO_GRANT');
   ok(az.authorize(AM, 'get_admin_catalogue_products'));
   no(az.authorize(MK, 'get_admin_catalogue_products'), 'NO_GRANT');
@@ -162,13 +179,16 @@ test('6.6 catalogue, coupons, advertisements, CMS, area/PIN', () => {
   no(az.authorize(MK, 'patch_admin_coupons_id', { resource: { createdByRole: 'GENERAL_MANAGER' } }), 'NO_GRANT');
   const offers = az.authorize(MK, 'get_admin_coupons');
   ok(offers);
-  assert.deepEqual(offers.filter, [[{ kind: 'field', field: 'createdByRole', eq: 'GENERAL_MANAGER' }]]);
+  assert.deepEqual(offers.filter, [[{ kind: 'field', field: 'createdByRole', in: ['SUPER_ADMIN', 'GENERAL_MANAGER'] }]]); // Q-15
   const gmOffer = { createdByRole: 'GENERAL_MANAGER' };
   ok(az.authorize(MK, 'post_admin_coupons_id_assign', { resource: gmOffer, scopeRecord: inScope }));
-  no(
-    az.authorize(MK, 'post_admin_coupons_id_assign', { resource: { createdByRole: 'SUPER_ADMIN' }, scopeRecord: inScope }),
-    'CONDITION_FAILED',
-  );
+  ok(az.authorize(MK, 'post_admin_coupons_id_assign', { resource: { createdByRole: 'SUPER_ADMIN' }, scopeRecord: inScope })); // Q-15
+  for (const createdByRole of ['MARKETING', 'ASSISTANT_MANAGER', undefined, 'super_admin'])
+    no(
+      az.authorize(MK, 'post_admin_coupons_id_assign', { resource: { createdByRole }, scopeRecord: inScope }),
+      'CONDITION_FAILED',
+      String(createdByRole),
+    );
   no(
     az.authorize(MK, 'post_admin_coupons_id_assign', { resource: gmOffer, scopeRecord: { onboardedBy: 'u-MARKETING', pins: ['999999'] } }),
     'SCOPE_DENIED',
@@ -227,7 +247,11 @@ test('6.6 cash collection, refunds, audit log', () => {
   no(az.authorize(GM, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'u-GENERAL_MANAGER' } }), 'SELF_APPROVAL');
   no(az.authorize(AM, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'x' } }), 'NO_GRANT'); // "No approval"
   ok(az.authorize(AM, 'get_admin_cash_collections')); // D-0048: may see requests
-  no(az.authorize(GM, 'post_admin_cash_collections'), 'NO_GRANT'); // OPEN QUESTION Q-CASH: who records cash at the farm counter
+  ok(az.authorize(SA, 'post_admin_cash_collections')); // Q-03: Super Admin records counter cash
+  no(az.authorize(GM, 'post_admin_cash_collections'), 'NO_GRANT');
+  no(az.authorize(AM, 'post_admin_cash_collections'), 'NO_GRANT');
+  ok(az.authorize(MK, 'get_admin_cash_collections')); // Q-19: own customers only (collection filter)
+  no(az.authorize(SA, 'post_admin_cash_collections_id_approve', { resource: { createdBy: 'u-SUPER_ADMIN' } }), 'SELF_APPROVAL'); // Q-03 + no self-approval
 
   ok(az.authorize(SA, 'post_admin_refunds'));
   no(az.authorize(GM, 'post_admin_refunds'), 'NO_GRANT');
@@ -246,7 +270,8 @@ test('6.6 cash collection, refunds, audit log', () => {
   ok(az.authorize(SA, 'get_admin_audit_events'));
   ok(az.authorize(SA, 'post_admin_audit_events_export'));
   no(az.authorize(GM, 'get_admin_audit_events'), 'NO_GRANT'); // "No unless explicitly granted"
-  no(az.authorize(AM, 'get_admin_audit_events'), 'NO_GRANT');
+  ok(az.authorize(AM, 'get_admin_audit_events')); // Q-17: owner changed the 6.6 cell for Assistant Manager to "Yes"
+  no(az.authorize(AM, 'post_admin_audit_events_export'), 'NO_GRANT'); // read only; export stays Super Admin (PRD 14)
   no(az.authorize(MK, 'get_admin_audit_events'), 'NO_GRANT');
   const granted = { ...GM, grants: [{ fn: 'auditLog', level: 'read', scope: 'ALL' }] };
   ok(az.authorize(granted, 'get_admin_audit_events'));
@@ -292,14 +317,16 @@ test('ledgers, payments, reports, settings and other functions follow the policy
   no(az.authorize(customer(), 'put_admin_dashboard_preferences'), 'WRONG_PRINCIPAL');
 });
 
-test('upload intents: derived from the target function; INVOICE is unmapped; customers limited to two purposes', () => {
+test('upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes', () => {
   ok(az.authorize(GM, 'post_admin_assets_upload_intents', { purpose: 'PRODUCT_IMAGE' }));
   no(az.authorize(MK, 'post_admin_assets_upload_intents', { purpose: 'PRODUCT_IMAGE' }), 'NO_GRANT');
   ok(az.authorize(MK, 'post_admin_assets_upload_intents', { purpose: 'PROFILE_IMAGE' }));
   ok(az.authorize(MK, 'post_admin_assets_upload_intents', { purpose: 'TICKET_ATTACHMENT' }));
   no(az.authorize(AM, 'post_admin_assets_upload_intents', { purpose: 'IMPORT_FILE' }), 'NO_GRANT');
   ok(az.authorize(SA, 'post_admin_assets_upload_intents', { purpose: 'IMPORT_FILE' }));
-  no(az.authorize(SA, 'post_admin_assets_upload_intents', { purpose: 'INVOICE' }), 'PURPOSE_UNMAPPED');
+  ok(az.authorize(SA, 'post_admin_assets_upload_intents', { purpose: 'INVOICE' })); // Q-12
+  for (const p of [GM, AM, MK]) no(az.authorize(p, 'post_admin_assets_upload_intents', { purpose: 'INVOICE' }), 'NO_GRANT', p.role);
+  no(az.authorize(SA, 'post_admin_assets_upload_intents', { purpose: 'NOT_A_PURPOSE' }), 'PURPOSE_UNMAPPED');
   no(az.authorize(SA, 'post_admin_assets_upload_intents', {}), 'PURPOSE_UNMAPPED');
   no(
     az.authorize({ ...GM, denies: [{ fn: 'catalogue', level: 'create' }] }, 'post_admin_assets_upload_intents', {
@@ -355,28 +382,28 @@ test('customer account status gates (PRD 7.4, 7.6)', () => {
     logout = 'post_auth_logout';
   const matrix = {
     ACTIVE: { profile: true, orders: true, me: true, logout: true },
-    PENDING_APPROVAL: { profile: true, orders: false, me: true, logout: true }, // Not Activated profile view only
-    REJECTED: { profile: true, orders: false, me: true, logout: true },
-    SUSPENDED: { profile: false, orders: false, me: true, logout: true }, // PRD silent: strictest reading
-    DEACTIVATED: { profile: false, orders: false, me: false, logout: false },
-    DRAFT: { profile: false, orders: false, me: false, logout: false },
-    PENDING_EMAIL_VERIFICATION: { profile: false, orders: false, me: false, logout: false },
+    PENDING_APPROVAL: { profile: true, orders: false, me: true, logout: true, rights: true }, // Not Activated profile view only
+    REJECTED: { profile: true, orders: false, me: true, logout: true, rights: true },
+    SUSPENDED: { profile: false, orders: false, me: true, logout: true, rights: true }, // PRD silent: strictest reading + Q-07 rights
+    DEACTIVATED: { profile: false, orders: false, me: false, logout: false, rights: false },
+    DRAFT: { profile: false, orders: false, me: false, logout: false, rights: false },
+    PENDING_EMAIL_VERIFICATION: { profile: false, orders: false, me: false, logout: false, rights: false },
   };
+  const rightsOps = [
+    'post_customers_me_grievances',
+    'get_customers_me_grievances',
+    'post_customers_me_privacy_requests',
+    'get_customers_me_privacy_requests',
+  ];
   for (const [status, want] of Object.entries(matrix)) {
     const c = customer(status);
+    for (const id of rightsOps) assert.equal(az.authorize(c, id).allow, want.rights ?? true, `${status} ${id}`);
     assert.equal(az.authorize(c, profile).allow, want.profile, `${status} profile`);
     assert.equal(az.authorize(c, orders).allow, want.orders, `${status} orders`);
     assert.equal(az.authorize(c, me).allow, want.me, `${status} me`);
     assert.equal(az.authorize(c, logout).allow, want.logout, `${status} logout`);
     if (!want.orders)
-      for (const id of [
-        'post_orders_quote',
-        'get_catalogue_products',
-        'get_cart',
-        'put_cart',
-        'get_offers',
-        'post_customers_me_privacy_requests',
-      ])
+      for (const id of ['post_orders_quote', 'get_catalogue_products', 'get_cart', 'put_cart', 'get_offers'])
         no(az.authorize(c, id), 'CUSTOMER_STATUS', `${status} ${id}`);
   }
   no(az.authorize(customer('NOT_A_STATUS'), 'get_customers_me'), 'CUSTOMER_STATUS');
@@ -508,11 +535,12 @@ test('canGrant: Super Admin and General Manager only, never above own rights, ne
 
 // ---- the table itself -----------------------------------------------------------------------------------------------
 test('policy table is well formed and every function is used by an operation', () => {
-  const used = new Set(
-    Object.values(OPERATIONS)
+  const used = new Set([
+    ...Object.values(OPERATIONS)
       .filter((o) => o.kind === 'management' && o.fn !== 'uploads')
       .map((o) => o.fn),
-  );
+    ...Object.values(UPLOAD_PURPOSE_FUNCTIONS).flat(), // reached through upload-intent purposes (e.g. invoices, Q-12)
+  ]);
   for (const [fn, byRole] of Object.entries(POLICY)) {
     assert.ok(used.has(fn), `policy function ${fn} is not used by any operation`);
     for (const [role, grants] of Object.entries(byRole)) {
@@ -521,7 +549,7 @@ test('policy table is well formed and every function is used by an operation', (
       for (const gr of grants) {
         assert.ok(gr.levels.length > 0 && gr.levels.every((l) => LEVELS.includes(l)), `${fn}.${role} levels`);
         assert.ok(SCOPES.includes(gr.scope), `${fn}.${role} scope`);
-        assert.ok(['PRD', 'PRD-INTERPRETED', 'INFERRED'].includes(gr.basis), `${fn}.${role} basis`);
+        assert.ok(['PRD', 'PRD-INTERPRETED', 'INFERRED', 'OWNER'].includes(gr.basis), `${fn}.${role} basis`);
         assert.ok(typeof gr.src === 'string' && gr.src.length >= 3, `${fn}.${role} src`);
       }
     }
@@ -562,9 +590,16 @@ test('policy invariants from the PRD hold for every grant in the table', () => {
   // General Manager holds no delete, configure or export anywhere (PRD 6.3)
   for (const [fn] of Object.entries(POLICY))
     for (const l of levelsOf(fn, 'GENERAL_MANAGER')) assert.ok(!['delete', 'configure', 'export', 'override'].includes(l), `${fn}.${l}`);
-  // audit log is read/export for Super Admin only by default
-  assert.deepEqual(Object.keys(POLICY.auditLog), ['SUPER_ADMIN']);
+  // audit log: Super Admin read/export; Assistant Manager read only (Q-17); nobody else by default
+  assert.deepEqual(Object.keys(POLICY.auditLog).sort(), ['ASSISTANT_MANAGER', 'SUPER_ADMIN']);
   assert.deepEqual(POLICY.auditLog.SUPER_ADMIN.flatMap((g) => g.levels).sort(), ['export', 'read']);
+  assert.deepEqual(levelsOf('auditLog', 'ASSISTANT_MANAGER'), ['read']);
+  // every delete-level operation needs recent re-authentication (Q-13 reading: "deletion count is critical", D-0060)
+  for (const [id, o] of Object.entries(OPERATIONS))
+    if (o.kind === 'management' && o.level === 'delete') assert.equal(o.stepUp, true, `${id} is a delete operation without step-up`);
+  // the owner-confirmed list: only Super Admin holds delete, and the invoice uploader is Super Admin alone
+  assert.deepEqual(Object.keys(POLICY.invoices), ['SUPER_ADMIN']);
+  assert.deepEqual(levelsOf('cashCollection', 'SUPER_ADMIN').includes('create'), true);
   // LEVEL_IMPLIES only points at levels that exist
   for (const [a, bs] of Object.entries(LEVEL_IMPLIES)) for (const b of [a, ...bs]) assert.ok(LEVELS.includes(b));
 });

@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.2
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.3
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -15,7 +15,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.2';
+d.info.version = '1.1.0-draft.3';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -167,7 +167,10 @@ note(
 S.ActualQuantityRequest.properties.measurementSource.enum = ['MANUAL'];
 note('D15 WEIGHING_SCALE removed');
 
-// customer catalogue GETs were secured with the admin cookie only; customers use bearer tokens
+// customer catalogue GETs were secured with the admin cookie only; customers use bearer tokens.
+// Owner answer Q-11 (2026-12-08, revised): adminSession is NOT removed from the six customer operations (these four plus the
+// two upload operations, which keep their v1.0 [bearerAuth, adminSession]). The owner did not define what a management user
+// receives from them, so the engine denies management principals there (WRONG_PRINCIPAL) until that is defined (D-0060).
 for (const p of ['/catalogue/categories', '/catalogue/products', '/catalogue/products/{id}', '/catalogue/products/{id}/price']) {
   must(JSON.stringify(d.paths[p].get.security) === '[{"adminSession":[]}]', p + ' security');
   d.paths[p].get.security = [{ bearerAuth: [] }, { adminSession: [] }];
@@ -1354,15 +1357,20 @@ add({
   ifMatch: true,
   scope: 'customer-owned',
 });
-// owner decision 2026-12-07 (D-0042): audit log view and export are Super Admin only (PRD 6.6: others only by explicit grant)
+// owner decisions on the audit log: 2026-12-07 (D-0042) restricted it to PRD 6.6; 2026-12-08 (Q-17, D-0060) changed the 6.6 cell
+// for Assistant Manager to "Yes" (read only). Export stays Super Admin only (PRD 14). x-required-roles is derived from the policy
+// table by annotateAuthz; the text here must agree with it (a test checks the roles).
 for (const id of ['get_admin_audit_events', 'get_admin_audit_events_id', 'post_admin_audit_events_export']) {
   const o = Object.values(d.paths)
     .flatMap((i) => Object.values(i))
     .find((x) => x.operationId === id);
   must(o, id);
-  o['x-required-roles'] = ['SUPER_ADMIN'];
   o.description +=
-    ' Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
+    id === 'post_admin_audit_events_export'
+      ? ' Super Admin only.'
+      : ' Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08).';
+  o.description +=
+    ' Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.';
 }
 // platform health (needed for load balancer checks; contract-first)
 defs({
@@ -1484,7 +1492,7 @@ must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsR
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
 d.info.description =
   (d.info.description || '') +
-  '\n\n**v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.3:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

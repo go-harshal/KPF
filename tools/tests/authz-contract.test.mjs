@@ -9,10 +9,9 @@ const ops = listOperations(doc);
 const byId = Object.fromEntries(ops.map((o) => [o.op.operationId, o]));
 const { OPERATIONS, POLICY, ROLES } = authz;
 
-// Contract declares an adminSession alternative on these six customer-facing operations, but no PRD text or contract
-// description says what a management user would receive from a customer catalogue price quote or a customer upload.
-// The engine denies management principals on them (WRONG_PRINCIPAL). Owner decision needed: remove adminSession from
-// the contract or define the behaviour. Listed here so the mismatch is visible, not silent.
+// Owner answer Q-11 (2026-12-08, revised): adminSession stays on these six customer operations in the contract. The owner has not
+// defined what a management user would receive from a customer catalogue price quote (it needs a customer address and type) or from
+// a customer upload, so the engine denies management principals on them (WRONG_PRINCIPAL). This list makes the open gap visible.
 const KNOWN_DUAL_AUTH_MISMATCH = [
   'get_catalogue_categories',
   'get_catalogue_products',
@@ -49,13 +48,15 @@ test('authz kind agrees with the contract security scheme', () => {
     }
     if (m.kind === 'self') assert.ok(names.includes('adminSession') || names.includes('bearerAuth'), id);
   }
-  // the dual-auth six are denied to every management role by the engine
+  // the six dual-auth operations are denied to every management role by the engine until the owner defines the behaviour
   const az = authz.createAuthorizer({ stepUpMaxAgeSeconds: 300 });
   for (const id of KNOWN_DUAL_AUTH_MISMATCH) {
-    const d = az.authorize({ kind: 'management', id: 'u', role: 'SUPER_ADMIN', status: 'active', mfaVerified: true }, id, {
-      resource: { ownerId: 'u' },
-    });
-    assert.equal(d.code, 'WRONG_PRINCIPAL', id);
+    for (const role of ROLES) {
+      const d = az.authorize({ kind: 'management', id: 'u', role, status: 'active', mfaVerified: true }, id, {
+        resource: { ownerId: 'u' },
+      });
+      assert.equal(d.code, 'WRONG_PRINCIPAL', `${role} ${id}`);
+    }
   }
 });
 
@@ -129,12 +130,15 @@ test('x-self-approval-policy:false is on exactly the approval-controlled operati
   }
 });
 
-test('step-up operations match the Blueprint list: price publication, user deletion, refunds, sensitive exports, key management', () => {
+test('step-up operations: Blueprint list (price publication, user deletion, refunds, sensitive exports, key management) plus every delete-level operation (Q-13 reading)', () => {
   const stepUp = Object.entries(OPERATIONS)
     .filter(([, m]) => m.stepUp)
     .map(([id]) => id)
     .sort();
   assert.deepEqual(stepUp, [
+    'post_admin_ads_id_archive',
+    'post_admin_catalogue_categories_id_archive',
+    'post_admin_catalogue_products_id_archive',
     'post_admin_exports',
     'post_admin_pricing_rules_id_publish',
     'post_admin_refunds',

@@ -1,4 +1,4 @@
-# OpenAPI v1.1.0-draft.2 changelog
+# OpenAPI v1.1.0-draft.3 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
 Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
@@ -56,7 +56,7 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 6. Order-address binding for the Marketing PIN scope needs checking against the Blueprint order schema.
 7. Spec section 7 items 5 to 10: authorisation matrix tests now exist (engine and contract consistency, 2026-12-08). Schema tests for all operations, idempotency replay tests, runtime conformance, security review and traceability regeneration are NOT done.
 8. (Closed 2026-12-07) Audit log operations are Super Admin only (D-0042). They already were in v1.0; the earlier claim in this changelog's first draft that they were broader was wrong.
-9. Six customer operations also list an adminSession alternative with no defined meaning (D-0058, Q-11).
+9. Six customer operations list an adminSession alternative with no defined meaning (D-0058, Q-11). Owner answer 2026-12-08: do NOT remove it, behaviour still undefined (D-0062); the engine denies management users there.
 
 ## draft.2 changes (2026-12-08)
 - `x-required-roles` on 150 management operations is derived from the policy table. 75 operations changed: 67 had listed a role the PRD does not give, 8 had omitted a role it gives (full list: section 5 of `docs/AUTHZ_POLICY_REVIEW.md`). The old lists are frozen in `docs/generated/contract-roles-v1.1.0-draft.1.json`.
@@ -65,3 +65,11 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - `x-self-approval-policy: false` now on 16 operations (was 9): adds onboarding reject, order reject, inventory exception resolve, cash reject, dispute, reverse and correct.
 - DEFECT FIXED: `post_admin_onboarding_drafts_id_submit` was declared public (`security: []`) with all four roles. Now adminSession, no roles, `deprecated-disabled`.
 - Not changed: the six customer operations that still list adminSession (item 9).
+
+## draft.3 changes (2026-12-08, owner answers Q-01..Q-19)
+- `x-required-roles` changed on 3 operations: `post_admin_cash_collections` now `SUPER_ADMIN, MARKETING` (Q-03); `get_admin_audit_events` and `get_admin_audit_events_id` now `SUPER_ADMIN, ASSISTANT_MANAGER` (Q-17; `post_admin_audit_events_export` stays Super Admin only). Descriptions of the two audit read operations updated to match.
+- `x-authz-gate` is `rights` (was `active`) on the 6 customer grievance and privacy-request operations, so Pending, Rejected and Suspended customers can use them (Q-07, my reading, D-0064).
+- `x-authz-step-up: true` added to the three archive operations (products, categories, advertisements), which are delete-level (Q-05, Q-13 reading, D-0063). 11 operations now carry it.
+- Condition `gmCreatedOffer` renamed `adminOffer` (offers created by Super Admin or General Manager, Q-15) in `x-authz-conditions`.
+- NOT changed, on purpose: `adminSession` stays on the six customer operations (revised Q-11, D-0062). Base-price create/edit stays Super Admin only because Q-02's "GM can create/edit" contradicts the PRD (D-0061).
+- Grant counts in `docs/AUTHZ_POLICY_REVIEW.md`: PRD 55, OWNER 22, PRD-INTERPRETED 6, INFERRED 6 (89).

@@ -11,103 +11,170 @@ const SHORT = { SUPER_ADMIN: 'SA', GENERAL_MANAGER: 'GM', ASSISTANT_MANAGER: 'AM
 const sh = (roles) => (roles.length ? roles.map((r) => SHORT[r]).join(' ') : '-');
 
 // Questions the PRD does not answer. Each is something the table had to decide (or deny) without a stated rule.
-export const OPEN_QUESTIONS = [
+// Owner answers of 2026-12-08 (file QA_for_Builing_Poultry_App.txt), each with how it was applied.
+// [id, topic, owner answer (verbatim), how it was applied]
+export const OWNER_ANSWERS = [
   [
     'Q-01',
     'General Manager scope',
-    'PRD 6.6 says GM may "create/edit within scope" end users and 6.3 says "view data within the General Manager permission scope", but no narrower scope is defined anywhere. The table uses ALL. Is there a regional or customer scope for GM?',
+    '"No. GM can create/edit/view/read. No regional or customer scope for GM."',
+    'Applied: General Manager scope is ALL for end users, ledgers and dashboard (basis OWNER). No regional scope exists.',
   ],
   [
     'Q-02',
     'Base price visibility',
-    'PRD 6.6 gives GM "No" for base price create/edit but says nothing about reading; Assistant Manager is "Read-only" and 6.4 says AM sees only what GM sees. The table lets GM read base prices (INFERRED). Confirm, or tell me to deny GM and then AM-reads-more-than-GM must be accepted.',
+    '"GM can create/edit/view/read. AM reads what GM reads."',
+    'PARTLY applied: General Manager reads base prices and Assistant Manager reads what General Manager reads. General Manager create/edit NOT applied: it contradicts PRD 6.3, 6.6 and the "Super Admin alone edits base prices" invariant. See OPEN-1.',
   ],
   [
     'Q-03',
     'Who records cash at the farm counter',
-    'PRD 6.6 lets only Marketing "collect and submit request". Super Admin and General Manager approve; Assistant Manager has "No approval". Nobody is allowed to create a cash request for a customer who pays at the farm (pickup is the only fulfilment). Denied for now. Who should record counter cash?',
+    '"Super Admin."',
+    'Applied: Super Admin may create cash collections. Super Admin cannot approve its own record (no self-approval), so another approver is still needed.',
   ],
   [
     'Q-04',
     'Inventory: Super Admin create/write',
-    '6.6 gives Super Admin "Configure/approve" and GM "Create/approve". Super Admin create/write is INFERRED; opening balance is limited to Super Admin as "configure".',
+    '"Super Admin handle All."',
+    'Applied: Super Admin holds create and write on inventory in addition to configure and approve.',
   ],
   [
     'Q-05',
     'Archive means delete',
-    'The API has no delete operation for products, categories or advertisements, only archive. The table treats archive as delete, so General Manager cannot archive products, categories or ads (PRD 6.3 "except delete operations", 6.6 ads "no delete"). Confirm.',
+    '"Yes, confirm. Super Admin has delete operation for products, categories or advertisements."',
+    'Applied: archive of products, categories and advertisements is a delete-level operation, Super Admin only (unchanged), and now needs step-up (see Q-13).',
   ],
   [
     'Q-06',
     'CMS publish and restore',
-    '6.6 says GM may "edit all CMS content". The table reads that as including publish and restore of legal pages. Confirm or require Super Admin for publish.',
+    '"Confirm GM can publish/restore legal pages."',
+    'Applied: General Manager edits, publishes and restores all CMS content including legal pages (basis OWNER).',
   ],
   [
     'Q-07',
     'Customers who are not Active',
-    'PRD 7.4: Pending users see only the Not Activated profile; 7.6: Deactivated users are blocked. Not defined: what a Suspended customer may do (table: sessions only), whether Draft or Pending-email-verification accounts can hold a session (table: no). CONFLICT to decide: the PRD lets Pending and Rejected customers do nothing else, but privacy requests and grievances are legal rights (PRD 19; CLAUDE.md says do not remove grievance handling). The table follows the PRD text, so a Pending or Rejected customer cannot file either. One line in CUSTOMER_STATUS_ACCESS changes this.',
+    '"Follow this, CLAUDE.md says do not remove grievance handling."',
+    'Applied as READ (confirm, OPEN-4): Pending, Rejected and Suspended customers keep grievance and privacy-request operations (new `rights` gate). Deactivated, Draft and Pending-email accounts have no access. Orders, catalogue and cart stay Active-only.',
   ],
   [
     'Q-08',
     'Changing permissions',
-    'PRD 5.3/6.3 (G-07) lets GM change role, region and permission assignments "without Super Admin approval". 6.6 says Super Admin tunes scope. The table lets GM change users below GM and never hand out more than GM holds; nobody changes their own. Super Admin may grant anything grantable. Confirm.',
+    '"Yes, Confirm."',
+    'Applied: General Manager changes users below General Manager and cannot hand out more than it holds; nobody changes their own; Super Admin grants anything grantable.',
   ],
   [
     'Q-09',
     'Grievances and privacy requests',
-    'PRD 19 requires a route but names no handling role. INFERRED: Super Admin handles and decides; GM reads and handles grievances; AM reads.',
+    '"Confirm, Super Admin handles and decides; GM reads and handles grievances; AM reads."',
+    'Applied: privacy requests: SA read+decide, GM read, AM read. Grievances: SA read+write, GM read+write, AM read.',
   ],
   [
     'Q-10',
     'Settings, notification config, imports',
-    'Only Super Admin has any access (6.2, 17). GM cannot even read settings. Say if any other role needs to read them.',
+    '"No, Only Super Admin has any access."',
+    'Applied: unchanged. Only Super Admin has any access to settings, notification configuration, provider configuration and imports.',
   ],
   [
     'Q-11',
     'Six customer operations also allow an admin session',
-    'The contract lists adminSession as an alternative on /catalogue/categories, /catalogue/products, /catalogue/products/{id}, /catalogue/products/{id}/price, /assets/upload-intents and /assets/{id}/complete. Nothing defines what a management user would get (a price quote needs a customer address and type). The engine denies management users there. Decide: remove adminSession from those six, or define the behaviour.',
+    'First answer: "Confirm, The engine denies management users there." Revised the same day: "Confirm, do not remove adminSession from those six customer operations."',
+    'Applied: adminSession stays in the contract on those six operations and the engine keeps denying management principals (WRONG_PRINCIPAL). The owner has not said what a management user should receive. See OPEN-2.',
   ],
   [
     'Q-12',
     'Invoice uploads',
-    'Upload purpose INVOICE has no role the PRD names as uploader. Denied for everyone (management and customer).',
+    '"Confirm. No uploader, Super Admin can upload."',
+    'Applied as READ (OPEN-5): only Super Admin may upload invoice files; no other role and no customer.',
   ],
   [
     'Q-13',
     'Re-authentication window',
-    'The Blueprint requires re-authentication for price publication, permission changes, user deletion, refunds, sensitive ledger exports and key management but gives no time window. The engine has no default and refuses to start without one (D-0055). Which settings count as "critical" is also undefined, so the handler sets ctx.sensitive.',
+    '"Confirm, Default Time Window is 24 Hours. Deletion count is critical."',
+    'Applied: the API env value STEP_UP_MAX_AGE_SECONDS defaults to 86400 (24 hours); the engine still has no built-in default. "Deletion count is critical" read as: every delete-level operation needs step-up. See OPEN-3.',
   ],
   [
     'Q-14',
     'Refund and no self-approval',
-    'Only Super Admin may create and execute refunds and there is one Super Admin, so a refund has no second approver. The engine cannot apply the self-approval rule to it (there is no separate requester record). PRD 13 says Super Admin alone approves and executes. Accept, or add a second approver?',
+    '"Accept."',
+    'Applied: unchanged. Super Admin alone creates and executes refunds; no second approver.',
   ],
   [
     'Q-15',
     'Marketing and coupons',
-    'Marketing may assign only GM-created offers. To pick one it must be able to read it, so the table lets Marketing list GM-created coupons (INFERRED). Offers created by Super Admin are not assignable by Marketing (literal PRD text).',
+    '"Marketing may assign both Super Admin/GM-created offers."',
+    'Applied: Marketing may list and assign offers created by Super Admin or General Manager, for its own customers only. This widens PRD 6.6 ("GM-created offer only"); the PRD file is not edited.',
   ],
   [
     'Q-16',
     'Marketing onboarding PINs',
-    'A Marketing user can create or edit a draft only when the address PIN is one of their assigned PINs (GAP-12 intersection).',
+    '"Yes, A Marketing user can create or edit a draft only when the address PIN is one of their assigned PINs."',
+    'Applied: unchanged (intersection rule, GAP-12).',
   ],
   [
     'Q-17',
     'Assistant Manager and the audit log',
-    '6.4 lets AM read everything GM can see, but the 6.6 audit-log cell for AM is "No". The explicit cell wins; a grant by Super Admin is still possible.',
+    '"Mark 6.6 audit-log cell for AM as "Yes"."',
+    'Applied: Assistant Manager may read audit events (not export). General Manager still has none. This replaces the 2026-12-07 restriction (D-0042) for Assistant Manager. The PRD file is not edited.',
   ],
   [
     'Q-18',
     'Management user deactivation',
-    'GM may deactivate/reactivate (7.6). The table lets GM do that only to users below GM, because GM "edit permitted users" was read as "below GM". Super Admin deactivates anyone.',
+    '"Confirm."',
+    'Applied: General Manager deactivates and reactivates only users below General Manager; Super Admin deactivates anyone.',
   ],
   [
     'Q-19',
     'Marketing and cash requests',
-    'Marketing may read cash requests only for customers inside its scope (own customers AND assigned PINs).',
+    '"Confirm."',
+    'Applied: Marketing reads cash requests only for customers inside its scope (own customers AND assigned PINs).',
   ],
 ];
+
+// Items the owner answers did not settle, or where my reading needs a yes or no.
+export const STILL_OPEN = [
+  [
+    'OPEN-1',
+    'Q-02 contradicts the PRD',
+    'The answer says General Manager can "create/edit" base prices. PRD 6.3 and 6.6 and the project rule "Super Admin alone edits base prices" say it cannot, and the engine treats base-price create/write/decide as non-grantable. I applied read only. Say explicitly: (a) keep Super Admin as the only base-price editor, or (b) change PRD 6.3/6.6 so General Manager may edit base prices. (b) needs a PRD amendment and a different rule for who may publish prices.',
+  ],
+  [
+    'OPEN-2',
+    'What should a management user get from the six customer operations?',
+    'adminSession stays in the contract on /catalogue/categories, /catalogue/products, /catalogue/products/{id}, /catalogue/products/{id}/price, /assets/upload-intents and /assets/{id}/complete, but nothing defines the behaviour (a price quote needs a customer type and PIN; a customer upload belongs to a customer). Until it is defined the engine denies management users there, so the contract advertises something the server refuses. Define it, or remove adminSession.',
+  ],
+  [
+    'OPEN-3',
+    'Re-authentication: which actions are critical?',
+    'I read "Deletion count is critical" as: every delete-level operation requires step-up (user delete and the three archive operations). Which settings and permission changes are critical is still undefined; today the handler marks a permission change sensitive via ctx.sensitive. A 24 hour window is long for refunds, key management and price publication; a shorter window for those would need your decision.',
+  ],
+  [
+    'OPEN-4',
+    'Q-07 reading',
+    'I read "Follow this" as: keep grievance and privacy-request routes open for Pending, Rejected and Suspended customers. Confirm, or say which statuses should have them.',
+  ],
+  ['OPEN-5', 'Q-12 reading', 'I read "No uploader, Super Admin can upload" as: no other role uploads invoices; Super Admin may.'],
+  [
+    'OPEN-6',
+    'Audit log access order',
+    'Assistant Manager can now read the audit log but General Manager cannot, although PRD 6.4 says Assistant Manager sees only what General Manager sees. Accepted by Q-17; recorded here so it is not a surprise. General Manager can still be granted audit read per user by Super Admin.',
+  ],
+  [
+    'OPEN-7',
+    'Counter cash approval path',
+    'Super Admin records counter cash (Q-03) and cannot approve its own record. Only General Manager can approve it. If General Manager is unavailable the entry waits. Accept, or name another approver.',
+  ],
+  [
+    'OPEN-8',
+    'Draft and Pending-email customer accounts',
+    'Still on the strictest reading: no session and no operations. The PRD does not define them.',
+  ],
+  [
+    'OPEN-9',
+    'PRD text',
+    'The PRD file has not been edited. Owner changes to PRD 6.6 (Q-15, Q-17 and the Q-01 to Q-06 readings) are recorded in D-0060 only.',
+  ],
+];
+export const OPEN_QUESTIONS = [...OWNER_ANSWERS.map((x) => [x[0], x[1], `${x[2]} ${x[3]}`]), ...STILL_OPEN];
 
 function policyRows() {
   const rows = [];
@@ -144,7 +211,7 @@ export function build() {
     '- It is the first complete, machine-checked statement of who may call each of the 234 operations. Deny by default: a (function, role) pair not listed below is denied.',
   );
   L.push(
-    '- It was written by me from the PRD text. Nobody has signed it off. The grants marked INFERRED and PRD-INTERPRETED in section 3 are my readings, not stated rules.',
+    '- It was written by me from the PRD text and then changed by the owner answers of 2026-12-08 (basis OWNER). The grants marked INFERRED and PRD-INTERPRETED in section 3 are my readings, not stated rules. The PRD file itself is not edited.',
   );
   L.push(
     '- The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.',
@@ -187,7 +254,7 @@ export function build() {
       Object.entries(UPLOAD_PURPOSE_FUNCTIONS)
         .map(([k, v]) => `${k} -> needs create on ${v.join(' or ')}`)
         .join('; ') +
-      '; INVOICE unmapped.',
+      '.',
   );
   L.push('');
   L.push(
@@ -206,12 +273,25 @@ export function build() {
   L.push('');
   L.push('| Function | Role | Levels | Basis | Reasoning |');
   L.push('|---|---|---|---|---|');
-  for (const r of rows.filter((x) => x.basis !== 'PRD'))
+  for (const r of rows.filter((x) => x.basis === 'INFERRED' || x.basis === 'PRD-INTERPRETED'))
     L.push(`| ${r.fn} | ${SHORT[r.role]} | ${r.levels} | ${r.basis} | ${r.src.replace(/\|/g, '/')} |`);
   L.push('');
-  L.push('## 4. Open questions for the owner');
+  L.push('### 3b. Grants decided or confirmed by the owner (2026-12-08)');
   L.push('');
-  for (const [id, title, text] of OPEN_QUESTIONS) L.push(`- **${id} ${title}.** ${text}`);
+  L.push('| Function | Role | Levels | Scope | Reasoning |');
+  L.push('|---|---|---|---|---|');
+  for (const r of rows.filter((x) => x.basis === 'OWNER'))
+    L.push(`| ${r.fn} | ${SHORT[r.role]} | ${r.levels} | ${r.scope} | ${r.src.replace(/\|/g, '/')} |`);
+  L.push('');
+  L.push('## 4. Owner answers (2026-12-08) and what is still open');
+  L.push('');
+  L.push('### 4a. Answers applied');
+  L.push('');
+  for (const [id, title, answer, applied] of OWNER_ANSWERS) L.push(`- **${id} ${title}.** Owner: ${answer} ${applied}`);
+  L.push('');
+  L.push('### 4b. Still open: need your yes or no');
+  L.push('');
+  for (const [id, title, text] of STILL_OPEN) L.push(`- **${id} ${title}.** ${text}`);
   L.push('');
   L.push('## 5. Contract role lists that disagreed with the PRD');
   L.push('');

@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.2",
+    "version": "1.1.0-draft.3",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.2:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.3:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -13052,6 +13052,7 @@
           }
         },
         "x-required-roles": [
+          "SUPER_ADMIN",
           "MARKETING"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
@@ -13073,6 +13074,7 @@
         "x-authz-function": "cashCollection",
         "x-authz-level": "create",
         "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
           "MARKETING": "MARKETING_SCOPE"
         }
       },
@@ -15736,7 +15738,7 @@
           "MARKETING": "ALL"
         },
         "x-authz-conditions": [
-          "gmCreatedOffer"
+          "adminOffer"
         ]
       },
       "post": {
@@ -16296,7 +16298,7 @@
           "MARKETING": "MARKETING_SCOPE"
         },
         "x-authz-conditions": [
-          "gmCreatedOffer"
+          "adminOffer"
         ]
       }
     },
@@ -18853,7 +18855,7 @@
         ],
         "operationId": "get_admin_audit_events",
         "summary": "Search/export audit log",
-        "description": "Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
+        "description": "Search/export audit log. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Append-only audit events; only Super Admin may view/export. No API permits editing or deleting audit events. Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08). Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page. Sensitive fields are masked before serialization.",
@@ -18978,17 +18980,19 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-immutability": "Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.",
         "x-permission-action": "audit_events:list",
-        "x-record-scope": "global",
+        "x-record-scope": "role-policy",
         "x-authz-kind": "management",
         "x-authz-function": "auditLog",
         "x-authz-level": "read",
         "x-authz-scope": {
-          "SUPER_ADMIN": "ALL"
+          "SUPER_ADMIN": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
         }
       }
     },
@@ -19114,6 +19118,7 @@
           ]
         },
         "x-authz-kind": "management",
+        "x-authz-step-up": true,
         "x-authz-function": "catalogue",
         "x-authz-level": "delete",
         "x-authz-scope": {
@@ -19243,6 +19248,7 @@
           ]
         },
         "x-authz-kind": "management",
+        "x-authz-step-up": true,
         "x-authz-function": "catalogue",
         "x-authz-level": "delete",
         "x-authz-scope": {
@@ -20252,6 +20258,7 @@
           ]
         },
         "x-authz-kind": "management",
+        "x-authz-step-up": true,
         "x-authz-function": "advertisements",
         "x-authz-level": "delete",
         "x-authz-scope": {
@@ -21518,6 +21525,9 @@
           ],
           "IMPORT_FILE": [
             "imports"
+          ],
+          "INVOICE": [
+            "invoices"
           ]
         }
       }
@@ -21752,7 +21762,7 @@
         ],
         "operationId": "get_admin_audit_events_id",
         "summary": "Get  admin audit-events record",
-        "description": "Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
+        "description": "Get  admin audit-events record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin and Assistant Manager (read only; owner decision Q-17, 2026-12-08). Another role may be granted access only by an explicit, audited Super Admin policy exception in rolePermissionPolicies.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -21886,17 +21896,19 @@
           }
         ],
         "x-required-roles": [
-          "SUPER_ADMIN"
+          "SUPER_ADMIN",
+          "ASSISTANT_MANAGER"
         ],
         "x-authorisation": "Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.",
         "x-immutability": "Append-only; no update/delete operation is defined. Super Admin may read/export only; read/export access is audited.",
         "x-permission-action": "audit_events:read",
-        "x-record-scope": "global",
+        "x-record-scope": "role-policy",
         "x-authz-kind": "management",
         "x-authz-function": "auditLog",
         "x-authz-level": "read",
         "x-authz-scope": {
-          "SUPER_ADMIN": "ALL"
+          "SUPER_ADMIN": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
         }
       }
     },
@@ -22757,7 +22769,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active"
+        "x-authz-gate": "rights"
       },
       "get": {
         "tags": [
@@ -22855,7 +22867,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active"
+        "x-authz-gate": "rights"
       }
     },
     "/customers/me/grievances/{id}": {
@@ -22945,7 +22957,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active",
+        "x-authz-gate": "rights",
         "x-authz-owned-object": true
       }
     },
@@ -24217,7 +24229,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active"
+        "x-authz-gate": "rights"
       },
       "get": {
         "tags": [
@@ -24294,7 +24306,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active"
+        "x-authz-gate": "rights"
       }
     },
     "/customers/me/privacy-requests/{id}": {
@@ -24363,7 +24375,7 @@
         "x-authz-principals": [
           "customer"
         ],
-        "x-authz-gate": "active",
+        "x-authz-gate": "rights",
         "x-authz-owned-object": true
       }
     },

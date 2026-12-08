@@ -11,6 +11,12 @@ export function loadEnv(source = process.env) {
   if (!['debug', 'info', 'warn', 'error'].includes(logLevel)) errors.push('LOG_LEVEL must be debug, info, warn or error');
   if (nodeEnv === 'production' && /example|\.invalid/.test(source.API_PUBLIC_URL ?? ''))
     errors.push('API_PUBLIC_URL must be a real hostname in production');
+  // Re-authentication window for step-up actions. Owner answer Q-13 (2026-12-08): default 24 hours. The upper bound of 24 hours
+  // and the 60 second floor are safety limits chosen by the engineering side, not owner values (D-0060).
+  const stepUpRaw = source.STEP_UP_MAX_AGE_SECONDS ?? '86400';
+  const stepUpMaxAgeSeconds = Number(stepUpRaw);
+  if (!/^\d+$/.test(String(stepUpRaw)) || stepUpMaxAgeSeconds < 60 || stepUpMaxAgeSeconds > 86400)
+    errors.push('STEP_UP_MAX_AGE_SECONDS must be an integer from 60 to 86400');
   const mongodbUri = source.MONGODB_URI ?? '';
   const mongodbDb = source.MONGODB_DB ?? 'kpf';
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(mongodbDb)) errors.push('MONGODB_DB must be 1 to 63 letters, digits, underscore or hyphen');
@@ -26,5 +32,13 @@ export function loadEnv(source = process.env) {
     }
   } else if (protectedEnv) errors.push('MONGODB_URI is required in staging and production');
   if (errors.length) throw new Error('Invalid environment:\n- ' + errors.join('\n- '));
-  return Object.freeze({ nodeEnv, port, logLevel, apiPublicUrl: source.API_PUBLIC_URL ?? '', mongodbUri, mongodbDb });
+  return Object.freeze({
+    nodeEnv,
+    port,
+    logLevel,
+    apiPublicUrl: source.API_PUBLIC_URL ?? '',
+    mongodbUri,
+    mongodbDb,
+    stepUpMaxAgeSeconds,
+  });
 }

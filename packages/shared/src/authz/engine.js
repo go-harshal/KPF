@@ -20,21 +20,24 @@ import { POLICY, NON_GRANTABLE, UPLOAD_PURPOSE_FUNCTIONS } from './policy.js';
 import { OPERATIONS, getOperation } from './operations.js';
 
 // Which operation gates a customer account status may use. Names match the OpenAPI AccountStatus enum.
-//   profile  read own profile / status tag      session  own sessions and logout      active  everything else
+//   profile  read own profile / status tag      session  own sessions and logout
+//   rights   own grievances and privacy requests (owner answer Q-07, 2026-12-08: grievance handling stays available)
+//   active   everything else
 // PRD 7.4: only approved Active users may order; Pending users see only the Not Activated profile view; Rejected users
 // must see the rejection reason; Deactivated users are blocked from login and all protected operations (7.6).
-// Not defined by the PRD (decisions needed, see docs/AUTHZ_POLICY_REVIEW.md): what a Suspended customer may do, and
-// whether DRAFT / PENDING_EMAIL_VERIFICATION accounts can hold a session. Strictest reading used: sessions only / none.
+// Q-07 reading (to be confirmed, D-0060): Pending, Rejected and Suspended customers keep the `rights` gate so legally
+// required grievance / privacy routes are not removed. Deactivated, Draft and Pending-email accounts have no access.
 export const CUSTOMER_STATUS_ACCESS = Object.freeze({
   DRAFT: Object.freeze([]),
   PENDING_EMAIL_VERIFICATION: Object.freeze([]),
-  PENDING_APPROVAL: Object.freeze(['profile', 'session']),
-  ACTIVE: Object.freeze(['profile', 'session', 'active']),
-  REJECTED: Object.freeze(['profile', 'session']),
-  SUSPENDED: Object.freeze(['session']),
+  PENDING_APPROVAL: Object.freeze(['profile', 'session', 'rights']),
+  ACTIVE: Object.freeze(['profile', 'session', 'rights', 'active']),
+  REJECTED: Object.freeze(['profile', 'session', 'rights']),
+  SUSPENDED: Object.freeze(['session', 'rights']),
   DEACTIVATED: Object.freeze([]),
 });
 
+const ADMIN_OFFER_ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 const MFA_MANDATORY_ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']); // PRD 7.2
 const SCOPE_RANK = { ALL: 3, MARKETING_SCOPE: 1, OWN_CREATED: 1 };
 const HTTP = {
@@ -66,11 +69,11 @@ function parseCondition(spec) {
           return roles.every((r) => ROLES.includes(r) && ROLES.indexOf(r) > ROLES.indexOf(p.role));
         },
       };
-    case 'gmCreatedOffer':
+    case 'adminOffer': // Q-15: offers created by Super Admin or General Manager (the only roles that can create offers)
       return {
         name: spec,
-        check: (p, ctx) => ctx.resource?.createdByRole === 'GENERAL_MANAGER',
-        filter: () => ({ kind: 'field', field: 'createdByRole', eq: 'GENERAL_MANAGER' }),
+        check: (p, ctx) => ADMIN_OFFER_ROLES.includes(ctx.resource?.createdByRole),
+        filter: () => ({ kind: 'field', field: 'createdByRole', in: [...ADMIN_OFFER_ROLES] }),
       };
     case 'recordStatus':
       return { name: spec, check: (p, ctx) => ctx.resource?.status === arg };

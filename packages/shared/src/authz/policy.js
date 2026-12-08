@@ -4,6 +4,8 @@
 // Every grant carries a `basis` so the owner can review what was stated and what was filled in:
 //   PRD              stated in PRD v2.0 (section in `src`)
 //   PRD-INTERPRETED  stated, but a word needed a reading (e.g. "within scope", "permitted users"); reading in `src`
+//   OWNER            decided or confirmed by the owner on 2026-12-08 (answers Q-01..Q-19). Where the owner changed a PRD cell
+//                    the PRD file itself has NOT been edited; the change is recorded in D-0060.
 //   INFERRED         not stated in the PRD; added because the operation would otherwise be unusable, or copied
 //                    from PRD 6.4 ("Assistant Manager has read access to everything General Manager can see").
 //                    Every INFERRED grant is listed in docs/AUTHZ_POLICY_REVIEW.md for owner confirmation.
@@ -13,6 +15,7 @@ const g = (levels, scope, basis, src, when) => Object.freeze({ levels, scope, ba
 const PRD = 'PRD';
 const INT = 'PRD-INTERPRETED';
 const INF = 'INFERRED';
+const OWN = 'OWNER';
 
 export const POLICY = Object.freeze({
   managementAccounts: {
@@ -22,8 +25,8 @@ export const POLICY = Object.freeze({
       g(
         ['create', 'write'],
         'ALL',
-        INT,
-        '6.3; 6.6 row 1 "create users below GM; edit permitted users" read as: target role must be below General Manager',
+        OWN,
+        'Q-08, Q-18: General Manager creates, changes and deactivates users whose role is below General Manager only (6.3; 6.6 row 1)',
         ['targetBelowActor'],
       ),
     ],
@@ -31,9 +34,7 @@ export const POLICY = Object.freeze({
   },
   endUsers: {
     SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 row 2')],
-    GENERAL_MANAGER: [
-      g(['read', 'create', 'write'], 'ALL', INT, '6.6 row 2 "within scope": no narrower scope is defined anywhere, read as ALL'),
-    ],
+    GENERAL_MANAGER: [g(['read', 'create', 'write'], 'ALL', OWN, 'Q-01: no regional or customer scope for General Manager (6.6 row 2)')],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.4; 6.6 row 2')],
     MARKETING: [g(['read'], 'MARKETING_SCOPE', PRD, '6.5 last bullet; GAP-12 intersection')],
   },
@@ -68,18 +69,20 @@ export const POLICY = Object.freeze({
       g(
         ['read'],
         'ALL',
-        INF,
-        '6.6 gives General Manager "No" for create/edit only; 6.4 lets Assistant Manager read whatever General Manager can see and the Assistant Manager cell is Read-only',
+        OWN,
+        'Q-02: General Manager reads base prices. Create/edit stays Super Admin only (6.3, 6.6, CLAUDE.md): the owner wording "create/edit/view/read" contradicts that and is unresolved (D-0060)',
       ),
     ],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 base price row')],
+    ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 base price row; Q-02 Assistant Manager reads what General Manager reads')],
   },
   coupons: {
     SUPER_ADMIN: [g(['read', 'create', 'write', 'delete'], 'ALL', PRD, '6.6 coupons row')],
     GENERAL_MANAGER: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 coupons row; 6.3')],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 coupons row')],
     MARKETING: [
-      g(['read'], 'ALL', INF, '6.6 "assign/use GM-created offer only": the offer must be readable to be picked', ['gmCreatedOffer']),
+      g(['read'], 'ALL', OWN, 'Q-15: Marketing may read offers created by Super Admin or General Manager so it can assign them', [
+        'adminOffer',
+      ]),
     ],
   },
   couponAssignments: {
@@ -95,7 +98,13 @@ export const POLICY = Object.freeze({
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 coupons row')],
     MARKETING: [
       g(['read'], 'MARKETING_SCOPE', INT, '6.5 own customers only'),
-      g(['create'], 'MARKETING_SCOPE', PRD, '6.5; 6.6 coupons row "assign GM-created offer only"', ['gmCreatedOffer']),
+      g(
+        ['create'],
+        'MARKETING_SCOPE',
+        OWN,
+        'Q-15 widens 6.6 coupons row ("GM-created offer only") to offers created by Super Admin or General Manager; 6.5 own customers only',
+        ['adminOffer'],
+      ),
     ],
   },
   advertisements: {
@@ -106,7 +115,12 @@ export const POLICY = Object.freeze({
   cms: {
     SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 CMS row')],
     GENERAL_MANAGER: [
-      g(['read', 'create', 'write'], 'ALL', INT, '6.6 "Edit all CMS content" read as including draft, publish and restore'),
+      g(
+        ['read', 'create', 'write'],
+        'ALL',
+        OWN,
+        'Q-06: General Manager edits, publishes and restores all CMS content including legal pages (6.6)',
+      ),
     ],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 CMS row')],
   },
@@ -122,8 +136,8 @@ export const POLICY = Object.freeze({
       g(
         ['create', 'write'],
         'ALL',
-        INF,
-        '6.6 gives Super Admin "Configure/approve" and General Manager "Create/approve"; Super Admin must be able to post stock to configure it (stock-count submit is a write)',
+        OWN,
+        'Q-04: Super Admin handles all inventory actions (6.6 inventory row); no self-approval still applies',
       ),
     ],
     GENERAL_MANAGER: [
@@ -135,11 +149,19 @@ export const POLICY = Object.freeze({
     SUPER_ADMIN: [
       g(['read', 'decide'], 'ALL', PRD, '6.6 cash row "Approve"'),
       g(['override'], 'ALL', INF, 'cash correction is not mentioned in the PRD; limited to the one Super Admin'),
+      g(
+        ['create'],
+        'ALL',
+        OWN,
+        'Q-03: Super Admin records cash received at the farm counter; approval by another person (no self-approval)',
+      ),
     ],
     GENERAL_MANAGER: [g(['read', 'decide'], 'ALL', PRD, '6.6 cash row "Approve"; 6.3')],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', INT, '6.6 "No approval" read as may see requests but not approve (owner-confirmed, D-0048)')],
+    ASSISTANT_MANAGER: [
+      g(['read'], 'ALL', OWN, 'D-0048 (owner, 2026-12-07): 6.6 "No approval" means may see cash requests, cannot approve'),
+    ],
     MARKETING: [
-      g(['read'], 'MARKETING_SCOPE', INT, '6.5 own customers; 6.6 cash row'),
+      g(['read'], 'MARKETING_SCOPE', OWN, 'Q-19: Marketing reads cash requests for its own customers in its assigned PINs only (6.5)'),
       g(['create'], 'MARKETING_SCOPE', PRD, '6.6 cash row "Collect and submit request"; 6.5 "collect cash only against an invoice"'),
     ],
   },
@@ -153,8 +175,8 @@ export const POLICY = Object.freeze({
   },
   ledgers: {
     SUPER_ADMIN: [g(['read', 'configure'], 'ALL', PRD, 'G-35 "Super Admin controls transaction posting, opening balances"')],
-    GENERAL_MANAGER: [g(['read'], 'ALL', INT, '6.3 view data within scope')],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', INT, '6.4')],
+    GENERAL_MANAGER: [g(['read'], 'ALL', OWN, 'Q-01: no scope limit for General Manager (6.3)')],
+    ASSISTANT_MANAGER: [g(['read'], 'ALL', OWN, 'Q-02: Assistant Manager reads what General Manager reads (6.4)')],
     MARKETING: [g(['read'], 'MARKETING_SCOPE', PRD, '6.5 "related customer ledger balances"')],
   },
   reports: {
@@ -164,8 +186,8 @@ export const POLICY = Object.freeze({
   },
   dashboard: {
     SUPER_ADMIN: [g(['read'], 'ALL', PRD, '16.1')],
-    GENERAL_MANAGER: [g(['read'], 'ALL', INT, '16.1 "Work Progress"; scope not further defined, read as ALL')],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', INT, '16.1 "Support Team Progress"; scope not further defined, read as ALL')],
+    GENERAL_MANAGER: [g(['read'], 'ALL', OWN, 'Q-01: no scope limit for General Manager; 16.1 "Work Progress"')],
+    ASSISTANT_MANAGER: [g(['read'], 'ALL', OWN, 'Q-02: Assistant Manager reads what General Manager reads; 16.1 "Support Team Progress"')],
     MARKETING: [g(['read'], 'MARKETING_SCOPE', PRD, '16.1 "Sales Progress"; 6.5')],
   },
   exports: {
@@ -173,7 +195,15 @@ export const POLICY = Object.freeze({
   },
   auditLog: {
     SUPER_ADMIN: [g(['read', 'export'], 'ALL', PRD, '6.6 audit row; 6.2')],
-    // General Manager: "No unless explicitly granted" -> no default grant. Assistant Manager / Marketing: No.
+    ASSISTANT_MANAGER: [
+      g(
+        ['read'],
+        'ALL',
+        OWN,
+        'Q-17: owner changed the 6.6 audit-log cell for Assistant Manager from "No" to "Yes" (read only; export stays Super Admin)',
+      ),
+    ],
+    // General Manager: "No unless explicitly granted" -> no default grant (unchanged). Marketing: No.
   },
   tickets: {
     SUPER_ADMIN: [g(['read', 'create', 'write', 'decide'], 'ALL', PRD, '18.2 L3; 6.6 ticket row')],
@@ -188,21 +218,17 @@ export const POLICY = Object.freeze({
     MARKETING: [g(['read', 'create'], 'OWN_CREATED', PRD, '6.6 ticket row "Create/view own tickets"')],
   },
   privacyRequests: {
-    SUPER_ADMIN: [
-      g(
-        ['read', 'decide'],
-        'ALL',
-        INF,
-        'PRD 19 requires an access/correction/erasure route but names no handling role; limited to Super Admin',
-      ),
-    ],
-    GENERAL_MANAGER: [g(['read'], 'ALL', INF, 'read-only visibility')],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', INF, '6.4')],
+    SUPER_ADMIN: [g(['read', 'decide'], 'ALL', OWN, 'Q-09: Super Admin handles and decides privacy requests (PRD 19)')],
+    GENERAL_MANAGER: [g(['read'], 'ALL', OWN, 'Q-09: General Manager reads privacy requests')],
+    ASSISTANT_MANAGER: [g(['read'], 'ALL', OWN, 'Q-09: Assistant Manager reads privacy requests')],
   },
   grievances: {
-    SUPER_ADMIN: [g(['read', 'write'], 'ALL', INF, 'PRD 19 requires a grievance/contact route but names no handling role')],
-    GENERAL_MANAGER: [g(['read', 'write'], 'ALL', INF, '6.3 "handle tickets"; grievances treated like tickets')],
-    ASSISTANT_MANAGER: [g(['read'], 'ALL', INF, '6.4')],
+    SUPER_ADMIN: [g(['read', 'write'], 'ALL', OWN, 'Q-09: Super Admin handles and decides grievances (PRD 19)')],
+    GENERAL_MANAGER: [g(['read', 'write'], 'ALL', OWN, 'Q-09: General Manager reads and handles grievances')],
+    ASSISTANT_MANAGER: [g(['read'], 'ALL', OWN, 'Q-09: Assistant Manager reads grievances')],
+  },
+  invoices: {
+    SUPER_ADMIN: [g(['create'], 'ALL', OWN, 'Q-12: only Super Admin may upload invoice files; nobody else is an uploader')],
   },
   settings: {
     SUPER_ADMIN: [
@@ -237,7 +263,7 @@ export const UPLOAD_PURPOSE_FUNCTIONS = Object.freeze({
   PROFILE_IMAGE: ['endUsers', 'onboardingDrafts', 'managementAccounts'],
   TICKET_ATTACHMENT: ['tickets'],
   IMPORT_FILE: ['imports'],
-  // INVOICE: deliberately unmapped. No role is named as the uploader of an invoice file; owner decision needed.
+  INVOICE: ['invoices'], // Q-12: Super Admin only
 });
 
 // Ticket level ceiling is encoded in the `ticketLevelAtMost:N` conditions above (PRD 18.2: L1 AM, L2 GM, L3 SA).
