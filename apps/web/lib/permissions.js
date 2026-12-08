@@ -84,7 +84,8 @@ export const MATRIX = Object.freeze({
   },
   cashCollection: {
     label: 'Cash collection',
-    SUPER_ADMIN: 'Approve; record counter cash, which needs no approval (owner Q-03)',
+    SUPER_ADMIN:
+      'Approve; record counter cash, which needs no approval (owner Q-03); type the bank transaction number against it (owner R4-1)',
     GENERAL_MANAGER: 'Approve',
     ASSISTANT_MANAGER: 'No approval',
     MARKETING: 'Collect and submit request',

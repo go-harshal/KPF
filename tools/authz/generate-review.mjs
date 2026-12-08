@@ -140,14 +140,54 @@ export const OWNER_ANSWERS = [
     '"Confirmed." to my reading that Super Admin configures the variants, units, types and addresses in the web application and the customer picks among them (2026-12-08 16:42 IST)',
     'Applied in contract draft.5 (D-0072, D-0076): the customer sends variantId, quantity, unitCode, addressId and customerType; the PIN comes from the saved address, the type must be one the account holds, and the response is the price quote. Management preview may also send variantId, quantity and unitCode. The server-side checks (address owned by the caller, type approved, no price gives 409) are handler duties that do not exist yet.',
   ],
+  [
+    'R4-1',
+    'Counter cash against cash banked (was OPEN-13)',
+    '"Cash entered by Super Admin is checked against cash banked by entering the transaction number manually by the Super Admin." (2026-12-08 17:08 IST)',
+    'Applied in contract draft.6 (D-0079): a new Super Admin only operation POST /admin/cash-collections/{id}/bank-transaction-number records the bank transaction number against an approved counter-cash entry; the cash record shows reconciliationStatus (NOT_APPLICABLE, AWAITING_BANK_NUMBER, BANK_NUMBER_RECORDED) and the list can be filtered on it. It needs the standard re-authentication window (my choice) and is audited with old and new value. Honest limit: this is a record typed by the same person who entered the cash. The system does not check the number against the bank, so it makes an unbanked entry visible; it does not prove the money was banked.',
+  ],
+  [
+    'R4-2',
+    'Purge period for unverified registrations',
+    '"Purge period for unverified registrations is 30 Days."',
+    'Applied (D-0080): UNVERIFIED_REGISTRATION_PURGE_DAYS defaults to 30; the allowed range 1 to 365 is my bound. The purge job itself is not built.',
+  ],
+  [
+    'R4-3',
+    'Public routes: same answer, rate limits',
+    '"Do the recommended according to the best of your knowledge."',
+    'Recommended and applied in contract draft.6 (D-0080): register, verify, resend, password forgot and password reset answer the same whether or not an account exists; revealing statuses (401, 403, 404, 409, 410, 423, 412, 428) are removed from them; limits are 5 per hour per IP and 3 per hour per email for register, 10 per hour per IP for verify and reset, 10 per hour per IP plus 3 per hour per email plus a 60 second gap per email for resend and forgot. These numbers and the two link lifetimes (verification 1440 minutes, reset 30 minutes) are my recommendations, not owner or PRD values. The handlers do not exist, so equal work and equal timing are not yet tested.',
+  ],
+  [
+    'R4-4',
+    'Privacy and grievance contact',
+    '"I\'ll supply the contact soon. Till then, keep the placeholder."',
+    'Applied: the [Insert ...] placeholders in the privacy policy draft are unchanged. Until the owner supplies the contact, a person stuck in Draft or Pending-email has no named route to exercise privacy or grievance rights.',
+  ],
+  [
+    'R4-5',
+    'Stale text in other files',
+    '"Update all the required files according to the decisions made."',
+    'Applied (D-0081): the payment-ledger skill, the Blueprint, OpenAPI v1.0 (a banner that v1.1 supersedes it, and the stale base-price sentences corrected) and four design screen sentences now state the decisions of 2026-12-08. Not done: the v1.0 role lists, the layout of the design screens, the PNG contact sheets and the Figma zip. D-0081 lists exactly what changed and what was left alone.',
+  ],
 ];
 
 // Items the owner answers did not settle, or where my reading needs a yes or no.
 export const STILL_OPEN = [
   [
-    'OPEN-13',
-    'Counter cash reconciliation',
-    'Counter cash entered by Super Admin needs no approval (owner ruling). Nothing designed yet reconciles it against cash banked, and nobody else sees it before it takes effect except through the audit log and the customer confirmation. The owner has not answered how this should be reconciled.',
+    'OPEN-14',
+    'One bank number on several cash entries',
+    'The owner said the Super Admin types the bank transaction number. One bank deposit can cover several counter-cash entries, so the system accepts the same number on more than one entry and does not warn. Say if you want it refused, or accepted only with a note. Until you answer, duplicates are accepted and visible in the audit log.',
+  ],
+  [
+    'OPEN-15',
+    'Privacy and grievance contact',
+    'The owner will supply the contact; the placeholders stay. Until then, a person in Draft or Pending-email status has no named route to their rights. This is a business input, not a build decision.',
+  ],
+  [
+    'OPEN-16',
+    'Duplicate mobile number at registration, and link lifetimes',
+    'The PRD says duplicates are checked, but the answer cannot differ between a known and an unknown mobile number. My recommendation: accept the registration, let management see the duplicate at approval. Also confirm or change my recommended link lifetimes (verification 24 hours, reset 30 minutes), which the PRD leaves open.',
   ],
 ];
 export const OPEN_QUESTIONS = [...OWNER_ANSWERS.map((x) => [x[0], x[1], `${x[2]} ${x[3]}`]), ...STILL_OPEN];
@@ -178,13 +218,13 @@ export function build() {
   L.push('');
   L.push('Generated by `node tools/authz/generate-review.mjs --write`. Do not edit by hand; a test fails if this file is stale.');
   L.push(
-    'Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `operations.js` (234 operations). PRD v2.0 section 6 outranks the Blueprint and the contract (D-0011).',
+    'Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `operations.js` (235 operations). PRD v2.0 section 6 outranks the Blueprint and the contract (D-0011).',
   );
   L.push('');
   L.push('## 1. What this is and is not');
   L.push('');
   L.push(
-    '- It is the first complete, machine-checked statement of who may call each of the 234 operations. Deny by default: a (function, role) pair not listed below is denied.',
+    '- It is the first complete, machine-checked statement of who may call each of the 235 operations. Deny by default: a (function, role) pair not listed below is denied.',
   );
   L.push(
     '- It was written by me from the PRD text and then changed by the owner answers of 2026-12-08 (basis OWNER). The grants marked INFERRED and PRD-INTERPRETED in section 3 are my readings, not stated rules. The PRD file was edited on 2026-12-08 on the owner instruction (see its amendment log).',
@@ -282,7 +322,8 @@ export function build() {
     diff = 0;
   for (const [id, m] of Object.entries(OPERATIONS)) {
     if (m.kind !== 'management' || m.byPurpose) continue;
-    const old = v10roles[id] || [];
+    if (!(id in v10roles)) continue; // added after draft.1: nothing to compare
+    const old = v10roles[id];
     const now = rolesFor(m.fn, m.level);
     if (JSON.stringify(old) === JSON.stringify(now)) continue;
     diff++;
@@ -296,7 +337,7 @@ export function build() {
   }
   L.push('');
   L.push(
-    `${diff} of ${Object.values(OPERATIONS).filter((m) => m.kind === 'management' && !m.byPurpose).length} management operations differ: ${wide} had a role the PRD does not give, ${narrow} lacked a role the PRD gives.`,
+    `${diff} of ${Object.entries(OPERATIONS).filter(([id, m]) => m.kind === 'management' && !m.byPurpose && id in v10roles).length} management operations that existed in draft.1 differ: ${wide} had a role the PRD does not give, ${narrow} lacked a role the PRD gives.`,
   );
   L.push('');
   L.push('## 6. Operation matrix');

@@ -465,6 +465,14 @@ export const OPERATIONS = Object.freeze({
     gate: 'active',
     owned: true,
   },
+  post_admin_cash_collections_id_bank_transaction_number: {
+    m: 'POST',
+    p: '/admin/cash-collections/{id}/bank-transaction-number',
+    kind: 'management',
+    fn: 'cashBankReference',
+    level: 'write',
+    stepUp: true, // standard window; my choice, the owner did not set a tier (D-0079)
+  },
   post_admin_cash_collections_id_approve: {
     m: 'POST',
     p: '/admin/cash-collections/{id}/approve',

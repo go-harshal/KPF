@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadYaml, listOperations } from '../contract/lib.mjs';
 import { rolesFor } from '../contract/authz-annotate.mjs';
-import { authz } from '../../packages/shared/src/index.js';
+import { authz, publicRoutes } from '../../packages/shared/src/index.js';
 
 const doc = loadYaml('03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml');
 const ops = listOperations(doc);
@@ -22,7 +22,7 @@ const DUAL_AUTH_SIX = [
 ];
 
 test('every contract operation has exactly one authz map entry and the map lists nothing else', () => {
-  assert.equal(ops.length, 234);
+  assert.equal(ops.length, 235);
   const contractIds = ops.map((o) => o.op.operationId).sort();
   assert.deepEqual(Object.keys(OPERATIONS).sort(), contractIds);
   for (const o of ops) {
@@ -190,7 +190,11 @@ test('step-up operations: critical tier (D-0066) and standard tier, in both the 
     'post_auth_admin_mfa_enrol',
     'put_admin_notification_providers_channel',
   ]);
-  assert.deepEqual(tier(true), ['post_admin_onboarding_id_override_approve', 'post_auth_logout_all']);
+  assert.deepEqual(tier(true), [
+    'post_admin_cash_collections_id_bank_transaction_number',
+    'post_admin_onboarding_id_override_approve',
+    'post_auth_logout_all',
+  ]);
   for (const id of [...tier('critical'), ...tier(true)]) assert.equal(byId[id].op['x-authz-step-up'], true, id);
   for (const id of tier('critical')) assert.equal(byId[id].op['x-authz-step-up-tier'], 'critical', id);
   for (const id of tier(true)) assert.equal(byId[id].op['x-authz-step-up-tier'], 'standard', id);
@@ -239,4 +243,46 @@ test('counter cash waiver (owner 2026-12-08): the contract and the engine agree 
   assert.deepEqual(others, []);
   assert.deepEqual(doc.components.schemas.CashApprovalMode.enum, ['APPROVER_REQUIRED', 'WAIVED_SUPER_ADMIN_COUNTER']);
   assert.equal(doc.components.schemas.CashCollectionResource.properties.approvalMode.$ref, '#/components/schemas/CashApprovalMode');
+});
+
+test('counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine', () => {
+  const id = 'post_admin_cash_collections_id_bank_transaction_number';
+  const o = byId[id];
+  assert.equal(o.path, '/admin/cash-collections/{id}/bank-transaction-number');
+  assert.equal(o.method, 'post');
+  assert.deepEqual(o.op['x-required-roles'], ['SUPER_ADMIN']);
+  assert.equal(o.op['x-authz-function'], 'cashBankReference');
+  assert.equal(o.op['x-authz-step-up-tier'], 'standard');
+  assert.equal(o.op['x-idempotency-required'], true);
+  assert.ok(o.op['x-audit-event']);
+  const S = doc.components.schemas;
+  assert.deepEqual(S.CashReconciliationStatus.enum, ['NOT_APPLICABLE', 'AWAITING_BANK_NUMBER', 'BANK_NUMBER_RECORDED']);
+  const p = S.CashCollectionResource.properties;
+  for (const f of ['reconciliationStatus', 'bankTransactionNumber', 'bankNumberRecordedAt', 'bankNumberRecordedBy']) assert.ok(p[f], f);
+  assert.equal(S.CashBankNumberRequest.additionalProperties, false);
+  assert.deepEqual(S.CashBankNumberRequest.required, ['bankTransactionNumber', 'expectedVersion']);
+  assert.match(o.op.description, /does not check the number against the bank/);
+  const list = byId.get_admin_cash_collections.op.parameters.find((x) => x.name === 'reconciliationStatus');
+  assert.ok(list, 'list filter');
+  assert.equal(list.schema.$ref, '#/components/schemas/CashReconciliationStatus');
+});
+
+test('public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy', () => {
+  const forbidden = publicRoutes.FORBIDDEN_PUBLIC_STATUSES.map(String);
+  for (const id of publicRoutes.PUBLIC_ROUTE_IDS) {
+    const op = byId[id].op;
+    const r = publicRoutes.PUBLIC_ROUTE_POLICY[id];
+    assert.equal(op['x-uniform-answer'], true, id);
+    assert.deepEqual(Object.keys(op.responses).sort(), r.statuses.map(String).sort(), `${id} may only answer ${r.statuses}`);
+    for (const s of forbidden) assert.equal(op.responses[s], undefined, `${id} must not document ${s}`);
+    const ok = op.responses[String(r.successStatus)];
+    assert.equal(ok.content['application/json'].schema.$ref, '#/components/schemas/PublicAcknowledgementEnvelope', id);
+    assert.equal(op['x-rate-limit'], publicRoutes.describeLimits(id), id);
+    assert.equal(op['x-public-route-policy'].countedWhenAccountMissing, true, id);
+    assert.deepEqual(op['x-public-route-policy'].statuses, r.statuses, id);
+    if (r.failure) assert.equal(op.responses['400'].$ref, '#/components/responses/PublicLinkInvalid', id);
+  }
+  const ack = doc.components.schemas.PublicAcknowledgement;
+  assert.deepEqual(Object.keys(ack.properties).sort(), ['message', 'requestId']);
+  assert.equal(ack.additionalProperties, false);
 });

@@ -6,6 +6,11 @@ import { spawnSync } from 'node:child_process';
 
 const FILE = 'packages/shared/src/authz/engine.js';
 const TESTS = ['packages/shared/test/authz-engine.test.js'];
+// Mutants default to engine.js and the engine tests. A fourth element [file, tests] points a mutant at another source file.
+const POLICY_FILE = 'packages/shared/src/authz/policy.js';
+const OPS_FILE = 'packages/shared/src/authz/operations.js';
+const PUBLIC_FILE = 'packages/shared/src/security/public-route-policy.js';
+const PUBLIC_TESTS = ['packages/shared/test/public-route-policy.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -92,25 +97,84 @@ const MUTANTS = [
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL' || isApproval;",
     "const needsRecord = conds.length > 0 || gr.scope !== 'ALL';",
   ],
+  // counter cash bank transaction number (owner 2026-12-08, OPEN-13)
+  [
+    'General Manager given the right to enter the bank transaction number',
+    '  cashBankReference: {\n    SUPER_ADMIN: [',
+    "  cashBankReference: {\n    GENERAL_MANAGER: [g(['write'], 'ALL', OWN, 'mutant')],\n    SUPER_ADMIN: [",
+    POLICY_FILE,
+  ],
+  [
+    'bank transaction number rule removed from the non-grantable list',
+    "    fn: 'cashBankReference',\n    levels: ['create', 'write', 'decide', 'override'],",
+    "    fn: 'cashBankReference-mutant',\n    levels: ['create', 'write', 'decide', 'override'],",
+    POLICY_FILE,
+  ],
+  [
+    'bank transaction number needs no re-authentication',
+    '    stepUp: true, // standard window; my choice',
+    '    // stepUp: true, // standard window; my choice',
+    OPS_FILE,
+  ],
+  // public account routes (PRD 7.4, D-0080)
+  [
+    'verify route may answer 404',
+    "post_auth_email_verify: Object.freeze({\n    limits: Object.freeze([Object.freeze({ key: 'ip', max: 10, windowSeconds: HOUR })]),\n    cooldownSeconds: 0,\n    successStatus: 200,\n    statuses: Object.freeze([200, 400,",
+    "post_auth_email_verify: Object.freeze({\n    limits: Object.freeze([Object.freeze({ key: 'ip', max: 10, windowSeconds: HOUR })]),\n    cooldownSeconds: 0,\n    successStatus: 200,\n    statuses: Object.freeze([200, 404, 400,",
+    PUBLIC_FILE,
+    PUBLIC_TESTS,
+  ],
+  [
+    'success answer carries the account state',
+    'return { requestId, message: routeOf(operationId).message };',
+    "return { requestId, message: routeOf(operationId).message, status: 'EXISTS' };",
+    PUBLIC_FILE,
+    PUBLIC_TESTS,
+  ],
+  [
+    'email budget ignored by the limiter',
+    'if (w.count >= l.max) retryAfter',
+    "if (l.key !== 'email' && w.count >= l.max) retryAfter",
+    PUBLIC_FILE,
+    PUBLIC_TESTS,
+  ],
+  ['cooldown ignored by the limiter', 'if (last && now < last.at + r.cooldownSeconds)', 'if (false && last)', PUBLIC_FILE, PUBLIC_TESTS],
+  [
+    'refused attempts are counted',
+    'if (retryAfter > 0) return { allowed: false, retryAfterSeconds: retryAfter };',
+    'if (retryAfter > 0) { for (const [k, w] of touched) store.set(k, { start: w.start, count: w.count + 1 }); return { allowed: false, retryAfterSeconds: retryAfter }; }',
+    PUBLIC_FILE,
+    PUBLIC_TESTS,
+  ],
+  [
+    'purge default changed from the owner number',
+    "default: 30,\n    min: 1,\n    max: 365,\n    source: 'owner'",
+    "default: 90,\n    min: 1,\n    max: 365,\n    source: 'owner'",
+    PUBLIC_FILE,
+    PUBLIC_TESTS,
+  ],
 ];
 
-const original = fs.readFileSync(FILE, 'utf8');
+const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
+const originals = Object.fromEntries(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));
 let survived = 0;
 const rows = [];
 try {
-  for (const [name, from, to] of MUTANTS) {
-    if (!original.includes(from)) throw new Error(`mutation target not found (engine changed?): ${name}`);
-    fs.writeFileSync(FILE, original.replace(from, to));
-    const r = spawnSync(process.execPath, ['--test', ...TESTS], { encoding: 'utf8' });
+  for (const [name, from, to, file = FILE, tests = TESTS] of MUTANTS) {
+    const original = originals[file];
+    if (!original.includes(from)) throw new Error(`mutation target not found (${file} changed?): ${name}`);
+    fs.writeFileSync(file, original.replace(from, to));
+    const r = spawnSync(process.execPath, ['--test', ...tests], { encoding: 'utf8' });
+    fs.writeFileSync(file, original);
     const killed = r.status !== 0;
     if (!killed) survived++;
     rows.push(`${killed ? 'KILLED  ' : 'SURVIVED'}  ${name}`);
   }
 } finally {
-  fs.writeFileSync(FILE, original);
+  for (const f of files) fs.writeFileSync(f, originals[f]);
 }
 console.log(rows.join('\n'));
 console.log(`\n${MUTANTS.length - survived}/${MUTANTS.length} mutants killed, ${survived} survived`);
-const clean = spawnSync(process.execPath, ['--test', ...TESTS], { encoding: 'utf8' });
-console.log(`unmutated engine: tests ${clean.status === 0 ? 'pass' : 'FAIL'}`);
+const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS], { encoding: 'utf8' });
+console.log(`unmutated sources: tests ${clean.status === 0 ? 'pass' : 'FAIL'}`);
 process.exit(survived === 0 && clean.status === 0 ? 0 : 1);

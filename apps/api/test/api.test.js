@@ -68,3 +68,18 @@ test('loadEnv: critical step-up window defaults to 15 minutes, uses the same 60.
   assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '300' }).stepUpCriticalMaxAgeSeconds, 300);
   assert.equal(loadEnv({ STEP_UP_MAX_AGE_SECONDS: '3600' }).stepUpCriticalMaxAgeSeconds, 900);
 });
+test('loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded', () => {
+  const e = loadEnv({});
+  assert.equal(e.unverifiedRegistrationPurgeDays, 30);
+  assert.equal(e.emailVerificationTtlMinutes, 1440);
+  assert.equal(e.passwordResetTtlMinutes, 30);
+  assert.equal(loadEnv({ UNVERIFIED_REGISTRATION_PURGE_DAYS: '1' }).unverifiedRegistrationPurgeDays, 1);
+  assert.equal(loadEnv({ UNVERIFIED_REGISTRATION_PURGE_DAYS: '365' }).unverifiedRegistrationPurgeDays, 365);
+  const cases = [
+    ['UNVERIFIED_REGISTRATION_PURGE_DAYS', ['0', '366', '-1', '1.5', 'abc', '']],
+    ['EMAIL_VERIFICATION_TTL_MINUTES', ['14', '4321', '0', 'x']],
+    ['PASSWORD_RESET_TTL_MINUTES', ['4', '121', '0', 'x']],
+  ];
+  for (const [name, bad] of cases)
+    for (const v of bad) assert.throws(() => loadEnv({ [name]: v }), new RegExp(name), `${name}=${JSON.stringify(v)}`);
+});

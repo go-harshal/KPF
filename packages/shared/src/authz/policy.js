@@ -180,6 +180,18 @@ export const POLICY = Object.freeze({
       g(['create'], 'MARKETING_SCOPE', PRD, '6.6 cash row "Collect and submit request"; 6.5 "collect cash only against an invoice"'),
     ],
   },
+  // Counter cash entered by Super Admin is checked against cash banked by Super Admin typing the bank transaction number by hand
+  // (owner, 2026-12-08 17:08 IST, OPEN-13). Reading the number follows cashCollection read; only writing it is a separate function.
+  cashBankReference: {
+    SUPER_ADMIN: [
+      g(
+        ['write'],
+        'ALL',
+        OWN,
+        'Owner 2026-12-08 17:08 IST (OPEN-13): Super Admin enters the bank transaction number against counter cash by hand; it is a record, not a bank check',
+      ),
+    ],
+  },
   refunds: {
     SUPER_ADMIN: [g(['read', 'decide'], 'ALL', PRD, '6.6 refund row; 13 "Super Admin alone approves and executes"')],
   },
@@ -305,6 +317,12 @@ export const NON_GRANTABLE = Object.freeze([
     levels: ['decide'],
     onlyRoles: ['SUPER_ADMIN', 'GENERAL_MANAGER'],
     src: 'Owner 2026-12-08 16:29 IST (D-0073): only Super Admin and General Manager publish base prices; no per-user grant can add anyone else',
+  },
+  {
+    fn: 'cashBankReference',
+    levels: ['create', 'write', 'decide', 'override'],
+    onlyRoles: ['SUPER_ADMIN'],
+    src: 'Owner 2026-12-08 (OPEN-13): only Super Admin enters the bank transaction number against counter cash; no per-user grant can add anyone else',
   },
   {
     fn: 'refunds',

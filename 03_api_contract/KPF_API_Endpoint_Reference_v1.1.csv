@@ -1,10 +1,10 @@
 ﻿method,path,operationId,tag,summary,requestSchema,successResponseSchema,auth,eligibleRoles
-POST,/auth/customer/register,post_auth_customer_register,Authentication,Create customer account in Pending Email Verification / Approval workflow,CustomerRegistrationRequest,RegistrationAcknowledgementEnvelope,Public / one-time token,
-POST,/auth/email/verify,post_auth_email_verify,Authentication,Consume one-time email verification token,EmailTokenRequest,ActionResultEnvelope,Public / one-time token,
-POST,/auth/email/resend,post_auth_email_resend,Authentication,Resend verification email,EmailAddressRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/customer/register,post_auth_customer_register,Authentication,Create customer account in Pending Email Verification / Approval workflow,CustomerRegistrationRequest,PublicAcknowledgementEnvelope,Public / one-time token,
+POST,/auth/email/verify,post_auth_email_verify,Authentication,Consume one-time email verification token,EmailTokenRequest,PublicAcknowledgementEnvelope,Public / one-time token,
+POST,/auth/email/resend,post_auth_email_resend,Authentication,Resend verification email,EmailAddressRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/login,post_auth_login,Authentication,Email + password login,LoginRequest,AuthSessionResourceEnvelope,Public / one-time token,
-POST,/auth/password/forgot,post_auth_password_forgot,Authentication,Start password reset,EmailAddressRequest,ActionResultEnvelope,Public / one-time token,
-POST,/auth/password/reset,post_auth_password_reset,Authentication,Consume reset token and set new password,PasswordResetRequest,ActionResultEnvelope,Public / one-time token,
+POST,/auth/password/forgot,post_auth_password_forgot,Authentication,Start password reset,EmailAddressRequest,PublicAcknowledgementEnvelope,Public / one-time token,
+POST,/auth/password/reset,post_auth_password_reset,Authentication,Consume reset token and set new password,PasswordResetRequest,PublicAcknowledgementEnvelope,Public / one-time token,
 POST,/auth/refresh,post_auth_refresh,Authentication,Rotate refresh token,RefreshRequest,AuthSessionResourceEnvelope,Public / one-time token,
 POST,/auth/logout,post_auth_logout,Authentication,Revoke current session,,,Bearer token,
 POST,/auth/logout-all,post_auth_logout_all,Authentication,Revoke all sessions,,,Bearer token,
@@ -213,6 +213,7 @@ POST,/admin/orders/{id}/cancel,post_admin_orders_id_cancel,Order administration,
 POST,/admin/cash-collections/{id}/dispute,post_admin_cash_collections_id_dispute,Cash collection administration,Mark a cash collection disputed,CashDisputeRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/cash-collections/{id}/reverse,post_admin_cash_collections_id_reverse,Cash collection administration,Reverse an approved cash collection,CashReversalRequest,CashCollectionResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/cash-collections/{id}/correct,post_admin_cash_collections_id_correct,Cash collection administration,Super Admin correction and resubmission,CashCorrectionRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/cash-collections/{id}/bank-transaction-number,post_admin_cash_collections_id_bank_transaction_number,Cash collection administration,Record the bank transaction number for counter cash,CashBankNumberRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/coupons/{id}/assignments,get_admin_coupons_id_assignments,Promotions,List assignments of a coupon,,CouponAssignmentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/admin/coupons/{id}/assignments/{assignmentId}/revoke,post_admin_coupons_id_assignments_assignmentId_revoke,Promotions,Revoke a coupon assignment,CouponAssignmentRevokeRequest,CouponAssignmentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/tickets/{id}/escalate,post_admin_tickets_id_escalate,Support administration,Escalate a ticket to L2 or L3,TicketEscalateRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"

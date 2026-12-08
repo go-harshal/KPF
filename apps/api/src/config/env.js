@@ -1,4 +1,6 @@
 // Environment validation. Fail fast with a clear message. No secrets have defaults.
+import { publicRoutes } from '@kpf/shared';
+
 export function loadEnv(source = process.env) {
   const errors = [];
   const nodeEnv = source.NODE_ENV ?? 'development';
@@ -28,6 +30,16 @@ export function loadEnv(source = process.env) {
     errors.push('STEP_UP_CRITICAL_MAX_AGE_SECONDS must be an integer from 60 to 86400');
   else if (/^\d+$/.test(String(stepUpRaw)) && stepUpCriticalMaxAgeSeconds > stepUpMaxAgeSeconds)
     errors.push('STEP_UP_CRITICAL_MAX_AGE_SECONDS must not exceed STEP_UP_MAX_AGE_SECONDS');
+  // Lifetimes of the public account flows. Purge: owner answer 2026-12-08 17:08 IST is 30 days; the 1..365 bound is mine.
+  // The two link lifetimes are my recommended defaults (the PRD says "single-use and expire" and sets no duration; D-0080).
+  const lifetimes = {};
+  for (const [key, spec] of Object.entries(publicRoutes.LIFETIME_SETTINGS)) {
+    const raw = source[spec.env] ?? String(spec.default);
+    const n = Number(raw);
+    if (!/^\d+$/.test(String(raw)) || n < spec.min || n > spec.max)
+      errors.push(`${spec.env} must be an integer from ${spec.min} to ${spec.max}`);
+    lifetimes[key] = n;
+  }
   const mongodbUri = source.MONGODB_URI ?? '';
   const mongodbDb = source.MONGODB_DB ?? 'kpf';
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(mongodbDb)) errors.push('MONGODB_DB must be 1 to 63 letters, digits, underscore or hyphen');
@@ -52,5 +64,6 @@ export function loadEnv(source = process.env) {
     mongodbDb,
     stepUpMaxAgeSeconds,
     stepUpCriticalMaxAgeSeconds,
+    ...lifetimes,
   });
 }

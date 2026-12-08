@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.5
+  version: 1.1.0-draft.6
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.5:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.6:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -79,48 +79,26 @@ paths:
         - Authentication
       operationId: post_auth_customer_register
       summary: Create customer account in Pending Email Verification / Approval workflow
-      description: Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Create customer account in Pending Email Verification / Approval workflow. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists."
       responses:
         "202":
-          description: Registration accepted. Customer remains pending email verification and management approval.
+          description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RegistrationAcknowledgementEnvelope"
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "410":
-          $ref: "#/components/responses/Gone"
-        "412":
-          description: Precondition failed; `If-Match` version does not match current record.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
-        "423":
-          $ref: "#/components/responses/Locked"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-        "502":
-          $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security: []
@@ -130,7 +108,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CustomerRegistrationRequest"
-      x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
+      x-rate-limit: 5 per hour per IP address; 3 per hour per email address. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).
       x-permission-action: public:register:create
       x-record-scope: public
       x-authz-kind: public
@@ -139,54 +117,53 @@ paths:
         - management
         - customer
         - handoff
+      x-uniform-answer: true
+      x-public-route-policy:
+        limits:
+          - key: ip-address
+            max: 5
+            windowSeconds: 3600
+          - key: email-address
+            max: 3
+            windowSeconds: 3600
+        cooldownSeconds: 0
+        statuses:
+          - 202
+          - 400
+          - 413
+          - 415
+          - 422
+          - 429
+          - 500
+          - 503
+        countedWhenAccountMissing: true
+        status: recommended-default-not-owner-value
   /auth/email/verify:
     post:
       tags:
         - Authentication
       operationId: post_auth_email_verify
       summary: Consume one-time email verification token
-      description: Consume one-time email verification token. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Consume one-time email verification token. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. A token that is unknown, expired, used or tied to a missing account gets the one answer LINK_INVALID_OR_EXPIRED."
       responses:
         "200":
-          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActionResultEnvelope"
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
         "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "410":
-          $ref: "#/components/responses/Gone"
-        "412":
-          description: Precondition failed; `If-Match` version does not match current record.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
+          $ref: "#/components/responses/PublicLinkInvalid"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
-        "423":
-          $ref: "#/components/responses/Locked"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-        "502":
-          $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security: []
@@ -204,54 +181,51 @@ paths:
         - management
         - customer
         - handoff
+      x-uniform-answer: true
+      x-rate-limit: 10 per hour per IP address. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).
+      x-public-route-policy:
+        limits:
+          - key: ip-address
+            max: 10
+            windowSeconds: 3600
+        cooldownSeconds: 0
+        statuses:
+          - 200
+          - 400
+          - 413
+          - 415
+          - 422
+          - 429
+          - 500
+          - 503
+        countedWhenAccountMissing: true
+        status: recommended-default-not-owner-value
   /auth/email/resend:
     post:
       tags:
         - Authentication
       operationId: post_auth_email_resend
       summary: Resend verification email
-      description: Resend verification email. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Resend verification email. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists."
       responses:
         "200":
-          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActionResultEnvelope"
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "410":
-          $ref: "#/components/responses/Gone"
-        "412":
-          description: Precondition failed; `If-Match` version does not match current record.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
-        "423":
-          $ref: "#/components/responses/Locked"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-        "502":
-          $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security: []
@@ -261,7 +235,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/EmailAddressRequest"
-      x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
+      x-rate-limit: 10 per hour per IP address; 3 per hour per email address; at least 60 s between two requests for the same email address. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).
       x-permission-action: public:resend:create
       x-record-scope: public
       x-authz-kind: public
@@ -270,6 +244,27 @@ paths:
         - management
         - customer
         - handoff
+      x-uniform-answer: true
+      x-public-route-policy:
+        limits:
+          - key: ip-address
+            max: 10
+            windowSeconds: 3600
+          - key: email-address
+            max: 3
+            windowSeconds: 3600
+        cooldownSeconds: 60
+        statuses:
+          - 200
+          - 400
+          - 413
+          - 415
+          - 422
+          - 429
+          - 500
+          - 503
+        countedWhenAccountMissing: true
+        status: recommended-default-not-owner-value
   /auth/login:
     post:
       tags:
@@ -342,48 +337,26 @@ paths:
         - Authentication
       operationId: post_auth_password_forgot
       summary: Start password reset
-      description: Start password reset. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Start password reset. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists."
       responses:
         "200":
-          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActionResultEnvelope"
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "410":
-          $ref: "#/components/responses/Gone"
-        "412":
-          description: Precondition failed; `If-Match` version does not match current record.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
-        "423":
-          $ref: "#/components/responses/Locked"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-        "502":
-          $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security: []
@@ -393,7 +366,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/EmailAddressRequest"
-      x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
+      x-rate-limit: 10 per hour per IP address; 3 per hour per email address; at least 60 s between two requests for the same email address. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).
       x-permission-action: public:forgot:create
       x-record-scope: public
       x-authz-kind: public
@@ -402,54 +375,53 @@ paths:
         - management
         - customer
         - handoff
+      x-uniform-answer: true
+      x-public-route-policy:
+        limits:
+          - key: ip-address
+            max: 10
+            windowSeconds: 3600
+          - key: email-address
+            max: 3
+            windowSeconds: 3600
+        cooldownSeconds: 60
+        statuses:
+          - 200
+          - 400
+          - 413
+          - 415
+          - 422
+          - 429
+          - 500
+          - 503
+        countedWhenAccountMissing: true
+        status: recommended-default-not-owner-value
   /auth/password/reset:
     post:
       tags:
         - Authentication
       operationId: post_auth_password_reset
       summary: Consume reset token and set new password
-      description: Consume reset token and set new password. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Consume reset token and set new password. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PUBLIC ROUTE RULE (PRD 7.4, D-0080): the answer is the same whether or not an account exists, only the statuses listed here can be returned, and every attempt is rate-limited and counted whether or not the account exists. A token that is unknown, expired, used or tied to a missing account gets the one answer LINK_INVALID_OR_EXPIRED."
       responses:
         "200":
-          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          description: Accepted. The same answer whether or not an account exists; carries a fixed message and the request id only.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActionResultEnvelope"
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
         "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "410":
-          $ref: "#/components/responses/Gone"
-        "412":
-          description: Precondition failed; `If-Match` version does not match current record.
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
+          $ref: "#/components/responses/PublicLinkInvalid"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/ValidationError"
-        "423":
-          $ref: "#/components/responses/Locked"
-        "428":
-          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-        "502":
-          $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       security: []
@@ -459,7 +431,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/PasswordResetRequest"
-      x-rate-limit: Per account + IP + device-risk signals; no account enumeration; progressive delay and abuse controls.
+      x-rate-limit: 10 per hour per IP address. Every attempt is counted whether or not the account exists. Recommended defaults, not owner values (D-0080).
       x-permission-action: public:reset:create
       x-record-scope: public
       x-authz-kind: public
@@ -468,6 +440,24 @@ paths:
         - management
         - customer
         - handoff
+      x-uniform-answer: true
+      x-public-route-policy:
+        limits:
+          - key: ip-address
+            max: 10
+            windowSeconds: 3600
+        cooldownSeconds: 0
+        statuses:
+          - 200
+          - 400
+          - 413
+          - 415
+          - 422
+          - 429
+          - 500
+          - 503
+        countedWhenAccountMissing: true
+        status: recommended-default-not-owner-value
   /auth/refresh:
     post:
       tags:
@@ -8800,6 +8790,12 @@ paths:
           required: false
           schema:
             type: string
+        - name: reconciliationStatus
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CashReconciliationStatus"
+          description: Use AWAITING_BANK_NUMBER to list counter cash that has no bank transaction number yet.
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -16686,6 +16682,76 @@ paths:
       x-authz-level: override
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/cash-collections/{id}/bank-transaction-number:
+    post:
+      tags:
+        - Cash collection administration
+      operationId: post_admin_cash_collections_id_bank_transaction_number
+      summary: Record the bank transaction number for counter cash
+      description: Super Admin types the bank transaction number against counter cash that Super Admin entered (owner 2026-12-08, OPEN-13). Allowed only when the collection is APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER (409 otherwise). Sets the number, or replaces it when a reason is given; the audit event keeps the old and the new value. The system does not check the number against the bank. The same number is not rejected when it is already on another entry. Requires Idempotency-Key.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashCollectionResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412": *a2
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashBankNumberRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: cash_collections:bank_transaction_number
+      x-record-scope: global
+      x-idempotency-required: true
+      x-audit-event:
+        name: cash_collections.bank_transaction_number
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: standard
+      x-authz-function: cashBankReference
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/coupons/{id}/assignments:
     get:
       tags:
@@ -20621,6 +20687,18 @@ components:
           type: string
         approvalMode:
           $ref: "#/components/schemas/CashApprovalMode"
+        reconciliationStatus:
+          $ref: "#/components/schemas/CashReconciliationStatus"
+        bankTransactionNumber:
+          type: string
+          minLength: 4
+          maxLength: 64
+          description: Bank transaction number typed by Super Admin for counter cash (owner 2026-12-08). Returned to Super Admin, General Manager and Assistant Manager only; never to Marketing. Not verified against any bank record.
+        bankNumberRecordedAt:
+          type: string
+          format: date-time
+        bankNumberRecordedBy:
+          $ref: "#/components/schemas/ActorResource"
       additionalProperties: false
     RefundResource:
       type: object
@@ -23039,6 +23117,13 @@ components:
         - APPROVER_REQUIRED
         - WAIVED_SUPER_ADMIN_COUNTER
       description: "WAIVED_SUPER_ADMIN_COUNTER: counter cash entered by Super Admin; no approval step, recorded in the audit event."
+    CashReconciliationStatus:
+      type: string
+      enum:
+        - NOT_APPLICABLE
+        - AWAITING_BANK_NUMBER
+        - BANK_NUMBER_RECORDED
+      description: "Server-derived. NOT_APPLICABLE: not counter cash entered by Super Admin. AWAITING_BANK_NUMBER: counter cash, approved, no bank transaction number yet. BANK_NUMBER_RECORDED: Super Admin has typed one. The number is a manual record; the system does not check it against the bank."
     HandoffRedeemRequest:
       type: object
       required:
@@ -23821,6 +23906,25 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    CashBankNumberRequest:
+      type: object
+      required:
+        - bankTransactionNumber
+        - expectedVersion
+      properties:
+        bankTransactionNumber:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 ./_-]*$
+          description: Typed by hand from the bank record. Length and character set are my proposal (D-0079); the owner has not set a format.
+        expectedVersion: *a9
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required by the server when an existing number is being replaced; the old and new number are both audited.
+      additionalProperties: false
     GrievanceAcknowledgeRequest:
       type: object
       required:
@@ -24095,6 +24199,29 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    PublicAcknowledgement:
+      type: object
+      required:
+        - requestId
+        - message
+      properties:
+        requestId:
+          type: string
+        message:
+          type: string
+          description: Fixed text per operation. Identical for an existing and a missing account; it never carries an account id, a status or a timestamp.
+      additionalProperties: false
+    PublicAcknowledgementEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/PublicAcknowledgement"
+        requestId:
+          type: string
+      additionalProperties: false
   responses:
     BadRequest:
       description: Malformed request or invalid header.
@@ -24178,6 +24305,12 @@ components:
     ServiceUnavailable:
       description: Temporarily unavailable; retry only with idempotent semantics and the same Idempotency-Key.
       content: *a14
+    PublicLinkInvalid:
+      description: The link is not valid or has expired. One answer for an unknown, expired, already used or orphaned token, so the answer reveals nothing about any account.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
 security:
   - bearerAuth: []
 x-contract-notes:

@@ -839,3 +839,41 @@ test('exhaustive: Marketing is never allowed an item operation on a foreign reco
   }
   assert.ok(checked > 80);
 });
+
+// ---- counter cash: bank transaction number (owner 2026-12-08 17:08 IST, OPEN-13) --------------------------------------------
+test('bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else', () => {
+  const id = 'post_admin_cash_collections_id_bank_transaction_number';
+  assert.equal(OPERATIONS[id].fn, 'cashBankReference');
+  assert.equal(OPERATIONS[id].stepUp, true); // standard tier: my choice, the owner set none (D-0079)
+  ok(az.authorize(SA, id, { resource: { createdBy: 'u-SUPER_ADMIN' } }));
+  for (const [who, role] of [
+    [GM, 'GENERAL_MANAGER'],
+    [AM, 'ASSISTANT_MANAGER'],
+    [MK, 'MARKETING'],
+  ])
+    no(az.authorize(who, id, { resource: {} }), 'NO_GRANT', role);
+  no(az.authorize(customer(), id), 'WRONG_PRINCIPAL');
+  no(az.authorize(undefined, id), 'UNAUTHENTICATED');
+  // the same Super Admin who entered the cash may enter the number: the owner chose this, no second person is involved
+  assert.equal(az.authorize(SA, id, { resource: { createdBy: SA.id } }).allow, true);
+  // standard window: an authentication older than it is refused, one between the two windows is not
+  const between = { ...SA, recentAuthAt: NOW - (CRITICAL + 30) * 1000 };
+  const stale = { ...SA, recentAuthAt: NOW - (STEP_UP + 30) * 1000 };
+  ok(az.authorize(between, id, { resource: {} }));
+  const d = az.authorize(stale, id, { resource: {} });
+  assert.equal(d.code, 'STEP_UP_REQUIRED');
+  assert.equal(d.stepUpTier, 'standard');
+  // no per-user grant can give the right to anyone else, at any level that would let them write it
+  for (const level of ['create', 'write', 'decide', 'override'])
+    for (const target of [
+      { id: 'u-gm', role: 'GENERAL_MANAGER' },
+      { id: 'u-am', role: 'ASSISTANT_MANAGER' },
+      { id: 'u-mk', role: 'MARKETING' },
+    ])
+      no(az.canGrant(SA, target, { fn: 'cashBankReference', level, scope: 'ALL' }), 'NO_GRANT', `${target.role} ${level}`);
+  assert.ok(NON_GRANTABLE.some((r) => r.fn === 'cashBankReference' && r.onlyRoles.length === 1 && r.onlyRoles[0] === 'SUPER_ADMIN'));
+  // reading the number follows cashCollection read: Super Admin, General Manager, Assistant Manager and (in scope) Marketing hold it,
+  // and the contract limits the field itself to the first three
+  ok(az.authorize(GM, 'get_admin_cash_collections'));
+  ok(az.authorize(AM, 'get_admin_cash_collections'));
+});

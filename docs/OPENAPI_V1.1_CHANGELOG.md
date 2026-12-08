@@ -1,8 +1,14 @@
-# OpenAPI v1.1.0-draft.5 changelog
+# OpenAPI v1.1.0-draft.6 changelog
 
-Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). v1.0 files are untouched.
-Result: 234 operations (187 existing + 47 new), 198 paths, 312 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
+Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
+Result: 235 operations (187 existing + 48 new), 199 paths, 317 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.6 (2026-12-08, 17:08 IST owner answers)
+- New operation `POST /admin/cash-collections/{id}/bank-transaction-number` (`post_admin_cash_collections_id_bank_transaction_number`): Super Admin types the bank transaction number against an approved counter-cash entry (D-0079). Standard re-authentication, idempotent, audited with old and new value. Not a bank check.
+- `CashCollectionResource` gains `reconciliationStatus` (`CashReconciliationStatus`: NOT_APPLICABLE, AWAITING_BANK_NUMBER, BANK_NUMBER_RECORDED), `bankTransactionNumber`, `bankNumberRecordedAt`, `bankNumberRecordedBy`; `GET /admin/cash-collections` gains the `reconciliationStatus` filter. New schema `CashBankNumberRequest`.
+- Public account routes (register, verify, resend, password forgot, password reset): one fixed answer (`PublicAcknowledgement`, request id and a fixed message only) whether or not an account exists; one token failure (`LINK_INVALID_OR_EXPIRED`, 400); the statuses 401, 403, 404, 409, 410, 412, 423 and 428 are removed from these five operations (BREAKING for any client that relied on them); `x-rate-limit` is now derived text with numbers, plus `x-uniform-answer` and `x-public-route-policy` (D-0080). The numbers are my recommendations, not owner values. `RegistrationAcknowledgement` and `ActionResult` are no longer used by these routes.
+- Operations 234 to 235; lint 0 errors, 40 warnings (39 before; the extra one is an unused schema left by the change).
 
 ## Status
 DRAFT. Not "v1.1 complete". Open items are listed at the end. Per the remediation spec, completion needs runtime evidence that does not exist yet.

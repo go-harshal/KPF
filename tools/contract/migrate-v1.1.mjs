@@ -1,8 +1,9 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.5
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.6
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
 import { annotateAuthz } from './authz-annotate.mjs';
+import { annotatePublicRoutes } from './public-route-annotate.mjs';
 
 const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
 const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
@@ -15,7 +16,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.5';
+d.info.version = '1.1.0-draft.6';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -128,6 +129,40 @@ S.CashCollectionResource.properties.approvalMode = { $ref: '#/components/schemas
     ' When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request.';
 }
 note('D19 cash: counter cash entered by Super Admin needs no approval (CashApprovalMode, owner 2026-12-08)');
+
+// OPEN-13 (owner 2026-12-08 17:08 IST): counter cash is checked against cash banked by the Super Admin typing the bank transaction number.
+S.CashReconciliationStatus = {
+  type: 'string',
+  enum: ['NOT_APPLICABLE', 'AWAITING_BANK_NUMBER', 'BANK_NUMBER_RECORDED'],
+  description:
+    'Server-derived. NOT_APPLICABLE: not counter cash entered by Super Admin. AWAITING_BANK_NUMBER: counter cash, approved, no bank transaction number yet. BANK_NUMBER_RECORDED: Super Admin has typed one. The number is a manual record; the system does not check it against the bank.',
+};
+Object.assign(S.CashCollectionResource.properties, {
+  reconciliationStatus: { $ref: '#/components/schemas/CashReconciliationStatus' },
+  bankTransactionNumber: {
+    type: 'string',
+    minLength: 4,
+    maxLength: 64,
+    description:
+      'Bank transaction number typed by Super Admin for counter cash (owner 2026-12-08). Returned to Super Admin, General Manager and Assistant Manager only; never to Marketing. Not verified against any bank record.',
+  },
+  bankNumberRecordedAt: { type: 'string', format: 'date-time' },
+  bankNumberRecordedBy: { $ref: '#/components/schemas/ActorResource' },
+});
+{
+  const list = d.paths['/admin/cash-collections'].get;
+  list.parameters = [
+    ...(list.parameters || []),
+    {
+      name: 'reconciliationStatus',
+      in: 'query',
+      required: false,
+      schema: { $ref: '#/components/schemas/CashReconciliationStatus' },
+      description: 'Use AWAITING_BANK_NUMBER to list counter cash that has no bank transaction number yet.',
+    },
+  ];
+}
+note('D20 cash: bank transaction number recorded by Super Admin against counter cash (owner 2026-12-08 17:08 IST, OPEN-13)');
 
 // settings: partial only
 S.SettingsPatchRequest.properties.value = {
@@ -1085,6 +1120,42 @@ add({
   ifMatch: true,
   roles: SA,
 });
+defs({
+  CashBankNumberRequest: {
+    type: 'object',
+    required: ['bankTransactionNumber', 'expectedVersion'],
+    properties: {
+      bankTransactionNumber: {
+        type: 'string',
+        minLength: 4,
+        maxLength: 64,
+        pattern: '^[A-Za-z0-9][A-Za-z0-9 ./_-]*$',
+        description:
+          'Typed by hand from the bank record. Length and character set are my proposal (D-0079); the owner has not set a format.',
+      },
+      expectedVersion: ev,
+      reason: {
+        ...reasonReq,
+        description: 'Required by the server when an existing number is being replaced; the old and new number are both audited.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/cash-collections/{id}/bank-transaction-number',
+  id: 'post_admin_cash_collections_id_bank_transaction_number',
+  tag: 'Cash collection administration',
+  summary: 'Record the bank transaction number for counter cash',
+  desc: 'Super Admin types the bank transaction number against counter cash that Super Admin entered (owner 2026-12-08, OPEN-13). Allowed only when the collection is APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER (409 otherwise). Sets the number, or replaces it when a reason is given; the audit event keeps the old and the new value. The system does not check the number against the bank. The same number is not rejected when it is already on another entry. Requires Idempotency-Key.',
+  sec: 'admin',
+  req: 'CashBankNumberRequest',
+  res: 'CashCollectionResource',
+  params: ['id'],
+  ifMatch: true,
+  roles: SA,
+});
 add({
   method: 'get',
   path: '/admin/coupons/{id}/assignments',
@@ -1571,20 +1642,33 @@ note(
     `x-required-roles re-derived from the policy on ${az.rolesChanged} operations; x-self-approval-policy:false on ${az.selfApprovalOps} operations`,
 );
 note('M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)');
+// Public account routes (owner 2026-12-08 17:08 IST, "do the recommended"): uniform answers, allowed statuses, rate limits (D-0080).
+const pub = annotatePublicRoutes(d);
+note(
+  `D21 public routes: ${pub.routes} operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)`,
+);
 note('M03 x-field-policy NOT YET ADDED');
 
 // Owner Q-02 (2026-12-08, 16:29 IST): Super Admin and General Manager create, edit and publish base prices. The v1.0 text said the opposite.
 {
-  const STALE_SCOPE = 'Super Admin only; no GM base-price modification.';
+  // v1.0 carried the old rule; on 2026-12-08 the v1.0 text was corrected in place (D-0081). Either wording is replaced by the v1.1 text.
+  const STALE_SCOPES = [
+    'Super Admin only; no GM base-price modification.',
+    'Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, amended 2026-12-08).',
+  ];
   let n = 0;
   for (const item of Object.values(d.paths))
     for (const op of Object.values(item)) {
-      if (!op || typeof op !== 'object' || op['x-data-scope'] !== STALE_SCOPE) continue;
+      if (!op || typeof op !== 'object' || !STALE_SCOPES.includes(op['x-data-scope'])) continue;
       op['x-data-scope'] = 'Super Admin and General Manager create, edit and publish; Assistant Manager reads (owner Q-02, D-0073).';
       n++;
     }
   const rules = d['x-contract-notes'].commercialRules;
-  const i = rules.indexOf('only Super Admin manages base prices');
+  const i = rules.findIndex(
+    (r) =>
+      r === 'only Super Admin manages base prices' ||
+      r === 'Super Admin and General Manager create, edit and publish base prices (owner Q-02, amended 2026-12-08)',
+  );
   must(i >= 0, 'commercialRules base price line');
   rules[i] = 'Super Admin and General Manager create, edit and publish base prices (owner Q-02)';
   note(
@@ -1613,9 +1697,10 @@ let smsRemoved = 0;
 })(d);
 must(smsRemoved >= 4, 'expected to strip SMS from at least 4 enums, got ' + smsRemoved);
 note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL`);
+// the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
-  (d.info.description || '') +
-  '\n\n**v1.1.0-draft.5:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
+  '\n\n**v1.1.0-draft.6:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
