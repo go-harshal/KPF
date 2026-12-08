@@ -22,6 +22,7 @@ M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
 M-Q02 stale text "Super Admin only; no GM base-price modification" replaced on 8 pricing operations and in x-contract-notes.commercialRules
+N02 draft.9: opaque access tokens (not JWT); MfaEnrolResource and MfaConfirmResource carry the seed and recovery codes once; mfa/challenge also re-authenticates with challengeId "reauth"; bank-number 412 refers to expectedVersion; registration 422 cases described
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 48
 post_handoff_redeem

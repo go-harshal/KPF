@@ -1,0 +1,3 @@
+$ npm run authz:review:check
+
+docs/AUTHZ_POLICY_REVIEW.md is current

@@ -10,10 +10,11 @@ export function notFound(req, res) {
 export function errorHandler(log) {
   return (err, req, res, _next) => {
     if (err instanceof ApiError) {
+      if (err.headers) res.set(err.headers);
       return res
         .status(err.status)
         .type('application/problem+json')
-        .json(problem({ status: err.status, code: err.code, title: err.title, detail: err.detail, requestId: req.id }));
+        .json(problem({ status: err.status, code: err.code, title: err.title, detail: err.detail, requestId: req.id, meta: err.meta }));
     }
     const status = err.type === 'entity.parse.failed' ? 400 : err.type === 'entity.too.large' ? 413 : 500;
     if (status === 500) log('error', { requestId: req.id, message: err.message });

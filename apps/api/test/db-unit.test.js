@@ -33,13 +33,26 @@ test('env: MONGODB settings are optional in development and never echoed in erro
   assert.throws(() => loadEnv({ MONGODB_DB: 'bad name!' }), /MONGODB_DB/);
 });
 
+// The settings production also needs (secrets and addresses). Dummy values: nothing here is real.
+const PROTECTED_BASE = {
+  SESSION_HMAC_SECRET: 'x'.repeat(40),
+  MFA_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  PUBLIC_WEB_BASE_URL: 'https://web.dummy-host.net',
+  EMAIL_TRANSPORT: 'ses',
+  EMAIL_FROM_ADDRESS: 'no-reply@example.net',
+};
+
 test('env: staging and production require a TLS, non-local MONGODB_URI', () => {
   for (const NODE_ENV of ['staging', 'production']) {
-    assert.throws(() => loadEnv({ NODE_ENV }), /MONGODB_URI is required/);
-    assert.throws(() => loadEnv({ NODE_ENV, MONGODB_URI: 'mongodb://db.internal:27017/?replicaSet=rs0' }), /TLS/);
-    assert.throws(() => loadEnv({ NODE_ENV, MONGODB_URI: 'mongodb://127.0.0.1:27017/?tls=true' }), /localhost/);
-    assert.doesNotThrow(() => loadEnv({ NODE_ENV, MONGODB_URI: 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true' }));
-    assert.doesNotThrow(() => loadEnv({ NODE_ENV, MONGODB_URI: 'mongodb://db.internal:27017/?tls=true&replicaSet=rs0' }));
+    assert.throws(() => loadEnv({ NODE_ENV, ...PROTECTED_BASE }), /MONGODB_URI is required/);
+    assert.throws(() => loadEnv({ NODE_ENV, ...PROTECTED_BASE, MONGODB_URI: 'mongodb://db.internal:27017/?replicaSet=rs0' }), /TLS/);
+    assert.throws(() => loadEnv({ NODE_ENV, ...PROTECTED_BASE, MONGODB_URI: 'mongodb://127.0.0.1:27017/?tls=true' }), /localhost/);
+    assert.doesNotThrow(() =>
+      loadEnv({ NODE_ENV, ...PROTECTED_BASE, MONGODB_URI: 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true' }),
+    );
+    assert.doesNotThrow(() =>
+      loadEnv({ NODE_ENV, ...PROTECTED_BASE, MONGODB_URI: 'mongodb://db.internal:27017/?tls=true&replicaSet=rs0' }),
+    );
   }
 });
 
@@ -259,4 +272,34 @@ test('client: an unreachable server fails with a DbError that does not leak cred
     (e) => e instanceof DbError && e.code === 'DB_CONNECT_FAILED' && !e.message.includes('Hunter2pw') && !e.message.includes('dbuser'),
   );
   await assert.rejects(connect({ uri: '', dbName: 'x' }), (e) => e.code === 'DB_NOT_CONFIGURED');
+});
+
+test('env: staging and production refuse to start without their own secrets, a real https web address and the ses email transport', () => {
+  const uri = 'mongodb+srv://u:p@cluster.example.net/?retryWrites=true';
+  for (const NODE_ENV of ['staging', 'production']) {
+    for (const [name, bad] of [
+      ['SESSION_HMAC_SECRET', { SESSION_HMAC_SECRET: '' }],
+      ['SESSION_HMAC_SECRET', { SESSION_HMAC_SECRET: 'short' }],
+      ['MFA_SECRET_ENCRYPTION_KEY', { MFA_SECRET_ENCRYPTION_KEY: '' }],
+      ['MFA_SECRET_ENCRYPTION_KEY', { MFA_SECRET_ENCRYPTION_KEY: 'not-32-bytes' }],
+      ['PUBLIC_WEB_BASE_URL', { PUBLIC_WEB_BASE_URL: 'http://app.example.net' }],
+      ['PUBLIC_WEB_BASE_URL', { PUBLIC_WEB_BASE_URL: 'https://localhost' }],
+      ['EMAIL_TRANSPORT', { EMAIL_TRANSPORT: 'capture' }],
+    ]) {
+      assert.throws(() => loadEnv({ NODE_ENV, MONGODB_URI: uri, ...PROTECTED_BASE, ...bad }), new RegExp(name), `${NODE_ENV} ${name}`);
+    }
+  }
+});
+
+test('env: development and test get throw-away secrets, and the proxy and session settings are bounded', () => {
+  const a = loadEnv({ NODE_ENV: 'test' });
+  const b = loadEnv({ NODE_ENV: 'test' });
+  assert.notEqual(a.sessionHmacSecret, b.sessionHmacSecret, 'each start gets its own secret');
+  assert.equal(a.mfaEncryptionKey.length, 32);
+  assert.equal(a.trustProxyHops, 0);
+  assert.equal(a.sessions.accessTokenSeconds, 600);
+  assert.throws(() => loadEnv({ TRUST_PROXY_HOPS: '9' }), /TRUST_PROXY_HOPS/);
+  assert.throws(() => loadEnv({ TRUST_PROXY_HOPS: '-1' }), /TRUST_PROXY_HOPS/);
+  assert.throws(() => loadEnv({ ACCESS_TOKEN_TTL_SECONDS: '5' }), /ACCESS_TOKEN_TTL_SECONDS/);
+  assert.throws(() => loadEnv({ PUBLIC_WEB_BASE_URL: 'http://localhost:3001/path' }), /PUBLIC_WEB_BASE_URL/);
 });

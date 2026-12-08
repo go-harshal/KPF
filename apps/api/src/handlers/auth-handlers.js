@@ -1,0 +1,73 @@
+// Handlers for sign-in, refresh, sign-out, management MFA and the Super Admin claim. Thin: all rules live in the services.
+import { ApiError } from '@kpf/shared';
+import { csrfTokenFor } from '../security/tokens.js';
+
+export function createAuthHandlers({ auth, mfa, bootstrap, config }) {
+  const ipSubject = (_req, { ip }) => ({ ip });
+  const csrfHeader = (sessionId) => (sessionId ? { 'X-CSRF-Token': csrfTokenFor(config.sessionHmacSecret, sessionId) } : undefined);
+  const meta = (ctx) => ({ ip: ctx.ip, requestId: ctx.req.id });
+
+  return {
+    post_auth_login: {
+      rateLimit: ipSubject,
+      handle: async ({ req }) => ({ status: 200, data: await auth.loginCustomer(req.body) }),
+    },
+    post_auth_refresh: {
+      rateLimit: ipSubject,
+      handle: async ({ req }) => ({ status: 200, data: await auth.refresh(req.body) }),
+    },
+    post_auth_logout: {
+      handle: async ({ session }) => {
+        await auth.revoke(session._id, 'LOGOUT');
+        return { status: 204 };
+      },
+    },
+    post_auth_logout_all: {
+      handle: async ({ session }) => {
+        await auth.revokeAll(session.userId, 'LOGOUT_ALL');
+        return { status: 204 };
+      },
+    },
+    post_auth_admin_login: {
+      rateLimit: ipSubject,
+      handle: async (ctx) => {
+        const { sessionId, ...result } = await mfa.loginAdmin(ctx.req.body, meta(ctx));
+        return { status: 200, data: result, headers: csrfHeader(sessionId) };
+      },
+    },
+    post_auth_admin_mfa_enrol: {
+      handle: async ({ req, user }) => {
+        if (req.body?.factor === 'WEBAUTHN')
+          throw new ApiError(
+            422,
+            'MFA_METHOD_UNSUPPORTED',
+            'Method not available',
+            'Only authenticator-app (TOTP) enrolment is available.',
+          );
+        return { status: 200, data: await mfa.enrol(user) };
+      },
+    },
+    post_auth_admin_mfa_confirm: {
+      handle: async ({ req, user, session }) => ({ status: 200, data: await mfa.confirm(user, session, req.body) }),
+    },
+    // Without a session: finishes a sign-in that stopped at MFA_CHALLENGE. With a management session and challengeId "reauth":
+    // re-authentication (step-up), which refreshes the session's recent-authentication time.
+    post_auth_admin_mfa_challenge: {
+      rateLimit: ipSubject,
+      handle: async (ctx) => {
+        const { req, principal, user, session } = ctx;
+        if (principal.kind === 'management' && req.body.challengeId === 'reauth')
+          return { status: 200, data: await mfa.stepUp(user, session, { code: req.body.code }, meta(ctx)) };
+        const { sessionId, ...result } = await mfa.completeChallenge(req.body, meta(ctx));
+        return { status: 200, data: result, headers: csrfHeader(sessionId) };
+      },
+    },
+    post_auth_admin_bootstrap_claim: {
+      rateLimit: ipSubject,
+      handle: async ({ req }) => {
+        const { session, sessionId } = await bootstrap.claim(req.body);
+        return { status: 201, data: session, headers: csrfHeader(sessionId) };
+      },
+    },
+  };
+}

@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.8
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.9
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.8';
+d.info.version = '1.1.0-draft.9';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1702,6 +1702,76 @@ for (const n of [
   'TicketThreadResourcePageEnvelope',
 ])
   delete S[n];
+// ---------------------------------------------------------------- draft.9: sign-in, sessions and management MFA as built (D-0088..D-0093)
+// Found while building the handlers: the v1.0 text could not describe what the server must do. Each fix is recorded in DECISIONS.
+// 1. Access tokens are opaque random strings stored as hashes, not JWTs (D-0091): the contract said "JWT".
+d.components.securitySchemes.bearerAuth.bearerFormat = 'opaque';
+d.components.securitySchemes.bearerAuth.description =
+  'Opaque access token (not a JWT), 10 minutes by default. Customer/mobile: a rotating refresh token renews it; the refresh token stays in OS secure storage and reusing an old one ends the session. Management users on the browser use the __Host-kpf_admin cookie plus the CSRF header; the same token is also accepted as a Bearer token for non-browser clients.';
+// 2. Enrolment must hand the authenticator seed to the person once; confirmation must hand over the recovery codes once.
+S.MfaEnrolResource = {
+  type: 'object',
+  required: ['challengeId', 'methods', 'expiresAt', 'provisioning'],
+  properties: {
+    ...S.AuthChallengeResource.properties,
+    provisioning: {
+      type: 'object',
+      required: ['secret', 'otpauthUri'],
+      description: 'Shown once, to the signed-in person only. Never logged, never returned again. Stored sealed on the server.',
+      properties: { secret: { type: 'string', writeOnly: true }, otpauthUri: { type: 'string', writeOnly: true } },
+      additionalProperties: false,
+    },
+  },
+  additionalProperties: false,
+};
+S.MfaConfirmResource = {
+  type: 'object',
+  required: ['challengeId', 'methods', 'expiresAt', 'recoveryCodes'],
+  properties: {
+    ...S.AuthChallengeResource.properties,
+    recoveryCodes: {
+      type: 'array',
+      minItems: 10,
+      maxItems: 10,
+      description: 'Ten one-use recovery codes, shown once. Only hashes are kept. Each works once in place of an authenticator code.',
+      items: { type: 'string', writeOnly: true },
+    },
+  },
+  additionalProperties: false,
+};
+for (const n of ['MfaEnrolResource', 'MfaConfirmResource'])
+  S[n + 'Envelope'] = {
+    type: 'object',
+    required: ['data', 'requestId'],
+    properties: { data: ref(n), requestId: { type: 'string' } },
+    additionalProperties: false,
+  };
+d.paths['/auth/admin/mfa/enrol'].post.responses['200'].content['application/json'].schema = ref('MfaEnrolResourceEnvelope');
+d.paths['/auth/admin/mfa/confirm'].post.responses['200'].content['application/json'].schema = ref('MfaConfirmResourceEnvelope');
+d.paths['/auth/admin/mfa/enrol'].post.description =
+  'Start management MFA enrolment (authenticator app, TOTP). Returns the seed and an otpauth URI once. Only TOTP is available; WEBAUTHN answers 422 MFA_METHOD_UNSUPPORTED. 409 MFA_ALREADY_ENROLLED when an authenticator is already active: there is no self-service reset (OPEN-18).';
+d.paths['/auth/admin/mfa/confirm'].post.description =
+  'Confirm TOTP enrolment with a first code. On success the session stops being activation-only and the ten recovery codes are returned once.';
+// 3. The challenge route finishes a sign-in, and it is also the re-authentication ("step-up") call for a signed-in session.
+S.MfaChallengeRequest.properties.challengeId.description =
+  'The challengeId from POST /auth/admin/login to finish that sign-in, or the literal "reauth" with a signed-in management session to re-authenticate (refreshes the recent-authentication time that step-up actions check).';
+d.paths['/auth/admin/mfa/challenge'].post.description =
+  'Without a session: finish a sign-in that stopped at MFA_CHALLENGE (answer: AdminLoginResult with the session; a code cannot be used twice, a challenge works once, at most 5 tries). With a management session and challengeId "reauth": re-authenticate (answer: AuthChallengeResource). The code is an authenticator code or an unused recovery code.';
+d.paths['/auth/admin/mfa/challenge'].post.responses['200'].content['application/json'].schema = {
+  oneOf: [ref('AdminLoginResultEnvelope'), ref('AuthChallengeResourceEnvelope')],
+};
+// 4. The bank-number version check is the body's expectedVersion; the operation has no If-Match header.
+d.paths['/admin/cash-collections/{id}/bank-transaction-number'].post.responses['412'] = {
+  description: 'The entry changed since the version in `expectedVersion` was read; reload and try again.',
+  content: { 'application/problem+json': { schema: ref('Problem') } },
+};
+// 5. What registration can refuse before it stores anything.
+d.paths['/auth/customer/register'].post.description +=
+  ' A password that fails the password rules answers 422 PASSWORD_REJECTED, and a PIN code the farm does not serve answers 422 PIN_NOT_SERVICEABLE; neither stores anything and neither reveals whether an account exists. Until the geography master is loaded no PIN is served, so registration answers 422 (nothing is assumed about PIN coverage).';
+note(
+  'N02 draft.9: opaque access tokens (not JWT); MfaEnrolResource and MfaConfirmResource carry the seed and recovery codes once; mfa/challenge also re-authenticates with challengeId "reauth"; bank-number 412 refers to expectedVersion; registration 422 cases described',
+);
+
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1719,7 +1789,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.8:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.9:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

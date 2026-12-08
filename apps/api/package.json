@@ -7,10 +7,15 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test \"test/*.test.js\"",
-    "db:ensure": "node scripts/ensure-collections.js"
+    "db:ensure": "node scripts/ensure-collections.js",
+    "worker": "node src/worker/run.js",
+    "bootstrap:claim": "node scripts/create-bootstrap-claim.js"
   },
   "dependencies": {
     "@kpf/shared": "*",
+    "@node-rs/argon2": "2.2.2",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "express": "5.3.0",
     "mongodb": "7.10.0"
   }

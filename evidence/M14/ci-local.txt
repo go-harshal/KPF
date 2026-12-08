@@ -1,0 +1,8 @@
+$ npm run ci   (exit 0; the api database suites SKIP here because no MongoDB exists in this workspace)
+# tests 148
+# suites 2
+# pass 148
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0

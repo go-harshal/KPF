@@ -1,0 +1,12 @@
+$ npm test --workspace=@kpf/api   (no MONGODB_URI here: the database suites do NOT run locally; they run in the api-db CI job)
+# Subtest: accounts, sessions, MFA, bank number and purge on a real replica set
+ok 1 - accounts, sessions, MFA, bank number and purge on a real replica set # SKIP MONGODB_URI not set
+# Subtest: MongoDB core on a real replica set
+ok 27 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
+# tests 34
+# suites 2
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0

@@ -1,7 +1,9 @@
 // RFC 7807-style error body matching components.schemas.Problem in the OpenAPI contract.
 export class ApiError extends Error {
-  constructor(status, code, title, detail) {
+  constructor(status, code, title, detail, extra = {}) {
     super(title);
+    this.headers = extra.headers; // for example { 'Retry-After': '60' }
+    this.meta = extra.meta;
     this.status = status;
     this.code = code;
     this.title = title;

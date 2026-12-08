@@ -1,5 +1,7 @@
 // Environment validation. Fail fast with a clear message. No secrets have defaults.
-import { publicRoutes } from '@kpf/shared';
+import crypto from 'node:crypto';
+import { publicRoutes, sessionPolicy } from '@kpf/shared';
+import { parseKey } from '../security/seal.js';
 
 export function loadEnv(source = process.env) {
   const errors = [];
@@ -54,6 +56,46 @@ export function loadEnv(source = process.env) {
         errors.push('MONGODB_URI must not point at localhost in staging and production');
     }
   } else if (protectedEnv) errors.push('MONGODB_URI is required in staging and production');
+  // Session, CSRF and MFA settings. Lifetimes: Blueprint 4.3 baseline approved by the owner on 2026-12-08 18:25 IST (D-0091).
+  const sessions = sessionPolicy.loadSessionSettings(source, errors);
+  // Secrets have no default in staging or production. In development and test an ephemeral random value is used, so a
+  // restart signs everyone out and nothing is ever shared between environments.
+  let sessionHmacSecret = source.SESSION_HMAC_SECRET ?? '';
+  if (!sessionHmacSecret) {
+    if (protectedEnv) errors.push('SESSION_HMAC_SECRET is required in staging and production');
+    else sessionHmacSecret = crypto.randomBytes(32).toString('base64');
+  } else if (sessionHmacSecret.length < 32) errors.push('SESSION_HMAC_SECRET must be at least 32 characters');
+  let mfaEncryptionKey = null;
+  const mfaKeyRaw = source.MFA_SECRET_ENCRYPTION_KEY || (protectedEnv ? '' : crypto.randomBytes(32).toString('base64'));
+  try {
+    mfaEncryptionKey = parseKey(mfaKeyRaw);
+  } catch {
+    errors.push('MFA_SECRET_ENCRYPTION_KEY must be 32 bytes, base64 encoded (required in staging and production)');
+  }
+  // Where one-time links point. The owner has not named a domain, so none is assumed: development uses localhost only.
+  const webBaseRaw = source.PUBLIC_WEB_BASE_URL ?? (protectedEnv ? '' : 'http://localhost:3001');
+  let publicWebBaseUrl = '';
+  try {
+    const u = new URL(webBaseRaw);
+    if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password || u.search || u.hash || u.pathname !== '/')
+      throw new Error('shape');
+    if (protectedEnv && (u.protocol !== 'https:' || /example|\.invalid|localhost/.test(u.hostname)))
+      errors.push('PUBLIC_WEB_BASE_URL must be a real https hostname in staging and production');
+    publicWebBaseUrl = u.origin;
+  } catch {
+    errors.push('PUBLIC_WEB_BASE_URL must be an origin such as https://host (no path, query or credentials)');
+  }
+  // How many reverse proxies (the AWS load balancer) sit in front of the API. X-Forwarded-For is trusted for exactly this many hops;
+  // a wrong value lets a caller fake its address and walk around the per-IP limits. 0 = trust none (the safe default).
+  const hopsRaw = source.TRUST_PROXY_HOPS ?? '0';
+  const trustProxyHops = Number(hopsRaw);
+  if (!/^\d+$/.test(String(hopsRaw)) || trustProxyHops > 5) errors.push('TRUST_PROXY_HOPS must be an integer from 0 to 5');
+  const emailTransport = source.EMAIL_TRANSPORT ?? 'capture';
+  if (!['capture', 'ses'].includes(emailTransport)) errors.push('EMAIL_TRANSPORT must be capture or ses');
+  if (protectedEnv && emailTransport !== 'ses') errors.push('EMAIL_TRANSPORT must be ses in staging and production');
+  const emailFromAddress = source.EMAIL_FROM_ADDRESS ?? '';
+  if (emailTransport === 'ses' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailFromAddress))
+    errors.push('EMAIL_FROM_ADDRESS must be an email address when EMAIL_TRANSPORT is ses');
   if (errors.length) throw new Error('Invalid environment:\n- ' + errors.join('\n- '));
   return Object.freeze({
     nodeEnv,
@@ -65,5 +107,13 @@ export function loadEnv(source = process.env) {
     stepUpMaxAgeSeconds,
     stepUpCriticalMaxAgeSeconds,
     ...lifetimes,
+    sessions,
+    sessionHmacSecret,
+    mfaEncryptionKey,
+    mfaIssuer: 'Kunal Poultry Farms',
+    publicWebBaseUrl,
+    emailTransport,
+    emailFromAddress,
+    trustProxyHops,
   });
 }

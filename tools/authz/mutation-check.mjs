@@ -13,6 +13,12 @@ const PUBLIC_FILE = 'packages/shared/src/security/public-route-policy.js';
 const PUBLIC_TESTS = ['packages/shared/test/public-route-policy.test.js'];
 const UNIQ_FILE = 'packages/shared/src/security/uniqueness-keys.js';
 const UNIQ_TESTS = ['packages/shared/test/uniqueness-keys.test.js'];
+const LOCK_FILE = 'packages/shared/src/security/lockout.js';
+const TOTP_FILE = 'packages/shared/src/security/totp.js';
+const PW_FILE = 'packages/shared/src/security/password-policy.js';
+const AUTH_TESTS = ['packages/shared/test/auth-policies.test.js', 'packages/shared/test/totp.test.js'];
+const ROUTER_FILE = 'apps/api/src/http/operation-router.js';
+const ROUTER_TESTS = ['apps/api/test/operation-router.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -164,6 +170,29 @@ const MUTANTS = [
   ['mobile key accepts a bare 91 prefix', '/^(?:\\+91)?([0-9]{10})$/', '/^(?:\\+?91)?([0-9]{10})$/', UNIQ_FILE, UNIQ_TESTS],
   ['mobile key accepts other lengths', '/^(?:\\+91)?([0-9]{10})$/', '/^(?:\\+91)?([0-9]{7,15})$/', UNIQ_FILE, UNIQ_TESTS],
   ['mobile pattern accepts other lengths', "'^(\\\\+91)?[0-9]{10}$'", "'^(\\\\+91)?[0-9]{7,15}$'", UNIQ_FILE, UNIQ_TESTS],
+  // sign-in policies and the HTTP gate (owner 2026-12-08 18:25 IST, "the recommended")
+  ['lockout never locks', 'if (failedCount < policy.threshold) return 0;', 'return 0;', LOCK_FILE, AUTH_TESTS],
+  ['lockout threshold raised', 'threshold: 5,', 'threshold: 50,', LOCK_FILE, AUTH_TESTS],
+  ['lockout does not double', 'policy.baseSeconds * 2 ** Math.min(doublings, 30)', 'policy.baseSeconds', LOCK_FILE, AUTH_TESTS],
+  ['lockout has no cap', ', policy.maxSeconds);', ', Infinity);', LOCK_FILE, AUTH_TESTS],
+  ['TOTP code can be used twice', 'same && s > lastAcceptedStep &&', 'same &&', TOTP_FILE, AUTH_TESTS],
+  ['TOTP accepts an older step than the last used', 's > lastAcceptedStep', 's >= lastAcceptedStep', TOTP_FILE, AUTH_TESTS],
+  ['TOTP window widened', 'window = 1,', 'window = 10,', TOTP_FILE, AUTH_TESTS],
+  ['TOTP accepts any code', "if (typeof code !== 'string' ||", 'if (false ||', TOTP_FILE, AUTH_TESTS],
+  ['password minimum lowered', 'export const PASSWORD_MIN = 12;', 'export const PASSWORD_MIN = 8;', PW_FILE, AUTH_TESTS],
+  [
+    'Super Admin password minimum lowered',
+    'export const PASSWORD_MIN_SUPER_ADMIN = 14;',
+    'export const PASSWORD_MIN_SUPER_ADMIN = 12;',
+    PW_FILE,
+    AUTH_TESTS,
+  ],
+  ['common-password list ignored', 'if (COMMON.has(squashed) || COMMON.has(stem))', 'if (false)', PW_FILE, AUTH_TESTS],
+  ['password may contain the email name', 'if (local.length >= 4 && lower.includes(local))', 'if (false)', PW_FILE, AUTH_TESTS],
+  ['CSRF check skipped', 'if (resolved.csrfOk === false)', 'if (false)', ROUTER_FILE, ROUTER_TESTS],
+  ['denied request still reaches the handler', 'if (!decision.allow) {', 'if (false) {', ROUTER_FILE, ROUTER_TESTS],
+  ['body not validated', 'if (rule?.hasBody && BODY_METHODS.has(op.m)) {', 'if (false) {', ROUTER_FILE, ROUTER_TESTS],
+  ['rate limit not applied', 'if (!r.allowed)', 'if (false)', ROUTER_FILE, ROUTER_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
@@ -186,6 +215,8 @@ try {
 }
 console.log(rows.join('\n'));
 console.log(`\n${MUTANTS.length - survived}/${MUTANTS.length} mutants killed, ${survived} survived`);
-const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS], { encoding: 'utf8' });
+const clean = spawnSync(process.execPath, ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS, ...AUTH_TESTS, ...ROUTER_TESTS], {
+  encoding: 'utf8',
+});
 console.log(`unmutated sources: tests ${clean.status === 0 ? 'pass' : 'FAIL'}`);
 process.exit(survived === 0 && clean.status === 0 ? 0 : 1);

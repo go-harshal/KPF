@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 235);
-  assert.equal(v11.info.version, '1.1.0-draft.8');
+  assert.equal(v11.info.version, '1.1.0-draft.9');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -130,4 +130,24 @@ test('v1.1 contract: every mobile number input is Indian only (10 digits, option
   const reg = v11.paths['/auth/customer/register'].post.description;
   assert.match(reg, /Only the main mobile is checked/);
   assert.match(reg, /alternateMobile is not compared/);
+});
+
+test('draft.9: sign-in, token and MFA text describes what the server does', () => {
+  const sec = v11.components.securitySchemes.bearerAuth;
+  assert.equal(sec.bearerFormat, 'opaque');
+  assert.match(sec.description, /^Opaque access token \(not a JWT\)/);
+  const enrol = byId.post_auth_admin_mfa_enrol.op.responses['200'].content['application/json'].schema.$ref;
+  const confirm = byId.post_auth_admin_mfa_confirm.op.responses['200'].content['application/json'].schema.$ref;
+  assert.match(enrol, /MfaEnrolResourceEnvelope$/);
+  assert.match(confirm, /MfaConfirmResourceEnvelope$/);
+  assert.deepEqual(S.MfaEnrolResource.required.includes('provisioning'), true);
+  assert.equal(S.MfaConfirmResource.properties.recoveryCodes.minItems, 10);
+  assert.equal(S.MfaConfirmResource.properties.recoveryCodes.maxItems, 10);
+  const challenge = byId.post_auth_admin_mfa_challenge.op;
+  assert.equal(challenge.responses['200'].content['application/json'].schema.oneOf.length, 2);
+  assert.match(S.MfaChallengeRequest.properties.challengeId.description, /reauth/);
+  const bank = byId.post_admin_cash_collections_id_bank_transaction_number.op;
+  assert.match(bank.responses['412'].description, /expectedVersion/);
+  assert.ok(!/If-Match/.test(bank.responses['412'].description));
+  assert.match(byId.post_auth_customer_register.op.description, /PIN_NOT_SERVICEABLE/);
 });

@@ -13,7 +13,22 @@ export function mobileKey(raw) {
   return m ? m[1] : null;
 }
 
+// Stored form of a main mobile number: E.164, "+91" and the 10 digits (Blueprint 5.3.2). The unique index is on the 10-digit key.
+export function mobileStorage(raw) {
+  const key = mobileKey(raw);
+  return key === null ? null : `+91${key}`;
+}
+
 export const MOBILE_PATTERN = '^(\\+91)?[0-9]{10}$';
+
+// Email: the key is the address trimmed, NFKC-normalised and lower-cased. LIMIT: "a+tag@example.com" and "a@example.com" are
+// different addresses here, as they are for the mail system; no provider-specific alias folding is attempted.
+export function emailKey(raw) {
+  if (typeof raw !== 'string') return null;
+  const key = raw.trim().normalize('NFKC').toLowerCase();
+  if (key.length < 6 || key.length > 254) return null;
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(key) ? key : null;
+}
 
 // Bank transaction number: typed by hand from a bank record. The key is the letters and digits only, in upper case, so "utr-1234",
 // "UTR 1234" and "UTR1234" are the same number. A number with fewer than 4 letters or digits is refused (null): punctuation-only

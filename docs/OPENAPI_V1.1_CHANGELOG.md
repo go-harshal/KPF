@@ -1,8 +1,17 @@
-# OpenAPI v1.1.0-draft.8 changelog
+# OpenAPI v1.1.0-draft.9 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
-Result: 235 operations (187 existing + 48 new), 199 paths, 317 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
+Result: 235 operations (187 existing + 48 new), 199 paths, 321 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.9 (2026-12-08, sign-in, sessions and management MFA built; D-0088 to D-0093)
+Found while writing the handlers, not owner rulings; each is a correction of text that could not describe a working server.
+- `bearerAuth` was described as a JWT. Access tokens are opaque random strings stored as hashes (revocable at once, nothing to forge); `bearerFormat` is now `opaque`.
+- `POST /auth/admin/mfa/enrol` returned a challenge with nowhere to put the authenticator seed: new `MfaEnrolResource` (adds `provisioning.secret` and `otpauthUri`, shown once). `POST /auth/admin/mfa/confirm` could not return recovery codes: new `MfaConfirmResource` (adds ten `recoveryCodes`, shown once). WEBAUTHN is accepted by the schema but answers 422 `MFA_METHOD_UNSUPPORTED` (not built).
+- `POST /auth/admin/mfa/challenge` now documents both uses: finishing a sign-in (answer `AdminLoginResult`, which carries the session) and re-authentication with `challengeId: "reauth"` under a management session (answer `AuthChallengeResource`). There is no separate re-authentication endpoint.
+- Bank-number operation: the 412 text referred to an `If-Match` header the operation does not have; it now refers to `expectedVersion`.
+- Registration documents its two 422 refusals made before anything is stored: `PASSWORD_REJECTED` and `PIN_NOT_SERVICEABLE` (no PIN is served until the geography master exists).
+- No operation added or removed (235). Lint: 0 errors, 40 warnings.
 
 ## draft.8 (2026-12-08, 17:57 IST owner answers)
 - Mobile numbers are Indian only (D-0086): every mobile input (registration mobile and alternate, hand-off draft patch, address create and patch, customer profile patch alternate, management user create and patch) takes 10 digits with an optional `+91`, pattern `^(\+91)?[0-9]{10}$`. The last four inputs took any string before. Spaces, dashes, other countries and other lengths are refused. **This reverses the draft.1 to draft.7 rule below ("Mobile number pattern no longer forces +91"), which is superseded.**
