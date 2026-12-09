@@ -92,6 +92,8 @@ export const stockExceptionsSpec = spec(
     availableMicro: bson('long', { minimum: 0 }),
     unitCode: bson('string'),
     status: { enum: ['OPEN', 'RESOLVED'] },
+    resolution: { enum: ['FULFIL_PARTIAL', 'BACKORDER', 'CANCEL_LINE', 'ADJUST_AND_FULFIL'] },
+    resolvedAt: nullable('date'),
     version: bson('int', { minimum: 1 }),
     createdAt: bson('date'),
     updatedAt: bson('date'),

@@ -921,7 +921,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             });
             await exceptionsCol.updateMany(
               { orderId: o._id, status: 'OPEN' },
-              { $set: { status: 'RESOLVED', updatedAt: at }, $inc: { version: 1 } },
+              { $set: { status: 'RESOLVED', resolution: 'ADJUST_AND_FULFIL', resolvedAt: at, updatedAt: at }, $inc: { version: 1 } },
               { session },
             );
           }

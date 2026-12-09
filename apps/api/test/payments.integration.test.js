@@ -712,6 +712,28 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(still.status, 409);
       assert.equal(still.json.code, 'INSUFFICIENT_STOCK');
       assert.equal((await orderNow(order.id)).status, 'STOCK_EXCEPTION');
+      // The exception can be listed and read by staff who read inventory, and by nobody else.
+      const open = await call('GET', '/admin/inventory/exceptions?status=OPEN&limit=100', { token: as('ASSISTANT_MANAGER') });
+      assert.equal(open.status, 200, JSON.stringify(open.json));
+      const mine = open.json.items.find((e) => e.orderId === order.id);
+      assert.ok(mine, 'the open exception is listed');
+      assert.equal(mine.productId, chicken);
+      assert.equal(mine.requiredQuantity, '2.5');
+      assert.equal(mine.availableQuantity, '1');
+      assert.equal(mine.unitCode, 'KGO');
+      assert.equal(mine.status, 'OPEN');
+      const one = await call('GET', `/admin/inventory/exceptions/${mine.id}`, { token: as('GENERAL_MANAGER') });
+      assert.equal(one.status, 200, JSON.stringify(one.json));
+      assert.equal(one.json.data.id, mine.id);
+      assert.ok(one.headers.get('etag'));
+      assert.equal((await call('GET', '/admin/inventory/exceptions', { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', '/admin/inventory/exceptions', { token: cust.token })).status, 403);
+      assert.equal((await call('GET', '/admin/inventory/exceptions')).status, 401);
+      assert.equal((await call('GET', '/admin/inventory/exceptions?status=DONE', { token: T() })).status, 422);
+      assert.equal((await call('GET', '/admin/inventory/exceptions/not-an-id', { token: T() })).status, 404);
+      const first = await call('GET', '/admin/inventory/exceptions?limit=1', { token: T() });
+      assert.equal(first.json.items.length, 1);
+      assert.ok(first.json.nextCursor);
       assert.equal(Number((await balance(eggs)).onHandMicro), 100_000_000, 'the failed attempt deducted nothing');
       await setStock(chicken, chickenVariant, 'KGO', 50);
       const ok = await step(T(), 'processing', o);
@@ -724,6 +746,10 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         .find({ orderId: new ObjectId(order.id) })
         .toArray();
       assert.ok(ex.length > 0 && ex.every((e) => e.status === 'RESOLVED'));
+      const closed = await call('GET', `/admin/inventory/exceptions/${mine.id}`, { token: T() });
+      assert.equal(closed.json.data.status, 'RESOLVED');
+      assert.equal(closed.json.data.resolution, 'ADJUST_AND_FULFIL', 'the stock was put back and the order fulfilled');
+      assert.ok(closed.json.data.resolvedAt);
       assert.equal((await step(T(), 'processing', ok.json.data)).status, 409);
     });
   });

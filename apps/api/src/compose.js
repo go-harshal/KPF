@@ -40,6 +40,8 @@ import { createCatalogueMastersService } from './services/catalogue-masters-serv
 import { createAuditReadService } from './services/audit-read-service.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
+import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
+import { createStockExceptionReadService } from './services/stock-exception-read-service.js';
 import { createOfferHandlers } from './handlers/offer-handlers.js';
 import { createOfferService } from './services/offer-service.js';
 import { createOrderService } from './services/order-service.js';
@@ -109,6 +111,7 @@ export function buildApp({
   });
   const couponService = createCouponService({ client, db, clock });
   const offerService = createOfferService({ db, clock });
+  const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
@@ -140,6 +143,7 @@ export function buildApp({
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),
     ...createOfferHandlers({ offerService }),
+    ...createStockExceptionHandlers({ stockExceptions }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,
