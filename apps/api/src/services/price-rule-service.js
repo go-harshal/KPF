@@ -129,6 +129,7 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       const cls = await classes.findOne({ _id: new ObjectId(v.pricingClassId) }, { session });
       if (!cls || cls.status !== 'ACTIVE') throw validation([{ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' }]);
     }
+    return product;
   }
   const fieldsOf = (v, product) => ({
     productId: new ObjectId(v.productId),
