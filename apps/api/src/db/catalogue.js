@@ -157,7 +157,6 @@ export const priceRulesSpec = spec(
     'variantId',
     'customerType',
     'pinCodeId',
-    'pricingClassId',
     'unitCode',
     'unitPricePaise',
     'quantitySlabs',
@@ -175,7 +174,7 @@ export const priceRulesSpec = spec(
     variantId: nullable('objectId'),
     customerType: { enum: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'] },
     pinCodeId: bson('objectId'),
-    pricingClassId: bson('objectId'),
+    pricingClassId: nullable('objectId'),
     unitCode: bson('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
     unitPricePaise: { bsonType: ['int', 'long', 'null'], minimum: 1, maximum: 100000000 },
     quantitySlabs: bson('array', {

@@ -684,7 +684,6 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       pinCodeId: pin,
       pricingClassId: klass,
       unitCode: 'KGX',
-      taxInclusive: true,
       unitPricePaise: 15000,
       effectiveFrom: day(10),
       ...over,
@@ -750,8 +749,10 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal(made.status, 200, JSON.stringify(made.json));
       assert.equal(made.json.data.status, 'DRAFT');
       assert.equal(made.json.data.unitPricePaise, 15000);
-      assert.equal(made.json.data.gstRateBps, 500, 'the rate comes from the product, not from the caller');
-      assert.equal(made.json.data.taxInclusive, true);
+      assert.equal(made.json.data.taxInclusive, undefined, 'the contract resource has no such field');
+      const noClass = await call('POST', '/admin/pricing/rules', { token: T(), body: { ...rule(), pricingClassId: undefined } });
+      assert.equal(noClass.status, 200, JSON.stringify(noClass.json));
+      assert.equal(noClass.json.data.pricingClassId, undefined, 'a class is optional (contract v1.1)');
       assert.ok(etag(made));
       for (const [over, reason] of [
         [{ unitCode: 'NOSX' }, 'UNIT_DIFFERS_FROM_PRODUCT'],
@@ -761,9 +762,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         [{ pricingClassId: inactiveClass }, 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE'],
         [{ variantId: String(new ObjectId()) }, 'VARIANT_NOT_FOUND_OR_INACTIVE'],
         [{ productId: String(new ObjectId()) }, 'PRODUCT_NOT_FOUND'],
-        [{ gstRateBps: 1200 }, 'GST_RATE_COMES_FROM_THE_PRODUCT'],
         [{ perGramPricePaise: 5 }, 'PER_GRAM_PRICING_NOT_BUILT'],
-        [{ taxInclusive: false }, null],
         [{ unitPricePaise: 0 }, 'PRICE_RANGE'],
       ]) {
         const r = await call('POST', '/admin/pricing/rules', { token: T(), body: rule(over) });

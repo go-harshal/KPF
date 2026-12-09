@@ -27,7 +27,7 @@ export function toPriceRuleResource(r, now) {
     ...(r.variantId ? { variantId: String(r.variantId) } : {}),
     customerType: r.customerType,
     pinCodeId: String(r.pinCodeId),
-    pricingClassId: String(r.pricingClassId),
+    ...(r.pricingClassId ? { pricingClassId: String(r.pricingClassId) } : {}),
     unitCode: r.unitCode,
     ...(r.unitPricePaise !== null ? { unitPricePaise: r.unitPricePaise } : {}),
     ...(r.quantitySlabs.length > 0
@@ -39,8 +39,6 @@ export function toPriceRuleResource(r, now) {
           })),
         }
       : {}),
-    taxInclusive: true,
-    ...(r.gstRateBps !== null && r.gstRateBps !== undefined ? { gstRateBps: r.gstRateBps } : {}),
     effectiveFrom: r.effectiveFrom.toISOString(),
     ...(r.effectiveTo ? { effectiveTo: r.effectiveTo.toISOString() } : {}),
     status: rules.statusOf(r, now),
@@ -127,18 +125,17 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       throw validation([{ path: 'pinCodeId', message: 'PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE' }]);
     if (!product.serviceability.customerTypes.includes(v.customerType))
       throw validation([{ path: 'customerType', message: 'PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE' }]);
-    const cls = await classes.findOne({ _id: new ObjectId(v.pricingClassId) }, { session });
-    if (!cls || cls.status !== 'ACTIVE') throw validation([{ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' }]);
-    if (v.gstRateBps !== null && v.gstRateBps !== product.gstRateBps)
-      throw validation([{ path: 'gstRateBps', message: 'GST_RATE_COMES_FROM_THE_PRODUCT' }]);
-    return product;
+    if (v.pricingClassId !== null) {
+      const cls = await classes.findOne({ _id: new ObjectId(v.pricingClassId) }, { session });
+      if (!cls || cls.status !== 'ACTIVE') throw validation([{ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' }]);
+    }
   }
   const fieldsOf = (v, product) => ({
     productId: new ObjectId(v.productId),
     variantId: v.variantId ? new ObjectId(v.variantId) : null,
     customerType: v.customerType,
     pinCodeId: new ObjectId(v.pinCodeId),
-    pricingClassId: new ObjectId(v.pricingClassId),
+    pricingClassId: v.pricingClassId ? new ObjectId(v.pricingClassId) : null,
     unitCode: v.unitCode,
     unitPricePaise: v.unitPricePaise,
     quantitySlabs: v.quantitySlabs,
@@ -308,8 +305,10 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
           if (stored.variantId && !product.variants.some((x) => String(x._id) === String(stored.variantId) && x.isActive))
             problems.push('VARIANT_NOT_ACTIVE');
         }
-        const cls = await classes.findOne({ _id: stored.pricingClassId }, { session, projection: { status: 1 } });
-        if (!cls || cls.status !== 'ACTIVE') problems.push('PRICING_CLASS_NOT_ACTIVE');
+        if (stored.pricingClassId) {
+          const cls = await classes.findOne({ _id: stored.pricingClassId }, { session, projection: { status: 1 } });
+          if (!cls || cls.status !== 'ACTIVE') problems.push('PRICING_CLASS_NOT_ACTIVE');
+        }
         if (stored.effectiveFrom < now) problems.push('EFFECTIVE_FROM_IN_PAST');
         if (stored.effectiveTo && stored.effectiveTo <= now) problems.push('ALREADY_ENDED');
         if (problems.length > 0)

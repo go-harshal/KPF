@@ -9,7 +9,6 @@ const base = () => ({
   pinCodeId: id(2),
   pricingClassId: id(3),
   unitCode: 'KG',
-  taxInclusive: true,
   effectiveFrom: '2027-01-01T00:00:00.000Z',
 });
 const ok = (b) => r.checkPriceRule(b);
@@ -18,7 +17,6 @@ test('a rule needs one price source, in whole paise above zero, with GST include
   assert.equal(ok(base()).field, 'unitPricePaise');
   assert.equal(ok({ ...base(), unitPricePaise: 0 }).reason, 'PRICE_RANGE');
   assert.equal(ok({ ...base(), unitPricePaise: 10.5 }).reason, 'PRICE_RANGE');
-  assert.equal(ok({ ...base(), unitPricePaise: 100, taxInclusive: false }).reason, 'PRICES_INCLUDE_GST');
   assert.equal(ok({ ...base(), unitPricePaise: 100, perGramPricePaise: 1 }).reason, 'PER_GRAM_PRICING_NOT_BUILT');
   assert.equal(
     ok({ ...base(), unitPricePaise: 100, quantitySlabs: [{ minimumQuantity: '1', unitPricePaise: 100 }] }).reason,
@@ -46,7 +44,10 @@ test('dates, ids and customer type are checked', () => {
   assert.equal(ok({ ...base(), unitPricePaise: 5, effectiveTo: '2026-01-01T00:00:00Z' }).reason, 'END_NOT_AFTER_START');
   assert.equal(ok({ ...base(), unitPricePaise: 5, productId: 'x' }).reason, 'ID_NOT_VALID');
   assert.equal(ok({ ...base(), unitPricePaise: 5, customerType: 'WHOLESALE' }).reason, 'CUSTOMER_TYPE_NOT_VALID');
-  assert.equal(ok({ ...base(), unitPricePaise: 5, gstRateBps: 10001 }).reason, 'GST_RATE_RANGE');
+  const { pricingClassId: _c, ...noClass } = base();
+  void _c;
+  assert.equal(ok({ ...noClass, unitPricePaise: 5 }).value.pricingClassId, null, 'a class is optional');
+  assert.equal(ok({ ...base(), unitPricePaise: 5, pricingClassId: 'x' }).reason, 'ID_NOT_VALID');
 });
 
 test('windows overlap only when they share time, and an open end reaches forever', () => {

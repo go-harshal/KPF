@@ -23,13 +23,13 @@ const dateOf = (v) => {
 
 /** A price rule as sent (create or edit). Answers { ok:true, value } or { ok:false, field, reason }. */
 export function checkPriceRule(body) {
-  for (const f of ['productId', 'pinCodeId', 'pricingClassId'])
-    if (typeof body[f] !== 'string' || !HEX_ID.test(body[f])) return bad(f, 'ID_NOT_VALID');
+  for (const f of ['productId', 'pinCodeId']) if (typeof body[f] !== 'string' || !HEX_ID.test(body[f])) return bad(f, 'ID_NOT_VALID');
+  if (body.pricingClassId !== undefined && (typeof body.pricingClassId !== 'string' || !HEX_ID.test(body.pricingClassId)))
+    return bad('pricingClassId', 'ID_NOT_VALID');
   if (body.variantId !== undefined && (typeof body.variantId !== 'string' || !HEX_ID.test(body.variantId)))
     return bad('variantId', 'ID_NOT_VALID');
   if (!CUSTOMER_TYPES.includes(body.customerType)) return bad('customerType', 'CUSTOMER_TYPE_NOT_VALID');
   if (typeof body.unitCode !== 'string' || !UNIT_CODE.test(body.unitCode)) return bad('unitCode', 'UNIT_CODE_NOT_VALID');
-  if (body.taxInclusive !== true) return bad('taxInclusive', 'PRICES_INCLUDE_GST');
   // Per-gram pricing needs the weighed-goods workflow (Blueprint R-06), which is not decided; it is refused, not guessed.
   if (body.perGramPricePaise !== undefined) return bad('perGramPricePaise', 'PER_GRAM_PRICING_NOT_BUILT');
   const flat = body.unitPricePaise;
@@ -67,8 +67,6 @@ export function checkPriceRule(body) {
     if (!effectiveTo) return bad('effectiveTo', 'DATE_NOT_VALID');
     if (effectiveTo <= effectiveFrom) return bad('effectiveTo', 'END_NOT_AFTER_START');
   }
-  if (body.gstRateBps !== undefined && (!Number.isInteger(body.gstRateBps) || body.gstRateBps < 0 || body.gstRateBps > 10000))
-    return bad('gstRateBps', 'GST_RATE_RANGE');
   return {
     ok: true,
     value: {
@@ -76,11 +74,10 @@ export function checkPriceRule(body) {
       variantId: body.variantId ?? null,
       customerType: body.customerType,
       pinCodeId: body.pinCodeId,
-      pricingClassId: body.pricingClassId,
+      pricingClassId: body.pricingClassId ?? null,
       unitCode: body.unitCode,
       unitPricePaise: flat ?? null,
       quantitySlabs: slabs,
-      gstRateBps: body.gstRateBps ?? null,
       effectiveFrom,
       effectiveTo,
     },
@@ -107,7 +104,7 @@ export function onlyEndChanged(stored, next) {
     String(stored.variantId ?? '') === String(next.variantId ?? '') &&
     stored.customerType === next.customerType &&
     String(stored.pinCodeId) === next.pinCodeId &&
-    String(stored.pricingClassId) === next.pricingClassId &&
+    String(stored.pricingClassId ?? '') === String(next.pricingClassId ?? '') &&
     stored.unitCode === next.unitCode &&
     stored.unitPricePaise === next.unitPricePaise &&
     same(stored.quantitySlabs, next.quantitySlabs) &&
