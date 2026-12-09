@@ -70,4 +70,76 @@ export const categoriesSpec = spec(
   ],
 );
 
-export const CATALOGUE_SPECS = Object.freeze([unitsSpec, pricingClassesSpec, categoriesSpec]);
+export const PRODUCTS = 'products';
+export const PRODUCT_STATUSES = Object.freeze(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+const optionalBilingual = () => ({ oneOf: [{ bsonType: 'null' }, bilingual()] });
+
+// A product keeps its variants inside the same document (at most 30), each with its own stable id for the price rules to name.
+// The tax code and the GST rate are optional while a product is a draft; publishing is blocked until both are entered.
+export const productsSpec = spec(
+  PRODUCTS,
+  [
+    'sku',
+    'name',
+    'categoryId',
+    'unitId',
+    'unitCode',
+    'variants',
+    'visibility',
+    'status',
+    'serviceability',
+    'imageAssetIds',
+    'version',
+    'createdAt',
+    'updatedAt',
+  ],
+  {
+    sku: bson('string', { pattern: '^[A-Z0-9][A-Z0-9_-]{1,63}$' }),
+    name: bilingual(),
+    description: optionalBilingual(),
+    storageInstructions: optionalBilingual(),
+    qualityInformation: optionalBilingual(),
+    categoryId: bson('objectId'),
+    unitId: bson('objectId'),
+    unitCode: bson('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
+    variants: bson('array', {
+      maxItems: 30,
+      items: {
+        bsonType: 'object',
+        required: ['_id', 'code', 'name', 'isActive'],
+        properties: {
+          _id: bson('objectId'),
+          code: bson('string', { pattern: '^[A-Z0-9_-]{1,30}$' }),
+          name: bilingual(),
+          attributes: bson('object'),
+          isActive: bson('bool'),
+        },
+      },
+    }),
+    visibility: { enum: ['VISIBLE', 'HIDDEN'] },
+    status: { enum: [...PRODUCT_STATUSES] },
+    serviceability: {
+      bsonType: 'object',
+      required: ['pinCodeIds', 'customerTypes'],
+      properties: {
+        pinCodeIds: bson('array', { maxItems: 500, items: bson('objectId') }),
+        customerTypes: bson('array', { maxItems: 4, items: { enum: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'] } }),
+      },
+    },
+    imageAssetIds: bson('array', { maxItems: 8, items: bson('objectId') }),
+    taxCode: nullable('string', { pattern: '^[0-9]{4,8}$' }),
+    gstRateBps: nullable('int', { minimum: 0, maximum: 10000 }),
+    publishedAt: nullable('date'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    { key: { sku: 1 }, options: { name: 'uniq_sku', unique: true } },
+    { key: { status: 1, visibility: 1, categoryId: 1 }, options: { name: 'by_status_visibility_category' } },
+    { key: { unitId: 1 }, options: { name: 'by_unit' } },
+    { key: { 'serviceability.pinCodeIds': 1, 'serviceability.customerTypes': 1 }, options: { name: 'by_eligibility' } },
+  ],
+);
+
+export const CATALOGUE_SPECS = Object.freeze([unitsSpec, pricingClassesSpec, categoriesSpec, productsSpec]);

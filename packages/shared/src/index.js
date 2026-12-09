@@ -16,3 +16,4 @@ export * as handoffRules from './handoff/handoff-rules.js';
 export * as addressRules from './addresses/address-rules.js';
 export * as userAdminRules from './user-admin/user-admin-rules.js';
 export * as catalogueRules from './catalogue/catalogue-rules.js';
+export * as productRules from './catalogue/product-rules.js';

@@ -8,7 +8,7 @@
 import { Decimal128, ObjectId } from 'mongodb';
 import { ApiError, catalogueRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { CATEGORIES, PRICING_CLASSES, UNITS } from '../db/catalogue.js';
+import { CATEGORIES, PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
@@ -53,6 +53,7 @@ export function createCatalogueMastersService({ client, db, clock = () => new Da
   const units = db.collection(UNITS);
   const classes = db.collection(PRICING_CLASSES);
   const categories = db.collection(CATEGORIES);
+  const products = db.collection(PRODUCTS);
 
   const audit = (action, targetType, id, before, after, actor, reason, { ip, requestId }, session) =>
     appendAuditEvent(
@@ -168,6 +169,11 @@ export function createCatalogueMastersService({ client, db, clock = () => new Da
         if (problem) throw validation([{ path: 'code', message: problem }]);
         const set = { name: v.name, precision: v.precision };
         if (v.isActive !== undefined) set.isActive = v.isActive;
+        // A unit that a live product sells in cannot be switched off under it.
+        if (v.isActive === false && stored.isActive) {
+          const using = await products.countDocuments({ unitId: stored._id, status: { $ne: 'ARCHIVED' } }, { session });
+          if (using > 0) throw conflict('UNIT_IN_USE', 'Products that are not archived use this unit.');
+        }
         const updated = await updateVersioned(units, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
         await audit(
           'catalogue.unit.update',
@@ -351,13 +357,14 @@ export function createCatalogueMastersService({ client, db, clock = () => new Da
       });
     },
 
-    async archiveCategory({ id, body, actor, ip, requestId, guard }) {
+    async archiveCategory({ id, body, actor, ip, requestId }) {
       return runInTransaction(client, async (session) => {
         const stored = await one(categories, id, session);
         if (stored.status === 'INACTIVE') throw conflict('ALREADY_INACTIVE', 'This category is already inactive.');
         const kids = await categories.countDocuments({ parentId: stored._id, status: { $ne: 'INACTIVE' } }, { session });
         if (kids > 0) throw conflict('HAS_ACTIVE_CHILDREN', 'Archive or move the sub-categories first.');
-        if (guard) await guard(stored._id, session);
+        const using = await products.countDocuments({ categoryId: stored._id, status: { $ne: 'ARCHIVED' } }, { session });
+        if (using > 0) throw conflict('CATEGORY_IN_USE', 'Products that are not archived are in this category.');
         const updated = await updateVersioned(
           categories,
           { _id: stored._id },

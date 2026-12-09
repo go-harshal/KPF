@@ -2,6 +2,7 @@
 // Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
 import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { totp } from '@kpf/shared';
@@ -368,6 +369,299 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal(inactive.json.items.length, 2);
       assert.equal((await call('GET', '/admin/catalogue/categories?status=NOPE', { token: t })).status, 422);
       assert.equal((await audit('catalogue.category.archive', child.json.data.id)).length, 1);
+    });
+  });
+
+  describe('products and variants (D-0112)', () => {
+    let unit;
+    let cat;
+    let draftCat;
+    let pin;
+    let image;
+    let product;
+    const T = () => as('SUPER_ADMIN');
+    const base = (over = {}) => ({
+      sku: 'BROILER-LIVE',
+      name: bi('Live broiler'),
+      categoryId: cat,
+      unitId: unit,
+      visibility: 'VISIBLE',
+      serviceability: { pinCodeIds: [], customerTypes: [] },
+      ...over,
+    });
+    before(async () => {
+      const u = await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'BIRD', name: bi('Bird'), precision: 0 } });
+      unit = u.json.data.id;
+      const c = await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'POULTRY', name: bi('Poultry') } });
+      cat = c.json.data.id;
+      const d = await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'DRAFT-CAT', name: bi('Not published') } });
+      draftCat = d.json.data.id;
+      await call('POST', `/admin/catalogue/categories/${cat}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(c) });
+      pin = new ObjectId();
+      const now = new Date();
+      await ctx.db.collection('geoNodes').insertOne({
+        _id: pin,
+        type: 'PIN_CODE',
+        code: '777777',
+        parentId: new ObjectId(),
+        nameEn: 'Test PIN',
+        nameHi: 'पिन',
+        active: true,
+        sortOrder: 0,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      image = new ObjectId();
+      await ctx.db.collection('fileAssets').insertOne({
+        _id: image,
+        ownerId: new ObjectId(staff.SUPER_ADMIN.id),
+        ownerType: 'MANAGEMENT',
+        purpose: 'PRODUCT_IMAGE',
+        displayName: 'bird.jpg',
+        declaredType: 'image/jpeg',
+        declaredSize: 1000,
+        maxBytes: 5000000,
+        status: 'AVAILABLE',
+        tokenHash: 'a'.repeat(64),
+        expiresAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    test('create a draft with variants but without any tax value; the SKU is unique; links must exist; roles', async () => {
+      const made = await call('POST', '/admin/catalogue/products', {
+        token: as('GENERAL_MANAGER'),
+        body: base({
+          variantDefinitions: [
+            { code: 'SMALL', name: bi('Small') },
+            { code: 'LARGE', name: bi('Large'), attributes: { weight: 'above 2 kg' } },
+          ],
+        }),
+      });
+      assert.equal(made.status, 201, JSON.stringify(made.json));
+      product = made;
+      assert.equal(made.json.data.status, 'DRAFT');
+      assert.equal(made.json.data.unitCode, 'BIRD');
+      assert.equal(made.json.data.taxCode, undefined, 'no tax code is assumed');
+      assert.equal(made.json.data.variants.length, 2);
+      assert.equal((await call('POST', '/admin/catalogue/products', { token: T(), body: base() })).status, 409);
+      for (const bad of [
+        base({ sku: 'bad sku' }),
+        base({ sku: 'NEW-1', categoryId: 'f'.repeat(24) }),
+        base({ sku: 'NEW-2', unitId: 'f'.repeat(24) }),
+        base({ sku: 'NEW-3', serviceability: { pinCodeIds: ['f'.repeat(24)], customerTypes: [] } }),
+        base({ sku: 'NEW-4', serviceability: { pinCodeIds: [], customerTypes: ['KING'] } }),
+        base({ sku: 'NEW-5', imageAssetIds: ['f'.repeat(24)] }),
+        base({ sku: 'NEW-6', taxCode: '12' }),
+        base({
+          sku: 'NEW-7',
+          variantDefinitions: [
+            { code: 'A', name: bi('a') },
+            { code: 'A', name: bi('b') },
+          ],
+        }),
+      ])
+        assert.equal(
+          (await call('POST', '/admin/catalogue/products', { token: T(), body: bad })).status,
+          422,
+          JSON.stringify(bad).slice(0, 80),
+        );
+      assert.equal(
+        (await call('POST', '/admin/catalogue/products', { token: as('ASSISTANT_MANAGER'), body: base({ sku: 'X1' }) })).status,
+        403,
+      );
+      assert.equal((await call('POST', '/admin/catalogue/products', { token: as('MARKETING'), body: base({ sku: 'X1' }) })).status, 403);
+      assert.equal((await audit('catalogue.product.create', made.json.data.id)).length, 1);
+    });
+
+    test('publishing is blocked, with every reason listed, until the owner data and links are in', async () => {
+      const url = `/admin/catalogue/products/${product.json.data.id}/publish`;
+      const blocked = await call('POST', url, { token: T(), body: { publishNow: true }, headers: hdr(product) });
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
+      const reasons = JSON.stringify(blocked.json);
+      for (const r of ['TAX_CODE_MISSING', 'GST_RATE_MISSING', 'NO_CUSTOMER_TYPE', 'NO_PIN_CODE']) assert.ok(reasons.includes(r), r);
+      assert.equal(reasons.includes('CATEGORY_NOT_PUBLISHED'), false);
+      assert.equal((await call('POST', url, { token: T(), body: {}, headers: hdr(product) })).status, 422);
+      assert.equal((await call('POST', url, { token: T(), body: { publishNow: true } })).status, 428);
+    });
+
+    test('edit with a version, then publish; a published product keeps what publishing needs; unpublish and archive', async () => {
+      const url = `/admin/catalogue/products/${product.json.data.id}`;
+      const full = base({
+        taxCode: '0105',
+        gstRateBps: 0,
+        imageAssetIds: [String(image)],
+        serviceability: { pinCodeIds: [String(pin)], customerTypes: ['TRADER', 'RESTAURANT'] },
+        storageInstructions: bi('Keep ventilated'),
+      });
+      assert.equal((await call('PATCH', url, { token: T(), body: full })).status, 428);
+      assert.equal(
+        (await call('PATCH', url, { token: T(), body: { ...full, sku: 'OTHER-SKU' }, headers: hdr(product) })).status,
+        422,
+        'the SKU is fixed',
+      );
+      assert.equal(
+        (
+          await call('PATCH', url, {
+            token: T(),
+            body: { ...full, variantDefinitions: [{ code: 'Z', name: bi('z') }] },
+            headers: hdr(product),
+          })
+        ).status,
+        422,
+      );
+      assert.equal((await call('PATCH', url, { token: as('ASSISTANT_MANAGER'), body: full, headers: hdr(product) })).status, 403);
+      const edited = await call('PATCH', url, { token: T(), body: full, headers: hdr(product) });
+      assert.equal(edited.status, 200, JSON.stringify(edited.json));
+      assert.equal(edited.json.data.taxCode, '0105');
+      assert.equal(edited.json.data.version, 2);
+      assert.equal((await call('PATCH', url, { token: T(), body: full, headers: hdr(product) })).status, 412);
+      // a draft category blocks publication
+      const moved = await call('PATCH', url, { token: T(), body: { ...full, categoryId: draftCat }, headers: hdr(edited) });
+      assert.equal(moved.status, 200);
+      const stillBlocked = await call('POST', `${url}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(moved) });
+      assert.equal(stillBlocked.status, 409);
+      assert.ok(JSON.stringify(stillBlocked.json).includes('CATEGORY_NOT_PUBLISHED'));
+      const back = await call('PATCH', url, { token: T(), body: full, headers: hdr(moved) });
+      const pub = await call('POST', `${url}/publish`, { token: T(), body: { publishNow: true, reason: 'launch' }, headers: hdr(back) });
+      assert.equal(pub.status, 200, JSON.stringify(pub.json));
+      assert.equal(pub.json.data.status, 'PUBLISHED');
+      assert.ok(pub.json.data.publishedAt);
+      assert.equal(
+        (await call('POST', `${url}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(pub) })).status,
+        409,
+        'already published',
+      );
+      // a published product cannot lose its tax code or its served PIN codes
+      const noTax = { ...full };
+      delete noTax.taxCode;
+      assert.equal((await call('PATCH', url, { token: T(), body: noTax, headers: hdr(pub) })).status, 409);
+      assert.equal(
+        (
+          await call('PATCH', url, {
+            token: T(),
+            body: { ...full, serviceability: { pinCodeIds: [], customerTypes: ['TRADER'] } },
+            headers: hdr(pub),
+          })
+        ).status,
+        409,
+      );
+      assert.equal((await call('PATCH', url, { token: T(), body: { ...full, visibility: 'HIDDEN' }, headers: hdr(pub) })).status, 200);
+      const cur = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(cur.json.data.visibility, 'HIDDEN');
+      // the category and the unit cannot be switched off under a live product
+      const catNow = await call('GET', `/admin/catalogue/categories/${cat}`, { token: T() });
+      assert.equal(
+        (
+          await call('POST', `/admin/catalogue/categories/${cat}/archive`, {
+            token: T(),
+            body: { expectedVersion: catNow.json.data.version },
+          })
+        ).status,
+        409,
+      );
+      const unitList = await call('GET', '/admin/catalogue/units', { token: T() });
+      const u = unitList.json.items.find((x) => x.code === 'BIRD');
+      const offUnit = await call('PATCH', `/admin/catalogue/units/${u.id}`, {
+        token: T(),
+        body: { code: 'BIRD', name: bi('Bird'), precision: 0, isActive: false },
+        headers: { 'If-Match': '"1"' },
+      });
+      assert.equal(offUnit.status, 409);
+      // unpublish, then archive; an archived product is read-only
+      const un = await call('POST', `${url}/unpublish`, {
+        token: T(),
+        body: { expectedVersion: cur.json.data.version, reason: 'stock issue' },
+      });
+      assert.equal(un.status, 200, JSON.stringify(un.json));
+      assert.equal(un.json.data.status, 'DRAFT');
+      assert.equal((await call('POST', `${url}/unpublish`, { token: T(), body: { expectedVersion: un.json.data.version } })).status, 409);
+      assert.equal((await call('POST', `${url}/archive`, { token: T(), body: { expectedVersion: 1 } })).status, 412);
+      const ar = await call('POST', `${url}/archive`, {
+        token: T(),
+        body: { expectedVersion: un.json.data.version, reason: 'discontinued' },
+      });
+      assert.equal(ar.json.data.status, 'ARCHIVED');
+      assert.equal((await call('PATCH', url, { token: T(), body: full, headers: hdr(ar) })).status, 409);
+      assert.equal((await audit('catalogue.product.publish', product.json.data.id)).length, 1);
+      product = ar;
+    });
+
+    test('variants: add, update by code, deactivate, never remove; a published product keeps one active variant; expectedVersion is required', async () => {
+      const made = await call('POST', '/admin/catalogue/products', {
+        token: T(),
+        body: base({ sku: 'LAYER-LIVE', name: bi('Live layer') }),
+      });
+      assert.equal(made.status, 201);
+      const url = `/admin/catalogue/products/${made.json.data.id}/variants`;
+      const v = made.json.data.version;
+      assert.equal(
+        (await call('POST', url, { token: T(), body: { variants: [{ code: 'A', name: bi('A'), isActive: true }] } })).status,
+        428,
+      );
+      assert.equal((await call('POST', url, { token: T(), body: { variants: [], expectedVersion: v } })).status, 422);
+      assert.equal(
+        (
+          await call('POST', url, {
+            token: as('MARKETING'),
+            body: { variants: [{ code: 'A', name: bi('A'), isActive: true }], expectedVersion: v },
+          })
+        ).status,
+        403,
+      );
+      const added = await call('POST', url, {
+        token: T(),
+        body: {
+          variants: [
+            { code: 'A', name: bi('Alpha'), isActive: true },
+            { code: 'B', name: bi('Beta'), isActive: true },
+          ],
+          expectedVersion: v,
+        },
+      });
+      assert.equal(added.status, 200, JSON.stringify(added.json));
+      assert.deepEqual(
+        added.json.data.variants.map((x) => x.code),
+        ['A', 'B'],
+      );
+      const idA = added.json.data.variants[0].id;
+      const again = await call('POST', url, {
+        token: T(),
+        body: { variants: [{ code: 'A', name: bi('Alpha two'), isActive: false }], expectedVersion: added.json.data.version },
+      });
+      assert.equal(again.json.data.variants.length, 2, 'nothing is removed');
+      assert.equal(again.json.data.variants[0].id, idA, 'the variant keeps its id');
+      assert.equal(again.json.data.variants[0].name.en, 'Alpha two');
+      assert.equal(
+        (await call('POST', url, { token: T(), body: { variants: [{ code: 'C', name: bi('c'), isActive: true }], expectedVersion: 1 } }))
+          .status,
+        412,
+      );
+    });
+
+    test('list: filters by status, visibility and category; the page envelope; a bad filter is 422', async () => {
+      const all = await call('GET', '/admin/catalogue/products', { token: as('ASSISTANT_MANAGER') });
+      assert.equal(all.status, 200);
+      assert.equal(all.json.items.length, 2);
+      assert.equal((await call('GET', '/admin/catalogue/products?status=ARCHIVED', { token: T() })).json.items.length, 1);
+      assert.equal((await call('GET', `/admin/catalogue/products?categoryId=${draftCat}`, { token: T() })).json.items.length, 0);
+      assert.equal(
+        (await call('GET', '/admin/catalogue/products?visibility=HIDDEN', { token: T() })).json.items.length,
+        1,
+        'the archived product was hidden before it was archived',
+      );
+      const paged = await call('GET', '/admin/catalogue/products?limit=1', { token: T() });
+      assert.equal(paged.json.items.length, 1);
+      assert.ok(paged.json.nextCursor);
+      assert.equal(
+        (await call('GET', `/admin/catalogue/products?limit=1&cursor=${paged.json.nextCursor}`, { token: T() })).json.items.length,
+        1,
+      );
+      assert.equal((await call('GET', '/admin/catalogue/products?status=LIVE', { token: T() })).status, 422);
+      assert.equal((await call('GET', '/admin/catalogue/products', { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', `/admin/catalogue/products/not-an-id`, { token: T() })).status, 404);
     });
   });
 
