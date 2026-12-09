@@ -1,1 +1,1 @@
-Tickets (D-0130): local npm run ci exit 0 on this commit. GitHub Actions result to be recorded after the run is read.
+Tickets (D-0130): GitHub Actions run 48355514130 on e1cac69 succeeded in all three jobs; api-db ran 472 tests, 472 passed, 0 failed, 0 skipped, including "support tickets on a real replica set". Earlier runs 48353669753 and 48354600322 failed on two mistakes in my own test (level 1 target; audit read order), fixed.
