@@ -303,3 +303,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Local `npm run ci` exit 0, 362 tests, 0 failed (evidence/M24/ci-local.txt). The new database test (P1-169) is written but NOT yet run: no MongoDB here, so it counts only after a CI run. No mutation run was done for this code.
 - D-0109 holds six proposals and two contract gaps (no If-Match, no Idempotency-Key); SEC-075 and SEC-076 stay open until P1-169 passes. TEST_MATRIX 219 rows: 142 PASS, 74 NOT RUN, 3 BLOCKED, counted from the file.
 - Next: push, read the CI run; then admin customer and user management (Slice B remainder: get_me, admin users, admin customers) or Slice C (catalogue, units, pricing classes).
+- **GitHub Actions run 48252568057 on commit de07b22: `verify`, `mobile`, `api-db` all succeeded** (api-db 322 tests, 0 failed, none skipped; the nine address tests pass). P1-169 is now PASS: TEST_MATRIX 219 rows, 143 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
