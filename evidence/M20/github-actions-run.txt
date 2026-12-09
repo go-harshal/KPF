@@ -1,0 +1,29 @@
+# GitHub Actions run 48233954990 on commit 089b879 (branch phase1/slice-a-registration), read from the job logs on 2026-12-09
+# Earlier runs on this branch: 48232444438 (commit 01d508a) api-db FAILED 15 tests; 48233358864 (commit eff5636) api-db FAILED 5 tests; both fixed (see D-0104 and the commit messages).
+
+verify: success (2026-12-09T05:10:21Z to 2026-12-09T05:11:04Z)
+api-db: success (2026-12-09T05:10:20Z to 2026-12-09T05:11:10Z)
+mobile: success (2026-12-09T05:10:20Z to 2026-12-09T05:11:10Z)
+
+## verify job
+# tests 304
+# suites 5
+# pass 304
+# fail 0
+# cancelled 0
+# skipped 0
+
+## api-db job (MongoDB 8.0 replica set)
+# tests 255
+# suites 26
+# pass 255
+# fail 0
+# cancelled 0
+# skipped 0
+    ok 1 - the queue and one registration
+    ok 2 - approve
+    ok 3 - reject and override
+    ok 4 - GET and PATCH /customers/me
+    ok 5 - registration then verification with the largest accepted values
+    ok 6 - every response this suite provoked matches the contract
+ok 69 - onboarding review and the customer own profile on a real replica set

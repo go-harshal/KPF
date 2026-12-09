@@ -203,6 +203,14 @@ KILLED    geo db: a state may have a parent in the database
 KILLED    geo cli: a flag without a value is taken for the default
 KILLED    geo cli: oversize file accepted
 KILLED    geo cli: file in an old code page accepted
+KILLED    onboarding: two scope filters are accepted
+KILLED    onboarding: an unknown scope filter is ignored
+KILLED    onboarding: the decision record names no requester
+KILLED    onboarding: the decision record ignores the Marketing creator
+KILLED    onboarding handlers: any role triggers the record read for a decision
+KILLED    onboarding handlers: a missing record is not a 404 for a decider
+KILLED    onboarding handlers: Marketing gets no record to be judged on
+KILLED    onboarding handlers: a missing record is allowed through to Marketing
 KILLED    onboarding rules: approve is allowed from REJECTED
 KILLED    onboarding rules: override is allowed from PENDING_APPROVAL
 KILLED    onboarding rules: a rejection activates the account
@@ -238,5 +246,5 @@ KILLED    onboarding handlers: the actor comes from the request body
 KILLED    onboarding handlers: the idempotency key comes from the body
 KILLED    onboarding handlers: the customer view takes the id from the query
 
-239/239 mutants killed, 0 survived
+247/247 mutants killed, 0 survived
 unmutated sources: tests pass
