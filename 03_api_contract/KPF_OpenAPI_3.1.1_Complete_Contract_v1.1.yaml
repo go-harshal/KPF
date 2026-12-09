@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.21
+  version: 1.1.0-draft.22
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.21:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.22:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -10507,7 +10507,7 @@ paths:
         - Promotions
       operationId: post_admin_coupons
       summary: Create promotion/coupon
-      description: Create promotion/coupon. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Create promotion/coupon. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Creates a DRAFT. Nothing is assumed: dates, limits, discount and caps are all entered. minimumQuantity and minimumOrderPaise are refused (PRD 15.2: no minimum is required for eligibility)."
       responses:
         "201":
           description: Created.
@@ -10696,7 +10696,7 @@ paths:
         - Promotions
       operationId: post_admin_coupons_id_publish
       summary: Publish after required config validation
-      description: Publish after required config validation. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Publish after required config validation. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Blocked with every missing item listed until the coupon has a supported discount type and value, start and end dates (end after start, not already ended), a total redemption cap, a per-customer cap and a maximum discount.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -10784,7 +10784,7 @@ paths:
         - Promotions
       operationId: post_admin_coupons_id_assign
       summary: Assign to user/type
-      description: Assign to user/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Assign to user/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Personal assignment to named customers only (customerIds, at most 200). Group targeting belongs on the coupon itself. Marketing may assign one own customer at a time, and only offers made by Super Admin or General Manager.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -19673,6 +19673,7 @@ components:
         discountValue:
           type: integer
           minimum: 0
+          description: "PERCENTAGE: basis points (1 to 10000; 1000 = 10%). FIXED_AMOUNT: paise. PRODUCT_SPECIFIC: basis points off the listed products. Other types are not supported yet."
         targeting:
           type: object
           properties:
@@ -19709,6 +19710,14 @@ components:
           type: array
           items:
             type: string
+        perCustomerLimit:
+          type: integer
+          minimum: 1
+          description: How many times one customer may redeem this coupon (PRD 15.2). Required before publish.
+        maxDiscountPaise:
+          type: integer
+          minimum: 1
+          description: Largest discount in paise this coupon may give on one order (PRD 15.2). Required before publish.
       additionalProperties: false
     CouponAssignmentRequest:
       type: object
@@ -21482,6 +21491,22 @@ components:
             - ARCHIVED
         version:
           type: integer
+        usageLimit:
+          type: integer
+        perCustomerLimit:
+          type: integer
+        maxDiscountPaise:
+          type: integer
+        productIds:
+          type: array
+          items:
+            type: string
+        stackingPolicy:
+          type: string
+        redeemedCount:
+          type: integer
+        createdByRole:
+          type: string
       additionalProperties: false
     AdvertisementResource:
       type: object

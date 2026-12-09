@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.21
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.22
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.21';
+d.info.version = '1.1.0-draft.22';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1869,6 +1869,40 @@ d.paths['/orders/{id}/price-acceptance'].post.description +=
 note(
   'N14 draft.21: OrderResource gains statusReason and pendingPrice; cart, quote, place, approve, reject, cancel and price-acceptance descriptions state the decided behaviour (D-0116)',
 );
+// ---------------------------------------------------------------- draft.22: coupons (D-0121)
+// PRD 15.2 requires, before a coupon can be published, a start and end date, a total redemption cap, a per-customer redemption cap and a
+// maximum discount amount. The contract had only a single usageLimit, so two optional properties are added to the request, and the resource
+// now returns everything that was entered so an editor can show it.
+S.CouponMutationRequest.properties.perCustomerLimit = {
+  type: 'integer',
+  minimum: 1,
+  description: 'How many times one customer may redeem this coupon (PRD 15.2). Required before publish.',
+};
+S.CouponMutationRequest.properties.maxDiscountPaise = {
+  type: 'integer',
+  minimum: 1,
+  description: 'Largest discount in paise this coupon may give on one order (PRD 15.2). Required before publish.',
+};
+S.CouponMutationRequest.properties.discountValue.description =
+  'PERCENTAGE: basis points (1 to 10000; 1000 = 10%). FIXED_AMOUNT: paise. PRODUCT_SPECIFIC: basis points off the listed products. Other types are not supported yet.';
+Object.assign(S.CouponResource.properties, {
+  usageLimit: { type: 'integer' },
+  perCustomerLimit: { type: 'integer' },
+  maxDiscountPaise: { type: 'integer' },
+  productIds: { type: 'array', items: { type: 'string' } },
+  stackingPolicy: { type: 'string' },
+  redeemedCount: { type: 'integer' },
+  createdByRole: { type: 'string' },
+});
+d.paths['/admin/coupons'].post.description +=
+  ' Creates a DRAFT. Nothing is assumed: dates, limits, discount and caps are all entered. minimumQuantity and minimumOrderPaise are refused (PRD 15.2: no minimum is required for eligibility).';
+d.paths['/admin/coupons/{id}/publish'].post.description +=
+  ' Blocked with every missing item listed until the coupon has a supported discount type and value, start and end dates (end after start, not already ended), a total redemption cap, a per-customer cap and a maximum discount.';
+d.paths['/admin/coupons/{id}/assign'].post.description +=
+  ' Personal assignment to named customers only (customerIds, at most 200). Group targeting belongs on the coupon itself. Marketing may assign one own customer at a time, and only offers made by Super Admin or General Manager.';
+note(
+  'N15 draft.22: coupons carry perCustomerLimit and maxDiscountPaise and return what was entered; create, publish and assign descriptions state the decided behaviour (D-0121)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2343,7 +2377,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.21:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.22:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

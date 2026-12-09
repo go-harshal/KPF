@@ -182,3 +182,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - New operations `get_admin_inventory_location` (Super Admin, General Manager, Assistant Manager) and `put_admin_inventory_location` (Super Admin only, critical step-up) keep the single central stock location (`CENTRAL`) with its name, address and a `validated` confirmation. PRD 11 says the Super Admin validates the physical location before opening stock is migrated; the contract had no operation for it (241 operations).
 - Opening stock (`post_admin_inventory_opening_balance`) is refused with 409 `LOCATION_NOT_VALIDATED` until the location is validated. Its description and the adjustments description now say so, and that adjustments are created waiting for approval.
 - New schemas `InventoryLocationRequest`, `InventoryLocationResource` and `InventoryLocationResourceEnvelope`.
+
+## draft.22 (D-0121, coupons)
+- `CouponMutationRequest` gains optional `perCustomerLimit` and `maxDiscountPaise` (PRD 15.2 requires both before publish). `CouponResource` now returns `usageLimit`, `perCustomerLimit`, `maxDiscountPaise`, `productIds`, `stackingPolicy`, `redeemedCount` and `createdByRole`. `discountValue` units are stated (basis points for percentages, paise for fixed amounts). Create, publish and assign descriptions state the decided behaviour.
