@@ -1,0 +1,2 @@
+GitHub Actions run 48339684455, branch phase1/slice-a-registration, commit a571079: verify success, mobile success, api-db success (stock counts).
+Earlier run 48338748431 on 11dba1e failed: reconcile wrote int64 quantities back as plain numbers and the database validator refused them (my bug); fixed in a571079.

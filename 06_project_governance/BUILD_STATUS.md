@@ -371,3 +371,7 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-09 (stock exceptions list and read, D-0123)
 - Built `get_admin_inventory_exceptions` and `get_admin_inventory_exceptions_id` (handlers 141 of 241); closing an exception by restoring stock now records `ADJUST_AND_FULFIL` and `resolvedAt`. **GitHub Actions run 48337404762 on commit 7a9e366: all three jobs succeeded** (evidence/M38). Resolve is blocked on the refund path and an owner decision (D-0123).
+
+## Update 2026-12-09 (stock counts, D-0124)
+- Contract `1.1.0-draft.24` (descriptions). Built stock count create, list, submit and reconcile (handlers 145 of 241). **GitHub Actions run 48339684455 on commit a571079: all three jobs succeeded** (evidence/M39). The earlier run failed on my own int64 write-back bug and was fixed.
+- Recorded gaps: no wastage, stock issue or transfer operations in the contract (PRD 11.2); stock exception resolve blocked (D-0123).
