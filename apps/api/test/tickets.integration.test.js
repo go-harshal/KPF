@@ -503,7 +503,7 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
     const reasons = (await ctx.db.collection('auditEvents').find({ targetId: t.id, action: 'TICKET_ESCALATED' }).toArray()).map(
       (e) => e.reason,
     );
-    assert.deepEqual(reasons, ['Customer is a large trader', 'Needs the owner']);
+    assert.deepEqual([...reasons].sort(), ['Customer is a large trader', 'Needs the owner']);
   });
 
   test('resolve adds the resolution to the customer thread, blocks further customer messages, and reopen brings the ticket back; every step is audited', async () => {
