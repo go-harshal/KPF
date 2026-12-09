@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.28
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.29
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.28';
+d.info.version = '1.1.0-draft.29';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2007,10 +2007,47 @@ d.paths['/admin/privacy-requests/{id}'].get.description = 'Detail including the 
 d.paths['/admin/privacy-requests/{id}/process'].post.description =
   'Super Admin only. VERIFY_IDENTITY (RECEIVED to IDENTITY_VERIFICATION), START (only after verification: 409 IDENTITY_NOT_VERIFIED), FULFIL and PARTIALLY_FULFIL (from IN_PROGRESS), REJECT (from any open state). PARTIALLY_FULFIL and REJECT need a reason, which the customer can read; legalHoldReason (only with those two) sets legalHoldApplied; outcomeSummary only when finishing. Any other state is 409 PRIVACY_REQUEST_STATE; a stale expectedVersion is 412. Records that staff did the work; it does not carry it out. Requires Idempotency-Key. Audited.';
 note('N21 draft.28: privacy request resource gains reason; operations describe the decided behaviour (D-0128)');
+// ---------------------------------------------------------------- draft.29: support tickets (D-0130)
+// Defects in v1.0: the two create operations carried list filters as query parameters (status, priority, assigneeUserId), the admin detail
+// carried the list's filters and paging, and staff had no way to read the conversation (the admin detail returned the ticket alone).
+const only = (op, keep) => {
+  op.parameters = (op.parameters ?? []).filter((p) => p.$ref || keep.includes(p.name));
+};
+only(d.paths['/tickets'].post, []);
+only(d.paths['/admin/tickets'].post, []);
+only(d.paths['/admin/tickets/{id}'].get, ['id']);
+d.paths['/admin/tickets/{id}'].get.responses['200'].content['application/json'].schema = ref('TicketThreadResourceEnvelope');
+S.TicketResource.properties.status.description =
+  'Built-in defaults until Super Admin publishes a ticket policy: NEW, ASSIGNED, ESCALATED, RESOLVED, REOPENED. Not a fixed enum: the published policy will replace them.';
+d.paths['/tickets'].post.description =
+  'Raises a ticket. Customers with an Active account. customerId and pinCodeId are not accepted (the caller is the customer); orderId, if given, must be your own order; attachments are not supported yet (422). Starts NEW at level 1. At most 20 open at once (409 TOO_MANY_OPEN_TICKETS). Requires Idempotency-Key.';
+d.paths['/tickets'].get.description =
+  'Your own tickets, newest first; optional status filter. Tickets made by staff are internal and never listed.';
+d.paths['/tickets/{id}'].get.description =
+  'Your ticket and its thread, oldest message first. Staff speak in the thread through the resolution text. Assignee and level are internal and not shown. Anyone else, and internal tickets, are 404.';
+d.paths['/tickets/{id}/messages'].post.description =
+  'Adds your message to the thread (1 to 5000 characters; attachments not supported yet). 409 TICKET_RESOLVED once resolved (start a new ticket), 409 TICKET_THREAD_FULL after 500 messages.';
+d.paths['/admin/tickets'].post.description =
+  "Creates an internal ticket (the customer never sees it). Optional customerId (Marketing: only customers it onboarded), orderId (needs customerId and must be that customer's), pinCodeId (an existing PIN code). Starts NEW at level 1. Super Admin, General Manager, Assistant Manager and Marketing. Requires Idempotency-Key.";
+d.paths['/admin/tickets'].get.description =
+  'Tickets, newest first, with optional status, priority and assigneeUserId filters. Super Admin, General Manager and Assistant Manager see all; Marketing sees only the tickets it created.';
+d.paths['/admin/tickets/{id}'].get.description =
+  'The ticket with assignee, level and customer, and its thread (a change from v1.0, which returned the ticket alone and left staff unable to read the conversation).';
+d.paths['/admin/tickets/{id}/assign'].post.description =
+  "General Manager and Super Admin. Assigns to an active Assistant Manager, General Manager or Super Admin whose role is at least the ticket's level; escalationLevel (L1, L2, L3) may raise the level but never lower it. Sets ASSIGNED. Not allowed once resolved (409 TICKET_RESOLVED).";
+d.paths['/admin/tickets/{id}/escalate'].post.description =
+  'L1 Assistant Manager, L2 General Manager, L3 Super Admin (PRD 6.6). toLevel must be higher than the current level (409 LEVEL_NOT_HIGHER); clears the assignee, sets ESCALATED; the reason is audited. A role can act only on tickets at or below its own level.';
+d.paths['/admin/tickets/{id}/resolve'].post.description =
+  'Sets RESOLVED and records the resolution, which is added to the customer-visible thread as the staff reply. 409 TICKET_RESOLVED if already resolved.';
+d.paths['/admin/tickets/{id}/reopen'].post.description =
+  'RESOLVED to REOPENED with a reason that is audited (409 TICKET_NOT_RESOLVED otherwise).';
+note(
+  'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances)/;
+  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -2481,7 +2518,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.28:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.29:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

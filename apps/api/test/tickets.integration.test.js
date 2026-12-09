@@ -1,0 +1,534 @@
+// Support tickets (D-0130) over real HTTP against a real MongoDB replica set.
+// Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
+import { hashPassword } from '../src/security/passwords.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+
+const MANAGER_PASSWORD = 'general manager pass 4455';
+
+describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let env;
+  let ipCounter = 10;
+  const conformance = createConformanceMiddleware();
+  const staff = {};
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-tickets' });
+    await ensureCollections(ctx.db);
+    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) staff[role] = await signedInManager(role);
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const newIp = () => `10.4.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, path, { body, token, headers = {} } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'X-Forwarded-For': newIp(),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${path}:\n${logLines.slice(-6).join('\n')}`);
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const users = () => ctx.db.collection('users');
+
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await users().insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), email, token };
+  }
+
+  const etag = (r) => r.headers.get('etag');
+  const bi = (en, hi = 'हिंदी') => ({ en, hi });
+  const hdr = (r) => ({ 'If-Match': etag(r) });
+  const as = (role) => staff[role].token;
+  const T = () => as('SUPER_ADMIN');
+  const t0 = Date.now();
+  const day = (n) => new Date(t0 + n * 86400000).toISOString();
+  let pinA;
+  let pinAcode;
+  const geoPin = async (code) => {
+    const id = new ObjectId();
+    const now = new Date();
+    await ctx.db.collection('geoNodes').insertOne({
+      _id: id,
+      type: 'PIN_CODE',
+      code,
+      parentId: new ObjectId(),
+      nameEn: `PIN ${code}`,
+      nameHi: 'पिन',
+      active: true,
+      sortOrder: 0,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  };
+  async function customer({ types, classId = null, pin = pinA, address = true }) {
+    const email = `cust-${rand(4)}@example.test`;
+    const now = new Date();
+    const userId = new ObjectId();
+    await users().insertOne({
+      _id: userId,
+      principalType: 'CUSTOMER',
+      fullName: 'Cust',
+      email,
+      emailKey: email,
+      emailVerifiedAt: now,
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.collection('customerProfiles').insertOne({
+      userId,
+      fullName: 'Cust',
+      businessName: 'Biz',
+      requestedCustomerTypes: types,
+      customerTypes: types,
+      source: 'SELF_REGISTRATION',
+      pricingClassId: classId ? new ObjectId(classId) : null,
+      approval: { status: 'APPROVED', history: [] },
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    let addressId = null;
+    if (address) {
+      addressId = new ObjectId();
+      await ctx.db.collection('customerAddresses').insertOne({
+        _id: addressId,
+        customerUserId: userId,
+        label: 'Shop',
+        contactName: 'Cust',
+        addressLine1: '1 Test Road',
+        stateId: new ObjectId(),
+        districtId: new ObjectId(),
+        talukaId: new ObjectId(),
+        villageCityId: new ObjectId(),
+        pinCodeId: pin,
+        pinCode: pin.equals(pinA) ? pinAcode : '777002',
+        isDefault: true,
+        isActive: true,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const login = await call('POST', '/auth/login', { body: { identifier: email, password: MANAGER_PASSWORD, deviceName: 'phone' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    return { token: login.json.data.accessToken, addressId: addressId ? String(addressId) : null, id: String(userId) };
+  }
+  const publish = async (made) => {
+    const r = await call('POST', `/admin/catalogue/products/${made.json.data.id}/publish`, {
+      token: T(),
+      body: { publishNow: true },
+      headers: hdr(made),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.data.id;
+  };
+  // Publishing needs a start that is not in the past, so a rule is made to start tomorrow and then moved back in the database
+  // (a test-only step) so that it applies now. A rule given its own `effectiveFrom` keeps it.
+  const newRule = async (over) => {
+    const made = await call('POST', '/admin/pricing/rules', {
+      token: T(),
+      body: { customerType: 'TRADER', pinCodeId: String(pinA), unitCode: 'PCSX', effectiveFrom: day(1), ...over },
+    });
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    const r = await call('POST', `/admin/pricing/rules/${made.json.data.id}/publish`, {
+      token: T(),
+      body: { publishNow: true },
+      headers: hdr(made),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    if (over.effectiveFrom === undefined)
+      await ctx.db
+        .collection('priceRules')
+        .updateOne({ _id: new ObjectId(made.json.data.id) }, { $set: { effectiveFrom: new Date(day(-1)) } });
+    return made.json.data.id;
+  };
+  let eggs;
+  let chicken;
+  let chickenVariant;
+
+  before(async () => {
+    await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'PCSO', name: bi('Pieces'), precision: 0 } });
+    await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'KGO', name: bi('Kilogram'), precision: 3 } });
+    const c = await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'ORD-SHOWN', name: bi('Shown') } });
+    const cat = c.json.data.id;
+    await call('POST', `/admin/catalogue/categories/${cat}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(c) });
+    pinA = await geoPin('888001');
+    pinAcode = '888001';
+    const unitId = async (code) => (await ctx.db.collection('unitsOfMeasure').findOne({ code }))._id.toString();
+    const mk = async (sku, unitCode, over = {}) =>
+      publish(
+        await call('POST', '/admin/catalogue/products', {
+          token: T(),
+          body: {
+            sku,
+            name: bi(sku),
+            categoryId: cat,
+            unitId: await unitId(unitCode),
+            visibility: 'VISIBLE',
+            taxCode: '0207',
+            gstRateBps: 500,
+            serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] },
+            ...over,
+          },
+        }),
+      );
+    eggs = await mk('ORD-EGGS', 'PCSO');
+    chicken = await mk('ORD-CHICKEN', 'KGO', { variantDefinitions: [{ code: 'WHOLE', name: bi('Whole') }] });
+    const prod = await ctx.db.collection('products').findOne({ _id: new ObjectId(chicken) });
+    chickenVariant = String(prod.variants[0]._id);
+    await newRule({ productId: eggs, unitCode: 'PCSO', unitPricePaise: 600 });
+    await newRule({ productId: chicken, variantId: chickenVariant, unitCode: 'KGO', unitPricePaise: 25000 });
+  });
+
+  const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
+  const body = (over = {}) => ({
+    title: 'Order did not arrive',
+    description: 'My order has not been collected yet.',
+    category: 'ORDER',
+    priority: 'NORMAL',
+    ...over,
+  });
+  const open = (who, over = {}, headers = idem()) => call('POST', '/tickets', { token: who.token, body: body(over), headers });
+  const staffOpen = (role, over = {}, headers = idem()) => call('POST', '/admin/tickets', { token: as(role), body: body(over), headers });
+  const act = (id, op, over, role) => call('POST', `/admin/tickets/${id}/${op}`, { token: as(role), body: over });
+  const detail = (id, role = 'SUPER_ADMIN') => call('GET', `/admin/tickets/${id}`, { token: as(role) });
+  const say = (who, id, message = 'Any news on this?') => call('POST', `/tickets/${id}/messages`, { token: who.token, body: { message } });
+  const dbTicket = (id) => ctx.db.collection('tickets').findOne({ _id: new ObjectId(id) });
+
+  test('a customer opens a ticket, which starts NEW, shows no internal fields, is safe to repeat, and is limited to 20 open', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const headers = idem();
+    const a = await open(who, {}, headers);
+    assert.equal(a.status, 201, JSON.stringify(a.json));
+    const t = a.json.data;
+    assert.equal(t.status, 'NEW');
+    assert.equal(t.assignee, undefined);
+    assert.equal(t.escalationLevel, undefined, 'level is internal');
+    assert.equal((await open(who, {}, headers)).json.data.id, t.id, 'same key, same ticket');
+    assert.equal(await ctx.db.collection('tickets').countDocuments({ customerUserId: new ObjectId(who.id) }), 1);
+    assert.equal((await call('POST', '/tickets', { token: who.token, body: body() })).status, 400, 'key required');
+    const stored = await dbTicket(t.id);
+    assert.equal(stored.escalationLevel, 1);
+    const mine = new ObjectId();
+    await ctx.db
+      .collection('orders')
+      .insertOne(
+        { _id: mine, orderNumber: `T-${rand(4)}`, quoteId: new ObjectId(), customerUserId: new ObjectId(who.id) },
+        { bypassDocumentValidation: true },
+      );
+    assert.equal((await open(who, { orderId: String(mine) })).json.data.orderId, String(mine));
+    const strays = [
+      { customerId: who.id },
+      { pinCodeId: String(pinA) },
+      { attachmentAssetIds: [String(new ObjectId())] },
+      { category: ' ' },
+      { orderId: String(new ObjectId()) },
+      { title: 'abc' },
+      { priority: 'EXTREME' },
+    ];
+    for (const over of strays) assert.equal((await open(who, over)).status, 422, JSON.stringify(over));
+    for (let i = 0; i < 18; i += 1) assert.equal((await open(who, { title: `Another question ${i}` })).status, 201);
+    const over = await open(who, { title: 'One question too many' });
+    assert.equal(over.status, 409);
+    assert.equal(over.json.code, 'TOO_MANY_OPEN_TICKETS');
+  });
+
+  test('a customer sees only their own customer-made tickets; staff-made tickets are internal; management and signed-out callers are refused', async () => {
+    const one = await customer({ types: ['TRADER'] });
+    const two = await customer({ types: ['TRADER'] });
+    const t = (await open(one)).json.data;
+    assert.equal((await call('GET', `/tickets/${t.id}`, { token: two.token })).status, 404);
+    assert.equal((await say(two, t.id)).status, 404);
+    assert.deepEqual((await call('GET', '/tickets', { token: two.token })).json.items, []);
+    const internal = (await staffOpen('ASSISTANT_MANAGER', { customerId: one.id })).json.data;
+    assert.equal(
+      (await call('GET', `/tickets/${internal.id}`, { token: one.token })).status,
+      404,
+      'internal ticket is not shown to the customer',
+    );
+    assert.equal((await say(one, internal.id)).status, 404);
+    const list = await call('GET', '/tickets', { token: one.token });
+    assert.deepEqual(
+      list.json.items.map((x) => x.id),
+      [t.id],
+    );
+    assert.equal((await call('GET', '/tickets?status=NONSENSE', { token: one.token })).status, 422);
+    assert.equal((await call('GET', '/tickets/nope', { token: one.token })).status, 404);
+    assert.equal((await call('GET', '/tickets', { token: T() })).status, 403);
+    assert.equal((await call('GET', '/tickets')).status, 401);
+    assert.equal((await call('POST', '/tickets', { token: T(), body: body(), headers: idem() })).status, 403);
+  });
+
+  test('the customer writes in the thread; empty text, attachments, a resolved ticket and a full thread are refused', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    assert.equal((await say(who, t.id, 'Please check the order again.')).status, 200);
+    assert.equal((await say(who, t.id, '   ')).status, 422);
+    assert.equal(
+      (
+        await call('POST', `/tickets/${t.id}/messages`, {
+          token: who.token,
+          body: { message: 'hello', attachmentAssetIds: [String(new ObjectId())] },
+        })
+      ).status,
+      422,
+    );
+    const thread = (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data;
+    assert.deepEqual(
+      thread.messages.map((m) => [m.authorType, m.body]),
+      [['CUSTOMER', 'Please check the order again.']],
+    );
+    await ctx.db.collection('tickets').updateOne({ _id: new ObjectId(t.id) }, { $set: { messageCount: 500 } });
+    const full = await say(who, t.id);
+    assert.equal(full.status, 409);
+    assert.equal(full.json.code, 'TICKET_THREAD_FULL');
+  });
+
+  test('staff create internal tickets; Marketing only for customers it onboarded; an order needs its customer; the PIN code must exist', async () => {
+    const mine = await customer({ types: ['TRADER'] });
+    const other = await customer({ types: ['TRADER'] });
+    await ctx.db
+      .collection('customerProfiles')
+      .updateOne({ userId: new ObjectId(mine.id) }, { $set: { createdByMarketingUserId: new ObjectId(staff.MARKETING.id) } });
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) {
+      const r = await staffOpen(role, { customerId: mine.id });
+      assert.equal(r.status, 201, `${role} ${JSON.stringify(r.json)}`);
+      assert.equal(r.json.data.customerId, mine.id);
+      assert.equal(r.json.data.escalationLevel, 1);
+    }
+    assert.equal((await staffOpen('MARKETING', { customerId: other.id })).status, 422, 'not its customer');
+    assert.equal((await staffOpen('GENERAL_MANAGER', { customerId: other.id })).status, 201);
+    assert.equal((await staffOpen('GENERAL_MANAGER', { customerId: String(new ObjectId()) })).status, 422);
+    const o = new ObjectId();
+    await ctx.db
+      .collection('orders')
+      .insertOne(
+        { _id: o, orderNumber: `T-${rand(4)}`, quoteId: new ObjectId(), customerUserId: new ObjectId(other.id) },
+        { bypassDocumentValidation: true },
+      );
+    assert.equal((await staffOpen('GENERAL_MANAGER', { orderId: String(o) })).status, 422, 'an order needs a customer id');
+    assert.equal(
+      (await staffOpen('GENERAL_MANAGER', { customerId: mine.id, orderId: String(o) })).status,
+      422,
+      "not that customer's order",
+    );
+    assert.equal((await staffOpen('GENERAL_MANAGER', { customerId: other.id, orderId: String(o) })).status, 201);
+    assert.equal((await staffOpen('GENERAL_MANAGER', { pinCodeId: String(pinA) })).status, 201);
+    assert.equal((await staffOpen('GENERAL_MANAGER', { pinCodeId: String(new ObjectId()) })).status, 422);
+    assert.equal((await staffOpen('SUPER_ADMIN', { attachmentAssetIds: [String(new ObjectId())] })).status, 422);
+    assert.equal((await call('POST', '/admin/tickets', { token: mine.token, body: body(), headers: idem() })).status, 403);
+    const headers = idem();
+    const a = await staffOpen('ASSISTANT_MANAGER', {}, headers);
+    assert.equal((await staffOpen('ASSISTANT_MANAGER', {}, headers)).json.data.id, a.json.data.id, 'same key, same ticket');
+  });
+
+  test('staff reads: Super Admin, General Manager and Assistant Manager see all with the thread; Marketing sees only its own; filters and paging work', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const c = (await open(who, { title: 'Customer ticket', priority: 'HIGH' })).json.data;
+    await say(who, c.id, 'First message');
+    const m = (await staffOpen('MARKETING', { title: 'Marketing ticket' })).json.data;
+    const a = (await staffOpen('ASSISTANT_MANAGER', { title: 'Assistant ticket', priority: 'URGENT' })).json.data;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+      const ids = (await call('GET', '/admin/tickets?limit=100', { token: as(role) })).json.items.map((x) => x.id);
+      for (const id of [c.id, m.id, a.id]) assert.ok(ids.includes(id), `${role} sees ${id}`);
+      const d = await detail(c.id, role);
+      assert.equal(d.status, 200, role);
+      assert.equal(d.json.data.ticket.customerId, who.id);
+      assert.deepEqual(
+        d.json.data.messages.map((x) => x.body),
+        ['First message'],
+      );
+    }
+    const mk = (await call('GET', '/admin/tickets?limit=100', { token: as('MARKETING') })).json.items.map((x) => x.id);
+    assert.deepEqual(
+      mk.filter((id) => [c.id, m.id, a.id].includes(id)),
+      [m.id],
+      'Marketing sees only its own',
+    );
+    assert.equal((await detail(m.id, 'MARKETING')).status, 200);
+    assert.equal((await detail(c.id, 'MARKETING')).status, 403);
+    assert.equal((await call('GET', `/admin/tickets/${c.id}`, { token: who.token })).status, 403);
+    const urgent = (await call('GET', '/admin/tickets?priority=URGENT&limit=100', { token: T() })).json.items.map((x) => x.id);
+    assert.ok(urgent.includes(a.id) && !urgent.includes(c.id));
+    assert.equal((await call('GET', '/admin/tickets?priority=SOON', { token: T() })).status, 422);
+    assert.equal((await call('GET', '/admin/tickets?status=NONSENSE', { token: T() })).status, 422);
+    const p1 = await call('GET', '/admin/tickets?limit=1', { token: T() });
+    assert.ok(p1.json.nextCursor);
+    const p2 = await call('GET', `/admin/tickets?limit=1&cursor=${p1.json.nextCursor}`, { token: T() });
+    assert.notEqual(p2.json.items[0]?.id, p1.json.items[0].id);
+  });
+
+  test('assign: General Manager and Super Admin only; the assignee must be an active manager of a high enough role; the level can rise but not fall', async () => {
+    const t = (await staffOpen('ASSISTANT_MANAGER')).json.data;
+    for (const role of ['ASSISTANT_MANAGER', 'MARKETING'])
+      assert.equal((await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id }, role)).status, 403, role);
+    const cust = await customer({ types: ['TRADER'] });
+    for (const bad of [cust.id, staff.MARKETING.id, String(new ObjectId()), 'nope'])
+      assert.equal((await act(t.id, 'assign', { assigneeUserId: bad }, 'GENERAL_MANAGER')).status, 422, bad);
+    const ok = await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id }, 'GENERAL_MANAGER');
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(ok.json.data.status, 'ASSIGNED');
+    assert.equal(ok.json.data.assignee.id, staff.ASSISTANT_MANAGER.id);
+    const tooLow = await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id, escalationLevel: 'L2' }, 'SUPER_ADMIN');
+    assert.equal(tooLow.status, 422, 'an Assistant Manager cannot hold a level 2 ticket');
+    const up = await act(
+      t.id,
+      'assign',
+      { assigneeUserId: staff.GENERAL_MANAGER.id, escalationLevel: 'L2', reason: 'needs a manager' },
+      'SUPER_ADMIN',
+    );
+    assert.equal(up.status, 200, JSON.stringify(up.json));
+    assert.equal(up.json.data.escalationLevel, 2);
+    const down = await act(t.id, 'assign', { assigneeUserId: staff.GENERAL_MANAGER.id, escalationLevel: 'L1' }, 'SUPER_ADMIN');
+    assert.equal(down.json.code, 'LEVEL_CANNOT_GO_DOWN');
+    assert.equal(
+      (await act(t.id, 'assign', { assigneeUserId: staff.GENERAL_MANAGER.id, escalationLevel: 'L9' }, 'SUPER_ADMIN')).status,
+      422,
+    );
+    const byAssignee = await call('GET', `/admin/tickets?assigneeUserId=${staff.GENERAL_MANAGER.id}&limit=100`, { token: T() });
+    assert.ok(byAssignee.json.items.some((x) => x.id === t.id));
+  });
+
+  test('levels: an Assistant Manager can escalate a level 1 ticket but then cannot act on it; the level gates each role; escalation clears the assignee', async () => {
+    const t = (await staffOpen('ASSISTANT_MANAGER')).json.data;
+    await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id }, 'GENERAL_MANAGER');
+    assert.equal((await act(t.id, 'escalate', { toLevel: 2, reason: 'x' }, 'ASSISTANT_MANAGER')).status, 422, 'reason too short');
+    assert.equal((await act(t.id, 'escalate', { toLevel: 1, reason: 'Not higher' }, 'ASSISTANT_MANAGER')).json.code, 'LEVEL_NOT_HIGHER');
+    const esc = await act(t.id, 'escalate', { toLevel: 2, reason: 'Customer is a large trader' }, 'ASSISTANT_MANAGER');
+    assert.equal(esc.status, 200, JSON.stringify(esc.json));
+    assert.equal(esc.json.data.status, 'ESCALATED');
+    assert.equal(esc.json.data.escalationLevel, 2);
+    assert.equal(esc.json.data.assignee, undefined, 'assignee cleared');
+    for (const op of ['escalate', 'resolve', 'reopen'])
+      assert.equal(
+        (await act(t.id, op, { toLevel: 3, reason: 'again', resolution: 'done' }, 'ASSISTANT_MANAGER')).status,
+        403,
+        `AM ${op} at level 2`,
+      );
+    assert.equal((await act(t.id, 'escalate', { toLevel: 3, reason: 'Needs the owner' }, 'GENERAL_MANAGER')).status, 200);
+    for (const op of ['escalate', 'resolve'])
+      assert.equal(
+        (await act(t.id, op, { toLevel: 3, reason: 'again', resolution: 'done' }, 'GENERAL_MANAGER')).status,
+        403,
+        `GM ${op} at level 3`,
+      );
+    assert.equal((await act(t.id, 'escalate', { toLevel: 3, reason: 'again' }, 'SUPER_ADMIN')).json.code, 'LEVEL_NOT_HIGHER');
+    assert.equal((await act(t.id, 'escalate', { toLevel: 4, reason: 'again' }, 'SUPER_ADMIN')).status, 422);
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Handled by the owner.' }, 'SUPER_ADMIN')).status, 200);
+    const reasons = (await ctx.db.collection('auditEvents').find({ targetId: t.id, action: 'TICKET_ESCALATED' }).toArray()).map(
+      (e) => e.reason,
+    );
+    assert.deepEqual(reasons, ['Customer is a large trader', 'Needs the owner']);
+  });
+
+  test('resolve adds the resolution to the customer thread, blocks further customer messages, and reopen brings the ticket back; every step is audited', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    await say(who, t.id, 'Where is my order?');
+    assert.equal((await act(t.id, 'reopen', { reason: 'not resolved yet' }, 'SUPER_ADMIN')).json.code, 'TICKET_NOT_RESOLVED');
+    assert.equal((await act(t.id, 'resolve', { resolution: 'x' }, 'GENERAL_MANAGER')).status, 422);
+    assert.equal((await act(t.id, 'resolve', { resolution: 'It was collected on Monday.' }, 'MARKETING')).status, 403);
+    const done = await act(t.id, 'resolve', { resolution: 'It was collected on Monday.' }, 'GENERAL_MANAGER');
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.equal(done.json.data.status, 'RESOLVED');
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Again, please.' }, 'GENERAL_MANAGER')).json.code, 'TICKET_RESOLVED');
+    assert.equal((await act(t.id, 'assign', { assigneeUserId: staff.GENERAL_MANAGER.id }, 'GENERAL_MANAGER')).json.code, 'TICKET_RESOLVED');
+    assert.equal((await act(t.id, 'escalate', { toLevel: 2, reason: 'too late' }, 'ASSISTANT_MANAGER')).json.code, 'TICKET_RESOLVED');
+    const thread = (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data;
+    assert.deepEqual(
+      thread.messages.map((m) => [m.authorType, m.body]),
+      [
+        ['CUSTOMER', 'Where is my order?'],
+        ['STAFF', 'It was collected on Monday.'],
+      ],
+    );
+    assert.equal((await say(who, t.id)).json.code, 'TICKET_RESOLVED');
+    const back = await act(t.id, 'reopen', { reason: 'Customer says it was not collected' }, 'ASSISTANT_MANAGER');
+    assert.equal(back.status, 200, JSON.stringify(back.json));
+    assert.equal(back.json.data.status, 'REOPENED');
+    assert.equal((await say(who, t.id, 'It was not collected.')).status, 200, 'the customer can write again');
+    const actions = (await ctx.db.collection('auditEvents').find({ targetId: t.id }).toArray()).map((e) => e.action).sort();
+    assert.deepEqual(actions, ['TICKET_CREATED', 'TICKET_MESSAGE_ADDED', 'TICKET_MESSAGE_ADDED', 'TICKET_REOPENED', 'TICKET_RESOLVED']);
+  });
+});

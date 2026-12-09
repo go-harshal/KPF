@@ -390,3 +390,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-09 (contract defect, D-0129)
 - Fixed a defect in my contract migration script (a description spread to 21 unrelated fields). Local `npm run ci` exit 0; GitHub Actions run 48351648714 on b227a9e succeeded in all three jobs.
+
+## Update 2026-12-09 (tickets, D-0130)
+- Contract `1.1.0-draft.29`. Built all 11 ticket operations (handlers 176 of 241). Local `npm run ci` exit 0; DB suites skip locally, so tickets tests are NOT RUN until the GitHub Actions run is read (evidence/M44). Owner: approve the limits and decide on a staff reply operation.

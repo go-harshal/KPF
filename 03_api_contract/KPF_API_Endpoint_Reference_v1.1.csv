@@ -169,7 +169,7 @@ GET,/admin/cms/{key}/versions,get_admin_cms_key_versions,CMS administration,Get 
 POST,/admin/cms/{key}/restore,post_admin_cms_key_restore,CMS administration,Post  admin cms {key} restore,CmsRestoreRequest,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/orders/{id}/processing,post_admin_orders_id_processing,Order administration,Post  admin orders record processing,OrderTransitionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/orders/{id}/hold,post_admin_orders_id_hold,Order administration,Post  admin orders record hold,OrderHoldRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
-GET,/admin/tickets/{id},get_admin_tickets_id,Support administration,Get  admin tickets record,,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/tickets/{id},get_admin_tickets_id,Support administration,Get  admin tickets record,,TicketThreadResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/customers,get_admin_customers,Administration,Get  admin customers,,CustomerResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/customers/{id},get_admin_customers_id,Administration,Get  admin customers record,,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 PATCH,/admin/customers/{id},patch_admin_customers_id,Administration,Patch  admin customers record,CustomerProfilePatch,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
