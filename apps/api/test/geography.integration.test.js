@@ -487,7 +487,7 @@ describe('location master on a real replica set', { skip: URI ? false : 'MONGODB
 
     test('the public pickers are limited to 300 requests a minute for each address', async () => {
       // The limiter counts in fixed windows aligned to the clock, so if a minute boundary falls inside this test the count starts
-      // again once: the number of answers before the first 429 is then between 300 and 599, and exactly 300 when it does not.
+      // again once: the number of answers before the first 429 is then between 300 and 600 (600 when the boundary falls right after the first 300), and exactly 300 when it does not.
       const ip = '10.99.0.1';
       let ok = 0;
       let limited = null;
@@ -499,7 +499,7 @@ describe('location master on a real replica set', { skip: URI ? false : 'MONGODB
         }
       }
       assert.equal(limited?.status, 429, `no 429 after ${ok} requests`);
-      assert.ok(ok >= 300 && ok < 600, `${ok} answers before the first 429`);
+      assert.ok(ok >= 300 && ok <= 600, `${ok} answers before the first 429`);
       assert.equal((await call('GET', '/geo/states', { ip: '10.99.0.2' })).status, 200, 'another address is not affected');
     });
   });
