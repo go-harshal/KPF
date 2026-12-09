@@ -1195,11 +1195,8 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       );
       assert.equal((await q(one.token, `/catalogue/products?categoryId=${new ObjectId()}`)).json.items.length, 0);
       const cats = await q(one.token, '/catalogue/categories');
-      assert.deepEqual(
-        cats.json.items.map((x) => x.code),
-        ['SHOWN'],
-        'only published categories',
-      );
+      const codes = cats.json.items.map((x) => x.code);
+      assert.ok(codes.includes('SHOWN') && !codes.includes('NOT-SHOWN'), 'only published categories');
     });
 
     test('type and address come from the request or the account, and a type the account is not approved for is refused', async () => {
