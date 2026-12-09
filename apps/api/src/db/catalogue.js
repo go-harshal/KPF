@@ -138,7 +138,9 @@ export const productsSpec = spec(
     { key: { sku: 1 }, options: { name: 'uniq_sku', unique: true } },
     { key: { status: 1, visibility: 1, categoryId: 1 }, options: { name: 'by_status_visibility_category' } },
     { key: { unitId: 1 }, options: { name: 'by_unit' } },
-    { key: { 'serviceability.pinCodeIds': 1, 'serviceability.customerTypes': 1 }, options: { name: 'by_eligibility' } },
+    // MongoDB cannot index two array fields in one compound index (error 171), so the Blueprint's one eligibility index is two.
+    { key: { 'serviceability.pinCodeIds': 1 }, options: { name: 'by_eligible_pin' } },
+    { key: { 'serviceability.customerTypes': 1 }, options: { name: 'by_eligible_type' } },
   ],
 );
 
