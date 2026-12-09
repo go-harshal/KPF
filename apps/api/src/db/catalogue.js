@@ -177,7 +177,7 @@ export const priceRulesSpec = spec(
     pinCodeId: bson('objectId'),
     pricingClassId: bson('objectId'),
     unitCode: bson('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
-    unitPricePaise: nullable(['int', 'long'], { minimum: 1, maximum: 100000000 }),
+    unitPricePaise: { bsonType: ['int', 'long', 'null'], minimum: 1, maximum: 100000000 },
     quantitySlabs: bson('array', {
       maxItems: 10,
       items: {
