@@ -8,7 +8,7 @@
 //  - mobile refresh tokens rotate on every use; presenting the token that was just replaced revokes the whole session.
 import crypto from 'node:crypto';
 import { ObjectId } from 'mongodb';
-import { ApiError, lockout, uniquenessKeys } from '@kpf/shared';
+import { ApiError, lockout, pinAssignmentRules, uniquenessKeys } from '@kpf/shared';
 import { hashPassword, verifyPassword, dummyVerify } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { appendAuditEvent } from '../db/audit.js';
@@ -45,6 +45,7 @@ export function toUserResource(user) {
 export function createAuthService({ db, config, clock = () => new Date(), log = () => {} }) {
   const users = db.collection('users');
   const sessions = db.collection('authSessions');
+  const pinAssignmentsCol = db.collection('marketingPinAssignments');
   const s = config.sessions;
   const now = () => clock();
   const plus = (date, seconds) => new Date(date.getTime() + seconds * SECOND);
@@ -242,7 +243,13 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
       await sessions.updateOne({ _id: row._id }, { $set: { lastSeenAt: t, idleExpiresAt, accessExpiresAt: idleExpiresAt } });
       row.idleExpiresAt = idleExpiresAt;
     }
-    return { session: row, user, principal: principalFor(row, user) };
+    const principal = principalFor(row, user);
+    // A Marketing user's scope is their PIN assignment as it stands NOW (read on every request, so a change applies at once).
+    if (principal.kind === 'management' && principal.role === 'MARKETING') {
+      const assignment = await pinAssignmentsCol.findOne({ marketingUserId: user._id });
+      principal.assignedPins = pinAssignmentRules.effectivePins(assignment, t);
+    }
+    return { session: row, user, principal };
   }
 
   function principalFor(row, user) {

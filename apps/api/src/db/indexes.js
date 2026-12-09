@@ -5,6 +5,7 @@ import { AUTH_SPECS } from './auth-collections.js';
 import { fileAssetsSpec } from './assets.js';
 import { CUSTOMER_SPECS } from './customers.js';
 import { geoNodesSpec } from './geo.js';
+import { marketingPinAssignmentsSpec } from './marketing-pin-assignments.js';
 
 // Each module owns its collection spec; later modules add theirs here. Explicit and repeatable:
 // run it on purpose (npm run db:ensure), never implicitly at API start-up.
@@ -15,6 +16,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...AUTH_SPECS,
   fileAssetsSpec,
   geoNodesSpec,
+  marketingPinAssignmentsSpec,
   ...CUSTOMER_SPECS,
 ]);
 

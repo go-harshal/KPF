@@ -45,6 +45,8 @@ const ONB_SELF_FILE = 'apps/api/src/services/customer-self-service.js';
 const ONB_RECORDS_FILE = 'apps/api/src/services/customer-records.js';
 const ONB_HANDLERS_FILE = 'apps/api/src/handlers/onboarding-handlers.js';
 const ONB_TESTS = ['apps/api/test/onboarding.test.js'];
+const PIN_RULES_FILE = 'packages/shared/src/pin-assignments/pin-assignment-rules.js';
+const PIN_RULES_TESTS = ['packages/shared/test/pin-assignment-rules.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -963,6 +965,51 @@ const MUTANTS = [
     ONB_HANDLERS_FILE,
     ONB_TESTS,
   ],
+  // ---- Marketing PIN assignment rules (pure) ---------------------------------------------------------------------------------------
+  ['pin rules: an empty PIN list accepted', 'pinCodeIds.length === 0 || ', '', PIN_RULES_FILE, PIN_RULES_TESTS],
+  [
+    'pin rules: 501 PINs accepted',
+    'pinCodeIds.length > MAX_PINS_PER_ASSIGNMENT',
+    'pinCodeIds.length > MAX_PINS_PER_ASSIGNMENT + 1',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  [
+    'pin rules: a non-id PIN accepted',
+    "!pinCodeIds.every((p) => typeof p === 'string' && HEX24.test(p))",
+    'false',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  ['pin rules: duplicate PINs accepted', 'new Set(ids).size !== ids.length', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: ids not lower-cased', 'pinCodeIds.map((p) => p.toLowerCase())', 'pinCodeIds.map((p) => p)', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: end may equal start', 'to.getTime() <= from.getTime()', 'to.getTime() < from.getTime()', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: end may be before start', 'to.getTime() <= from.getTime()', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: start does not default to now', 'let from = now;', 'let from = null;', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: a deactivated assignment is not ENDED', 'doc.active === false', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
+  ['pin rules: scope starts early', 'doc.effectiveFrom.getTime() > now.getTime()', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
+  [
+    'pin rules: scope outlives its end',
+    'doc.effectiveTo.getTime() <= now.getTime()',
+    'doc.effectiveTo.getTime() < now.getTime()',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  [
+    'pin rules: scope outlives its end (never ends)',
+    'doc.effectiveTo && doc.effectiveTo.getTime() <= now.getTime()',
+    'false',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  [
+    'pin rules: a SCHEDULED assignment gives scope',
+    'stateOf(doc, now) === STATES.ACTIVE',
+    'stateOf(doc, now) !== STATES.ENDED',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  ['pin rules: no assignment gives scope', 'doc && stateOf', 'stateOf', PIN_RULES_FILE, PIN_RULES_TESTS],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];

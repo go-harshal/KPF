@@ -260,3 +260,11 @@ Create/identify the actual application Git repository and bring the remediated g
 - TEST_MATRIX 204 rows: 127 PASS, 73 NOT RUN, 4 BLOCKED.
 - Still open for the owner: OPEN-15, OPEN-19, OPEN-20, OPEN-21, SEC-050, SEC-052, SEC-063 to SEC-066, the 455001 question, wrong-parent geography moves, the Slice A and Slice B proposals above.
 - Next: Slice A part 2 (Marketing PIN assignments, drafts, single-use hand-off); the branch is pushed and not merged.
+
+## Update 2026-12-09 (11:20 IST, Slice A part 2, first piece): Marketing PIN assignments (branch phase1/slice-a-registration)
+- Owner instruction this turn: use no connector (Graphify was offered; not connected and not used). Ponytail was not found in the plugin catalogue or the connector registry; the owner has not yet said what it is.
+- Built (D-0105): `POST` and `PATCH /admin/marketing-pin-assignments`, Super Admin only; one assignment per Marketing user; the Marketing principal now carries `assignedPins`, read on every request. Operations without a handler: 198 of 237.
+- Verified locally: 5 rule tests, 14 of 14 new mutants killed, lint clean, 309 tests pass. NOT verified: the 5 database tests (`pin-assignments.integration.test.js`); there is no MongoDB here and CI has not run them yet. The mutants for the service and the principal change cannot be killed locally (their tests need the database), so they are not written.
+- Contract gaps for the owner (D-0105): no list/read/revoke operation, `marketingUserId` required in PATCH, no reason, no idempotency key. Contract text unchanged; a draft.16 will document the refusals once all of part 2 is built.
+- Still not built in part 2: Marketing drafts (3 operations), hand-off (create, read state, revoke) and the five public hand-off operations. P1-153 stays BLOCKED until drafts and hand-off exist.
+- TEST_MATRIX 207 rows: 128 PASS, 75 NOT RUN, 4 BLOCKED.

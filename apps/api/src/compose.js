@@ -8,6 +8,8 @@ import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createGeographyHandlers } from './handlers/geography-handlers.js';
+import { createPinAssignmentHandlers } from './handlers/pin-assignment-handlers.js';
+import { createPinAssignmentService } from './services/pin-assignment-service.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
 import { createCustomerSelfHandlers, createOnboardingHandlers } from './handlers/onboarding-handlers.js';
 import { createPublicHandlers } from './handlers/public-handlers.js';
@@ -49,6 +51,7 @@ export function buildApp({
   // the stand-in named in services/geography-service.js (SEC-059) until the orders module exists.
   const geographyService = createGeographyService({ client, db, clock, areaGuard: NO_ORDERS_MODULE_YET_GUARD });
   const accounts = createPublicAccountService({ client, db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
+  const pinAssignments = createPinAssignmentService({ client, db, clock });
   const onboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
   const bankNumbers = createBankNumberService({ client, db, clock });
@@ -63,6 +66,7 @@ export function buildApp({
     ...createMfaResetHandlers({ mfaReset }),
     ...createAssetHandlers({ assetService, config: env }),
     ...createGeographyHandlers({ geography: geographyService }),
+    ...createPinAssignmentHandlers({ pinAssignments, clock }),
     ...createOnboardingHandlers({ onboarding }),
     ...createCustomerSelfHandlers({ customerSelf }),
   };
