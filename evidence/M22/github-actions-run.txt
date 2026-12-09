@@ -3,3 +3,4 @@ Run 48246918367 (commit de0cafd): verify success, mobile success, api-db FAILURE
   - test 9 expected 409 from Marketing on a submitted draft, but the policy refuses Marketing first (403); General Manager and Super Admin get the service's 409.
 Run 48247370926 (commit 455f0d7): verify success, mobile success, api-db success. api-db: 303 tests, 303 pass, 0 fail, 0 skipped.
 "Marketing hand-off on a real replica set": subtests 1 to 9 all ok (read from the job log on 2026-12-09).
+Run 48247895479 (commit c5f95cc): verify success, mobile success, api-db success. The 10th test (Marketing scope on real data, P1-153) passes.
