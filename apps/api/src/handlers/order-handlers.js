@@ -32,6 +32,26 @@ export function createOrderHandlers({ orders }) {
       return found;
     },
   };
+  const moves = {
+    post_admin_orders_id_ready_for_pickup: { from: ['PROCESSING'], to: 'READY_FOR_PICKUP' },
+    post_admin_orders_id_collected: { from: ['READY_FOR_PICKUP'], to: 'COLLECTED' },
+    post_admin_orders_id_complete: { from: ['COLLECTED'], to: 'COMPLETED' },
+    post_admin_orders_id_cancel: {
+      from: ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'],
+      to: 'CANCELLED',
+      reasonRequired: true,
+      unpaidOnly: true,
+    },
+  };
+  const staffMoves = Object.fromEntries(
+    Object.entries(moves).map(([op, rule]) => [
+      op,
+      {
+        ...staffRecord,
+        handle: async (ctx) => withEtag(await orders.staffMove({ op, ...rule }, { ...common(ctx), actor: actorOf(ctx.user) })),
+      },
+    ]),
+  );
   return {
     get_cart: { handle: async ({ user }) => orders.getCart({ user }) },
     put_cart: { handle: async ({ req, user }) => orders.putCart({ user, body: req.body }) },
@@ -60,6 +80,7 @@ export function createOrderHandlers({ orders }) {
       ...staffRecord,
       handle: async (ctx) => withEtag(await orders.approve({ ...common(ctx), actor: actorOf(ctx.user) })),
     },
+    ...staffMoves,
     post_admin_orders_id_reject: {
       ...staffRecord,
       handle: async (ctx) => withEtag(await orders.reject({ ...common(ctx), actor: actorOf(ctx.user) })),

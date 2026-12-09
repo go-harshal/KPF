@@ -553,6 +553,63 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     });
   });
 
+  describe('staff steps after payment', () => {
+    const step = (token, op, o, body = {}, headers = idem()) =>
+      call('POST', `/admin/orders/${o.id}/${op}`, { token, body: { expectedVersion: o.version, ...body }, headers });
+    async function processing() {
+      await stockUp();
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      const got = await call('GET', `/admin/orders/${order.id}`, { token: T() });
+      assert.equal(got.json.data.status, 'PROCESSING');
+      return got.json.data;
+    }
+    test('processing -> ready for pickup -> collected -> completed, each with the right order, roles and version', async () => {
+      const o = await processing();
+      assert.equal((await step(T(), 'collected', o)).status, 409, 'cannot skip a step');
+      assert.equal((await step(as('ASSISTANT_MANAGER'), 'ready-for-pickup', o)).status, 403);
+      assert.equal((await step(as('MARKETING'), 'ready-for-pickup', o)).status, 403);
+      assert.equal((await step(undefined, 'ready-for-pickup', o)).status, 401);
+      assert.equal((await step(T(), 'ready-for-pickup', { id: o.id, version: o.version + 5 })).status, 412);
+      assert.equal((await step(T(), 'ready-for-pickup', o, { notes: 'x'.repeat(501) })).status, 422);
+      const key = idem();
+      const ready = await step(as('GENERAL_MANAGER'), 'ready-for-pickup', o, { notes: 'Packed' }, key);
+      assert.equal(ready.status, 200, JSON.stringify(ready.json));
+      assert.equal(ready.json.data.status, 'READY_FOR_PICKUP');
+      assert.equal(
+        (await step(as('GENERAL_MANAGER'), 'ready-for-pickup', o, { notes: 'Packed' }, key)).json.data.status,
+        'READY_FOR_PICKUP',
+        'replay',
+      );
+      assert.equal((await step(T(), 'ready-for-pickup', o)).status, 412, 'stale');
+      const collected = await step(T(), 'collected', ready.json.data);
+      assert.equal(collected.json.data.status, 'COLLECTED');
+      const done = await step(T(), 'complete', collected.json.data);
+      assert.equal(done.json.data.status, 'COMPLETED');
+      assert.equal((await step(T(), 'complete', done.json.data)).status, 409);
+      const hist = (await orderNow(o.id)).statusHistory.map((h) => h.status);
+      assert.deepEqual(hist.slice(-3), ['READY_FOR_PICKUP', 'COLLECTED', 'COMPLETED']);
+    });
+
+    test('staff cancel works before payment with a reason; a paid order is not cancellable here', async () => {
+      const { order } = await payable();
+      assert.equal((await step(T(), 'cancel', order)).status, 422, 'reason needed');
+      const c = await step(T(), 'cancel', order, { reason: 'Customer asked by phone', customerConsentConfirmed: true });
+      assert.equal(c.status, 200, JSON.stringify(c.json));
+      assert.equal(c.json.data.status, 'CANCELLED');
+      assert.equal(c.json.data.statusReason, 'Customer asked by phone');
+      const paid = await processing();
+      assert.equal((await step(T(), 'cancel', paid, { reason: 'Mistake' })).status, 409);
+      const half = await payable();
+      await ordersCol().updateOne({ _id: new ObjectId(half.order.id) }, { $set: { paymentStatus: 'CAPTURED' } });
+      const r = await step(T(), 'cancel', half.order, { reason: 'Mistake' });
+      assert.equal(r.status, 409);
+      assert.equal(r.json.code, 'PAID_ORDER_NEEDS_REFUND');
+    });
+  });
+
   describe('without provider keys', () => {
     test('payments answer 503 and nothing else is affected', async () => {
       const bare = buildApp({

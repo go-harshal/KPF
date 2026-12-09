@@ -734,6 +734,66 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       return { status: result.status, data: result.body, version: result.body.version };
     },
 
+    /**
+     * A staff move along the pickup path (D-0118): PROCESSING -> READY_FOR_PICKUP -> COLLECTED -> COMPLETED, or an unpaid order cancelled.
+     * `rule` is { op, from: [statuses], to, reasonRequired }. The old status is checked inside the guarded write, so two people
+     * pressing the button cannot both move the same order.
+     */
+    async staffMove(rule, { id, body, actor, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      const raw = rule.reasonRequired ? body.reason : body.notes;
+      const note = typeof raw === 'string' ? raw.trim() : null;
+      if (rule.reasonRequired ? !note || note.length < 3 || note.length > 500 : note !== null && note.length > 500)
+        throw validation([{ path: rule.reasonRequired ? 'reason' : 'notes', message: 'TEXT_LENGTH' }]);
+      if (body.customerConsentConfirmed !== undefined && typeof body.customerConsentConfirmed !== 'boolean')
+        throw validation([{ path: 'customerConsentConfirmed', message: 'MUST_BE_BOOLEAN' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        { scope: `${rule.op}:${actor.id}:${id}`, key: idem, requestHash: requestHash({ operationId: rule.op, id, body }) },
+        async (session) => {
+          const o = await orders.findOne({ _id }, { session });
+          if (!o) throw notFound();
+          if (!rule.from.includes(o.status))
+            throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
+          if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus))
+            throw conflict(
+              'PAID_ORDER_NEEDS_REFUND',
+              'A paid order cannot be cancelled here. It needs the refund path, which is not available yet.',
+            );
+          if (o.version !== body.expectedVersion) throw stale();
+          const at = clock();
+          const set = { status: rule.to, updatedAt: at };
+          if (rule.reasonRequired) {
+            set.statusReason = note;
+            set.pendingPrice = null;
+          }
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version, status: o.status },
+            { $set: set, $inc: { version: 1 }, $push: { statusHistory: { $each: [history(rule.to, at, actor, note)], $slice: -60 } } },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            `ORDER_${rule.to}`,
+            o,
+            { status: o.status, version: o.version },
+            { status: rule.to, version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+            note,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
     async reject({ id, body, actor, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
