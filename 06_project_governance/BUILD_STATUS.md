@@ -348,3 +348,7 @@ Create/identify the actual application Git repository and bring the remediated g
 - **Nothing has run against the real Razorpay.** No account, keys or webhook secret exist: tests use a fake provider, and without keys the payment operations answer 503. Owner to create the Razorpay account, then keys and the webhook secret go into a secrets manager (never Git).
 - Gaps recorded in D-0117: PaymentResource has no key id for Checkout; the price hash is not readable from an order resource.
 - Not built: cash collection and invoices (need the owner legal details: supplier name, address, GSTIN, invoice numbering), refunds, admin reconcile and reconciliation list, the three-business-day pending-payment check, order processing steps (hold, ready for pickup, collected, complete), stock counts and exceptions screens, coupons and the other modules.
+
+## Update 2026-12-09 (Slice D, part 4): staff pickup steps (D-0118)
+- Built 4 operations: ready for pickup, collected, complete, staff cancel before payment (handlers 122 of 241; contract unchanged). **GitHub Actions run 48303688858 on commit 2911027: all three jobs succeeded.** An earlier run failed on one wrong expectation in my test.
+- Not built: `processing`, `hold`, reprice, actual quantity, partial fulfilment (contract gaps in D-0118), refunds, cash, invoices.

@@ -1,0 +1,2 @@
+Run 48303688858 (commit 2911027): verify success, mobile success, api-db success; api-db 0 failed, none skipped. The suite "staff steps after payment" (2 tests) in apps/api/test/payments.integration.test.js passes (read from the job log on 2026-12-09).
+Earlier run 48303214017 (commit c9d6498) failed on one wrong expectation in my test (an order that has already moved on answers 409, not 412). Fixed in 2911027.
