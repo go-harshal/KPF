@@ -352,3 +352,7 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-09 (Slice D, part 4): staff pickup steps (D-0118)
 - Built 4 operations: ready for pickup, collected, complete, staff cancel before payment (handlers 122 of 241; contract unchanged). **GitHub Actions run 48303688858 on commit 2911027: all three jobs succeeded.** An earlier run failed on one wrong expectation in my test.
 - Not built: `processing`, `hold`, reprice, actual quantity, partial fulfilment (contract gaps in D-0118), refunds, cash, invoices.
+
+## Update 2026-12-09 (Slice D, part 5): the five open order operations defined and built (D-0119)
+- Owner asked me to define rules for hold, processing, reprice, actual quantity and partial fulfilment; built all five (handlers 127 of 241; contract unchanged). **GitHub Actions run 48315344309 on commit 98165ad: all three jobs succeeded.** An earlier run failed on one status code in my code (422 vs 409), fixed.
+- Contract weaknesses worked around by stated rules, not hidden: no release-from-hold operation (processing does it), no line id and no version on actual quantity and partial fulfilment.

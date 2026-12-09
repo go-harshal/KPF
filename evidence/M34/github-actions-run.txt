@@ -1,0 +1,2 @@
+Run 48315344309 (commit 98165ad): verify success, mobile success, api-db success. Suites "hold, resume and stock exception recovery" (2 tests) and "changing the price of an unpaid approved order" (4 tests) in apps/api/test/payments.integration.test.js pass (job conclusion read 2026-12-09).
+Earlier run 48314641554 (commit 20fead7) failed: a quantity the unit cannot hold was answered 409 instead of 422. Fixed in 98165ad.
