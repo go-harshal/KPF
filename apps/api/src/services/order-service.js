@@ -857,6 +857,9 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           throw conflict('ORDER_CANNOT_BE_REPRICED', 'The customer address or customer type can no longer be used for this order.');
         throw err;
       }
+      // A quantity the unit cannot hold (too many decimals, zero) is the caller's mistake: 422 with the line named.
+      const invalid = items.flatMap((i, n) => (i.ok || i.kind !== 'invalid' ? [] : [{ path: `lines[${n}]`, message: i.reason }]));
+      if (invalid.length) throw validation(invalid);
       if (onlyLower) {
         const wrong = items.flatMap((i, n) =>
           i.ok && (big(i.quantityMicro) > big(first.lines[n].quantityMicro) || big(i.quantityMicro) <= 0n)
