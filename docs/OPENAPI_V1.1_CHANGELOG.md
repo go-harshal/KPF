@@ -192,3 +192,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.24 (D-0123, D-0124: stock counts; stock exception reads)
 - Descriptions only, no schema change: the four stock count operations state the decided behaviour (variance against the books at the count time, creator cannot reconcile, one COUNT_VARIANCE movement per line), and the stock exception list states that resolve is not available yet.
+
+## draft.25 (D-0125: favourites)
+- Descriptions only, no schema change: the list, add and remove operations state the decided behaviour (own list only, add needs a product visible to the customer, idempotent add and remove, 200 favourites at most with 409 `FAVOURITES_LIMIT_REACHED`).

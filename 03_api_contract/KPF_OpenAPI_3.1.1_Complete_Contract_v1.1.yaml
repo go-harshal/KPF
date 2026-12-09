@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.24
+  version: 1.1.0-draft.25
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.24:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.25:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -15700,7 +15700,7 @@ paths:
         - Customers
       operationId: get_customers_me_favourites
       summary: List my favourite products
-      description: Customer-owned list, newest first.
+      description: Your favourite products, newest first. Customer only; each customer sees only their own list. Products that were later withdrawn stay listed until removed; the catalogue read decides whether one can still be bought.
       responses:
         "200":
           description: Filtered, permission-scoped page.
@@ -15741,7 +15741,7 @@ paths:
         - Customers
       operationId: put_customers_me_favourites_productId
       summary: Add a favourite (idempotent)
-      description: "Idempotent by definition: repeating the call leaves one favourite. Product must be visible to the customer."
+      description: "Idempotent: repeating the call leaves one favourite and returns the original addedAt. The product must be visible to you now (published, visible, in a published category, and served to one of your approved types at one of your active addresses); otherwise 404. At most 200 favourites: 409 FAVOURITES_LIMIT_REACHED."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -15784,7 +15784,7 @@ paths:
         - Customers
       operationId: delete_customers_me_favourites_productId
       summary: Remove a favourite (idempotent)
-      description: Removing an absent favourite returns 204.
+      description: Removes the favourite. Removing one that is absent, or an unknown product id, is still 204.
       responses:
         "204":
           description: Operation completed. Response contains only fields visible to the authenticated principal.

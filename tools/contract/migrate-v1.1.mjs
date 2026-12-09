@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.24
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.25
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.24';
+d.info.version = '1.1.0-draft.25';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1938,6 +1938,14 @@ d.paths['/admin/inventory/stock-counts/{id}/reconcile'].post.description =
 d.paths['/admin/inventory/exceptions'].get.description +=
   ' Read only in this release step: resolving an exception is not available yet (it needs the refund path). An exception closes when staff move the order back to PROCESSING after the stock is restored, with resolution ADJUST_AND_FULFIL.';
 note('N17 draft.24: stock count operations and the stock exception list describe the decided behaviour (D-0123, D-0124)');
+// ---------------------------------------------------------------- draft.25: favourites (D-0125)
+d.paths['/customers/me/favourites'].get.description =
+  'Your favourite products, newest first. Customer only; each customer sees only their own list. Products that were later withdrawn stay listed until removed; the catalogue read decides whether one can still be bought.';
+d.paths['/customers/me/favourites/{productId}'].put.description =
+  'Idempotent: repeating the call leaves one favourite and returns the original addedAt. The product must be visible to you now (published, visible, in a published category, and served to one of your approved types at one of your active addresses); otherwise 404. At most 200 favourites: 409 FAVOURITES_LIMIT_REACHED.';
+d.paths['/customers/me/favourites/{productId}'].delete.description =
+  'Removes the favourite. Removing one that is absent, or an unknown product id, is still 204.';
+note('N18 draft.25: favourite operations describe the decided behaviour (D-0125)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2412,7 +2420,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.24:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.25:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

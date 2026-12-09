@@ -375,3 +375,6 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-09 (stock counts, D-0124)
 - Contract `1.1.0-draft.24` (descriptions). Built stock count create, list, submit and reconcile (handlers 145 of 241). **GitHub Actions run 48339684455 on commit a571079: all three jobs succeeded** (evidence/M39). The earlier run failed on my own int64 write-back bug and was fixed.
 - Recorded gaps: no wastage, stock issue or transfer operations in the contract (PRD 11.2); stock exception resolve blocked (D-0123).
+
+## Update 2026-12-09 (favourites, D-0125)
+- Contract `1.1.0-draft.25` (descriptions). Built favourites list, add and remove (handlers 148 of 241). Local `npm run ci` exit 0; the database tests skip locally, so P1-220 stays PENDING until the GitHub Actions run is read.
