@@ -70,6 +70,14 @@ export async function appendAuditEvent(db, input, { session, clock = () => new D
   return event.eventId;
 }
 
+/** Read side (D-0120). Newest first. `filter` is built by the caller from allow-listed fields; there is still no write path but insert. */
+export async function readAuditEvents(db, { filter, limit }) {
+  return db.collection(AUDIT_COLLECTION).find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit).toArray();
+}
+export async function readAuditEvent(db, eventId) {
+  return db.collection(AUDIT_COLLECTION).findOne({ eventId });
+}
+
 export const auditSpec = Object.freeze({
   name: AUDIT_COLLECTION,
   validator: {

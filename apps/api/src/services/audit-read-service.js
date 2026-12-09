@@ -3,7 +3,7 @@
 // a value changed without seeing the value. The address is shown with its last part hidden, and the device only as a hash.
 import crypto from 'node:crypto';
 import { ApiError } from '@kpf/shared';
-import { AUDIT_COLLECTION } from '../db/audit.js';
+import { readAuditEvent, readAuditEvents } from '../db/audit.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 
@@ -66,7 +66,6 @@ const when = (name, v) => {
 };
 
 export function createAuditReadService({ db }) {
-  const events = db.collection(AUDIT_COLLECTION);
   return Object.freeze({
     async list({ query }) {
       const limit = parseLimit(query.limit);
@@ -86,11 +85,7 @@ export function createAuditReadService({ db }) {
         const c = decodeCursor(query.cursor);
         and.push({ $or: [{ createdAt: { $lt: c.t } }, { createdAt: c.t, _id: { $lt: c.i } }] });
       }
-      const rows = await events
-        .find(and.length ? { ...filter, $and: and } : filter)
-        .sort({ createdAt: -1, _id: -1 })
-        .limit(limit + 1)
-        .toArray();
+      const rows = await readAuditEvents(db, { filter: and.length ? { ...filter, $and: and } : filter, limit: limit + 1 });
       const page = rows.slice(0, limit);
       const last = page[page.length - 1];
       return {
@@ -102,7 +97,7 @@ export function createAuditReadService({ db }) {
       };
     },
     async get({ id }) {
-      const e = typeof id === 'string' && id.length <= 100 ? await events.findOne({ eventId: id }) : null;
+      const e = typeof id === 'string' && id.length <= 100 ? await readAuditEvent(db, id) : null;
       if (!e) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
       return { status: 200, data: toAuditEventResource(e) };
     },

@@ -188,7 +188,7 @@ test('audit: required fields, secret refusal, system actor rule', async () => {
 });
 
 test('audit: no update or delete path exists in the module or anywhere else in src', () => {
-  const allowed = new Set(['AUDIT_COLLECTION', 'appendAuditEvent', 'assertNoSecrets', 'auditSpec']);
+  const allowed = new Set(['AUDIT_COLLECTION', 'appendAuditEvent', 'assertNoSecrets', 'auditSpec', 'readAuditEvents', 'readAuditEvent']);
   for (const k of Object.keys(audit)) {
     assert.ok(allowed.has(k), `unexpected audit export ${k}`);
     assert.ok(!/update|delete|remove|replace|drop|set/i.test(k.replace('assertNoSecrets', '')), `mutating-looking export ${k}`);
@@ -214,7 +214,14 @@ test('audit: no update or delete path exists in the module or anywhere else in s
 
 test('audit: spec has the Blueprint 5.4 indexes and no TTL', () => {
   const names = audit.auditSpec.indexes.map((i) => i.options.name);
-  assert.deepEqual(names, ['uniq_eventId', 'createdAt_desc', 'target_createdAt', 'actor_createdAt']);
+  assert.deepEqual(names, [
+    'uniq_eventId',
+    'createdAt_desc',
+    'target_createdAt',
+    'actor_createdAt',
+    'module_createdAt',
+    'action_createdAt',
+  ]);
   assert.ok(audit.auditSpec.indexes.every((i) => i.options.expireAfterSeconds === undefined));
 });
 
