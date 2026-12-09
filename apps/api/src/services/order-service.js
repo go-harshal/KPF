@@ -108,6 +108,8 @@ const storedLine = (i) => ({
   priceRuleId: i.priceRuleId,
   priceRuleVersion: i.priceRuleVersion,
 });
+// A stored line read back holds its micro-quantity as a plain number; it must go back in as int64 or the validator refuses it.
+const relong = (lines) => lines.map((l) => ({ ...l, quantityMicro: L(l.quantityMicro) }));
 // The same line, in the shape the pure comparison wants (bigint micro-units, string ids).
 const comparable = (l) => ({
   productId: String(l.productId),
@@ -426,7 +428,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             pinCodeId: sel.pinCodeId,
             pinCode: sel.address.pinCode,
             selectedCustomerType: q.selectedCustomerType,
-            lines: q.lines,
+            lines: relong(q.lines),
             ...totals,
             status: 'PENDING_APPROVAL',
             paymentStatus: null,
@@ -603,7 +605,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (o.pendingPrice.quoteId !== body.quoteId || o.pendingPrice.quoteHash !== body.quoteHash)
             throw conflict('PRICE_QUOTE_MISMATCH', 'The price you accepted is not the current one. Reload the order.');
           const at = clock();
-          const lines = o.pendingPrice.lines;
+          const lines = relong(o.pendingPrice.lines);
           const totals = rules.totalsOf(lines);
           const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
           const done = await orders.findOneAndUpdate(
