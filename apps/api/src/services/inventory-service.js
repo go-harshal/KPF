@@ -198,7 +198,7 @@ export function createInventoryService({ client, db, clock = () => new Date() })
       unitCode: m.unitCode,
       movementType: m.movementType,
       deltaMicro: L(delta),
-      balanceAfterMicro: updated.onHandMicro,
+      balanceAfterMicro: L(num(updated.onHandMicro)),
       referenceType: m.referenceType ?? null,
       referenceId: m.referenceId ?? null,
       reason: m.reason ?? null,
@@ -383,7 +383,7 @@ export function createInventoryService({ client, db, clock = () => new Date() })
           { _id },
           adj.version,
           { $set: { status: 'POSTED', approvedBy: actorDoc(actor), approvalNote: body.note ?? null, postedAt: at } },
-          { session, now: at },
+          { session, now: () => at },
         );
         await audit(
           'INVENTORY_ADJUSTMENT_APPROVED',
@@ -433,7 +433,7 @@ export function createInventoryService({ client, db, clock = () => new Date() })
       { code: LOCATION_CODE },
       body.expectedVersion,
       { $set: { name, address, ...validatedFields } },
-      { now: at },
+      { now: () => at },
     );
     await audit(
       'INVENTORY_LOCATION_SET',
