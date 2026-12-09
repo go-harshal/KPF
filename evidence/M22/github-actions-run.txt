@@ -1,0 +1,5 @@
+Run 48246918367 (commit de0cafd): verify success, mobile success, api-db FAILURE. Two of the 9 new hand-off database tests failed, both mistakes in the tests:
+  - test 6 asked the review queue for status=PENDING (the value is PENDING_APPROVAL), so the response had no items;
+  - test 9 expected 409 from Marketing on a submitted draft, but the policy refuses Marketing first (403); General Manager and Super Admin get the service's 409.
+Run 48247370926 (commit 455f0d7): verify success, mobile success, api-db success. api-db: 303 tests, 303 pass, 0 fail, 0 skipped.
+"Marketing hand-off on a real replica set": subtests 1 to 9 all ok (read from the job log on 2026-12-09).
