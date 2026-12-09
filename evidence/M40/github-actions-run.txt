@@ -1,1 +1,2 @@
-Favourites (P1-220). Run 48340842100 on 15055b7: verify failed (matrix status and missing evidence file, fixed here); api-db failed on the public-picker rate-limit test, an existing time-window flake in the test (a window boundary can give exactly 600 answers; the assertion allowed at most 599), fixed by allowing 600. The favourites tests are not yet confirmed passing: see the next run.
+Favourites (P1-220). Run 48340842100 on 15055b7 failed: verify (matrix status and missing evidence file) and api-db (an existing window-edge flake in the public-picker rate-limit test; the favourites tests themselves passed). Both fixed in fb6af86.
+Run 48341947545 on fb6af86: verify, mobile and api-db all succeeded.
