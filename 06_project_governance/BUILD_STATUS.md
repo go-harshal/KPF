@@ -297,3 +297,9 @@ Create/identify the actual application Git repository and bring the remediated g
 - For the owner (D-0108): the 30 days are counted from the day the draft was made, not from the last edit.
 - Measured: `npm run ci` exit 0 with 358 tests (evidence/M23/ci-local.txt); full mutation check 329 of 329 killed (evidence/M23/authz-mutation.txt).
 - **GitHub Actions run 48251254894 on commit 829595f: `verify`, `mobile` and `api-db` all succeeded** (`api-db` 313 tests, 0 failed, none skipped; the purge database test passes). TEST_MATRIX 217 rows: 141 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
+
+## Update 2026-12-09 ("Continue with the Next Plan"): Slice B remainder, customer addresses (branch phase1/slice-a-registration)
+- Built the four `/customers/me/addresses` operations (list, add, edit, deactivate): `shared/addresses/address-rules.js`, `services/address-service.js`, `handlers/address-handlers.js`, wired in `compose.js`. 54 handlers now, 183 of 237 operations without one.
+- Local `npm run ci` exit 0, 362 tests, 0 failed (evidence/M24/ci-local.txt). The new database test (P1-169) is written but NOT yet run: no MongoDB here, so it counts only after a CI run. No mutation run was done for this code.
+- D-0109 holds six proposals and two contract gaps (no If-Match, no Idempotency-Key); SEC-075 and SEC-076 stay open until P1-169 passes. TEST_MATRIX 219 rows: 142 PASS, 74 NOT RUN, 3 BLOCKED, counted from the file.
+- Next: push, read the CI run; then admin customer and user management (Slice B remainder: get_me, admin users, admin customers) or Slice C (catalogue, units, pricing classes).

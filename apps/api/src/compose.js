@@ -7,6 +7,7 @@ import { createOutbox } from './email/outbox.js';
 import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
+import { createAddressHandlers } from './handlers/address-handlers.js';
 import { createGeographyHandlers } from './handlers/geography-handlers.js';
 import { createDraftHandlers } from './handlers/draft-handlers.js';
 import { createHandoffHandlers } from './handlers/handoff-handlers.js';
@@ -25,6 +26,7 @@ import { createAssetService } from './services/asset-service.js';
 import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
+import { createAddressService } from './services/address-service.js';
 import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD } from './services/geography-service.js';
 import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
@@ -60,6 +62,7 @@ export function buildApp({
   const pinAssignments = createPinAssignmentService({ client, db, clock });
   const onboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
+  const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
@@ -77,6 +80,7 @@ export function buildApp({
     ...createDraftHandlers({ drafts, onboarding }),
     ...createHandoffHandlers({ handoffs, drafts }),
     ...createCustomerSelfHandlers({ customerSelf }),
+    ...createAddressHandlers({ addressBook }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,

@@ -709,6 +709,142 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('the customer own addresses (D-0109)', () => {
+    let a;
+    let b;
+    const path = '/customers/me/addresses';
+    const newAddress = (over = {}) => ({ ...PLACE_IDS, addressLine1: '45 Market Lane', ...over });
+    const activate = async (c) => {
+      const r = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+    };
+    before(async () => {
+      a = await newCustomer();
+      b = await newCustomer();
+      await activate(a);
+      await activate(b);
+    });
+
+    test('a customer who is not approved cannot list or add addresses; a manager has none', async () => {
+      const pending = await newCustomer();
+      assert.equal((await call('GET', path, { token: pending.token })).status, 403);
+      assert.equal((await call('POST', path, { token: pending.token, body: newAddress() })).status, 403);
+      assert.equal((await call('GET', path)).status, 401);
+      assert.equal((await call('GET', path, { token: staff.SUPER_ADMIN.token })).status, 403);
+    });
+
+    test('the list starts with the registered address as the default', async () => {
+      const r = await call('GET', path, { token: a.token });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.items.length, 1);
+      assert.equal(r.json.items[0].isDefault, true);
+      assert.equal(r.json.items[0].addressLine1, '12 Test Road');
+      assert.equal(r.json.nextCursor, null);
+    });
+
+    test('add: saved under the PIN code copies, not the default, audited; the same address twice is 409', async () => {
+      const r = await call('POST', path, { token: a.token, body: newAddress({ landmark: 'Near the temple', contactPerson: 'Ravi' }) });
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      assert.equal(r.json.data.pinCode, '999999');
+      assert.equal(r.json.data.villageCity, 'Test Town');
+      assert.equal(r.json.data.isDefault, false);
+      assert.equal(r.json.data.contactPerson, 'Ravi');
+      assert.equal(r.headers.get('etag') !== null, true);
+      assert.equal((await audit('customer.address.create', r.json.data.id)).length, 1);
+      const again = await call('POST', path, { token: a.token, body: newAddress({ addressLine1: '45 market lane' }) });
+      assert.equal(again.status, 409);
+      assert.equal(again.json.code, 'ADDRESS_EXISTS');
+    });
+
+    test('add: a place outside the served area, a broken chain and an unknown field are refused', async () => {
+      const outside = await call('POST', path, { token: a.token, body: newAddress({ pinCodeId: placeId(77) }) });
+      assert.equal(outside.status, 422);
+      assert.equal((await call('POST', path, { token: a.token, body: newAddress({ addressLine1: 'ab' }) })).status, 422);
+      assert.equal((await call('POST', path, { token: a.token, body: { ...newAddress(), customerUserId: b.id } })).status, 422);
+      assert.equal((await call('POST', path, { token: a.token, body: newAddress({ contactMobile: '12345' }) })).status, 422);
+    });
+
+    test('edit: text fields change, an empty optional field clears, nothing sent that differs is no write', async () => {
+      const list = (await call('GET', path, { token: a.token })).json.items;
+      const second = list.find((i) => i.addressLine1 === '45 Market Lane');
+      const r = await call('PATCH', `${path}/${second.id}`, { token: a.token, body: { addressLine2: 'Floor 2', landmark: '' } });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.addressLine2, 'Floor 2');
+      assert.equal(r.json.data.landmark, undefined);
+      const same = await call('PATCH', `${path}/${second.id}`, { token: a.token, body: { addressLine2: 'Floor 2' } });
+      assert.equal(same.status, 200);
+      assert.equal((await audit('customer.address.update', second.id)).length, 1, 'the repeat wrote no audit event');
+      assert.equal((await call('PATCH', `${path}/${second.id}`, { token: a.token, body: { addressLine1: '' } })).status, 422);
+      assert.equal((await call('PATCH', `${path}/${second.id}`, { token: a.token, body: { pinCodeId: placeId(5) } })).status, 422);
+    });
+
+    test('default: making another the default moves it; turning the only default off is refused', async () => {
+      const list = (await call('GET', path, { token: a.token })).json.items;
+      const first = list.find((i) => i.isDefault);
+      const second = list.find((i) => !i.isDefault);
+      assert.equal((await call('PATCH', `${path}/${first.id}`, { token: a.token, body: { isDefault: false } })).status, 422);
+      assert.equal((await call('PATCH', `${path}/${second.id}`, { token: a.token, body: { isDefault: true } })).status, 200);
+      const after = (await call('GET', path, { token: a.token })).json.items;
+      assert.equal(after.filter((i) => i.isDefault).length, 1);
+      assert.equal(after[0].id, second.id, 'the default comes first');
+    });
+
+    test('another customer cannot read, edit or remove my address: the same 404 as a missing one', async () => {
+      const mine = (await call('GET', path, { token: a.token })).json.items[0];
+      for (const [method, body] of [
+        ['PATCH', { landmark: 'stolen' }],
+        ['DELETE', undefined],
+      ]) {
+        const theirs = await call(method, `${path}/${mine.id}`, { token: b.token, body });
+        const missing = await call(method, `${path}/${placeId(98)}`, { token: b.token, body });
+        assert.equal(theirs.status, 404, method);
+        assert.equal(missing.status, 404, method);
+      }
+      assert.equal(
+        (await call('GET', path, { token: b.token })).json.items.some((i) => i.id === mine.id),
+        false,
+      );
+    });
+
+    test('remove: deactivates, promotes another default, and the last address cannot be removed', async () => {
+      const list = (await call('GET', path, { token: a.token })).json.items;
+      const def = list.find((i) => i.isDefault);
+      const other = list.find((i) => !i.isDefault);
+      const gone = await call('DELETE', `${path}/${def.id}`, { token: a.token });
+      assert.equal(gone.status, 204, JSON.stringify(gone.json));
+      const after = (await call('GET', path, { token: a.token })).json.items;
+      assert.deepEqual(
+        after.map((i) => [i.id, i.isDefault]),
+        [[other.id, true]],
+      );
+      const row = await ctx.db.collection('customerAddresses').findOne({ _id: new ObjectId(def.id) });
+      assert.equal(row.isActive, false, 'the row is kept');
+      assert.equal((await call('DELETE', `${path}/${def.id}`, { token: a.token })).status, 404, 'already removed');
+      const last = await call('DELETE', `${path}/${other.id}`, { token: a.token });
+      assert.equal(last.status, 409);
+      assert.equal((await audit('customer.address.deactivate', def.id)).length, 1);
+    });
+
+    test('at most ten active addresses, and two adds at the same moment never break the one-default rule', async () => {
+      const c = await newCustomer();
+      await activate(c);
+      const adds = await Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          call('POST', path, { token: c.token, body: newAddress({ addressLine1: `Shop number ${i + 1}` }) }),
+        ),
+      );
+      const created = adds.filter((r) => r.status === 201).length;
+      assert.equal(created, 9, 'one registered address plus nine more is the limit of ten');
+      assert.equal(adds.filter((r) => r.status === 409).length, 3);
+      const rows = await ctx.db
+        .collection('customerAddresses')
+        .find({ customerUserId: new ObjectId(c.id), isActive: true })
+        .toArray();
+      assert.equal(rows.length, 10);
+      assert.equal(rows.filter((r) => r.isDefault).length, 1);
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);
