@@ -330,3 +330,9 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract now `1.1.0-draft.19`, 239 operations (two new: class defaults). Built 6 more operations plus the approval class: catalogue categories, products, product, price; class defaults list and set. 94 handlers; 145 of 239 operations have none.
 - Local `npm run ci` exit 0, 389 tests (evidence/M29/ci-local.txt). **GitHub Actions run 48274340423 on commit 2bbf741: `verify`, `mobile`, `api-db` all succeeded** (api-db 353 tests, 0 failed, none skipped). One earlier CI run failed on a test assertion of mine. TEST_MATRIX 231 rows: 155 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
 - Next: inventory and stock, then cart and order quote/place, which use this price line.
+
+## Update 2026-12-09 (Slice D, part 1): inventory and stock, contract draft.20
+- Contract now `1.1.0-draft.20`, 241 operations (two new: the central stock location, read and set). Built 9 operations: location read and set, balances, opening balance, receipts, adjustments create, list and approve, movements; plus the `deductSale` primitive for checkout (not an endpoint). 103 handlers; 138 of 241 operations have none. Decisions in D-0115; risk SEC-081.
+- Local `npm run ci` exit 0, 394 tests (evidence/M30/ci-local.txt). **GitHub Actions run 48277928732 on commit 3309aa3: `verify`, `mobile`, `api-db` all succeeded** (api-db 372 tests, 0 failed, none skipped). One earlier CI run failed on two mistakes of mine (an int64 field written as a plain number; the clock passed as a date); fixed.
+- No farm name, address, product, quantity or unit is assumed anywhere: the Super Admin validates the location and enters opening stock.
+- Not built: stock counts and stock exceptions (5 operations), the customer availability label, and the cart and order quote and place that will call `deductSale`. Next: cart, order quote and order place (use the price line and `deductSale`), then payments.
