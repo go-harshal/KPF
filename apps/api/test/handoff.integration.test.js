@@ -473,4 +473,41 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
     assert.equal((await state('0'.repeat(24), 'GENERAL_MANAGER')).status, 404);
     assert.equal((await issue('not-an-id', 'GENERAL_MANAGER')).status, 404);
   });
+
+  test('Marketing scope on real data (P1-153): a customer a Marketing user onboarded in an assigned PIN code is theirs to see; nobody else’s is, and it stops with the assignment', async () => {
+    const d = await opened('MARKETING');
+    await verified(d);
+    const done = await submit(d.session, { password: PASSWORD, consent: consent(), expectedVersion: d.version });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    const ids = async (who) => {
+      const r = await call('GET', '/admin/onboarding?limit=100', { token: staff[who].token });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      return r.json.items.map((x) => x.id);
+    };
+    const read = (who) => call('GET', `/admin/onboarding/${d.id}`, { token: staff[who].token });
+    const assignments = ctx.db.collection('marketingPinAssignments');
+    const who = { marketingUserId: new ObjectId(staff.MARKETING.id) };
+    assert.equal((await ids('MARKETING')).includes(d.id), true, 'the one who onboarded it, in an assigned PIN code');
+    assert.equal((await ids('MARKETING2')).includes(d.id), false, 'another Marketing user, same PIN codes');
+    assert.equal((await ids('GENERAL_MANAGER')).includes(d.id), true);
+    assert.equal((await read('MARKETING')).status, 200);
+    const other = await read('MARKETING2');
+    assert.equal(other.status, 403);
+    assert.equal(other.json.code, 'SCOPE_DENIED');
+    assert.equal(JSON.stringify((await read('MARKETING')).json).includes(PASSWORD), false);
+    try {
+      // The assignment shrinks to another place: the customer is no longer in scope, though they onboarded it.
+      await assignments.updateOne(who, { $set: { pinCodeIds: [new ObjectId(UNSERVED_PIN_ID)] } });
+      assert.equal((await ids('MARKETING')).includes(d.id), false);
+      assert.equal((await read('MARKETING')).status, 403);
+      // Back to both places, then the assignment ends.
+      await assignments.updateOne(who, { $set: { pinCodeIds: [new ObjectId(PIN_ID), new ObjectId(UNSERVED_PIN_ID)] } });
+      assert.equal((await ids('MARKETING')).includes(d.id), true);
+      await assignments.updateOne(who, { $set: { effectiveTo: new Date(Date.now() - 1000) } });
+      assert.equal((await ids('MARKETING')).includes(d.id), false);
+      assert.equal((await read('MARKETING')).status, 403);
+    } finally {
+      await assignments.updateOne(who, { $set: { pinCodeIds: [new ObjectId(PIN_ID), new ObjectId(UNSERVED_PIN_ID)], effectiveTo: null } });
+    }
+  });
 });
