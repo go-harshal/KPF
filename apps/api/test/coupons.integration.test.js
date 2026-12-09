@@ -245,6 +245,13 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
     call('POST', `/admin/coupons/${made.json.data.id}/publish`, { token, body: { publishNow: true }, headers: { 'If-Match': version } });
   const assign = (couponId, body, token = as('GENERAL_MANAGER'), headers = idem()) =>
     call('POST', `/admin/coupons/${couponId}/assign`, { token, body: { couponId, ...body }, headers });
+  // The contract's PATCH carries the whole coupon, so an edit sends what the coupon already holds with the change on top.
+  const fullOf = (made) => {
+    const d = made.json.data;
+    const { id: _i, status: _s, version: _v, redeemedCount: _r, createdByRole: _c, ...rest } = d;
+    void [_i, _s, _v, _r, _c];
+    return rest;
+  };
   const FUTURE = () => ({
     validFrom: new Date(Date.now() + 86400000).toISOString(),
     validUntil: new Date(Date.now() + 5 * 86400000).toISOString(),
@@ -329,7 +336,7 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
     assert.equal((await publish(made, as('GENERAL_MANAGER'), etag(pub))).status, 409, 'not a draft any more');
     const locked = await call('PATCH', `/admin/coupons/${made.json.data.id}`, {
       token: T(),
-      body: { discountValue: 2000 },
+      body: { ...fullOf(made), discountValue: 2000 },
       headers: { 'If-Match': etag(pub) },
     });
     assert.equal(locked.status, 409);
@@ -337,7 +344,7 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
     const later = new Date(Date.now() + 9 * 86400000).toISOString();
     const end = await call('PATCH', `/admin/coupons/${made.json.data.id}`, {
       token: T(),
-      body: { validUntil: later },
+      body: { ...fullOf(made), validUntil: later },
       headers: { 'If-Match': etag(pub) },
     });
     assert.equal(end.status, 200, JSON.stringify(end.json));
@@ -345,7 +352,7 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
     const draft = await mk();
     const edit = await call('PATCH', `/admin/coupons/${draft.json.data.id}`, {
       token: T(),
-      body: { discountValue: 500, name: { en: 'New', hi: 'नया' } },
+      body: { ...fullOf(draft), discountValue: 500, name: { en: 'New', hi: 'नया' } },
       headers: { 'If-Match': etag(draft) },
     });
     assert.equal(edit.status, 200);
@@ -354,7 +361,7 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
       (
         await call('PATCH', `/admin/coupons/${draft.json.data.id}`, {
           token: T(),
-          body: { discountValue: 5 },
+          body: { ...fullOf(draft), discountValue: 5 },
           headers: { 'If-Match': etag(draft) },
         })
       ).status,
@@ -367,7 +374,7 @@ describe('coupons on a real replica set', { skip: URI ? false : 'MONGODB_URI not
     );
     const exp = await call('PATCH', `/admin/coupons/${made.json.data.id}`, {
       token: T(),
-      body: { validUntil: made.json.data.validFrom },
+      body: { ...fullOf(made), validUntil: made.json.data.validFrom },
       headers: { 'If-Match': etag(end) },
     });
     assert.equal(exp.status, 422, 'end before start');

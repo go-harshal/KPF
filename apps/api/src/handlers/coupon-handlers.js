@@ -40,10 +40,23 @@ export function createCouponHandlers({ couponService, onboarding }) {
         return reply(r);
       },
     },
+    // The path names a coupon, so the engine wants a record to judge a Marketing caller. The caller's own id and assigned PINs stand in
+    // for it (the check passes only for a Marketing user who has PINs), and the service then lists only that user's own customers.
     get_admin_coupons_id_assignments: {
-      handle: async ({ req, decision }) => ({
+      load: async (req, principal) =>
+        principal.kind === 'management' && principal.role === 'MARKETING'
+          ? { scopeRecord: { onboardedBy: principal.id, pins: [...(principal.assignedPins ?? [])] } }
+          : {},
+      handle: async ({ req, principal, decision }) => ({
         status: 200,
-        page: await couponService.listAssignments({ id: req.params.id, query: req.query, scope: decision.filter ?? null }),
+        page: await couponService.listAssignments({
+          id: req.params.id,
+          query: req.query,
+          scope:
+            principal.kind === 'management' && principal.role === 'MARKETING'
+              ? { kind: 'marketingScope', onboardedBy: principal.id, pins: [...(principal.assignedPins ?? [])] }
+              : (decision.filter ?? null),
+        }),
       }),
     },
     post_admin_coupons_id_assignments_assignmentId_revoke: {

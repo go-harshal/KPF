@@ -66,6 +66,27 @@ export const toAssignmentResource = (a) => ({
   ...(a.revokeReason ? { revokeReason: a.revokeReason } : {}),
 });
 
+// Everything a published coupon locks, in one comparable string.
+const norm = (c) =>
+  JSON.stringify([
+    c.name,
+    c.code ?? null,
+    c.discountType,
+    c.discountValue ?? null,
+    [
+      c.targeting?.customerTypes ?? [],
+      (c.targeting?.customerIds ?? []).map(String),
+      (c.targeting?.pinCodeIds ?? []).map(String),
+      c.targeting?.newUsersOnly === true,
+    ],
+    (c.productIds ?? []).map(String),
+    c.validFrom ? new Date(c.validFrom).getTime() : null,
+    c.usageLimit ?? null,
+    c.perCustomerLimit ?? null,
+    c.maxDiscountPaise ?? null,
+    c.stackingPolicy ?? null,
+  ]);
+
 export function createCouponService({ client, db, clock = () => new Date() }) {
   const coupons = db.collection(COUPONS);
   const assignments = db.collection(COUPON_ASSIGNMENTS);
@@ -216,17 +237,25 @@ export function createCouponService({ client, db, clock = () => new Date() }) {
             throw new ApiError(412, 'VERSION_MISMATCH', 'Record changed', 'This coupon was changed by someone else. Reload and try again.');
           if (c.status === 'ARCHIVED') throw conflict('COUPON_NOT_EDITABLE', 'An archived coupon cannot be changed.');
           if (c.status !== 'DRAFT') {
-            const keys = Object.keys(checked.value);
-            if (keys.length !== 1 || keys[0] !== 'validUntil')
+            // The contract's PATCH carries the whole coupon, so a published one is accepted only when everything except the end date
+            // is exactly what is stored.
+            if (norm({ ...c, ...checked.value, validUntil: c.validUntil }) !== norm(c))
               throw conflict(
                 'COUPON_FIELDS_LOCKED',
                 'A published coupon can only have its end date changed. Create a new coupon for other changes.',
               );
+            if (!checked.value.validUntil) throw validation([{ path: 'validUntil', message: 'REQUIRED' }]);
             if (c.validFrom && checked.value.validUntil <= c.validFrom)
               throw validation([{ path: 'validUntil', message: 'END_BEFORE_START' }]);
           }
           const at = clock();
-          const next = await updateVersioned(coupons, { _id }, expected, { $set: checked.value }, { session, now: () => at });
+          const next = await updateVersioned(
+            coupons,
+            { _id },
+            expected,
+            { $set: c.status === 'DRAFT' ? checked.value : { validUntil: checked.value.validUntil } },
+            { session, now: () => at },
+          );
           await audit('COUPON_UPDATED', c, 'coupon', light(c), light(next), actor, { ip, requestId }, session);
           return next;
         });
