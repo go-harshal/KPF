@@ -359,3 +359,7 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-09 (audit reads, D-0120)
 - Built `get_admin_audit_events` and `get_admin_audit_events_id` (handlers 129 of 241). **GitHub Actions run 48316641489 on commit 742b1c7: all three jobs succeeded.** Settings are blocked: the contract has no settings key inventory (owner to supply). Next candidates: coupons (admin structure, then checkout use), notifications, tickets, ads, CMS.
+
+## Update 2026-12-09 (coupons, admin side, D-0121)
+- Contract `1.1.0-draft.22` (coupon request gains `perCustomerLimit` and `maxDiscountPaise`). Built 6 coupon operations (handlers 136 of 241). **GitHub Actions run 48331781923 on commit 13efbc2: all three jobs succeeded.** Two earlier runs failed on my own mistakes (the contract PATCH is a whole-coupon body; the engine needs a record for a Marketing list).
+- Next: apply coupons in cart, quote and order (percentage, fixed amount, product-specific, caps, per-customer limit, stacking), then customer offers and code validation; then notifications, tickets, ads, CMS. Still waiting on the owner: Razorpay account and keys, legal business details for invoices and cash, settings key list, notification wording.
