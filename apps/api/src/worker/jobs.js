@@ -59,6 +59,72 @@ export async function purgeUnverifiedRegistrations({ db, days, clock = () => new
   return { purged };
 }
 
+// Hard-deletes customer DRAFTS nobody finished: the account (which holds the mobile number and email address), its profile, address
+// and hand-off record. Owner 2026-12-09 12:42 IST: 30 days for drafts as well, counted from the day the draft was made (D-0108).
+// Never deletes a draft that has a link waiting or a session open, and never one that has been submitted: the account is deleted
+// only while it is still DRAFT, in one atomic step. The profile is deleted LAST and drives the search, so a crash part-way leaves
+// a profile that the next run finishes, never a customer without its account.
+export async function purgeAbandonedDrafts({ db, days, clock = () => new Date(), batchSize = 200 }) {
+  const users = db.collection('users');
+  const profiles = db.collection('customerProfiles');
+  const handoffs = db.collection('onboardingHandoffs');
+  const now = clock();
+  const cutoff = new Date(now.getTime() - days * DAY);
+  let purged = 0;
+  const skipped = new Set();
+  for (;;) {
+    const batch = await profiles
+      .find(
+        { 'approval.status': 'DRAFT', createdAt: { $lt: cutoff }, _id: { $nin: [...skipped] } },
+        { projection: { _id: 1, userId: 1 }, limit: batchSize },
+      )
+      .toArray();
+    if (batch.length === 0) break;
+    let done = 0;
+    for (const { _id, userId } of batch) {
+      const live = await handoffs.countDocuments({
+        draftUserId: userId,
+        revokedAt: null,
+        submittedAt: null,
+        $or: [{ redeemedAt: null, expiresAt: { $gt: now } }, { sessionExpiresAt: { $gt: now } }],
+      });
+      if (live > 0) {
+        skipped.add(_id);
+        continue;
+      }
+      const gone = await users.deleteOne({ _id: userId, principalType: 'CUSTOMER', accountStatus: 'DRAFT' });
+      if (gone.deletedCount === 0 && (await users.countDocuments({ _id: userId })) > 0) {
+        skipped.add(_id); // the account is no longer a draft: leave everything alone
+        continue;
+      }
+      await handoffs.deleteMany({ draftUserId: userId });
+      await db.collection('customerAddresses').deleteMany({ customerUserId: userId });
+      await db.collection('authSessions').deleteMany({ userId });
+      const res = await profiles.deleteOne({ _id, 'approval.status': 'DRAFT' });
+      if (res.deletedCount === 1) done += 1;
+    }
+    purged += done;
+    if (done === 0 && batch.every((b) => skipped.has(b._id))) break;
+  }
+  if (purged > 0)
+    await appendAuditEvent(
+      db,
+      {
+        actorUserId: null,
+        actorRole: 'SYSTEM',
+        action: 'ABANDONED_DRAFTS_PURGED',
+        module: 'onboarding',
+        targetType: 'customer',
+        targetId: null,
+        before: null,
+        after: { count: purged, olderThanDays: days }, // counts only: the deleted people's details are kept nowhere
+        requestId: `job-purge-drafts-${now.toISOString()}`,
+      },
+      { clock },
+    );
+  return { purged };
+}
+
 // Sends queued email one message at a time. At-least-once: a crash after the provider accepted a message but before the row is
 // marked SENT sends it again after the lock expires. A message that keeps failing is parked as FAILED (nothing is retried forever).
 // Neither the address nor the text is ever logged.

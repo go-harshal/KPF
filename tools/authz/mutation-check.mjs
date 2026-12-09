@@ -54,6 +54,7 @@ const HANDOFF_SERVICE_FILE = 'apps/api/src/services/handoff-service.js';
 const HANDOFF_HANDLERS_FILE = 'apps/api/src/handlers/handoff-handlers.js';
 const PRINCIPAL_FILE = 'apps/api/src/http/principal.js';
 const HANDOFF_TESTS = ['apps/api/test/handoff.test.js'];
+const PURGE_TESTS = ['apps/api/test/draft-purge.test.js'];
 const PIN_RULES_FILE = 'packages/shared/src/pin-assignments/pin-assignment-rules.js';
 const PIN_RULES_TESTS = ['packages/shared/test/pin-assignment-rules.test.js'];
 const MUTANTS = [
@@ -1377,6 +1378,70 @@ const MUTANTS = [
     'if (!found && handoff)',
     PRINCIPAL_FILE,
     HANDOFF_TESTS,
+  ],
+  [
+    'draft purge: a young draft is deleted',
+    "{ 'approval.status': 'DRAFT', createdAt: { $lt: cutoff }",
+    "{ 'approval.status': 'DRAFT', createdAt: { $lt: now }",
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: a submitted customer is deleted',
+    "{ 'approval.status': 'DRAFT', createdAt: { $lt: cutoff }",
+    '{ createdAt: { $lt: cutoff }',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: a waiting link does not protect the draft',
+    '$or: [{ redeemedAt: null, expiresAt: { $gt: now } }, { sessionExpiresAt: { $gt: now } }],',
+    '$or: [{ sessionExpiresAt: { $gt: now } }],',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: an open session does not protect the draft',
+    '$or: [{ redeemedAt: null, expiresAt: { $gt: now } }, { sessionExpiresAt: { $gt: now } }],',
+    '$or: [{ redeemedAt: null, expiresAt: { $gt: now } }],',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: a revoked link still protects the draft',
+    '        revokedAt: null,\n        submittedAt: null,\n        $or:',
+    '        submittedAt: null,\n        $or:',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: any account is deleted',
+    "{ _id: userId, principalType: 'CUSTOMER', accountStatus: 'DRAFT' }",
+    "{ _id: userId, principalType: 'CUSTOMER' }",
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: the address is kept',
+    "await db.collection('customerAddresses').deleteMany({ customerUserId: userId });",
+    '',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  ['draft purge: the hand-off record is kept', 'await handoffs.deleteMany({ draftUserId: userId });', '', JOBS_FILE, PURGE_TESTS],
+  [
+    'draft purge: the profile is deleted before the account',
+    'const gone = await users.deleteOne(',
+    'const gone = { deletedCount: 1 }; await profiles.deleteOne({ _id }); await users.deleteOne(',
+    JOBS_FILE,
+    PURGE_TESTS,
+  ],
+  [
+    'draft purge: the audit event is not written',
+    "action: 'ABANDONED_DRAFTS_PURGED',",
+    "action: 'ABANDONED_DRAFTS_PURGED_X',",
+    JOBS_FILE,
+    PURGE_TESTS,
   ],
 ];
 

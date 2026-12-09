@@ -1,0 +1,8 @@
+# Draft purge (D-0108) local evidence, 2026-12-09T07:14Z
+# tests 16
+# pass 16
+# fail 0
+# skipped 0
+
+10/10 mutants killed, 0 survived (filter: draft purge)
+unmutated sources: tests pass

@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.17
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.18
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.17';
+d.info.version = '1.1.0-draft.18';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2092,6 +2092,12 @@ note(
 note(
   'N10 draft.17: the eight hand-off operations describe the single-use link (shown once, stored hashed), the 60-minute session, the uniform 410, the draft lock for staff (409 HANDOFF_ISSUED on PATCH /admin/onboarding/drafts/{id}), the email confirmation link (queued by redeem and by an email change; no resend operation), the submit rules and the proposed limits',
 );
+// ---------------------------------------------------------------- draft.18: abandoned drafts are removed after 30 days (D-0108)
+d.paths['/admin/onboarding/drafts'].post.description +=
+  ' A draft that is not submitted is deleted for good 30 days after it was made (owner 2026-12-09, a setting), with its address and hand-off; one with a link waiting or a session open is kept until that ends. The customer’s mobile number and email address can then be used again.';
+note(
+  'N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST)',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -2109,7 +2115,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.17:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.18:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

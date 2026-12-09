@@ -71,12 +71,15 @@ test('loadEnv: critical step-up window defaults to 15 minutes, uses the same 60.
 test('loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded', () => {
   const e = loadEnv({});
   assert.equal(e.unverifiedRegistrationPurgeDays, 30);
+  assert.equal(e.draftPurgeDays, 30);
+  assert.equal(loadEnv({ DRAFT_PURGE_DAYS: '7' }).draftPurgeDays, 7);
   assert.equal(e.emailVerificationTtlMinutes, 1440);
   assert.equal(e.passwordResetTtlMinutes, 30);
   assert.equal(loadEnv({ UNVERIFIED_REGISTRATION_PURGE_DAYS: '1' }).unverifiedRegistrationPurgeDays, 1);
   assert.equal(loadEnv({ UNVERIFIED_REGISTRATION_PURGE_DAYS: '365' }).unverifiedRegistrationPurgeDays, 365);
   const cases = [
     ['UNVERIFIED_REGISTRATION_PURGE_DAYS', ['0', '366', '-1', '1.5', 'abc', '']],
+    ['DRAFT_PURGE_DAYS', ['0', '366', '-1', '1.5', 'abc', '']],
     ['EMAIL_VERIFICATION_TTL_MINUTES', ['14', '4321', '0', 'x']],
     ['PASSWORD_RESET_TTL_MINUTES', ['4', '121', '0', 'x']],
   ];

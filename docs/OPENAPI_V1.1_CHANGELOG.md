@@ -1,8 +1,11 @@
-# OpenAPI v1.1.0-draft.17 changelog
+# OpenAPI v1.1.0-draft.18 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.18 (2026-12-09, abandoned drafts; D-0108)
+Description only: `POST /admin/onboarding/drafts` says an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST; a setting), unless a link is waiting or a session is open.
 
 ## draft.17 (2026-12-09, the Marketing hand-off; D-0107)
 Descriptions only; no schema or path changed. The eight hand-off operations (three staff, five customer) and `PATCH /admin/onboarding/drafts/{id}` now say how they behave:

@@ -13,6 +13,7 @@ import { buildApp } from '../src/compose.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
+import { purgeAbandonedDrafts } from '../src/worker/jobs.js';
 
 const URI = process.env.MONGODB_URI;
 if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
@@ -509,5 +510,45 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
     } finally {
       await assignments.updateOne(who, { $set: { pinCodeIds: [new ObjectId(PIN_ID), new ObjectId(UNSERVED_PIN_ID)], effectiveTo: null } });
     }
+  });
+
+  test('purge (D-0108): a draft older than 30 days is removed with its address and hand-off; a young one, one with a live link and a submitted customer are not', async () => {
+    const old = await newDraft();
+    const young = await newDraft();
+    const waiting = await newDraft();
+    await issue(waiting.id);
+    const submitted = await opened();
+    await verified(submitted);
+    assert.equal(
+      (await submit(submitted.session, { password: PASSWORD, consent: consent(), expectedVersion: submitted.version })).status,
+      200,
+    );
+    const oid = (d) => new ObjectId(d.id);
+    await issue(old.id);
+    await ctx.db
+      .collection('onboardingHandoffs')
+      .updateOne({ draftUserId: oid(old) }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const longAgo = new Date(Date.now() - 31 * DAY);
+    await profiles().updateMany({ userId: { $in: [oid(old), oid(waiting), oid(submitted)] } }, { $set: { createdAt: longAgo } });
+    await profiles().updateOne({ userId: oid(young) }, { $set: { createdAt: new Date(Date.now() - 29 * DAY) } });
+    const r = await purgeAbandonedDrafts({ db: ctx.db, days: 30 });
+    assert.ok(r.purged >= 1);
+    const count = async (coll, key, d) => ctx.db.collection(coll).countDocuments({ [key]: oid(d) });
+    for (const [coll, key] of [
+      ['users', '_id'],
+      ['customerProfiles', 'userId'],
+      ['customerAddresses', 'customerUserId'],
+      ['onboardingHandoffs', 'draftUserId'],
+    ])
+      assert.equal(await count(coll, key, old), 0, coll);
+    for (const d of [young, waiting, submitted]) assert.equal(await count('users', '_id', d), 1);
+    assert.equal(await count('customerProfiles', 'userId', submitted), 1);
+    assert.equal(await count('onboardingHandoffs', 'draftUserId', waiting), 1);
+    // the person's own mobile number and email can be registered again
+    const again = await create(draftBody({ customerData: { ...old.body.customerData } }));
+    assert.equal(again.status, 201, JSON.stringify(again.json));
+    const ev = await ctx.db.collection('auditEvents').findOne({ action: 'ABANDONED_DRAFTS_PURGED' });
+    assert.ok(ev);
+    assert.equal(JSON.stringify(ev).includes(old.email), false);
   });
 });

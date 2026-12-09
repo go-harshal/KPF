@@ -102,6 +102,8 @@ export const LIFETIME_SETTINGS = Object.freeze({
     max: 365,
     source: 'owner',
   }),
+  // Owner 2026-12-09 12:42 IST: "Yes, 30 Days for Drafts as well." Counted from the day the draft was made (D-0108); bound 1..365 is mine.
+  draftPurgeDays: Object.freeze({ env: 'DRAFT_PURGE_DAYS', default: 30, min: 1, max: 365, source: 'owner' }),
 });
 
 function routeOf(operationId) {

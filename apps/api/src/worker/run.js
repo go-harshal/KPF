@@ -1,4 +1,4 @@
-// Worker process: sends queued email and purges unverified registrations. Run: npm run -w apps/api worker
+// Worker process: sends queued email and purges unverified registrations and abandoned drafts. Run: npm run -w apps/api worker
 import { uploadPolicy } from '@kpf/shared';
 import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
@@ -7,7 +7,7 @@ import { createCaptureTransport } from '../email/outbox.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
 import { createFileStorage } from '../uploads/storage.js';
-import { purgeAbandonedUploads, purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
+import { purgeAbandonedDrafts, purgeAbandonedUploads, purgeUnverifiedRegistrations, sendQueuedEmails } from './jobs.js';
 
 const env = loadEnv();
 const log = createLogger({ service: 'kpf-worker' });
@@ -54,9 +54,10 @@ const every = (ms, name, job) =>
 const timers = [
   every(15_000, 'email', () => sendQueuedEmails({ db, transport })),
   every(60 * 60 * 1000, 'purge', () => purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays })),
+  every(60 * 60 * 1000, 'drafts', () => purgeAbandonedDrafts({ db, days: env.draftPurgeDays })),
   every(60 * 60 * 1000, 'uploads', () => purgeAbandonedUploads({ db, storage, hours: uploadPolicy.ABANDONED_UPLOAD_HOURS })),
 ];
-log('info', { message: 'worker started', purgeDays: env.unverifiedRegistrationPurgeDays });
+log('info', { message: 'worker started', purgeDays: env.unverifiedRegistrationPurgeDays, draftPurgeDays: env.draftPurgeDays });
 purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays }).catch((err) =>
   log('error', { message: 'purge failed', code: err?.code }),
 );
