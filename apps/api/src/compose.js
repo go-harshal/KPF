@@ -87,7 +87,7 @@ export function buildApp({
   const priceRuleService = createPriceRuleService({ client, db, clock });
   const catalogueRead = createCatalogueReadService({ db, clock });
   const inventory = createInventoryService({ client, db, clock });
-  const orders = createOrderService({ client, db, clock, catalogueRead });
+  const orders = createOrderService({ client, db, clock, catalogueRead, inventory });
   const rz = env.razorpay;
   const paymentGateway =
     gateway ?? (rz?.keyId && rz?.keySecret ? createRazorpayGateway({ keyId: rz.keyId, keySecret: rz.keySecret }) : null);

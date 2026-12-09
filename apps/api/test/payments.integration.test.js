@@ -610,6 +610,173 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     });
   });
 
+  describe('hold, resume and stock exception recovery', () => {
+    const step = (token, op, o, body = {}, headers = idem()) =>
+      call('POST', `/admin/orders/${o.id}/${op}`, { token, body: { expectedVersion: o.version, ...body }, headers });
+    const view = async (id) => (await call('GET', `/admin/orders/${id}`, { token: T() })).json.data;
+    async function paid() {
+      await stockUp();
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      return view(order.id);
+    }
+    test('hold needs a reason, blocks the next step, and processing puts the order back where it was', async () => {
+      const o = await paid();
+      assert.equal((await step(T(), 'hold', o)).status, 422);
+      assert.equal((await step(as('ASSISTANT_MANAGER'), 'hold', o, { reason: 'Cold room fault' })).status, 403);
+      const held = await step(T(), 'hold', o, { reason: 'Cold room fault' });
+      assert.equal(held.status, 200, JSON.stringify(held.json));
+      assert.equal(held.json.data.status, 'ON_HOLD');
+      assert.equal(held.json.data.statusReason, 'Cold room fault');
+      assert.equal((await step(T(), 'ready-for-pickup', held.json.data)).status, 409);
+      assert.equal((await step(T(), 'hold', held.json.data, { reason: 'again' })).status, 409);
+      const back = await step(T(), 'processing', held.json.data, { notes: 'Fixed' });
+      assert.equal(back.status, 200, JSON.stringify(back.json));
+      assert.equal(back.json.data.status, 'PROCESSING');
+      assert.equal(back.json.data.statusReason, undefined);
+      const ready = await step(T(), 'ready-for-pickup', back.json.data);
+      const held2 = await step(T(), 'hold', ready.json.data, { reason: 'Customer called' });
+      assert.equal((await step(T(), 'processing', held2.json.data)).json.data.status, 'READY_FOR_PICKUP', 'back to the step it left');
+      assert.equal((await step(T(), 'processing', ready.json.data)).status, 409, 'processing is only for held or stock-exception orders');
+    });
+
+    test('a stock exception stays until the stock is back, then processing deducts it once and closes the exceptions', async () => {
+      await setStock(eggs, null, 'PCSO', 100);
+      await setStock(chicken, chickenVariant, 'KGO', 1);
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      const o = await view(order.id);
+      assert.equal(o.status, 'STOCK_EXCEPTION');
+      const still = await step(T(), 'processing', o);
+      assert.equal(still.status, 409);
+      assert.equal(still.json.code, 'INSUFFICIENT_STOCK');
+      assert.equal((await orderNow(order.id)).status, 'STOCK_EXCEPTION');
+      assert.equal(Number((await balance(eggs)).onHandMicro), 100_000_000, 'the failed attempt deducted nothing');
+      await setStock(chicken, chickenVariant, 'KGO', 50);
+      const ok = await step(T(), 'processing', o);
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'PROCESSING');
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
+      assert.equal(Number((await balance(chicken, chickenVariant)).onHandMicro), 47_500_000);
+      const ex = await ctx.db
+        .collection('stockExceptions')
+        .find({ orderId: new ObjectId(order.id) })
+        .toArray();
+      assert.ok(ex.length > 0 && ex.every((e) => e.status === 'RESOLVED'));
+      assert.equal((await step(T(), 'processing', ok.json.data)).status, 409);
+    });
+  });
+
+  describe('changing the price of an unpaid approved order', () => {
+    const step = (token, op, o, body = {}, headers = idem()) => call('POST', `/admin/orders/${o.id}/${op}`, { token, body, headers });
+    const setEggPrice = (p) =>
+      ctx.db.collection('priceRules').updateMany({ productId: new ObjectId(eggs) }, { $set: { unitPricePaise: p } });
+    const accept = (who, o) =>
+      call('POST', `/orders/${o.id}/price-acceptance`, {
+        token: who.token,
+        body: { accepted: true, quoteId: o.pendingPrice.quoteId, quoteHash: o.pendingPrice.quoteHash },
+        headers: idem(),
+      });
+
+    test('reprice: nothing changes without a price change; a new price waits for the customer, cancels the open payment, then is paid at the new hash', async () => {
+      const { order, hash } = await payable();
+      const open = await pay(cust, order.id, hash);
+      assert.equal(open.status, 201);
+      assert.equal((await step(T(), 'reprice', order, { expectedVersion: order.version, reason: 'Check' })).status, 409, 'same price');
+      assert.equal(
+        (await step(as('ASSISTANT_MANAGER'), 'reprice', order, { expectedVersion: order.version, reason: 'Check' })).status,
+        403,
+      );
+      assert.equal((await step(T(), 'reprice', order, { expectedVersion: order.version })).status, 422);
+      assert.equal((await step(T(), 'reprice', order, { expectedVersion: 99, reason: 'Check' })).status, 412);
+      await setEggPrice(700);
+      try {
+        const r = await step(T(), 'reprice', order, { expectedVersion: order.version, reason: 'Egg rate changed' });
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+        assert.equal(r.json.data.status, 'CONFIRMED');
+        assert.equal(r.json.data.totalPaise, 68500, 'the order keeps its old total until the customer accepts');
+        assert.equal(r.json.data.pendingPrice.totalPaise, 69500);
+        assert.equal((await paymentsCol().findOne({ _id: new ObjectId(open.json.data.id) })).status, 'CANCELLED');
+        assert.equal((await pay(cust, order.id, hash)).status, 409, 'cannot pay until the new price is accepted');
+        assert.equal((await accept(other, r.json.data)).status, 404);
+        const acc = await accept(cust, r.json.data);
+        assert.equal(acc.status, 200, JSON.stringify(acc.json));
+        assert.equal(acc.json.data.totalPaise, 69500);
+        assert.equal(acc.json.data.status, 'PAYMENT_PENDING');
+        const np = await pay(cust, order.id, r.json.data.pendingPrice.quoteHash);
+        assert.equal(np.status, 201);
+        assert.equal(np.json.data.amountPaise, 69500);
+      } finally {
+        await setEggPrice(600);
+      }
+    });
+
+    test('set actual quantity changes one line by its unit and waits for acceptance; bad input is refused', async () => {
+      const { order } = await payable();
+      const body = (over) => ({ measuredQuantity: '2.4', unitCode: 'KGO', measurementSource: 'MANUAL', ...over });
+      assert.equal((await step(T(), 'set-actual-quantity', order, body({ unitCode: 'NOPE' }))).status, 422);
+      assert.equal(
+        (await step(T(), 'set-actual-quantity', order, body({ measuredQuantity: '10.5', unitCode: 'PCSO' }))).status,
+        422,
+        'pieces are whole',
+      );
+      assert.equal((await step(T(), 'set-actual-quantity', order, body({ measurementSource: 'SCALE' }))).status, 422);
+      assert.equal((await step(T(), 'set-actual-quantity', order, body({ measuredQuantity: '2.500' }))).status, 409, 'unchanged');
+      assert.equal((await step(as('MARKETING'), 'set-actual-quantity', order, body())).status, 403);
+      const r = await step(T(), 'set-actual-quantity', order, body({ reason: 'Weighed at the counter' }));
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'CONFIRMED');
+      assert.equal(r.json.data.pendingPrice.totalPaise, 6000 + 60000);
+      assert.equal(r.json.data.pendingPrice.lines[1].quantity, '2.4');
+    });
+
+    test('partial fulfilment only lowers a named line, never to zero or above the order, and needs the consent reference', async () => {
+      const { order } = await payable();
+      const one = (orderLineId, fulfilledQuantity) => ({
+        lines: [{ orderLineId, fulfilledQuantity }],
+        customerConsentReference: 'Phone call 9 Dec, 5pm',
+      });
+      assert.equal((await step(T(), 'partial-fulfilment', order, { lines: one(eggs, '5').lines })).status, 422, 'reference needed');
+      assert.equal((await step(T(), 'partial-fulfilment', order, one(eggs, '11'))).status, 422, 'above the order');
+      assert.equal((await step(T(), 'partial-fulfilment', order, one(eggs, '0'))).status, 422, 'to zero');
+      assert.equal((await step(T(), 'partial-fulfilment', order, one('somethingelse', '5'))).status, 422);
+      assert.equal((await step(T(), 'partial-fulfilment', order, one(eggs, '10'))).status, 409, 'unchanged');
+      const r = await step(T(), 'partial-fulfilment', order, one(eggs, '8'));
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.pendingPrice.totalPaise, 4800 + 62500);
+      const v = await step(T(), 'partial-fulfilment', order, one(`${chicken}:${chickenVariant}`, '2'));
+      assert.equal(v.status, 200, JSON.stringify(v.json));
+      assert.equal(v.json.data.pendingPrice.totalPaise, 6000 + 50000, 'a newer change replaces the waiting one, from the unchanged order');
+    });
+
+    test('an order waiting for approval, a paid order and a cancelled one are not changed this way', async () => {
+      const q = await getQuote();
+      const placed = await place(cust, q);
+      const early = await step(T(), 'reprice', placed.json.data, { expectedVersion: placed.json.data.version, reason: 'Check' });
+      assert.equal(early.status, 409);
+      await stockUp();
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      const done = (await call('GET', `/admin/orders/${order.id}`, { token: T() })).json.data;
+      assert.equal((await step(T(), 'reprice', done, { expectedVersion: done.version, reason: 'Check' })).status, 409);
+      assert.equal(
+        (
+          await step(T(), 'partial-fulfilment', done, {
+            lines: [{ orderLineId: eggs, fulfilledQuantity: '5' }],
+            customerConsentReference: 'x',
+          })
+        ).status,
+        409,
+      );
+    });
+  });
+
   describe('without provider keys', () => {
     test('payments answer 503 and nothing else is affected', async () => {
       const bare = buildApp({

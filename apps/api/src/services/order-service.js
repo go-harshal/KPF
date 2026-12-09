@@ -13,6 +13,7 @@ import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { CARTS, COUNTERS, ORDER_NUMBER_PREFIX, ORDER_QUOTES, ORDERS } from '../db/orders.js';
+import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 
@@ -128,13 +129,15 @@ const hashOf = ({ customerId, addressId, type, items }) =>
     }),
   );
 
-export function createOrderService({ client, db, clock = () => new Date(), catalogueRead }) {
+export function createOrderService({ client, db, clock = () => new Date(), catalogueRead, inventory }) {
   const carts = db.collection(CARTS);
   const quotes = db.collection(ORDER_QUOTES);
   const orders = db.collection(ORDERS);
   const counters = db.collection(COUNTERS);
   const profiles = db.collection(CUSTOMER_PROFILES);
   const balances = db.collection(INVENTORY_BALANCES);
+  const paymentsCol = db.collection(PAYMENTS);
+  const exceptionsCol = db.collection(STOCK_EXCEPTIONS);
 
   const audit = (action, order, before, after, actor, { ip, requestId }, session, reason = null) =>
     appendAuditEvent(
@@ -766,22 +769,43 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             );
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();
-          const set = { status: rule.to, updatedAt: at };
-          if (rule.reasonRequired) {
+          const to = typeof rule.to === 'function' ? rule.to(o) : rule.to;
+          const set = { status: to, updatedAt: at };
+          if (rule.holds) set.heldFrom = o.status;
+          if (rule.resumes) {
+            set.heldFrom = null;
+            set.statusReason = null;
+          }
+          if (rule.deducts && o.status === 'STOCK_EXCEPTION') {
+            // Staff have put stock back (a receipt or an approved adjustment): take it for this order now, once, or stay where we are.
+            await inventory.deductSale(session, {
+              lines: o.lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? null, quantityMicro: big(l.quantityMicro) })),
+              referenceType: 'ORDER',
+              referenceId: String(o._id),
+              requestId: requestId ?? null,
+              postedAt: at,
+            });
+            await exceptionsCol.updateMany(
+              { orderId: o._id, status: 'OPEN' },
+              { $set: { status: 'RESOLVED', updatedAt: at }, $inc: { version: 1 } },
+              { session },
+            );
+          }
+          if (rule.reasonRequired || rule.holds) {
             set.statusReason = note;
             set.pendingPrice = null;
           }
           const done = await orders.findOneAndUpdate(
             { _id, version: o.version, status: o.status },
-            { $set: set, $inc: { version: 1 }, $push: { statusHistory: { $each: [history(rule.to, at, actor, note)], $slice: -60 } } },
+            { $set: set, $inc: { version: 1 }, $push: { statusHistory: { $each: [history(to, at, actor, note)], $slice: -60 } } },
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
           await audit(
-            `ORDER_${rule.to}`,
+            `ORDER_${to}`,
             o,
             { status: o.status, version: o.version },
-            { status: rule.to, version: done.version },
+            { status: to, version: done.version },
             actor,
             { ip, requestId },
             session,
@@ -792,6 +816,186 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         { clock },
       );
       return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    /**
+     * Change what an UNPAID, approved order costs (D-0119). Three staff operations share this: reprice (same lines, current prices),
+     * set actual quantity (one line, measured quantity) and partial fulfilment (lower some lines). Nothing is applied directly: the new
+     * lines wait as `pendingPrice` and the customer must accept them (PRD 12.2 step 4) before payment can be made. Any open online
+     * payment for the old price is cancelled. A paid order is never changed here.
+     * `change(order)` returns { quantities: [text per line], note } or throws a 422/409.
+     */
+    async revise(operationId, change, { id, body, actor, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const first = await orders.findOne({ _id });
+      if (!first) throw notFound();
+      if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(first.status) || !NOT_PAID.includes(first.paymentStatus))
+        throw conflict(
+          'ORDER_STATUS_NOT_ALLOWED',
+          first.status === 'PENDING_APPROVAL'
+            ? 'Approve the order first; its price is checked again at approval.'
+            : 'Only an approved order that has not been paid can be changed this way.',
+        );
+      const { quantities, note, onlyLower } = change(first);
+      let items;
+      try {
+        ({ items } = await catalogueRead.priceLines({
+          user: { _id: first.customerUserId, principalType: 'CUSTOMER' },
+          addressId: String(first.addressId),
+          customerType: first.selectedCustomerType,
+          lines: first.lines.map((l, n) => ({
+            productId: String(l.productId),
+            variantId: l.variantId ? String(l.variantId) : null,
+            quantity: quantities[n],
+            unitCode: l.unitCode,
+          })),
+        }));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 422)
+          throw conflict('ORDER_CANNOT_BE_REPRICED', 'The customer address or customer type can no longer be used for this order.');
+        throw err;
+      }
+      if (onlyLower) {
+        const wrong = items.flatMap((i, n) =>
+          i.ok && (big(i.quantityMicro) > big(first.lines[n].quantityMicro) || big(i.quantityMicro) <= 0n)
+            ? [{ path: `lines[${n}]`, message: 'MUST_BE_LOWER_AND_ABOVE_ZERO' }]
+            : [],
+        );
+        if (wrong.length) throw validation(wrong);
+      }
+      const bad = items.flatMap((i, n) => (i.ok ? [] : [{ path: `lines[${n}]`, message: i.reason }]));
+      if (bad.length)
+        throw conflict('ORDER_CANNOT_BE_REPRICED', 'An item is no longer sold to this customer or has no price.', { errors: bad });
+      const result = await executeIdempotent(
+        { client, db },
+        { scope: `${operationId}:${actor.id}:${id}`, key: idem, requestHash: requestHash({ operationId, id, body }) },
+        async (session) => {
+          const o = await orders.findOne({ _id }, { session });
+          if (!o) throw notFound();
+          if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(o.status) || !NOT_PAID.includes(o.paymentStatus))
+            throw conflict('ORDER_STATUS_NOT_ALLOWED', 'Only an approved order that has not been paid can be changed this way.');
+          if (o.version !== first.version) throw stale();
+          if (rules.samePricedLines(o.lines.map(comparable), items.map(comparable)))
+            throw conflict('NOTHING_TO_CHANGE', 'This would leave the order exactly as it is.');
+          const at = clock();
+          const pendingId = String(new ObjectId());
+          const totals = rules.totalsOf(items);
+          const pendingPrice = {
+            quoteId: pendingId,
+            quoteHash: sha256(
+              `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items })}`,
+            ),
+            previousTotalPaise: Number(o.totalPaise),
+            totalPaise: totals.totalPaise,
+            lines: items.map(storedLine),
+            createdAt: at,
+          };
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version },
+            {
+              $set: { status: 'CONFIRMED', pendingPrice, priceHash: null, updatedAt: at },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('CONFIRMED', at, actor, note)], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          // A payment started at the old price must not be paid: a capture that still arrives is kept and flagged for refund.
+          await paymentsCol.updateMany(
+            { orderId: _id, status: { $in: ['CREATED', 'PENDING'] } },
+            { $set: { status: 'CANCELLED', updatedAt: at }, $inc: { version: 1 } },
+            { session },
+          );
+          await audit(
+            'ORDER_PRICE_REVISED',
+            o,
+            { totalPaise: Number(o.totalPaise), status: o.status, version: o.version },
+            { totalPaise: totals.totalPaise, status: 'CONFIRMED', version: done.version, via: operationId },
+            actor,
+            { ip, requestId },
+            session,
+            note,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    async reprice(ctx) {
+      const { body } = ctx;
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 3 || reason.length > 500) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      if (body.notes !== undefined && (typeof body.notes !== 'string' || body.notes.length > 500))
+        throw validation([{ path: 'notes', message: 'NOTES_LENGTH' }]);
+      return this.revise(
+        'post_admin_orders_id_reprice',
+        (o) => {
+          if (o.version !== body.expectedVersion) throw stale();
+          return { quantities: o.lines.map((l) => l.quantity), note: `reprice: ${reason}${body.notes ? ` (${body.notes})` : ''}` };
+        },
+        ctx,
+      );
+    },
+
+    // The contract names one measured quantity and a unit, and no line: it applies to the one line sold in that unit. If two lines
+    // share the unit the request is refused rather than guessed (D-0119).
+    async setActualQuantity(ctx) {
+      const { body } = ctx;
+      if (typeof body.measuredQuantity !== 'string' || !/^\d+(\.\d+)?$/.test(body.measuredQuantity))
+        throw validation([{ path: 'measuredQuantity', message: 'QUANTITY_NOT_VALID' }]);
+      if (typeof body.unitCode !== 'string' || body.unitCode.length < 1 || body.unitCode.length > 20)
+        throw validation([{ path: 'unitCode', message: 'UNIT_NOT_VALID' }]);
+      if (body.measurementSource !== 'MANUAL') throw validation([{ path: 'measurementSource', message: 'MUST_BE_MANUAL' }]);
+      if (body.reason !== undefined && (typeof body.reason !== 'string' || body.reason.length > 500))
+        throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      return this.revise(
+        'post_admin_orders_id_set_actual_quantity',
+        (o) => {
+          const hit = o.lines.map((l, n) => [l, n]).filter(([l]) => l.unitCode === body.unitCode);
+          if (hit.length === 0) throw validation([{ path: 'unitCode', message: 'NO_LINE_WITH_THIS_UNIT' }]);
+          if (hit.length > 1) throw validation([{ path: 'unitCode', message: 'MORE_THAN_ONE_LINE_WITH_THIS_UNIT' }]);
+          const quantities = o.lines.map((l) => l.quantity);
+          quantities[hit[0][1]] = body.measuredQuantity;
+          return { quantities, note: `actual quantity ${body.measuredQuantity} ${body.unitCode}${body.reason ? `: ${body.reason}` : ''}` };
+        },
+        ctx,
+      );
+    },
+
+    // A line is named by its product id, or "productId:variantId" for a variant (the contract has no line id and one product or
+    // variant appears once per order). Quantities may only go down, and never to zero: to drop a line, cancel or reject (D-0119).
+    async partialFulfilment(ctx) {
+      const { body } = ctx;
+      const ref = typeof body.customerConsentReference === 'string' ? body.customerConsentReference.trim() : '';
+      if (ref.length < 1 || ref.length > 200) throw validation([{ path: 'customerConsentReference', message: 'REFERENCE_LENGTH' }]);
+      if (!Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 50)
+        throw validation([{ path: 'lines', message: 'LINES_COUNT' }]);
+      return this.revise(
+        'post_admin_orders_id_partial_fulfilment',
+        (o) => {
+          const keyOf = (l) => (l.variantId ? `${l.productId}:${l.variantId}` : String(l.productId));
+          const quantities = o.lines.map((l) => l.quantity);
+          const seen = new Set();
+          body.lines.forEach((req, i) => {
+            const n = o.lines.findIndex((l) => keyOf(l) === req?.orderLineId);
+            if (n < 0 || seen.has(n)) throw validation([{ path: `lines[${i}].orderLineId`, message: 'LINE_NOT_IN_ORDER' }]);
+            seen.add(n);
+            if (typeof req.fulfilledQuantity !== 'string' || !/^\d+(\.\d+)?$/.test(req.fulfilledQuantity))
+              throw validation([{ path: `lines[${i}].fulfilledQuantity`, message: 'QUANTITY_NOT_VALID' }]);
+            if (req.unitCode !== undefined && req.unitCode !== o.lines[n].unitCode)
+              throw validation([{ path: `lines[${i}].unitCode`, message: 'UNIT_MISMATCH' }]);
+            quantities[n] = req.fulfilledQuantity;
+          });
+          return { quantities, note: `partial fulfilment, customer consent: ${ref}`, onlyLower: true };
+        },
+        ctx,
+      );
     },
 
     async reject({ id, body, actor, idempotencyKey, ip, requestId }) {

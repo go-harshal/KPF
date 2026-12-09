@@ -36,6 +36,13 @@ export function createOrderHandlers({ orders }) {
     post_admin_orders_id_ready_for_pickup: { from: ['PROCESSING'], to: 'READY_FOR_PICKUP' },
     post_admin_orders_id_collected: { from: ['READY_FOR_PICKUP'], to: 'COLLECTED' },
     post_admin_orders_id_complete: { from: ['COLLECTED'], to: 'COMPLETED' },
+    post_admin_orders_id_hold: { from: ['PROCESSING', 'READY_FOR_PICKUP'], to: 'ON_HOLD', reasonRequired: true, holds: true },
+    post_admin_orders_id_processing: {
+      from: ['ON_HOLD', 'STOCK_EXCEPTION'],
+      to: (o) => (o.status === 'ON_HOLD' ? (o.heldFrom ?? 'PROCESSING') : 'PROCESSING'),
+      resumes: true,
+      deducts: true,
+    },
     post_admin_orders_id_cancel: {
       from: ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'],
       to: 'CANCELLED',
@@ -81,6 +88,18 @@ export function createOrderHandlers({ orders }) {
       handle: async (ctx) => withEtag(await orders.approve({ ...common(ctx), actor: actorOf(ctx.user) })),
     },
     ...staffMoves,
+    post_admin_orders_id_reprice: {
+      ...staffRecord,
+      handle: async (ctx) => withEtag(await orders.reprice({ ...common(ctx), actor: actorOf(ctx.user) })),
+    },
+    post_admin_orders_id_set_actual_quantity: {
+      ...staffRecord,
+      handle: async (ctx) => withEtag(await orders.setActualQuantity({ ...common(ctx), actor: actorOf(ctx.user) })),
+    },
+    post_admin_orders_id_partial_fulfilment: {
+      ...staffRecord,
+      handle: async (ctx) => withEtag(await orders.partialFulfilment({ ...common(ctx), actor: actorOf(ctx.user) })),
+    },
     post_admin_orders_id_reject: {
       ...staffRecord,
       handle: async (ctx) => withEtag(await orders.reject({ ...common(ctx), actor: actorOf(ctx.user) })),
