@@ -1,0 +1,4 @@
+GitHub Actions run 48239052685, branch phase1/slice-a-registration, commit df881e6: verify success, mobile success, api-db success.
+api-db: 260 tests, 260 pass, 0 fail, 0 skipped, on a MongoDB replica set. The 5 tests of
+apps/api/test/pin-assignments.integration.test.js all passed (ok 1 to ok 5, suite ok 110).
+Earlier run 48238521752 (commit f7abad8) failed 2 of those 5; see BUILD_STATUS.md and D-0105.

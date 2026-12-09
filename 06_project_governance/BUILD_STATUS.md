@@ -269,3 +269,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Still not built in part 2: Marketing drafts (3 operations), hand-off (create, read state, revoke) and the five public hand-off operations. P1-153 stays BLOCKED until drafts and hand-off exist.
 - TEST_MATRIX 207 rows: 128 PASS, 75 NOT RUN, 4 BLOCKED.
 - CI run 48238521752 (commit f7abad8): `verify` and `mobile` passed; `api-db` failed 2 of 5 new tests. One was a test bug (an unauthenticated call used the default token). One was a real defect of mine: an update with no `effectiveFrom` reset the start to now. Fixed (omitted dates keep their stored value) and covered by a rule test and 2 more mutants; awaiting the next CI run.
+- **GitHub Actions run 48239052685 on commit df881e6: `verify`, `mobile` and `api-db` all succeeded** (`api-db` 260 tests, 0 failed, none skipped; the 5 PIN assignment tests pass; evidence/M21). TEST_MATRIX 207 rows: 130 PASS, 73 NOT RUN, 4 BLOCKED.
