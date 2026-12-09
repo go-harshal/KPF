@@ -19,7 +19,11 @@ export function createApp({ version = '0.0.0', log = () => {}, operations, trust
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
     next();
   });
-  app.use('/api/v1', express.json({ limit: '1mb' }), healthRouter(version));
+  // The Razorpay webhook is signed over the exact bytes sent, so those bytes are kept (for that one path only) next to the parsed body.
+  const keepRaw = (req, _res, buf) => {
+    if (req.path === '/webhooks/razorpay') req.rawBody = Buffer.from(buf);
+  };
+  app.use('/api/v1', express.json({ limit: '1mb', verify: keepRaw }), healthRouter(version));
   if (operations) app.use('/api/v1', buildOperationRouter(operations));
   app.use(notFound);
   app.use(errorHandler(log));

@@ -5,6 +5,7 @@ import { AUTH_SPECS } from './auth-collections.js';
 import { fileAssetsSpec } from './assets.js';
 import { CUSTOMER_SPECS } from './customers.js';
 import { CATALOGUE_SPECS } from './catalogue.js';
+import { PAYMENT_SPECS } from './payments.js';
 import { ORDER_SPECS } from './orders.js';
 import { INVENTORY_SPECS } from './inventory.js';
 import { geoNodesSpec } from './geo.js';
@@ -26,6 +27,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...CATALOGUE_SPECS,
   ...INVENTORY_SPECS,
   ...ORDER_SPECS,
+  ...PAYMENT_SPECS,
 ]);
 
 export async function ensureCollections(db, specs = COLLECTION_SPECS) {

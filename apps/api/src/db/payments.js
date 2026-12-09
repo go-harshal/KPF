@@ -1,0 +1,105 @@
+// Payments, provider events and stock exceptions (D-0117; Blueprint 5.3.10). A payment is only ever marked captured after the provider's own
+// record agrees (server-to-server); a client return is never trusted. Provider events are stored once by their event id.
+const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
+const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
+const spec = (name, required, properties, indexes) =>
+  Object.freeze({ name, validator: { $jsonSchema: { bsonType: 'object', required, properties } }, indexes });
+const paise = () => bson(['int', 'long', 'double'], { minimum: 0 });
+
+export const PAYMENTS = 'payments';
+export const PAYMENT_EVENTS = 'paymentEvents';
+export const STOCK_EXCEPTIONS = 'stockExceptions';
+export const PAYMENT_STATUSES = Object.freeze([
+  'CREATED',
+  'PENDING',
+  'AUTHORIZED',
+  'CAPTURED',
+  'FAILED',
+  'CANCELLED',
+  'REFUND_PENDING',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'DISPUTED',
+]);
+
+export const paymentsSpec = spec(
+  PAYMENTS,
+  [
+    'orderId',
+    'customerUserId',
+    'provider',
+    'providerOrderId',
+    'status',
+    'amountPaise',
+    'currency',
+    'priceHash',
+    'version',
+    'createdAt',
+    'updatedAt',
+  ],
+  {
+    orderId: bson('objectId'),
+    customerUserId: bson('objectId'),
+    provider: { enum: ['RAZORPAY'] },
+    providerOrderId: bson('string'),
+    providerPaymentId: nullable('string'),
+    status: { enum: [...PAYMENT_STATUSES] },
+    amountPaise: paise(),
+    currency: { enum: ['INR'] },
+    priceHash: bson('string'),
+    capturedAt: nullable('date'),
+    providerFeePaise: { bsonType: ['int', 'long', 'double', 'null'], minimum: 0 },
+    failureCode: nullable('string'),
+    // Money was received for an order that could no longer be paid (cancelled or rejected meanwhile): Super Admin refunds it.
+    refundRequired: nullable('bool'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    { key: { providerOrderId: 1 }, options: { name: 'uniq_provider_order', unique: true } },
+    {
+      key: { providerPaymentId: 1 },
+      options: { name: 'uniq_provider_payment', unique: true, partialFilterExpression: { providerPaymentId: { $type: 'string' } } },
+    },
+    { key: { orderId: 1, createdAt: -1 }, options: { name: 'by_order_time' } },
+  ],
+);
+
+export const paymentEventsSpec = spec(
+  PAYMENT_EVENTS,
+  ['eventId', 'eventType', 'outcome', 'receivedAt'],
+  {
+    eventId: bson('string', { minLength: 1, maxLength: 200 }),
+    eventType: bson('string'),
+    providerOrderId: nullable('string'),
+    providerPaymentId: nullable('string'),
+    outcome: { enum: ['APPLIED', 'IGNORED', 'MISMATCH'] },
+    receivedAt: bson('date'),
+  },
+  // A provider event is processed once: its id is unique, so a repeat delivery cannot post twice.
+  [{ key: { eventId: 1 }, options: { name: 'uniq_event', unique: true } }],
+);
+
+export const stockExceptionsSpec = spec(
+  STOCK_EXCEPTIONS,
+  ['orderId', 'productId', 'variantId', 'requiredMicro', 'availableMicro', 'unitCode', 'status', 'version', 'createdAt', 'updatedAt'],
+  {
+    orderId: bson('objectId'),
+    productId: bson('objectId'),
+    variantId: nullable('objectId'),
+    requiredMicro: bson('long', { minimum: 1 }),
+    availableMicro: bson('long', { minimum: 0 }),
+    unitCode: bson('string'),
+    status: { enum: ['OPEN', 'RESOLVED'] },
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    { key: { status: 1, createdAt: -1 }, options: { name: 'by_status_time' } },
+    { key: { orderId: 1 }, options: { name: 'by_order' } },
+  ],
+);
+
+export const PAYMENT_SPECS = Object.freeze([paymentsSpec, paymentEventsSpec, stockExceptionsSpec]);

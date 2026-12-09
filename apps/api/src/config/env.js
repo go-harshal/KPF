@@ -119,6 +119,20 @@ export function loadEnv(source = process.env) {
     if (Boolean(user) !== Boolean(password)) errors.push('SMTP_USER and SMTP_PASSWORD must be set together or both left empty');
     smtp = { host, port: smtpPort, tls, user, password };
   }
+  // Razorpay (D-0117). No account exists yet, so every value is optional: with none set, payments answer 503 PAYMENTS_NOT_CONFIGURED and
+  // nothing else changes. Key id and secret go together; the webhook secret is separate. Secrets are never echoed in an error.
+  const razorpayKeyId = (source.RAZORPAY_KEY_ID ?? '').trim();
+  const razorpayKeySecret = source.RAZORPAY_KEY_SECRET ?? '';
+  const razorpayWebhookSecret = source.RAZORPAY_WEBHOOK_SECRET ?? '';
+  if (Boolean(razorpayKeyId) !== Boolean(razorpayKeySecret))
+    errors.push('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set together or both left empty');
+  if (razorpayKeyId && !/^[A-Za-z0-9_]{6,60}$/.test(razorpayKeyId)) errors.push('RAZORPAY_KEY_ID is not a valid key id');
+  if (razorpayWebhookSecret && razorpayWebhookSecret.length < 8) errors.push('RAZORPAY_WEBHOOK_SECRET must be at least 8 characters');
+  const razorpay = Object.freeze({
+    keyId: razorpayKeyId || null,
+    keySecret: razorpayKeySecret || null,
+    webhookSecret: razorpayWebhookSecret || null,
+  });
   // Uploads (D-0102). Where private files live, how long an upload address works, the size cap per purpose, and the malware scanner.
   // The size caps, the lifetime and the choice of scanner are my proposals; the owner has approved none of them yet.
   let apiOrigin = '';
@@ -177,6 +191,7 @@ export function loadEnv(source = process.env) {
     emailTransport,
     emailFromAddress,
     smtp,
+    razorpay,
     trustProxyHops,
     assetStorageDir,
     uploadCaps,

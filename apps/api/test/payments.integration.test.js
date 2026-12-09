@@ -1,0 +1,598 @@
+// Razorpay payments (D-0117) over real HTTP against the composed app and a real MongoDB replica set.
+// Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { Long, ObjectId } from 'mongodb';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
+import { hashPassword } from '../src/security/passwords.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+
+const MANAGER_PASSWORD = 'general manager pass 4455';
+const WEBHOOK_SECRET = 'whsec_test_only_value_1';
+// The provider is replaced by a fake with the same two methods; what it "knows" about a payment is set by each test.
+const provider = new Map();
+let providerOrderCalls = 0;
+const gateway = {
+  keyId: 'rzp_test_fake01',
+  async createOrder({ amountPaise }) {
+    providerOrderCalls += 1;
+    return { id: `order_${crypto.randomBytes(7).toString('hex')}`, amountPaise };
+  },
+  async fetchPayment(id) {
+    const p = provider.get(id);
+    if (!p) throw new Error('unknown test payment');
+    return p;
+  },
+};
+
+describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let env;
+  let ipCounter = 10;
+  const conformance = createConformanceMiddleware();
+  const staff = {};
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-payments' });
+    await ensureCollections(ctx.db);
+    env = loadEnv({
+      NODE_ENV: 'test',
+      TRUST_PROXY_HOPS: '1',
+      RAZORPAY_KEY_ID: 'rzp_test_fake01',
+      RAZORPAY_KEY_SECRET: 'fake-key-secret-for-tests',
+      RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log, gateway });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) staff[role] = await signedInManager(role);
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const newIp = () => `10.4.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, path, { body, token, headers = {} } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'X-Forwarded-For': newIp(),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${path}:\n${logLines.slice(-6).join('\n')}`);
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const users = () => ctx.db.collection('users');
+
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await users().insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), email, token };
+  }
+
+  const etag = (r) => r.headers.get('etag');
+  const bi = (en, hi = 'हिंदी') => ({ en, hi });
+  const hdr = (r) => ({ 'If-Match': etag(r) });
+  const as = (role) => staff[role].token;
+  const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
+  const T = () => as('SUPER_ADMIN');
+  const t0 = Date.now();
+  const day = (n) => new Date(t0 + n * 86400000).toISOString();
+  let pinA;
+  let pinAcode;
+  const geoPin = async (code) => {
+    const id = new ObjectId();
+    const now = new Date();
+    await ctx.db.collection('geoNodes').insertOne({
+      _id: id,
+      type: 'PIN_CODE',
+      code,
+      parentId: new ObjectId(),
+      nameEn: `PIN ${code}`,
+      nameHi: 'पिन',
+      active: true,
+      sortOrder: 0,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  };
+  async function customer({ types, classId = null, pin = pinA, address = true }) {
+    const email = `cust-${rand(4)}@example.test`;
+    const now = new Date();
+    const userId = new ObjectId();
+    await users().insertOne({
+      _id: userId,
+      principalType: 'CUSTOMER',
+      fullName: 'Cust',
+      email,
+      emailKey: email,
+      emailVerifiedAt: now,
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.collection('customerProfiles').insertOne({
+      userId,
+      fullName: 'Cust',
+      businessName: 'Biz',
+      requestedCustomerTypes: types,
+      customerTypes: types,
+      source: 'SELF_REGISTRATION',
+      pricingClassId: classId ? new ObjectId(classId) : null,
+      approval: { status: 'APPROVED', history: [] },
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    let addressId = null;
+    if (address) {
+      addressId = new ObjectId();
+      await ctx.db.collection('customerAddresses').insertOne({
+        _id: addressId,
+        customerUserId: userId,
+        label: 'Shop',
+        contactName: 'Cust',
+        addressLine1: '1 Test Road',
+        stateId: new ObjectId(),
+        districtId: new ObjectId(),
+        talukaId: new ObjectId(),
+        villageCityId: new ObjectId(),
+        pinCodeId: pin,
+        pinCode: pin.equals(pinA) ? pinAcode : '777002',
+        isDefault: true,
+        isActive: true,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const login = await call('POST', '/auth/login', { body: { identifier: email, password: MANAGER_PASSWORD, deviceName: 'phone' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    return { token: login.json.data.accessToken, addressId: addressId ? String(addressId) : null, id: String(userId) };
+  }
+  const publish = async (made) => {
+    const r = await call('POST', `/admin/catalogue/products/${made.json.data.id}/publish`, {
+      token: T(),
+      body: { publishNow: true },
+      headers: hdr(made),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.data.id;
+  };
+  // Publishing needs a start that is not in the past, so a rule is made to start tomorrow and then moved back in the database
+  // (a test-only step) so that it applies now. A rule given its own `effectiveFrom` keeps it.
+  const newRule = async (over) => {
+    const made = await call('POST', '/admin/pricing/rules', {
+      token: T(),
+      body: { customerType: 'TRADER', pinCodeId: String(pinA), unitCode: 'PCSX', effectiveFrom: day(1), ...over },
+    });
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    const r = await call('POST', `/admin/pricing/rules/${made.json.data.id}/publish`, {
+      token: T(),
+      body: { publishNow: true },
+      headers: hdr(made),
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    if (over.effectiveFrom === undefined)
+      await ctx.db
+        .collection('priceRules')
+        .updateOne({ _id: new ObjectId(made.json.data.id) }, { $set: { effectiveFrom: new Date(day(-1)) } });
+    return made.json.data.id;
+  };
+  let eggs;
+  let chicken;
+  let chickenVariant;
+  let cust;
+  let other;
+  const ordersCol = () => ctx.db.collection('orders');
+
+  before(async () => {
+    await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'PCSO', name: bi('Pieces'), precision: 0 } });
+    await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'KGO', name: bi('Kilogram'), precision: 3 } });
+    const c = await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'ORD-SHOWN', name: bi('Shown') } });
+    const cat = c.json.data.id;
+    await call('POST', `/admin/catalogue/categories/${cat}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(c) });
+    pinA = await geoPin('888001');
+    pinAcode = '888001';
+    const unitId = async (code) => (await ctx.db.collection('unitsOfMeasure').findOne({ code }))._id.toString();
+    const mk = async (sku, unitCode, over = {}) =>
+      publish(
+        await call('POST', '/admin/catalogue/products', {
+          token: T(),
+          body: {
+            sku,
+            name: bi(sku),
+            categoryId: cat,
+            unitId: await unitId(unitCode),
+            visibility: 'VISIBLE',
+            taxCode: '0207',
+            gstRateBps: 500,
+            serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] },
+            ...over,
+          },
+        }),
+      );
+    eggs = await mk('ORD-EGGS', 'PCSO');
+    chicken = await mk('ORD-CHICKEN', 'KGO', { variantDefinitions: [{ code: 'WHOLE', name: bi('Whole') }] });
+    const prod = await ctx.db.collection('products').findOne({ _id: new ObjectId(chicken) });
+    chickenVariant = String(prod.variants[0]._id);
+    await newRule({ productId: eggs, unitCode: 'PCSO', unitPricePaise: 600 });
+    await newRule({ productId: chicken, variantId: chickenVariant, unitCode: 'KGO', unitPricePaise: 25000 });
+    cust = await customer({ types: ['TRADER'] });
+    other = await customer({ types: ['TRADER'] });
+  });
+
+  const lines = [
+    { productId: '', quantity: '10', unitCode: 'PCSO' },
+    { productId: '', variantId: '', quantity: '2.5', unitCode: 'KGO' },
+  ];
+  const basket = (who = cust, over = {}) => ({
+    addressId: who.addressId,
+    selectedCustomerType: 'TRADER',
+    lines: [
+      { productId: eggs, quantity: '10', unitCode: 'PCSO' },
+      { productId: chicken, variantId: chickenVariant, quantity: '2.5', unitCode: 'KGO' },
+    ],
+    ...over,
+  });
+  void lines;
+  const getQuote = async (who = cust, over = {}) => {
+    const r = await call('POST', '/orders/quote', { token: who.token, body: basket(who, over) });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.data;
+  };
+  const place = (who, quote, headers = idem(), extra = {}) =>
+    call('POST', '/orders', {
+      token: who.token,
+      body: { quoteId: quote.quoteId, quoteHash: quote.quoteHash, acceptedTermsVersion: 'terms-test-1', ...extra },
+      headers,
+    });
+  const approve = (token, o, body = {}, headers = idem()) =>
+    call('POST', `/admin/orders/${o.id}/approve`, { token, body: { expectedVersion: o.version, ...body }, headers });
+
+  const sign = (raw) => crypto.createHmac('sha256', WEBHOOK_SECRET).update(raw).digest('hex');
+  async function hook(event, { eventId = `evt_${rand(8)}`, signature, rawOverride } = {}) {
+    const raw = rawOverride ?? JSON.stringify(event);
+    const res = await fetch(`${base}/webhooks/razorpay`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': newIp(),
+        'X-Razorpay-Event-Id': eventId,
+        ...(signature === null ? {} : { 'X-Razorpay-Signature': signature ?? sign(raw) }),
+      },
+      body: raw,
+    });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : null, eventId };
+  }
+  const evt = (type, pay, order, extra = {}) => ({
+    event: type,
+    payload: { payment: { entity: { id: pay, order_id: order, amount: 0, ...extra } } },
+  });
+  const events = () => ctx.db.collection('paymentEvents');
+  const paymentsCol = () => ctx.db.collection('payments');
+  const balance = async (productId, variantId = null) =>
+    await ctx.db
+      .collection('inventoryBalances')
+      .findOne({ productId: new ObjectId(productId), variantId: variantId ? new ObjectId(variantId) : null });
+  const setStock = async (productId, variantId, unitCode, units) => {
+    await ctx.db
+      .collection('inventoryBalances')
+      .updateOne(
+        { locationCode: 'MAIN', productId: new ObjectId(productId), variantId: variantId ? new ObjectId(variantId) : null },
+        { $set: { unitCode, onHandMicro: Long.fromNumber(units * 1_000_000), version: 1, updatedAt: new Date() } },
+        { upsert: true },
+      );
+  };
+  const stockUp = async () => {
+    await setStock(eggs, null, 'PCSO', 100);
+    await setStock(chicken, chickenVariant, 'KGO', 50);
+  };
+  // An approved order waiting for payment, plus the hash the customer paid against.
+  async function payable(who = cust) {
+    const quote = await getQuote(who);
+    const placed = await place(who, quote);
+    assert.equal(placed.status, 201, JSON.stringify(placed.json));
+    const ap = await approve(T(), placed.json.data);
+    assert.equal(ap.status, 200, JSON.stringify(ap.json));
+    assert.equal(ap.json.data.status, 'PAYMENT_PENDING');
+    return { order: ap.json.data, hash: quote.quoteHash };
+  }
+  const pay = (who, orderId, hash, headers = idem()) =>
+    call('POST', `/orders/${orderId}/payments/razorpay`, { token: who.token, body: { quoteHash: hash }, headers });
+  async function started(who = cust) {
+    const { order, hash } = await payable(who);
+    const r = await pay(who, order.id, hash);
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return { order, hash, payment: r.json.data };
+  }
+  const know = (payId, providerOrderId, amountPaise, status = 'captured') =>
+    provider.set(payId, { id: payId, orderId: providerOrderId, status, amountPaise, feePaise: 118 });
+  const orderNow = async (id) => ordersCol().findOne({ _id: new ObjectId(id) });
+
+  describe('creating a payment', () => {
+    test('only for an approved order, at the exact price the customer saw; a repeat returns the same payment', async () => {
+      const q = await getQuote();
+      const placed = await place(cust, q);
+      const early = await pay(cust, placed.json.data.id, q.quoteHash);
+      assert.equal(early.status, 409, 'not approved yet');
+      assert.equal(early.json.code, 'ORDER_NOT_PAYABLE');
+      await approve(T(), placed.json.data);
+      const wrong = await pay(cust, placed.json.data.id, 'a'.repeat(64));
+      assert.equal(wrong.status, 409);
+      assert.equal(wrong.json.code, 'PRICE_HASH_MISMATCH');
+      assert.equal((await pay(cust, placed.json.data.id, 'nothex')).status, 422);
+      const key = idem();
+      const ok = await pay(cust, placed.json.data.id, q.quoteHash, key);
+      assert.equal(ok.status, 201, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'CREATED');
+      assert.equal(ok.json.data.amountPaise, 68500);
+      assert.equal(ok.json.data.currency, 'INR');
+      const replay = await pay(cust, placed.json.data.id, q.quoteHash, key);
+      assert.equal(replay.json.data.id, ok.json.data.id);
+      const calls = providerOrderCalls;
+      const again = await pay(cust, placed.json.data.id, q.quoteHash);
+      assert.equal(again.status, 200);
+      assert.equal(again.json.data.id, ok.json.data.id, 'one open payment per order');
+      assert.equal(providerOrderCalls, calls, 'no second provider order');
+    });
+
+    test('ownership: another customer, staff and anonymous cannot create or read it', async () => {
+      const { order, hash, payment } = await started();
+      assert.equal((await pay(other, order.id, hash)).status, 404);
+      assert.equal(
+        (await call('POST', `/orders/${order.id}/payments/razorpay`, { token: T(), body: { quoteHash: hash }, headers: idem() })).status,
+        403,
+      );
+      assert.equal(
+        (await call('POST', `/orders/${order.id}/payments/razorpay`, { body: { quoteHash: hash }, headers: idem() })).status,
+        401,
+      );
+      const mine = await call('GET', `/payments/${payment.id}`, { token: cust.token });
+      assert.equal(mine.status, 200);
+      assert.equal(mine.json.data.id, payment.id);
+      assert.equal((await call('GET', `/payments/${payment.id}`, { token: other.token })).status, 404);
+      assert.equal((await call('GET', `/payments/${payment.id}`, { token: T() })).status, 403);
+    });
+  });
+
+  describe('the webhook', () => {
+    test('a missing or wrong signature is refused and nothing is stored', async () => {
+      const { payment } = await started();
+      const before = await events().countDocuments();
+      const ev = evt('payment.captured', 'pay_x1', payment.providerOrderId);
+      assert.equal((await hook(ev, { signature: null })).status, 401);
+      assert.equal((await hook(ev, { signature: 'f'.repeat(64) })).status, 401);
+      assert.equal((await hook(ev, { signature: 'zz' })).status, 401);
+      // A signature made over different bytes is wrong even though the content is "the same".
+      assert.equal((await hook(ev, { signature: sign(JSON.stringify(ev) + ' ') })).status, 401);
+      assert.equal(await events().countDocuments(), before);
+    });
+
+    test('a verified capture deducts stock once and starts processing; a repeat delivery or a second event changes nothing', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      const first = await hook(evt('payment.captured', payId, payment.providerOrderId));
+      assert.equal(first.status, 202, JSON.stringify(first.json));
+      assert.equal(first.json.data.accepted, true);
+      const o = await orderNow(order.id);
+      assert.equal(o.status, 'PROCESSING');
+      assert.equal(o.paymentStatus, 'CAPTURED');
+      const p = await paymentsCol().findOne({ _id: new ObjectId(payment.id) });
+      assert.equal(p.status, 'CAPTURED');
+      assert.equal(p.providerPaymentId, payId);
+      assert.equal(Number(p.providerFeePaise), 118);
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
+      assert.equal(Number((await balance(chicken, chickenVariant)).onHandMicro), 47_500_000);
+      const dup = await hook(evt('payment.captured', payId, payment.providerOrderId), { eventId: first.eventId });
+      assert.equal(dup.status, 200);
+      assert.equal(dup.json.data.duplicate, true);
+      const second = await hook(evt('order.paid', payId, payment.providerOrderId));
+      assert.equal(second.status, 202);
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000, 'stock is deducted once');
+      assert.equal(await ctx.db.collection('inventoryMovements').countDocuments({ referenceId: order.id, movementType: 'SALE_ISSUE' }), 2);
+      assert.equal((await orderNow(order.id)).status, 'PROCESSING');
+      const read = await call('GET', `/payments/${payment.id}`, { token: cust.token });
+      assert.equal(read.json.data.status, 'CAPTURED');
+      assert.ok(read.json.data.capturedAt);
+    });
+
+    test('a capture the provider does not confirm (wrong amount, not captured, other order) changes nothing', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      const cases = [
+        ['pay_amt' + rand(4), payment.providerOrderId, 100, 'captured'],
+        ['pay_stat' + rand(4), payment.providerOrderId, 68500, 'authorized'],
+        ['pay_oth' + rand(4), 'order_somethingelse', 68500, 'captured'],
+      ];
+      for (const [payId, remoteOrder, amount, status] of cases) {
+        know(payId, remoteOrder, amount, status);
+        const r = await hook(evt('payment.captured', payId, payment.providerOrderId));
+        assert.equal(r.status, 202);
+        assert.equal((await events().findOne({ eventId: r.eventId })).outcome, 'MISMATCH');
+      }
+      assert.equal((await orderNow(order.id)).status, 'PAYMENT_PENDING');
+      assert.equal((await paymentsCol().findOne({ _id: new ObjectId(payment.id) })).status, 'CREATED');
+      assert.equal(Number((await balance(eggs)).onHandMicro), 100_000_000);
+    });
+
+    test('short stock keeps the money, parks the order as a stock exception and opens an exception per short item', async () => {
+      await setStock(eggs, null, 'PCSO', 100);
+      await setStock(chicken, chickenVariant, 'KGO', 1);
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      const r = await hook(evt('payment.captured', payId, payment.providerOrderId));
+      assert.equal(r.status, 202);
+      const o = await orderNow(order.id);
+      assert.equal(o.status, 'STOCK_EXCEPTION');
+      assert.equal(o.paymentStatus, 'CAPTURED');
+      assert.equal((await paymentsCol().findOne({ _id: new ObjectId(payment.id) })).status, 'CAPTURED');
+      const ex = await ctx.db
+        .collection('stockExceptions')
+        .find({ orderId: new ObjectId(order.id) })
+        .toArray();
+      assert.equal(ex.length, 1);
+      assert.equal(String(ex[0].productId), chicken);
+      assert.equal(Number(ex[0].requiredMicro), 2_500_000);
+      assert.equal(Number(ex[0].availableMicro), 1_000_000);
+      assert.equal(Number((await balance(eggs)).onHandMicro), 100_000_000, 'nothing was deducted for a partly short order');
+      assert.equal(Number((await balance(chicken, chickenVariant)).onHandMicro), 1_000_000);
+    });
+
+    test('a failed payment is recorded and the customer may start another', async () => {
+      const { order, hash, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      const r = await hook(evt('payment.failed', payId, payment.providerOrderId, { error_code: 'BAD_REQUEST_ERROR' }));
+      assert.equal(r.status, 202);
+      assert.equal((await paymentsCol().findOne({ _id: new ObjectId(payment.id) })).status, 'FAILED');
+      assert.equal((await orderNow(order.id)).status, 'PAYMENT_PENDING');
+      const retry = await pay(cust, order.id, hash);
+      assert.equal(retry.status, 201);
+      assert.notEqual(retry.json.data.id, payment.id);
+    });
+
+    test('money arriving for an order that was cancelled meanwhile is kept and flagged for refund, with no stock deducted', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      await ordersCol().updateOne({ _id: new ObjectId(order.id) }, { $set: { status: 'CANCELLED' } });
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      assert.equal((await hook(evt('payment.captured', payId, payment.providerOrderId))).status, 202);
+      const p = await paymentsCol().findOne({ _id: new ObjectId(payment.id) });
+      assert.equal(p.status, 'CAPTURED');
+      assert.equal(p.refundRequired, true);
+      assert.equal((await orderNow(order.id)).status, 'CANCELLED');
+      assert.equal(await ctx.db.collection('inventoryMovements').countDocuments({ referenceId: order.id }), 0);
+    });
+
+    test('an unknown payment or an event type we do not act on is acknowledged and ignored', async () => {
+      const r1 = await hook(evt('payment.captured', 'pay_nobody', 'order_unknown'));
+      assert.equal(r1.status, 202);
+      assert.equal((await events().findOne({ eventId: r1.eventId })).outcome, 'IGNORED');
+      const r2 = await hook({ event: 'refund.created', payload: {} });
+      assert.equal(r2.status, 202);
+    });
+
+    test('the audit trail names the system as the actor and never holds the secret', async () => {
+      const audits = await ctx.db.collection('auditEvents').find({ module: 'payments' }).toArray();
+      assert.ok(audits.some((a) => a.action === 'PAYMENT_CAPTURED' && a.actorRole === 'SYSTEM'));
+      assert.ok(audits.some((a) => a.action === 'PAYMENT_CREATED' && a.actorRole === 'CUSTOMER'));
+      assert.ok(!JSON.stringify(audits).includes(WEBHOOK_SECRET));
+      assert.ok(!logLines.join('\n').includes(WEBHOOK_SECRET));
+    });
+  });
+
+  describe('without provider keys', () => {
+    test('payments answer 503 and nothing else is affected', async () => {
+      const bare = buildApp({
+        env: loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' }),
+        db: ctx.db,
+        client: ctx.client,
+        version: 'test',
+        log,
+      });
+      const s2 = bare.listen(0, '127.0.0.1');
+      await once(s2, 'listening');
+      try {
+        const u = `http://127.0.0.1:${s2.address().port}/api/v1`;
+        const w = await fetch(`${u}/webhooks/razorpay`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Razorpay-Signature': 'a'.repeat(64),
+            'X-Razorpay-Event-Id': 'e1',
+            'X-Forwarded-For': newIp(),
+          },
+          body: '{}',
+        });
+        assert.equal(w.status, 503);
+        assert.equal((await w.json()).code, 'PAYMENTS_NOT_CONFIGURED');
+        const { order, hash } = await payable();
+        const c = await fetch(`${u}/orders/${order.id}/payments/razorpay`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cust.token}`,
+            'Idempotency-Key': `idem-${rand(10)}`,
+            'X-Forwarded-For': newIp(),
+          },
+          body: JSON.stringify({ quoteHash: hash }),
+        });
+        assert.equal(c.status, 503);
+      } finally {
+        await new Promise((r) => s2.close(r));
+      }
+    });
+  });
+});

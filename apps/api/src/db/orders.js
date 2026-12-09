@@ -138,6 +138,7 @@ export const ordersSpec = spec(
     approvedAt: nullable('date'),
     approvalNotes: nullable('string'),
     statusReason: nullable('string'),
+    priceHash: nullable('string'),
     pendingPrice: { oneOf: [{ bsonType: 'null' }, { bsonType: 'object' }] },
     statusHistory: bson('array', {
       maxItems: 60,

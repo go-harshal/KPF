@@ -434,6 +434,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             paymentStatus: null,
             acceptedTermsVersion: body.acceptedTermsVersion.trim(),
             quoteId,
+            // The hash of the priced basket the customer saw; payment is created only against this exact hash (D-0117).
+            priceHash: q.hash,
             approvedBy: null,
             approvedAt: null,
             approvalNotes: null,
@@ -611,7 +613,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           const done = await orders.findOneAndUpdate(
             { _id, version: o.version, status: 'CONFIRMED' },
             {
-              $set: { lines, ...totals, status: 'PAYMENT_PENDING', pendingPrice: null, updatedAt: at },
+              $set: { lines, ...totals, status: 'PAYMENT_PENDING', priceHash: o.pendingPrice.quoteHash, pendingPrice: null, updatedAt: at },
               $inc: { version: 1 },
               $push: { statusHistory: { $each: [history('PAYMENT_PENDING', at, actor, 'price accepted')], $slice: -60 } },
             },
