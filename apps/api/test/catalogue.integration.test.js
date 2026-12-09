@@ -436,7 +436,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         body: base({
           variantDefinitions: [
             { code: 'SMALL', name: bi('Small') },
-            { code: 'LARGE', name: bi('Large'), attributes: { weight: 'above 2 kg' } },
+            { code: 'LARGE', name: bi('Large') },
           ],
         }),
       });
@@ -616,7 +616,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         body: {
           variants: [
             { code: 'A', name: bi('Alpha'), isActive: true },
-            { code: 'B', name: bi('Beta'), isActive: true },
+            { code: 'B', name: bi('Beta'), attributes: { weight: 'above 2 kg' }, isActive: true },
           ],
           expectedVersion: v,
         },
