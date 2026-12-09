@@ -245,7 +245,15 @@ export function createStockCounts({ client, db, clock, microToText, stockItem, e
             });
             posted.push(String(m._id));
           }
-          lines.push({ ...l, expectedMicro: L(expected), varianceMicro: L(variance) });
+          // A stored int64 read back is a plain number; it must go back in as int64 or the validator refuses it.
+          lines.push({
+            productId: l.productId,
+            variantId: l.variantId,
+            unitCode: l.unitCode,
+            countedMicro: L(num(l.countedMicro)),
+            expectedMicro: L(expected),
+            varianceMicro: L(variance),
+          });
         }
         const done = await updateVersioned(
           counts,
