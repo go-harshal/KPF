@@ -55,8 +55,8 @@ export function createPinAssignmentService({ client, db, clock = () => new Date(
   const users = db.collection(USERS_COLLECTION);
   const nodes = db.collection(GEO_NODES);
 
-  const check = (body) => {
-    const checked = rules.checkAssignment(body, clock());
+  const check = (body, current = null) => {
+    const checked = rules.checkAssignment(body, clock(), current);
     if (!checked.ok) throw validation([{ path: REASON_FIELD[checked.reason], message: checked.reason }]);
     return checked.value;
   };
@@ -132,10 +132,11 @@ export function createPinAssignmentService({ client, db, clock = () => new Date(
       const oid = idOf(id);
       if (!oid) throw notFound();
       const expected = parseIfMatch(ifMatch);
-      const v = check(body);
       return runInTransaction(client, async (session) => {
         const current = await assignments.findOne({ _id: oid }, { session });
         if (!current) throw notFound();
+        // A date the request leaves out keeps its stored value (see the rules file).
+        const v = check(body, current);
         if (current.version !== expected)
           throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
         if (String(current.marketingUserId) !== v.marketingUserId)

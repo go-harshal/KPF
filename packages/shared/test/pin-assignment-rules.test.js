@@ -53,3 +53,23 @@ test('state and effective pins follow the period and the active flag', () => {
   assert.deepEqual(r.effectivePins(doc({ effectiveFrom: new Date(+NOW + day) }), NOW), []);
   assert.deepEqual(r.effectivePins(null, NOW), []);
 });
+
+test('a change keeps the stored dates the request leaves out, and still checks the end against the start', () => {
+  const day = 86400000;
+  const current = { effectiveFrom: new Date(+NOW + day), effectiveTo: new Date(+NOW + 3 * day) };
+  const same = r.checkAssignment({ marketingUserId: U, pinCodeIds: [P1] }, NOW, current);
+  assert.equal(same.ok, true);
+  assert.equal(same.value.effectiveFrom, current.effectiveFrom, 'a scheduled start is not moved to now');
+  assert.equal(same.value.effectiveTo, current.effectiveTo, 'an end date is not dropped');
+  const nulled = r.checkAssignment({ marketingUserId: U, pinCodeIds: [P1], effectiveTo: null }, NOW, current);
+  assert.equal(nulled.value.effectiveTo, current.effectiveTo, 'null counts as not given');
+  // moving only the start past the stored end is refused, although the request names no end
+  const late = r.checkAssignment(
+    { marketingUserId: U, pinCodeIds: [P1], effectiveFrom: new Date(+NOW + 5 * day).toISOString() },
+    NOW,
+    current,
+  );
+  assert.equal(late.reason, 'EFFECTIVE_TO_NOT_AFTER_FROM');
+  // a new assignment still defaults to now and no end
+  assert.equal(r.checkAssignment({ marketingUserId: U, pinCodeIds: [P1] }, NOW).value.effectiveFrom, NOW);
+});

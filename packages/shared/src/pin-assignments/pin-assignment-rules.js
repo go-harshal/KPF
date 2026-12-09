@@ -16,9 +16,12 @@ const asDate = (v) => {
 
 /**
  * Check a request body. Answers { ok:true, value:{ marketingUserId, pinCodeIds, effectiveFrom, effectiveTo } } or
- * { ok:false, reason } where reason is a fixed code. effectiveFrom defaults to `now`; effectiveTo defaults to null (no end).
+ * { ok:false, reason } where reason is a fixed code. For a NEW assignment (no `current`): effectiveFrom defaults to `now` and
+ * effectiveTo to null (no end). For a CHANGE, pass the stored assignment as `current`: a date the request leaves out KEEPS its stored
+ * value, so repeating a request changes nothing and an omitted start can never quietly move a scheduled start to now.
+ * (The contract's effectiveTo is a date-time, never null, so the API cannot clear an end date, only replace it: D-0105.)
  */
-export function checkAssignment(body, now) {
+export function checkAssignment(body, now, current = null) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return { ok: false, reason: 'BODY_NOT_VALID' };
   const { marketingUserId, pinCodeIds } = body;
   if (typeof marketingUserId !== 'string' || !HEX24.test(marketingUserId)) return { ok: false, reason: 'MARKETING_USER_NOT_VALID' };
@@ -27,17 +30,17 @@ export function checkAssignment(body, now) {
   if (!pinCodeIds.every((p) => typeof p === 'string' && HEX24.test(p))) return { ok: false, reason: 'PIN_LIST_NOT_VALID' };
   const ids = pinCodeIds.map((p) => p.toLowerCase());
   if (new Set(ids).size !== ids.length) return { ok: false, reason: 'PIN_LIST_HAS_DUPLICATES' };
-  let from = now;
+  let from = current ? current.effectiveFrom : now;
   if (body.effectiveFrom !== undefined) {
     from = asDate(body.effectiveFrom);
     if (!from) return { ok: false, reason: 'EFFECTIVE_FROM_NOT_VALID' };
   }
-  let to = null;
+  let to = current ? current.effectiveTo : null;
   if (body.effectiveTo !== undefined && body.effectiveTo !== null) {
     to = asDate(body.effectiveTo);
     if (!to) return { ok: false, reason: 'EFFECTIVE_TO_NOT_VALID' };
-    if (to.getTime() <= from.getTime()) return { ok: false, reason: 'EFFECTIVE_TO_NOT_AFTER_FROM' };
   }
+  if (to && to.getTime() <= from.getTime()) return { ok: false, reason: 'EFFECTIVE_TO_NOT_AFTER_FROM' };
   return { ok: true, value: { marketingUserId: marketingUserId.toLowerCase(), pinCodeIds: ids, effectiveFrom: from, effectiveTo: to } };
 }
 

@@ -161,7 +161,7 @@ describe('Marketing PIN assignments on a real replica set', { skip: URI ? false 
       const r = await create(body, staff[role].token);
       assert.equal(r.status, 403, `${role}: ${JSON.stringify(r.json)}`);
     }
-    assert.equal((await create(body, undefined)).status, 401);
+    assert.equal((await create(body, null)).status, 401);
     const made = await create(body);
     assert.equal(made.status, 200, JSON.stringify(made.json));
     for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) {

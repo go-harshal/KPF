@@ -985,7 +985,27 @@ const MUTANTS = [
   ['pin rules: ids not lower-cased', 'pinCodeIds.map((p) => p.toLowerCase())', 'pinCodeIds.map((p) => p)', PIN_RULES_FILE, PIN_RULES_TESTS],
   ['pin rules: end may equal start', 'to.getTime() <= from.getTime()', 'to.getTime() < from.getTime()', PIN_RULES_FILE, PIN_RULES_TESTS],
   ['pin rules: end may be before start', 'to.getTime() <= from.getTime()', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
-  ['pin rules: start does not default to now', 'let from = now;', 'let from = null;', PIN_RULES_FILE, PIN_RULES_TESTS],
+  [
+    'pin rules: start does not default to now',
+    'let from = current ? current.effectiveFrom : now;',
+    'let from = current ? current.effectiveFrom : null;',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  [
+    'pin rules: an update resets an omitted start to now',
+    'let from = current ? current.effectiveFrom : now;',
+    'let from = now;',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
+  [
+    'pin rules: an update drops an omitted end',
+    'let to = current ? current.effectiveTo : null;',
+    'let to = null;',
+    PIN_RULES_FILE,
+    PIN_RULES_TESTS,
+  ],
   ['pin rules: a deactivated assignment is not ENDED', 'doc.active === false', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
   ['pin rules: scope starts early', 'doc.effectiveFrom.getTime() > now.getTime()', 'false', PIN_RULES_FILE, PIN_RULES_TESTS],
   [

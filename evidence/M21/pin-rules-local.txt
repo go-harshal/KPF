@@ -2,42 +2,48 @@ TAP version 13
 # Subtest: a plain request is accepted; from defaults to now, to defaults to none
 ok 1 - a plain request is accepted; from defaults to now, to defaults to none
   ---
-  duration_ms: 1.121192
+  duration_ms: 1.398121
   type: 'test'
   ...
 # Subtest: identifiers are lower-cased so one place cannot be listed twice in two cases
 ok 2 - identifiers are lower-cased so one place cannot be listed twice in two cases
   ---
-  duration_ms: 0.097275
+  duration_ms: 0.186857
   type: 'test'
   ...
 # Subtest: bad shapes are refused with a fixed reason
 ok 3 - bad shapes are refused with a fixed reason
   ---
-  duration_ms: 0.178427
+  duration_ms: 0.341815
   type: 'test'
   ...
 # Subtest: dates: must be real timestamps and the end must be after the start
 ok 4 - dates: must be real timestamps and the end must be after the start
   ---
-  duration_ms: 1.371541
+  duration_ms: 0.573309
   type: 'test'
   ...
 # Subtest: state and effective pins follow the period and the active flag
 ok 5 - state and effective pins follow the period and the active flag
   ---
-  duration_ms: 0.174456
+  duration_ms: 0.230364
   type: 'test'
   ...
-1..5
-# tests 5
+# Subtest: a change keeps the stored dates the request leaves out, and still checks the end against the start
+ok 6 - a change keeps the stored dates the request leaves out, and still checks the end against the start
+  ---
+  duration_ms: 0.162727
+  type: 'test'
+  ...
+1..6
+# tests 6
 # suites 0
-# pass 5
+# pass 6
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 61.161523
+# duration_ms 69.176647
 KILLED    pin rules: an empty PIN list accepted
 KILLED    pin rules: 501 PINs accepted
 KILLED    pin rules: a non-id PIN accepted
@@ -46,6 +52,8 @@ KILLED    pin rules: ids not lower-cased
 KILLED    pin rules: end may equal start
 KILLED    pin rules: end may be before start
 KILLED    pin rules: start does not default to now
+KILLED    pin rules: an update resets an omitted start to now
+KILLED    pin rules: an update drops an omitted end
 KILLED    pin rules: a deactivated assignment is not ENDED
 KILLED    pin rules: scope starts early
 KILLED    pin rules: scope outlives its end
@@ -53,5 +61,5 @@ KILLED    pin rules: scope outlives its end (never ends)
 KILLED    pin rules: a SCHEDULED assignment gives scope
 KILLED    pin rules: no assignment gives scope
 
-14/14 mutants killed, 0 survived (filter: pin rules)
+16/16 mutants killed, 0 survived (filter: pin rules)
 unmutated sources: tests pass
