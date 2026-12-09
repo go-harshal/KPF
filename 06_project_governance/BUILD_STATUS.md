@@ -356,3 +356,6 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-09 (Slice D, part 5): the five open order operations defined and built (D-0119)
 - Owner asked me to define rules for hold, processing, reprice, actual quantity and partial fulfilment; built all five (handlers 127 of 241; contract unchanged). **GitHub Actions run 48315344309 on commit 98165ad: all three jobs succeeded.** An earlier run failed on one status code in my code (422 vs 409), fixed.
 - Contract weaknesses worked around by stated rules, not hidden: no release-from-hold operation (processing does it), no line id and no version on actual quantity and partial fulfilment.
+
+## Update 2026-12-09 (audit reads, D-0120)
+- Built `get_admin_audit_events` and `get_admin_audit_events_id` (handlers 129 of 241). **GitHub Actions run 48316641489 on commit 742b1c7: all three jobs succeeded.** Settings are blocked: the contract has no settings key inventory (owner to supply). Next candidates: coupons (admin structure, then checkout use), notifications, tickets, ads, CMS.
