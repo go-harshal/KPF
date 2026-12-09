@@ -8,6 +8,7 @@ import { CATALOGUE_SPECS } from './catalogue.js';
 import { COUPON_SPECS } from './coupons.js';
 import { devicesSpec } from './devices.js';
 import { favouritesSpec } from './favourites.js';
+import { grievancesSpec } from './grievances.js';
 import { PAYMENT_SPECS } from './payments.js';
 import { ORDER_SPECS } from './orders.js';
 import { INVENTORY_SPECS } from './inventory.js';
@@ -34,6 +35,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...COUPON_SPECS,
   favouritesSpec,
   devicesSpec,
+  grievancesSpec,
 ]);
 
 export async function ensureCollections(db, specs = COLLECTION_SPECS) {

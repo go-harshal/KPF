@@ -381,3 +381,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-09 (push devices, D-0126)
 - Contract `1.1.0-draft.26` (descriptions). Built device register, rotate and remove (handlers 151 of 241); logout drops devices. GitHub Actions run 48344681481 on 36fc0d7 passed all three jobs, 450 tests, 0 failed (evidence/M41); the first run failed on my missing owner loader and was fixed. Residual: tokens unencrypted until a key service exists (SEC-086).
+
+## Update 2026-12-09 (grievances, D-0127)
+- Contract `1.1.0-draft.27` (GrievanceResource gains category, priority, orderId, resolution; status enum). Built all 8 grievance operations (handlers 159 of 241), a deadline setting pair and the `grievance_copy` email draft. Awaiting the GitHub Actions run (P1-225 to P1-231 NOT RUN until read). Owner and counsel: confirm the 48 hour and 30 day periods, the email wording and the grievance officer contact.

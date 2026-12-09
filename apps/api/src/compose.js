@@ -43,9 +43,11 @@ import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
 import { createStockExceptionReadService } from './services/stock-exception-read-service.js';
 import { createDeviceHandlers } from './handlers/device-handlers.js';
+import { createGrievanceHandlers } from './handlers/grievance-handlers.js';
 import { createFavouriteHandlers } from './handlers/favourite-handlers.js';
 import { createOfferHandlers } from './handlers/offer-handlers.js';
 import { createDeviceService } from './services/device-service.js';
+import { createGrievanceService } from './services/grievance-service.js';
 import { createFavouriteService } from './services/favourite-service.js';
 import { createOfferService } from './services/offer-service.js';
 import { createOrderService } from './services/order-service.js';
@@ -117,6 +119,7 @@ export function buildApp({
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
+  const grievances = createGrievanceService({ client, db, config: env, outbox, clock });
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
@@ -151,6 +154,7 @@ export function buildApp({
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),
+    ...createGrievanceHandlers({ grievances }),
     ...createStockExceptionHandlers({ stockExceptions }),
   };
   const authorizer = authz.createAuthorizer({

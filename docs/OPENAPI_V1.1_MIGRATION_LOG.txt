@@ -24,6 +24,7 @@ N16 draft.23: OfferResource gains code; stackingPolicy has the values STACKABLE 
 N17 draft.24: stock count operations and the stock exception list describe the decided behaviour (D-0123, D-0124)
 N18 draft.25: favourite operations describe the decided behaviour (D-0125)
 N19 draft.26: device operations describe the decided behaviour (D-0126)
+N20 draft.27: grievance resource gains category, priority, orderId and resolution; status values defined; operations describe the decided behaviour (D-0127)
 M01 x-permission-action on all operations; x-idempotency-required on 54; x-audit-event on 103
 M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 157 management, 52 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 82 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)

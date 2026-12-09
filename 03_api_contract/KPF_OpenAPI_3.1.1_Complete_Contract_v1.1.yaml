@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.26
+  version: 1.1.0-draft.27
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.26:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -15158,7 +15158,7 @@ paths:
         - Customers
       operationId: post_customers_me_grievances
       summary: Post  customers me grievances
-      description: Post  customers me grievances. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Files a complaint. Allowed for Pending, Rejected and Suspended customers too. customerId and pinCodeId are not accepted (the caller is the complainant); orderId, if given, must be one of your own orders; attachments are not supported yet (422). Returns the recorded grievance with its reference number and OPEN status. At most 10 open at once (409 TOO_MANY_OPEN_GRIEVANCES). Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -15224,7 +15224,7 @@ paths:
         - Customers
       operationId: get_customers_me_grievances
       summary: Get  customers me grievances
-      description: Get  customers me grievances. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Your own grievances, newest first.
       responses:
         "200":
           description: Filtered, permission-scoped page. Sensitive fields are masked before serialization.
@@ -15290,7 +15290,7 @@ paths:
         - Customers
       operationId: get_customers_me_grievances_id
       summary: Get  customers me grievances record
-      description: Get  customers me grievances record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: One of your own grievances; anyone else is 404.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17281,7 +17281,7 @@ paths:
         - Support administration
       operationId: get_admin_grievances
       summary: List statutory grievances
-      description: Separate from tickets. Sorted by dueAt asc. Deadlines come from configuration; counsel confirms values.
+      description: All grievances, the one due soonest first (resolved ones last). Super Admin, General Manager and Assistant Manager.
       responses:
         "200":
           description: Filtered, permission-scoped page.
@@ -17328,7 +17328,7 @@ paths:
         - Support administration
       operationId: get_admin_grievances_id
       summary: Read a grievance
-      description: Detail with acknowledgement and complaint-copy timestamps.
+      description: Detail with the acknowledgement and complaint-copy timestamps and, once resolved, the resolution.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17379,7 +17379,7 @@ paths:
         - Support administration
       operationId: post_admin_grievances_id_acknowledge
       summary: Acknowledge and issue complaint copy
-      description: Records acknowledgement time and issues the complaint copy to the complainant.
+      description: OPEN to ACKNOWLEDGED, with expectedVersion (412 if it moved). Records the time, queues the complaint copy by email to the address on the account (complaintCopyIssuedAt is the time it was queued) and moves dueAt to the redress deadline. Super Admin and General Manager.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17447,7 +17447,7 @@ paths:
         - Support administration
       operationId: post_admin_grievances_id_resolve
       summary: Resolve a grievance
-      description: Records the resolution text and time. Requires Idempotency-Key.
+      description: ACKNOWLEDGED to RESOLVED with the resolution text, which the customer can read. 409 GRIEVANCE_NOT_ACKNOWLEDGED if it has not been acknowledged, 409 GRIEVANCE_CLOSED if already resolved. Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17517,7 +17517,7 @@ paths:
         - Support administration
       operationId: post_admin_grievances_id_escalate
       summary: Escalate a grievance
-      description: Raises the escalation level with reason.
+      description: Raises the escalation level by one (1 to 3) with a reason that staff can read in the audit trail; 409 MAX_ESCALATION_LEVEL at 3 and 409 GRIEVANCE_CLOSED once resolved.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -21859,12 +21859,17 @@ components:
           type: string
         status:
           type: string
+          enum:
+            - OPEN
+            - ACKNOWLEDGED
+            - RESOLVED
         acknowledgedAt:
           type: string
           format: date-time
         dueAt:
           type: string
           format: date-time
+          description: "The next deadline not yet met: the acknowledgement deadline until acknowledged, then the redress deadline; absent once resolved. The periods are settings that counsel confirms."
         resolvedAt:
           type: string
           format: date-time
@@ -21881,6 +21886,21 @@ components:
         version: &a12
           type: integer
           minimum: 1
+        category:
+          type: string
+          maxLength: 60
+        priority:
+          type: string
+          enum:
+            - LOW
+            - NORMAL
+            - HIGH
+            - URGENT
+        orderId:
+          type: string
+        resolution:
+          type: string
+          maxLength: 2000
       additionalProperties: false
     ActionResultEnvelope:
       type: object

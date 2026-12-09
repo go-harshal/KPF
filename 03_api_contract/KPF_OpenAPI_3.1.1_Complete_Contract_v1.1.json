@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.26",
+    "version": "1.1.0-draft.27",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.26:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -22897,7 +22897,7 @@
         ],
         "operationId": "post_customers_me_grievances",
         "summary": "Post  customers me grievances",
-        "description": "Post  customers me grievances. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Files a complaint. Allowed for Pending, Rejected and Suspended customers too. customerId and pinCodeId are not accepted (the caller is the complainant); orderId, if given, must be one of your own orders; attachments are not supported yet (422). Returns the recorded grievance with its reference number and OPEN status. At most 10 open at once (409 TOO_MANY_OPEN_GRIEVANCES). Requires Idempotency-Key.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -23000,7 +23000,7 @@
         ],
         "operationId": "get_customers_me_grievances",
         "summary": "Get  customers me grievances",
-        "description": "Get  customers me grievances. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Your own grievances, newest first.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page. Sensitive fields are masked before serialization.",
@@ -23100,7 +23100,7 @@
         ],
         "operationId": "get_customers_me_grievances_id",
         "summary": "Get  customers me grievances record",
-        "description": "Get  customers me grievances record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "One of your own grievances; anyone else is 404.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26354,7 +26354,7 @@
         ],
         "operationId": "get_admin_grievances",
         "summary": "List statutory grievances",
-        "description": "Separate from tickets. Sorted by dueAt asc. Deadlines come from configuration; counsel confirms values.",
+        "description": "All grievances, the one due soonest first (resolved ones last). Super Admin, General Manager and Assistant Manager.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page.",
@@ -26441,7 +26441,7 @@
         ],
         "operationId": "get_admin_grievances_id",
         "summary": "Read a grievance",
-        "description": "Detail with acknowledgement and complaint-copy timestamps.",
+        "description": "Detail with the acknowledgement and complaint-copy timestamps and, once resolved, the resolution.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26518,7 +26518,7 @@
         ],
         "operationId": "post_admin_grievances_id_acknowledge",
         "summary": "Acknowledge and issue complaint copy",
-        "description": "Records acknowledgement time and issues the complaint copy to the complainant.",
+        "description": "OPEN to ACKNOWLEDGED, with expectedVersion (412 if it moved). Records the time, queues the complaint copy by email to the address on the account (complaintCopyIssuedAt is the time it was queued) and moves dueAt to the redress deadline. Super Admin and General Manager.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26630,7 +26630,7 @@
         ],
         "operationId": "post_admin_grievances_id_resolve",
         "summary": "Resolve a grievance",
-        "description": "Records the resolution text and time. Requires Idempotency-Key.",
+        "description": "ACKNOWLEDGED to RESOLVED with the resolution text, which the customer can read. 409 GRIEVANCE_NOT_ACKNOWLEDGED if it has not been acknowledged, 409 GRIEVANCE_CLOSED if already resolved. Requires Idempotency-Key.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26746,7 +26746,7 @@
         ],
         "operationId": "post_admin_grievances_id_escalate",
         "summary": "Escalate a grievance",
-        "description": "Raises the escalation level with reason.",
+        "description": "Raises the escalation level by one (1 to 3) with a reason that staff can read in the audit trail; 409 MAX_ESCALATION_LEVEL at 3 and 409 GRIEVANCE_CLOSED once resolved.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -32991,7 +32991,12 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACKNOWLEDGED",
+              "RESOLVED"
+            ]
           },
           "acknowledgedAt": {
             "type": "string",
@@ -32999,7 +33004,8 @@
           },
           "dueAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The next deadline not yet met: the acknowledgement deadline until acknowledged, then the redress deadline; absent once resolved. The periods are settings that counsel confirms."
           },
           "resolvedAt": {
             "type": "string",
@@ -33021,6 +33027,26 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "additionalProperties": false

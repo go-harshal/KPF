@@ -198,3 +198,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.26 (D-0126: push devices)
 - Descriptions only, no schema change: register (201 also on a repeat of the same token), rotate, and remove state the decided behaviour (token write-only, one device per token across customers, 10 devices at most, dropped on logout, remove always 204).
+
+## draft.27 (D-0127: grievances)
+- `GrievanceResource` gains optional `category`, `priority`, `orderId` and `resolution` (a customer has to be able to read the answer they are owed); `status` is now the enum `OPEN`, `ACKNOWLEDGED`, `RESOLVED` (it was free text); `dueAt` says which deadline it is. The eight grievance operations describe the decided behaviour (D-0127), including the new errors `TOO_MANY_OPEN_GRIEVANCES`, `GRIEVANCE_NOT_OPEN`, `GRIEVANCE_NOT_ACKNOWLEDGED`, `GRIEVANCE_CLOSED` and `MAX_ESCALATION_LEVEL`.

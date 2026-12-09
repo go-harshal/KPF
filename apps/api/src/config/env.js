@@ -133,6 +133,16 @@ export function loadEnv(source = process.env) {
     keySecret: razorpayKeySecret || null,
     webhookSecret: razorpayWebhookSecret || null,
   });
+  // Grievance clock (D-0127). The Blueprint (section on the E-Commerce Rules 2026 amendment, in force from 1 January 2027) states an
+  // acknowledgement within 48 hours and redress within one month, and says counsel confirms the values. They are therefore settings, not
+  // constants: hours to acknowledge and days to resolve. Until the settings module exists they are read from the environment.
+  const grievanceAckHours = Number(source.GRIEVANCE_ACK_HOURS ?? '48');
+  const grievanceResolveDays = Number(source.GRIEVANCE_RESOLVE_DAYS ?? '30');
+  if (!Number.isInteger(grievanceAckHours) || grievanceAckHours < 1 || grievanceAckHours > 720)
+    errors.push('GRIEVANCE_ACK_HOURS must be a whole number from 1 to 720');
+  if (!Number.isInteger(grievanceResolveDays) || grievanceResolveDays < 1 || grievanceResolveDays > 365)
+    errors.push('GRIEVANCE_RESOLVE_DAYS must be a whole number from 1 to 365');
+  const grievance = Object.freeze({ ackHours: grievanceAckHours, resolveDays: grievanceResolveDays });
   // Uploads (D-0102). Where private files live, how long an upload address works, the size cap per purpose, and the malware scanner.
   // The size caps, the lifetime and the choice of scanner are my proposals; the owner has approved none of them yet.
   let apiOrigin = '';
@@ -192,6 +202,7 @@ export function loadEnv(source = process.env) {
     emailFromAddress,
     smtp,
     razorpay,
+    grievance,
     trustProxyHops,
     assetStorageDir,
     uploadCaps,

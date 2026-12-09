@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.26
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.27
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.26';
+d.info.version = '1.1.0-draft.27';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1954,6 +1954,34 @@ d.paths['/customers/me/devices/{deviceId}'].put.description =
 d.paths['/customers/me/devices/{deviceId}'].delete.description =
   'Stops push to that device. Idempotent: an absent, unknown or not-yours device id is still 204 (ownership cannot be probed).';
 note('N19 draft.26: device operations describe the decided behaviour (D-0126)');
+// ---------------------------------------------------------------- draft.27: grievances (D-0127)
+// The resource had no place for what the customer wrote besides title and description, nor for the answer they are owed.
+Object.assign(S.GrievanceResource.properties, {
+  category: { type: 'string', maxLength: 60 },
+  priority: { type: 'string', enum: ['LOW', 'NORMAL', 'HIGH', 'URGENT'] },
+  orderId: { type: 'string' },
+  resolution: { type: 'string', maxLength: 2000 },
+});
+S.GrievanceResource.properties.status.enum = ['OPEN', 'ACKNOWLEDGED', 'RESOLVED'];
+S.GrievanceResource.properties.dueAt.description =
+  'The next deadline not yet met: the acknowledgement deadline until acknowledged, then the redress deadline; absent once resolved. The periods are settings that counsel confirms.';
+d.paths['/customers/me/grievances'].post.description =
+  'Files a complaint. Allowed for Pending, Rejected and Suspended customers too. customerId and pinCodeId are not accepted (the caller is the complainant); orderId, if given, must be one of your own orders; attachments are not supported yet (422). Returns the recorded grievance with its reference number and OPEN status. At most 10 open at once (409 TOO_MANY_OPEN_GRIEVANCES). Requires Idempotency-Key.';
+d.paths['/customers/me/grievances'].get.description = 'Your own grievances, newest first.';
+d.paths['/customers/me/grievances/{id}'].get.description = 'One of your own grievances; anyone else is 404.';
+d.paths['/admin/grievances'].get.description =
+  'All grievances, the one due soonest first (resolved ones last). Super Admin, General Manager and Assistant Manager.';
+d.paths['/admin/grievances/{id}'].get.description =
+  'Detail with the acknowledgement and complaint-copy timestamps and, once resolved, the resolution.';
+d.paths['/admin/grievances/{id}/acknowledge'].post.description =
+  'OPEN to ACKNOWLEDGED, with expectedVersion (412 if it moved). Records the time, queues the complaint copy by email to the address on the account (complaintCopyIssuedAt is the time it was queued) and moves dueAt to the redress deadline. Super Admin and General Manager.';
+d.paths['/admin/grievances/{id}/resolve'].post.description =
+  'ACKNOWLEDGED to RESOLVED with the resolution text, which the customer can read. 409 GRIEVANCE_NOT_ACKNOWLEDGED if it has not been acknowledged, 409 GRIEVANCE_CLOSED if already resolved. Requires Idempotency-Key.';
+d.paths['/admin/grievances/{id}/escalate'].post.description =
+  'Raises the escalation level by one (1 to 3) with a reason that staff can read in the audit trail; 409 MAX_ESCALATION_LEVEL at 3 and 409 GRIEVANCE_CLOSED once resolved.';
+note(
+  'N20 draft.27: grievance resource gains category, priority, orderId and resolution; status values defined; operations describe the decided behaviour (D-0127)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2428,7 +2456,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.26:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

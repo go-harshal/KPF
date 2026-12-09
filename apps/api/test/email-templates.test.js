@@ -14,6 +14,7 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
     'account_approved',
     'account_rejected',
     'details_in_use',
+    'grievance_copy',
     'handoff_verify_email',
     'mfa_reset_notice',
     'password_reset',

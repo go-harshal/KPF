@@ -56,6 +56,18 @@ const T = {
         `नमस्कार,\n\nहमें आपके ${BRAND} खाते का पासवर्ड रीसेट करने का अनुरोध मिला है।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है। इसे ${expiresText} के भीतर खोलें; उसके बाद यह काम नहीं करेगा। आपकी सुरक्षा के लिए, पासवर्ड रीसेट होते ही आप सभी डिवाइस से लॉग आउट हो जाएँगे।\n\nयदि आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा कर दें। आपका पासवर्ड नहीं बदलेगा।\n`,
     },
   },
+  grievance_copy: {
+    en: {
+      subject: `${BRAND}: we have recorded your complaint`,
+      body: ({ referenceNumber = '', receivedText = '', title = '', category = '', description = '', resolveByText = '' }) =>
+        `Hello,\n\nWe have received and recorded your complaint. This is a copy of it for your records.\n\nReference: ${referenceNumber}\nReceived: ${receivedText}\nSubject: ${title}\nCategory: ${category}\n\nWhat you wrote:\n${description}\n\nWe aim to give you our decision by ${resolveByText}. You can follow its progress in the app under Support.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: हमने आपकी शिकायत दर्ज कर ली है`,
+      body: ({ referenceNumber = '', receivedText = '', title = '', category = '', description = '', resolveByText = '' }) =>
+        `नमस्कार,\n\nहमें आपकी शिकायत मिल गई है और हमने उसे दर्ज कर लिया है। यह आपके रिकॉर्ड के लिए उसकी प्रति है।\n\nसंदर्भ संख्या: ${referenceNumber}\nप्राप्त हुई: ${receivedText}\nविषय: ${title}\nश्रेणी: ${category}\n\nआपने जो लिखा:\n${description}\n\nहम ${resolveByText} तक आपको अपना निर्णय देने का प्रयास करेंगे। आप ऐप में सहायता (Support) के अंतर्गत इसकी स्थिति देख सकते हैं।\n\n${BRAND}`,
+    },
+  },
   account_approved: {
     en: {
       subject: `${BRAND}: your account is approved`,
