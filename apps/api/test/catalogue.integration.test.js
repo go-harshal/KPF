@@ -1013,6 +1013,403 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
     });
   });
 
+  describe('what customers see and the price they get (D-0114)', () => {
+    const T = () => as('SUPER_ADMIN');
+    const t0 = Date.now();
+    const day = (n) => new Date(t0 + n * 86400000).toISOString();
+    let unit;
+    let cat;
+    let pinA;
+    let pinB;
+    let pinAcode;
+    let both; // serves TRADER and RESTAURANT in PIN A, has a variant
+    let traderOnly; // serves only TRADER in PIN A, no variant
+    let draft; // never published
+    let clsPlain;
+    let clsGold;
+    let clsDefault;
+    const geoPin = async (code) => {
+      const id = new ObjectId();
+      const now = new Date();
+      await ctx.db.collection('geoNodes').insertOne({
+        _id: id,
+        type: 'PIN_CODE',
+        code,
+        parentId: new ObjectId(),
+        nameEn: `PIN ${code}`,
+        nameHi: 'पिन',
+        active: true,
+        sortOrder: 0,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return id;
+    };
+    const mkClass = async (code) =>
+      (await call('POST', '/admin/pricing/classes', { token: T(), body: { code, name: bi(code), status: 'ACTIVE' } })).json.data.id;
+    async function customer({ types, classId = null, pin = pinA, address = true }) {
+      const email = `cust-${rand(4)}@example.test`;
+      const now = new Date();
+      const userId = new ObjectId();
+      await users().insertOne({
+        _id: userId,
+        principalType: 'CUSTOMER',
+        fullName: 'Cust',
+        email,
+        emailKey: email,
+        emailVerifiedAt: now,
+        passwordHash: await hashPassword(MANAGER_PASSWORD),
+        accountStatus: 'ACTIVE',
+        failedLoginCount: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        authVersion: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.collection('customerProfiles').insertOne({
+        userId,
+        fullName: 'Cust',
+        businessName: 'Biz',
+        requestedCustomerTypes: types,
+        customerTypes: types,
+        source: 'SELF_REGISTRATION',
+        pricingClassId: classId ? new ObjectId(classId) : null,
+        approval: { status: 'APPROVED', history: [] },
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      let addressId = null;
+      if (address) {
+        addressId = new ObjectId();
+        await ctx.db.collection('customerAddresses').insertOne({
+          _id: addressId,
+          customerUserId: userId,
+          label: 'Shop',
+          contactName: 'Cust',
+          addressLine1: '1 Test Road',
+          stateId: new ObjectId(),
+          districtId: new ObjectId(),
+          talukaId: new ObjectId(),
+          villageCityId: new ObjectId(),
+          pinCodeId: pin,
+          pinCode: pin.equals(pinA) ? pinAcode : '777002',
+          isDefault: true,
+          isActive: true,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      const login = await call('POST', '/auth/login', { body: { identifier: email, password: MANAGER_PASSWORD, deviceName: 'phone' } });
+      assert.equal(login.status, 200, JSON.stringify(login.json));
+      return { token: login.json.data.accessToken, addressId: addressId ? String(addressId) : null, id: String(userId) };
+    }
+    const publish = async (made) => {
+      const r = await call('POST', `/admin/catalogue/products/${made.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(made),
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      return r.json.data.id;
+    };
+    // Publishing needs a start that is not in the past, so a rule is made to start tomorrow and then moved back in the database
+    // (a test-only step) so that it applies now. A rule given its own `effectiveFrom` keeps it.
+    const newRule = async (over) => {
+      const made = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: { customerType: 'TRADER', pinCodeId: String(pinA), unitCode: 'PCSX', effectiveFrom: day(1), ...over },
+      });
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      const r = await call('POST', `/admin/pricing/rules/${made.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(made),
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      if (over.effectiveFrom === undefined)
+        await ctx.db
+          .collection('priceRules')
+          .updateOne({ _id: new ObjectId(made.json.data.id) }, { $set: { effectiveFrom: new Date(day(-1)) } });
+      return made.json.data.id;
+    };
+    const q = (token, path) => call('GET', path, { token });
+
+    before(async () => {
+      unit = (await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'PCSX', name: bi('Pieces'), precision: 1 } })).json
+        .data.id;
+      const c = await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'SHOWN', name: bi('Shown') } });
+      cat = c.json.data.id;
+      await call('POST', `/admin/catalogue/categories/${cat}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(c) });
+      await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'NOT-SHOWN', name: bi('Hidden') } });
+      pinA = await geoPin('777001');
+      pinAcode = '777001';
+      pinB = await geoPin('777002');
+      clsPlain = await mkClass('CUSTX-PLAIN');
+      clsGold = await mkClass('CUSTX-GOLD');
+      clsDefault = await mkClass('CUSTX-DEFAULT');
+      const mk = (sku, over) =>
+        call('POST', '/admin/catalogue/products', {
+          token: T(),
+          body: { sku, name: bi(sku), categoryId: cat, unitId: unit, visibility: 'VISIBLE', taxCode: '0207', gstRateBps: 500, ...over },
+        });
+      both = await publish(
+        await mk('CUST-BOTH', {
+          serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER', 'RESTAURANT'] },
+          variantDefinitions: [{ code: 'STD', name: bi('Standard') }],
+        }),
+      );
+      traderOnly = await publish(await mk('CUST-TRADER', { serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] } }));
+      const d = await mk('CUST-DRAFT', { serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] } });
+      draft = d.json.data.id;
+    });
+
+    test('a customer sees only published, visible products that serve their address and the type they shop as', async () => {
+      const one = await customer({ types: ['TRADER'] });
+      const list = await q(one.token, '/catalogue/products');
+      assert.equal(list.status, 200, JSON.stringify(list.json));
+      assert.deepEqual(list.json.items.map((p) => p.id).sort(), [both, traderOnly].sort());
+      const item = list.json.items.find((p) => p.id === both);
+      assert.equal(item.taxCode, undefined, 'no staff data');
+      assert.equal(item.serviceability, undefined);
+      assert.equal(item.variants.length, 1);
+      assert.equal((await q(one.token, `/catalogue/products/${traderOnly}`)).status, 200);
+      assert.equal((await q(one.token, `/catalogue/products/${draft}`)).status, 404, 'a draft does not exist for a customer');
+      const rest = await customer({ types: ['RESTAURANT'] });
+      assert.deepEqual(
+        (await q(rest.token, '/catalogue/products')).json.items.map((p) => p.id),
+        [both],
+      );
+      assert.equal((await q(rest.token, `/catalogue/products/${traderOnly}`)).status, 404, 'a product for another type is invisible');
+      const far = await customer({ types: ['TRADER'], pin: pinB });
+      assert.deepEqual((await q(far.token, '/catalogue/products')).json.items, [], 'nothing serves PIN B');
+      assert.equal((await q(far.token, `/catalogue/products/${both}`)).status, 404);
+      assert.equal((await q(one.token, '/catalogue/products?limit=1')).json.items.length, 1);
+      const next = (await q(one.token, '/catalogue/products?limit=1')).json.nextCursor;
+      assert.deepEqual(
+        (await q(one.token, `/catalogue/products?limit=1&cursor=${encodeURIComponent(next)}`)).json.items.map((p) => p.id),
+        [traderOnly],
+      );
+      assert.equal((await q(one.token, `/catalogue/products?categoryId=${new ObjectId()}`)).json.items.length, 0);
+      const cats = await q(one.token, '/catalogue/categories');
+      assert.deepEqual(
+        cats.json.items.map((x) => x.code),
+        ['SHOWN'],
+        'only published categories',
+      );
+    });
+
+    test('type and address come from the request or the account, and a type the account is not approved for is refused', async () => {
+      const multi = await customer({ types: ['TRADER', 'RESTAURANT'] });
+      assert.equal((await q(multi.token, '/catalogue/products')).status, 422, 'two approved types: the customer must say which');
+      assert.equal((await q(multi.token, '/catalogue/products?customerType=RESTAURANT')).json.items.length, 1);
+      assert.equal((await q(multi.token, '/catalogue/products?customerType=CUSTOMER')).status, 422);
+      assert.equal((await q(multi.token, '/catalogue/products?customerType=TRADER&addressId=' + new ObjectId())).status, 422);
+      const other = await customer({ types: ['TRADER'] });
+      assert.equal(
+        (await q(multi.token, `/catalogue/products?customerType=TRADER&addressId=${other.addressId}`)).status,
+        422,
+        'not their address',
+      );
+      assert.equal((await q(multi.token, `/catalogue/products?customerType=TRADER&addressId=${multi.addressId}`)).status, 200);
+      const noAddress = await customer({ types: ['TRADER'], address: false });
+      assert.equal((await q(noAddress.token, '/catalogue/products')).status, 422);
+      assert.equal((await q(multi.token, '/catalogue/products?previewPin=777001')).status, 400, 'preview is for management');
+      assert.equal((await call('GET', '/catalogue/products', {})).status, 401);
+    });
+
+    test('management sees the customer view of every published product, never drafts, and may not send customer parameters', async () => {
+      for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+        const r = await q(as(role), '/catalogue/products');
+        assert.equal(r.status, 200, role);
+        assert.deepEqual(r.json.items.map((p) => p.id).sort(), [both, traderOnly].sort(), role);
+      }
+      assert.equal((await q(as('SUPER_ADMIN'), `/catalogue/products/${draft}`)).status, 404);
+      assert.equal((await q(as('SUPER_ADMIN'), '/catalogue/products?customerType=TRADER')).status, 400);
+    });
+
+    test('the price: the rule that applies now, class before no class, variant before product, slabs, and no fallback', async () => {
+      const one = await customer({ types: ['TRADER'] });
+      const price = (token, id, extra = '') => q(token, `/catalogue/products/${id}/price${extra}`);
+      const none = await price(one.token, traderOnly);
+      assert.equal(none.status, 409, 'no rule: Contact Us');
+      assert.ok(JSON.stringify(none.json).includes('PRICE_NOT_AVAILABLE'));
+      await newRule({ productId: traderOnly, unitPricePaise: 10000 });
+      const flat = await price(one.token, traderOnly, '?quantity=2');
+      assert.equal(flat.status, 200, JSON.stringify(flat.json));
+      assert.equal(flat.json.data.unitPricePaise, 10000);
+      assert.equal(flat.json.data.lineTotalPaise, 20000);
+      assert.equal(flat.json.data.gstRateBps, 500);
+      assert.equal(flat.json.data.gstIncluded, true);
+      assert.equal(flat.json.data.discountPaise, 0);
+      assert.equal(flat.json.data.currency, 'INR');
+      assert.ok(flat.json.data.priceRuleId);
+      assert.equal((await price(one.token, traderOnly, '?quantity=0.5')).json.data.lineTotalPaise, 5000, 'half a piece (unit precision 1)');
+      assert.equal((await price(one.token, traderOnly, '?quantity=0.55')).status, 422, 'more decimals than the unit allows');
+      assert.equal((await price(one.token, traderOnly, '?quantity=0')).status, 422);
+      assert.equal((await price(one.token, traderOnly, '?unitCode=KG')).status, 422);
+
+      // the product with a variant: the variant is required, and the variant rule beats the product rule
+      assert.equal((await price(one.token, both)).status, 422);
+      const detail = (await q(one.token, `/catalogue/products/${both}`)).json.data;
+      const variantId = detail.variants[0].id;
+      assert.equal((await price(one.token, both, `?variantId=${variantId}`)).status, 409, 'no rule yet');
+      await newRule({ productId: both, unitPricePaise: 5000 });
+      assert.equal(
+        (await price(one.token, both, `?variantId=${variantId}`)).json.data.unitPricePaise,
+        5000,
+        'the product rule serves the variant',
+      );
+      await newRule({ productId: both, variantId, unitPricePaise: 4500 });
+      const v = await price(one.token, both, `?variantId=${variantId}`);
+      assert.equal(v.json.data.unitPricePaise, 4500);
+      assert.equal(v.json.data.variantId, variantId);
+      assert.equal((await price(one.token, both, `?variantId=${new ObjectId()}`)).status, 422);
+
+      // the pricing class: default for type and PIN, then the account's own class wins
+      await newRule({ productId: both, pricingClassId: clsDefault, unitPricePaise: 4000 });
+      await newRule({ productId: both, pricingClassId: clsGold, unitPricePaise: 3000 });
+      assert.equal(
+        (await price(one.token, both, `?variantId=${variantId}`)).json.data.unitPricePaise,
+        4500,
+        'no class yet: the variant rule',
+      );
+      const put = await call('PUT', '/admin/pricing/class-defaults', {
+        token: as('GENERAL_MANAGER'),
+        body: { pinCodeId: String(pinA), customerType: 'TRADER', pricingClassId: clsDefault },
+      });
+      assert.equal(put.status, 200, JSON.stringify(put.json));
+      assert.equal(put.json.data.pricingClassId, clsDefault);
+      assert.equal((await price(one.token, both)).status, 422);
+      const afterDefault = await price(one.token, both, `?variantId=${variantId}`);
+      assert.equal(afterDefault.json.data.unitPricePaise, 4500, 'the variant rule still outranks a class rule of the whole product');
+      const goldie = await customer({ types: ['TRADER'], classId: clsGold });
+      const gold = await price(goldie.token, traderOnly);
+      assert.equal(gold.json.data.unitPricePaise, 10000, 'a class with no rule for this product falls to the no-class rule');
+      // a variant-less product rule per class: use the second product
+      await newRule({ productId: traderOnly, pricingClassId: clsDefault, unitPricePaise: 9000 });
+      await newRule({ productId: traderOnly, pricingClassId: clsGold, unitPricePaise: 8000 });
+      assert.equal((await price(one.token, traderOnly)).json.data.unitPricePaise, 9000, 'the default class for TRADER in PIN A');
+      assert.equal((await price(goldie.token, traderOnly)).json.data.unitPricePaise, 8000, 'the account class wins over the default');
+      await call('PUT', '/admin/pricing/class-defaults', { token: T(), body: { pinCodeId: String(pinA), customerType: 'TRADER' } });
+      assert.equal((await price(one.token, traderOnly)).json.data.unitPricePaise, 10000, 'default removed: the no-class rule');
+
+      // the other type has no rule at all
+      const rest = await customer({ types: ['RESTAURANT'] });
+      assert.equal((await price(rest.token, both, `?variantId=${variantId}`)).status, 409);
+    });
+
+    test('slabs price by quantity, and a management preview needs both preview values', async () => {
+      const sku = await call('POST', '/admin/catalogue/products', {
+        token: T(),
+        body: {
+          sku: 'CUST-SLAB',
+          name: bi('Slab'),
+          categoryId: cat,
+          unitId: unit,
+          visibility: 'VISIBLE',
+          taxCode: '0207',
+          gstRateBps: 0,
+          serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] },
+        },
+      });
+      const id = await publish(sku);
+      await newRule({
+        productId: id,
+        quantitySlabs: [
+          { minimumQuantity: '5', maximumQuantity: '10', unitPricePaise: 900 },
+          { minimumQuantity: '10', unitPricePaise: 800 },
+        ],
+      });
+      const later = await publish(
+        await call('POST', '/admin/catalogue/products', {
+          token: T(),
+          body: {
+            sku: 'CUST-LATER',
+            name: bi('Later'),
+            categoryId: cat,
+            unitId: unit,
+            visibility: 'VISIBLE',
+            taxCode: '0207',
+            gstRateBps: 500,
+            serviceability: { pinCodeIds: [String(pinA)], customerTypes: ['TRADER'] },
+          },
+        }),
+      );
+      await newRule({ productId: later, unitPricePaise: 100, effectiveFrom: day(5) });
+      const one = await customer({ types: ['TRADER'] });
+      assert.equal(
+        (await q(one.token, `/catalogue/products/${later}/price`)).status,
+        409,
+        'a rule that starts in five days does not apply today',
+      );
+      const at = async (n) => q(one.token, `/catalogue/products/${id}/price?quantity=${n}`);
+      assert.equal((await at('4')).status, 409, 'below the first slab there is no price');
+      assert.equal((await at('5')).json.data.unitPricePaise, 900);
+      assert.equal((await at('9.9')).json.data.lineTotalPaise, 8910);
+      assert.equal((await at('10')).json.data.unitPricePaise, 800);
+      assert.equal((await at('10')).json.data.gstRateBps, 0, 'a zero rate is a rate');
+      const preview = (role, extra) => q(as(role), `/catalogue/products/${id}/price?quantity=10${extra}`);
+      assert.equal((await preview('ASSISTANT_MANAGER', '&previewCustomerType=TRADER&previewPin=777001')).json.data.unitPricePaise, 800);
+      assert.equal((await preview('SUPER_ADMIN', '&previewCustomerType=TRADER')).status, 422);
+      assert.equal((await preview('SUPER_ADMIN', '&previewPin=777001')).status, 422);
+      assert.equal((await preview('SUPER_ADMIN', '&previewCustomerType=TRADER&previewPin=111111')).status, 422);
+      assert.equal(
+        (await preview('SUPER_ADMIN', '&previewCustomerType=RESTAURANT&previewPin=777001')).status,
+        404,
+        'the product does not serve that type',
+      );
+      assert.equal(
+        (await preview('MARKETING', '&previewCustomerType=TRADER&previewPin=777001')).status,
+        403,
+        'Marketing never sees base prices',
+      );
+      assert.equal((await q(one.token, `/catalogue/products/${id}/price?previewPin=777001&previewCustomerType=TRADER`)).status, 400);
+    });
+
+    test('class defaults: roles, validation, repeat is harmless, listing and removal', async () => {
+      const body = { pinCodeId: String(pinB), customerType: 'RESTAURANT', pricingClassId: clsPlain };
+      assert.equal((await call('PUT', '/admin/pricing/class-defaults', { token: as('ASSISTANT_MANAGER'), body })).status, 403);
+      assert.equal((await call('PUT', '/admin/pricing/class-defaults', { token: as('MARKETING'), body })).status, 403);
+      for (const bad of [
+        { ...body, pinCodeId: String(new ObjectId()) },
+        { ...body, pricingClassId: String(new ObjectId()) },
+        { ...body, pricingClassId: 'nope' },
+        { ...body, customerType: 'VIP' },
+      ])
+        assert.equal((await call('PUT', '/admin/pricing/class-defaults', { token: T(), body: bad })).status, 422, JSON.stringify(bad));
+      const first = await call('PUT', '/admin/pricing/class-defaults', { token: T(), body });
+      assert.equal(first.status, 200, JSON.stringify(first.json));
+      const again = await call('PUT', '/admin/pricing/class-defaults', { token: T(), body });
+      assert.equal(again.status, 200);
+      assert.equal(again.json.data.updatedAt, first.json.data.updatedAt, 'the same request changes nothing');
+      assert.equal(await ctx.db.collection('priceClassDefaults').countDocuments({ pinCodeId: pinB, customerType: 'RESTAURANT' }), 1);
+      const list = await call('GET', `/admin/pricing/class-defaults?pinCodeId=${pinB}`, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(list.status, 200, JSON.stringify(list.json));
+      assert.deepEqual(
+        list.json.items.map((x) => x.pricingClassId),
+        [clsPlain],
+      );
+      assert.equal((await call('GET', '/admin/pricing/class-defaults', { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', '/admin/pricing/class-defaults?customerType=VIP', { token: T() })).status, 422);
+      const removed = await call('PUT', '/admin/pricing/class-defaults', {
+        token: T(),
+        body: { pinCodeId: String(pinB), customerType: 'RESTAURANT' },
+      });
+      assert.equal(removed.status, 200);
+      assert.equal(removed.json.data.pricingClassId, undefined);
+      assert.equal((await call('GET', `/admin/pricing/class-defaults?pinCodeId=${pinB}`, { token: T() })).json.items.length, 0);
+      assert.equal(
+        (await audit('pricing.class_default.set', `${pinB}:RESTAURANT`)).length,
+        2,
+        'set and removal are audited; the repeat is not',
+      );
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 40, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

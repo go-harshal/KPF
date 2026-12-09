@@ -8,7 +8,7 @@
 import { ObjectId } from 'mongodb';
 import { ApiError, catalogueRules, priceRuleRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { PRICE_HISTORY, PRICE_RULES, PRICING_CLASSES, PRODUCTS } from '../db/catalogue.js';
+import { PRICE_CLASS_DEFAULTS, PRICE_HISTORY, PRICE_RULES, PRICING_CLASSES, PRODUCTS } from '../db/catalogue.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
@@ -46,11 +46,20 @@ export function toPriceRuleResource(r, now) {
   };
 }
 
+export const toDefaultResource = (d) => ({
+  pinCodeId: String(d.pinCodeId),
+  customerType: d.customerType,
+  pricingClassId: String(d.pricingClassId),
+  updatedAt: d.updatedAt.toISOString(),
+});
+
 export function createPriceRuleService({ client, db, clock = () => new Date() }) {
   const priceRules = db.collection(PRICE_RULES);
   const history = db.collection(PRICE_HISTORY);
   const products = db.collection(PRODUCTS);
   const classes = db.collection(PRICING_CLASSES);
+  const defaults = db.collection(PRICE_CLASS_DEFAULTS);
+  const geo = db.collection('geoNodes');
 
   const checked = (c) => {
     if (!c.ok) throw validation([{ path: c.field, message: c.reason }]);
@@ -164,6 +173,84 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
   }
 
   return Object.freeze({
+    // GET /admin/pricing/class-defaults
+    async listDefaults({ query = {} }) {
+      const limit = parseLimit(query.limit);
+      const filter = {};
+      if (query.pinCodeId !== undefined) {
+        const o = oidOf(query.pinCodeId);
+        if (!o) throw validation([{ path: 'pinCodeId', message: 'ID_NOT_VALID' }]);
+        filter.pinCodeId = o;
+      }
+      if (query.customerType !== undefined) {
+        if (!rules.CUSTOMER_TYPES.includes(query.customerType))
+          throw validation([{ path: 'customerType', message: 'CUSTOMER_TYPE_NOT_VALID' }]);
+        filter.customerType = query.customerType;
+      }
+      if (query.cursor !== undefined) {
+        const c = decodeCursor(query.cursor);
+        filter.$and = [{ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] }];
+      }
+      const rows = await defaults
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .limit(limit + 1)
+        .toArray();
+      const more = rows.length > limit;
+      const shown = more ? rows.slice(0, limit) : rows;
+      return { items: shown.map(toDefaultResource), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
+    },
+
+    // PUT /admin/pricing/class-defaults: set (or, with no class, remove) the default for a customer type in a PIN code.
+    async putDefault({ body, actor, ip, requestId }) {
+      const pin = oidOf(body.pinCodeId);
+      if (!pin) throw validation([{ path: 'pinCodeId', message: 'ID_NOT_VALID' }]);
+      if (!rules.CUSTOMER_TYPES.includes(body.customerType))
+        throw validation([{ path: 'customerType', message: 'CUSTOMER_TYPE_NOT_VALID' }]);
+      const cls = body.pricingClassId === undefined ? null : oidOf(body.pricingClassId);
+      if (body.pricingClassId !== undefined && !cls) throw validation([{ path: 'pricingClassId', message: 'ID_NOT_VALID' }]);
+      return runInTransaction(client, async (session) => {
+        if (!(await geo.findOne({ _id: pin, type: 'PIN_CODE', active: true }, { session, projection: { _id: 1 } })))
+          throw validation([{ path: 'pinCodeId', message: 'PIN_CODE_NOT_FOUND_OR_INACTIVE' }]);
+        if (cls) {
+          const c = await classes.findOne({ _id: cls }, { session, projection: { status: 1 } });
+          if (!c || c.status !== 'ACTIVE') throw validation([{ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' }]);
+        }
+        const key = { pinCodeId: pin, customerType: body.customerType };
+        const before = await defaults.findOne(key, { session });
+        const at = clock();
+        let after = null;
+        if (cls) {
+          if (before && String(before.pricingClassId) === String(cls)) return { status: 200, data: toDefaultResource(before) };
+          after = await defaults.findOneAndUpdate(
+            key,
+            { $set: { pricingClassId: cls, updatedAt: at }, $setOnInsert: { createdAt: at } },
+            { session, upsert: true, returnDocument: 'after' },
+          );
+        } else if (before) {
+          await defaults.deleteOne({ _id: before._id }, { session });
+        } else return { status: 200, data: { pinCodeId: String(pin), customerType: body.customerType } };
+        await appendAuditEvent(
+          db,
+          {
+            actorUserId: String(actor.id),
+            actorRole: actor.role,
+            actorName: actor.fullName,
+            action: 'pricing.class_default.set',
+            module: 'pricing',
+            targetType: 'priceClassDefault',
+            targetId: `${pin}:${body.customerType}`,
+            before: before ? { pricingClassId: String(before.pricingClassId) } : null,
+            after: after ? { pricingClassId: String(after.pricingClassId) } : null,
+            ip: ip ?? null,
+            requestId,
+            reason: null,
+          },
+          { session, clock },
+        );
+        return { status: 200, data: after ? toDefaultResource(after) : { pinCodeId: String(pin), customerType: body.customerType } };
+      });
+    },
     async list({ query = {} }) {
       const limit = parseLimit(query.limit);
       const filter = {};

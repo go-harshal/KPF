@@ -56,6 +56,8 @@ export const customerProfilesSpec = Object.freeze({
         createdByUserId: nullable('objectId'),
         // The PIN code of the registered address, copied here so the queue can be filtered by PIN code without a join.
         primaryPinCodeId: nullable('objectId'),
+        // The account's own pricing class, set when Super Admin or General Manager approves it (D-0114). It wins over the PIN default.
+        pricingClassId: nullable('objectId'),
         alternateMobile: nullable('string', { pattern: '^\\+91[0-9]{10}$' }),
         gstin: nullable('string', { maxLength: 15 }),
         // Not checked against the file assets collection yet: a registration may name any asset id (D-0104, SEC-063).

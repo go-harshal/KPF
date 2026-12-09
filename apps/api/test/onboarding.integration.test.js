@@ -1063,6 +1063,56 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('the account pricing class is set when a customer is approved (D-0114)', () => {
+    const makeClass = async (code, status) => {
+      const now = new Date();
+      const { insertedId } = await ctx.db
+        .collection('pricingClasses')
+        .insertOne({ code, name: { en: code, hi: 'वर्ग' }, status, version: 1, createdAt: now, updatedAt: now });
+      return String(insertedId);
+    };
+
+    test('a class is optional, must be active, and shows on the account for roles that read prices; the audit names it', async () => {
+      const live = await makeClass('ACCTCLS-LIVE', 'ACTIVE');
+      const dead = await makeClass('ACCTCLS-DEAD', 'INACTIVE');
+      const c = await newCustomer();
+      for (const bad of [dead, String(new ObjectId()), 'not-an-id']) {
+        const r = await decide('GENERAL_MANAGER', c.id, 'approve', {
+          approvedCustomerTypes: ['TRADER'],
+          expectedVersion: 1,
+          pricingClassId: bad,
+        });
+        assert.equal(r.status, 422, JSON.stringify([bad, r.json]));
+      }
+      const ok = await decide('GENERAL_MANAGER', c.id, 'approve', {
+        approvedCustomerTypes: ['TRADER'],
+        expectedVersion: 1,
+        pricingClassId: live,
+      });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.customer.pricingClassId, live);
+      for (const role of ['SUPER_ADMIN', 'ASSISTANT_MANAGER']) {
+        const got = await call('GET', `/admin/customers/${c.id}`, { token: staff[role].token });
+        assert.equal(got.status, 200, role);
+        assert.equal(got.json.data.pricingClassId, live, role);
+      }
+      const stored = await ctx.db.collection('customerProfiles').findOne({ userId: new ObjectId(c.id) });
+      assert.equal(String(stored.pricingClassId), live);
+      const events = await audit('onboarding.approve', c.id);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].after.pricingClassId, live);
+      assert.equal(
+        (await call('GET', '/customers/me', { token: c.token })).json.data.pricingClassId,
+        undefined,
+        'the customer is not shown it',
+      );
+      const plain = await newCustomer();
+      const none = await decide('GENERAL_MANAGER', plain.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(none.status, 200);
+      assert.equal(none.json.data.customer.pricingClassId, undefined, 'no class unless one is chosen');
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

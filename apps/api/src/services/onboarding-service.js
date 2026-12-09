@@ -86,7 +86,7 @@ export function toAddressResource(a) {
  * `status` is the REVIEW outcome (PENDING_APPROVAL, ACTIVE, REJECTED); `customer.status` is the account's own status, which can
  * later differ (for example SUSPENDED) without changing what the review decided.
  */
-export function toOnboardingResource({ profile, user, addresses = [], marketingOwner = null }) {
+export function toOnboardingResource({ profile, user, addresses = [], marketingOwner = null, showPricingClass = false }) {
   const approval = profile.approval;
   const customer = {
     id: String(user._id),
@@ -97,6 +97,7 @@ export function toOnboardingResource({ profile, user, addresses = [], marketingO
     requestedCustomerTypes: [...profile.requestedCustomerTypes],
     ...(profile.customerTypes.length > 0 ? { approvedCustomerTypes: [...profile.customerTypes] } : {}),
     status: user.accountStatus,
+    ...(showPricingClass && profile.pricingClassId ? { pricingClassId: String(profile.pricingClassId) } : {}),
     addresses: addresses.map(toAddressResource),
     createdAt: profile.createdAt.toISOString(),
     ...(approval.approvedAt ? { approvedAt: approval.approvedAt.toISOString() } : {}),
@@ -130,7 +131,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
   const addresses = db.collection(CUSTOMER_ADDRESSES);
 
   // Several resources at once: one query each for users, addresses and Marketing owners, never one per row.
-  async function resourcesFor(docs, session) {
+  async function resourcesFor(docs, session, showPricingClass = false) {
     if (docs.length === 0) return [];
     const ids = docs.map((p) => p.userId);
     const owners = [...new Set(docs.map((p) => String(p.createdByMarketingUserId ?? '')).filter(Boolean))].map((x) => new ObjectId(x));
@@ -157,6 +158,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
           user: userById.get(String(p.userId)),
           addresses: addressesBy.get(String(p.userId)) ?? [],
           marketingOwner: p.createdByMarketingUserId ? (ownerById.get(String(p.createdByMarketingUserId)) ?? null) : null,
+          showPricingClass,
         }),
       );
   }
@@ -209,7 +211,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       .toArray();
     const more = rows.length > limit;
     const page = more ? rows.slice(0, limit) : rows;
-    return { items: await resourcesFor(page), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
+    return { items: await resourcesFor(page, undefined, scope === null), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
   }
 
   return Object.freeze({
@@ -241,7 +243,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       if (!userId) throw notFound();
       const profile = await profiles.findOne({ userId, 'approval.status': { $ne: 'DRAFT' }, ...scopeQuery(scope) });
       if (!profile) throw notFound();
-      const [resource] = await resourcesFor([profile]);
+      const [resource] = await resourcesFor([profile], undefined, scope === null);
       if (!resource) throw notFound();
       return { status: 200, data: { ...resource.customer, version: resource.version }, version: profile.version };
     },
@@ -249,7 +251,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     // The staff edit's result: the customer as the staff list shows it.
     async customerAfterEdit(userId) {
       const profile = await profiles.findOne({ userId });
-      const [resource] = profile ? await resourcesFor([profile]) : [];
+      const [resource] = profile ? await resourcesFor([profile], undefined, true) : [];
       if (!resource) throw notFound();
       return { ...resource.customer, version: resource.version };
     },
@@ -260,7 +262,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       if (!userId) throw notFound();
       const profile = await profiles.findOne({ userId, ...scopeQuery(scope) });
       if (!profile) throw notFound();
-      const [resource] = await resourcesFor([profile]);
+      const [resource] = await resourcesFor([profile], undefined, scope === null);
       if (!resource) throw notFound();
       return { status: 200, data: resource, version: profile.version };
     },
@@ -322,6 +324,27 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
           });
           if (!plan.ok) throw new ApiError(plan.status, plan.code, plan.status === 409 ? 'Conflict' : 'Validation failed', plan.detail);
 
+          let classId = null;
+          if (body.pricingClassId !== undefined) {
+            if (spec.action !== 'APPROVE' || !['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(actor.role))
+              throw new ApiError(
+                422,
+                'VALIDATION_ERROR',
+                'Validation failed',
+                'A pricing class can only be set by Super Admin or General Manager when approving.',
+              );
+            classId = objectIdOf(body.pricingClassId);
+            const cls = classId
+              ? await db.collection('pricingClasses').findOne({ _id: classId }, { session, projection: { status: 1 } })
+              : null;
+            if (!cls || cls.status !== 'ACTIVE')
+              throw new ApiError(
+                422,
+                'PRICING_CLASS_NOT_FOUND_OR_INACTIVE',
+                'Validation failed',
+                'The pricing class does not exist or is not active.',
+              );
+          }
           const at = clock();
           const approved = plan.to === 'ACTIVE';
           const entry = {
@@ -336,6 +359,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
           const set = approved
             ? {
                 customerTypes: plan.approvedTypes,
+                pricingClassId: classId,
                 'approval.status': 'APPROVED',
                 'approval.approvedBy': entry.actorId,
                 'approval.approvedAt': at,
@@ -371,12 +395,14 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
                 accountStatus: plan.from,
                 approvalStatus: profile.approval.status,
                 customerTypes: profile.customerTypes,
+                pricingClassId: profile.pricingClassId ? String(profile.pricingClassId) : null,
                 version: profile.version,
               },
               after: {
                 accountStatus: plan.to,
                 approvalStatus: updatedProfile.approval.status,
                 customerTypes: updatedProfile.customerTypes,
+                pricingClassId: updatedProfile.pricingClassId ? String(updatedProfile.pricingClassId) : null,
                 version: updatedProfile.version,
                 ...(plan.remarks ? { remarks: plan.remarks } : {}),
               },
@@ -386,7 +412,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
             },
             { session, clock },
           );
-          const [resource] = await resourcesFor([updatedProfile], session);
+          const [resource] = await resourcesFor([updatedProfile], session, true);
           return { status: 200, body: resource };
         },
         { clock },

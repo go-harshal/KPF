@@ -229,6 +229,21 @@ export const priceHistorySpec = spec(
   ],
 );
 
+export const PRICE_CLASS_DEFAULTS = 'priceClassDefaults';
+// The default pricing class of a customer type in a PIN code (D-0114). A customer account's own class wins over this.
+export const priceClassDefaultsSpec = spec(
+  PRICE_CLASS_DEFAULTS,
+  ['pinCodeId', 'customerType', 'pricingClassId', 'createdAt', 'updatedAt'],
+  {
+    pinCodeId: bson('objectId'),
+    customerType: { enum: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'] },
+    pricingClassId: bson('objectId'),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [{ key: { pinCodeId: 1, customerType: 1 }, options: { name: 'uniq_pin_type', unique: true } }],
+);
+
 export const CATALOGUE_SPECS = Object.freeze([
   unitsSpec,
   pricingClassesSpec,
@@ -236,4 +251,5 @@ export const CATALOGUE_SPECS = Object.freeze([
   productsSpec,
   priceRulesSpec,
   priceHistorySpec,
+  priceClassDefaultsSpec,
 ]);

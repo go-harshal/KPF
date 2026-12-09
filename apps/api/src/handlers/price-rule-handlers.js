@@ -10,6 +10,15 @@ export function createPriceRuleHandlers({ priceRules }) {
   return {
     get_admin_pricing_rules: { handle: async ({ req }) => ({ status: 200, page: await priceRules.list({ query: req.query }) }) },
     get_admin_pricing_history: { handle: async ({ req }) => ({ status: 200, page: await priceRules.history({ query: req.query }) }) },
+    get_admin_pricing_class_defaults: {
+      handle: async ({ req }) => ({ status: 200, page: await priceRules.listDefaults({ query: req.query }) }),
+    },
+    put_admin_pricing_class_defaults: {
+      handle: async ({ req, user, ip }) => ({
+        status: 200,
+        data: (await priceRules.putDefault({ body: req.body, actor: actorOf(user), ip, requestId: req.id })).data,
+      }),
+    },
     post_admin_pricing_rules: { handle: async (ctx) => reply(await priceRules.create(args(ctx))) },
     patch_admin_pricing_rules_id: {
       handle: async (ctx) => reply(await priceRules.update({ ...args(ctx), expected: parseIfMatch(ctx.req.get('If-Match')) })),
