@@ -123,6 +123,12 @@ export function createGrievanceService({ client, db, config, outbox, clock = () 
   }
 
   return Object.freeze({
+    async ownerOf(id) {
+      const _id = oidOf(id);
+      const row = _id ? await col.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
+      return row ? { ownerId: String(row.customerUserId) } : null;
+    },
+
     async create({ user, body, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       for (const f of ['customerId', 'pinCodeId']) if (body[f] !== undefined) throw validation([{ path: f, message: 'NOT_FOR_CUSTOMERS' }]);
