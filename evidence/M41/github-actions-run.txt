@@ -1,1 +1,3 @@
-Push devices (P1-221 to P1-224): written, awaiting the first GitHub Actions run.
+Push devices (P1-221 to P1-224).
+Run 48343570884 on a2f7166: api-db failed; 2 of 4 device tests got 403 on replace-token and remove because the two owned operations had no owner loader (my bug).
+Fixed in 36fc0d7. Run 48344681481: verify, mobile and api-db all succeeded; 450 passed, 0 failed, 0 skipped; 'push devices on a real replica set' ok.

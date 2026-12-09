@@ -380,4 +380,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract `1.1.0-draft.25` (descriptions). Built favourites list, add and remove (handlers 148 of 241). Local `npm run ci` exit 0; the database tests skip locally, GitHub Actions run 48341947545 on fb6af86 succeeded in all three jobs (evidence/M40). A window-edge flake in the geography rate-limit test was fixed on the way.
 
 ## Update 2026-12-09 (push devices, D-0126)
-- Contract `1.1.0-draft.26` (descriptions). Built device register, rotate and remove (handlers 151 of 241); logout drops devices. Awaiting the GitHub Actions run (P1-221 to P1-224 NOT RUN until read). Residual: tokens unencrypted until a key service exists (SEC-086).
+- Contract `1.1.0-draft.26` (descriptions). Built device register, rotate and remove (handlers 151 of 241); logout drops devices. GitHub Actions run 48344681481 on 36fc0d7 passed all three jobs, 450 tests, 0 failed (evidence/M41); the first run failed on my missing owner loader and was fixed. Residual: tokens unencrypted until a key service exists (SEC-086).
