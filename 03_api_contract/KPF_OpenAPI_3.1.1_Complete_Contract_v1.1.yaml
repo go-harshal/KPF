@@ -2317,7 +2317,7 @@ paths:
         - Onboarding
       operationId: get_admin_onboarding_id
       summary: View submitted profile
-      description: View submitted profile. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version.
+      description: View submitted profile. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version. A Marketing caller asking for a registration outside their scope, or one that does not exist, gets the same 403 SCOPE_DENIED.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2387,7 +2387,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_approve
       summary: Activate account and approved type list
-      description: "Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved."
+      description: "Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2478,7 +2478,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_reject
       summary: Reject with mandatory reason
-      description: "Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The reason is mandatory (5 to 1000 characters after trimming) and is shown to the customer in the app; the email says only that the registration was not approved. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED."
+      description: "Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The reason is mandatory (5 to 1000 characters after trimming) and is shown to the customer in the app; the email says only that the registration was not approved. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2569,7 +2569,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_override_approve
       summary: Super Admin override of rejection
-      description: "Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21)."
+      description: "Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.

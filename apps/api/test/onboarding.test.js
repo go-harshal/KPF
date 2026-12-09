@@ -534,12 +534,13 @@ test('PATCH /customers/me refuses bad values before it touches the database', as
 // ---- what the handlers pass on ---------------------------------------------------------------------------------------------------------
 // The router decides who may call; these show the handlers hand the service the record scope the engine returned, the
 // signed-in user as the actor (never anything from the request body), and the idempotency key from the header.
-function recorder() {
+function recorder({ missing = false } = {}) {
   const calls = [];
   const onboarding = {
+    approvalRecordOf: async (id) => (calls.push(['approvalRecordOf', id]), missing ? null : { id, requestedBy: id, createdBy: id }),
     list: async (a) => (calls.push(['list', a]), { items: [], nextCursor: null }),
     get: async (a) => (calls.push(['get', a]), { status: 200, data: {} }),
-    scopeRecordOf: async (id) => (calls.push(['scopeRecordOf', id]), { onboardedBy: 'm', pins: ['p'] }),
+    scopeRecordOf: async (id) => (calls.push(['scopeRecordOf', id]), missing ? null : { onboardedBy: 'm', pins: ['p'] }),
     review: async (a) => (calls.push(['review', a]), { status: 200, data: {}, version: 2 }),
   };
   return { calls, handlers: createOnboardingHandlers({ onboarding }) };
@@ -572,7 +573,10 @@ test('only a Marketing caller costs a read to find the record scope; nobody else
     assert.deepEqual(await load(req, principal), {});
   }
   assert.equal(calls.length, 0);
-  assert.deepEqual(await load(req, { kind: 'management', role: 'MARKETING' }), { scopeRecord: { onboardedBy: 'm', pins: ['p'] } });
+  assert.deepEqual(await load(req, { kind: 'management', role: 'MARKETING' }), {
+    resource: { id: hex(1) },
+    scopeRecord: { onboardedBy: 'm', pins: ['p'] },
+  });
   assert.deepEqual(calls, [['scopeRecordOf', hex(1)]]);
 });
 
@@ -625,4 +629,142 @@ test('the customer handlers act on the signed-in user only', async () => {
   assert.deepEqual(seen[0], ['me', { user }]);
   assert.equal(seen[1][1].user, user);
   assert.equal(seen[1][1].requestId, 'r');
+});
+
+test('a decision loads the record for a General Manager or Super Admin only; a missing record is 404 for them and a plain refusal for everyone else', async () => {
+  const { calls, handlers } = recorder();
+  const load = handlers.post_admin_onboarding_id_approve.load;
+  const req = { params: { id: hex(1) } };
+  for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER']) {
+    assert.deepEqual(await load(req, { kind: 'management', role }), { resource: { id: hex(1), requestedBy: hex(1), createdBy: hex(1) } });
+  }
+  assert.equal(calls.length, 2);
+  for (const principal of [
+    { kind: 'management', role: 'ASSISTANT_MANAGER' },
+    { kind: 'management', role: 'MARKETING' },
+    { kind: 'customer' },
+    { kind: 'anonymous' },
+  ]) {
+    assert.deepEqual(await load(req, principal), {}, 'nothing is read, so a 404 cannot reveal that a registration exists');
+  }
+  assert.equal(calls.length, 2);
+  const none = recorder({ missing: true }).handlers;
+  for (const name of ['post_admin_onboarding_id_approve', 'post_admin_onboarding_id_reject', 'post_admin_onboarding_id_override_approve']) {
+    await assert.rejects(
+      none[name].load(req, { kind: 'management', role: 'GENERAL_MANAGER' }),
+      (e) => e.status === 404 && e.code === 'NOT_FOUND',
+      name,
+    );
+  }
+});
+
+test('a Marketing caller asking for a registration that does not exist is judged as one nobody is in scope for', async () => {
+  const { handlers } = recorder({ missing: true });
+  assert.deepEqual(await handlers.get_admin_onboarding_id.load({ params: { id: hex(1) } }, { kind: 'management', role: 'MARKETING' }), {
+    resource: { id: hex(1) },
+    scopeRecord: { onboardedBy: '', pins: [] },
+  });
+});
+
+// ---- the real authorisation engine and this service agree on the shapes ---------------------------------------------------------------
+// Found by the first real-database run: the engine hands a list scope over as an array of groups and refuses an approval without
+// the record, and this file had been written against a bare object. These tests feed the engine's own decisions to the service.
+const az = authz.createAuthorizer({ stepUpMaxAgeSeconds: 900, criticalStepUpMaxAgeSeconds: 300 });
+const principalOf = (role, over = {}) => ({
+  kind: 'management',
+  id: String(role === 'MARKETING' ? marketingId : manager._id),
+  role,
+  status: 'active',
+  mfaRequired: true,
+  mfaVerified: true,
+  recentAuthAt: Date.now(),
+  grants: [],
+  denies: [],
+  ...over,
+});
+
+test('the filter the engine returns for a Marketing list is understood by the queue; for managers it is "everything"', async () => {
+  const { svc, calls } = service({});
+  const withPins = az.authorize(principalOf('MARKETING', { assignedPins: [hex(5)] }), 'get_admin_onboarding', {});
+  assert.equal(withPins.allow, true);
+  await svc.list({ query: {}, scope: withPins.filter });
+  const f = calls.profiles.at(-1);
+  assert.deepEqual(f.createdByMarketingUserId, marketingId);
+  assert.deepEqual(f.primaryPinCodeId, { $in: [new ObjectId(hex(5))] });
+  const noPins = az.authorize(principalOf('MARKETING'), 'get_admin_onboarding', {});
+  assert.equal(noPins.allow, true);
+  await svc.list({ query: {}, scope: noPins.filter });
+  assert.deepEqual(calls.profiles.at(-1)._id, { $in: [] }, 'no assigned PIN code: nothing');
+  for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+    const d = az.authorize(principalOf(role), 'get_admin_onboarding', {});
+    assert.equal(d.allow, true, role);
+    await svc.list({ query: {}, scope: d.filter });
+    assert.equal(calls.profiles.at(-1).createdByMarketingUserId, undefined, `${role} is not limited to a Marketing scope`);
+  }
+});
+
+test('a scope this service does not understand, or two at once, stops the request instead of widening it', async () => {
+  const { svc } = service({});
+  const one = { kind: 'marketingScope', onboardedBy: String(marketingId), pins: [hex(5)] };
+  await assert.rejects(svc.list({ query: {}, scope: [[one, one]] }), TypeError);
+  await assert.rejects(svc.list({ query: {}, scope: [[one], [one]] }), TypeError);
+  await assert.rejects(svc.list({ query: {}, scope: [[{ kind: 'createdBy', userId: 'x' }]] }), TypeError);
+  await assert.rejects(svc.get({ id: hex(1), scope: [[{ kind: 'field', field: 'x' }]] }), TypeError);
+  await svc.list({ query: {}, scope: [] });
+  await svc.list({ query: {}, scope: [[one]] });
+});
+
+test('a decision is authorised only with the record loaded, never by the person who made the request, and never for Assistant Manager or Marketing', () => {
+  const record = { id: hex(1), requestedBy: hex(1), createdBy: hex(1) };
+  const gm = principalOf('GENERAL_MANAGER');
+  for (const op of ['post_admin_onboarding_id_approve', 'post_admin_onboarding_id_reject']) {
+    assert.equal(az.authorize(gm, op, { resource: record }).allow, true, op);
+    assert.equal(az.authorize(gm, op, {}).code, 'RESOURCE_REQUIRED', `${op}: why the handler must load the record`);
+    assert.equal(az.authorize(gm, op, { resource: { ...record, createdBy: gm.id } }).code, 'SELF_APPROVAL', op);
+    assert.equal(az.authorize(principalOf('ASSISTANT_MANAGER'), op, { resource: record }).allow, false, op);
+    assert.equal(az.authorize(principalOf('MARKETING'), op, { resource: record }).allow, false, op);
+  }
+  const override = 'post_admin_onboarding_id_override_approve';
+  assert.equal(az.authorize(principalOf('SUPER_ADMIN'), override, { resource: record }).allow, true);
+  assert.equal(az.authorize(gm, override, { resource: record }).allow, false, 'General Manager cannot override');
+  assert.equal(
+    az.authorize(principalOf('SUPER_ADMIN', { recentAuthAt: Date.now() - 3600 * 1000 }), override, { resource: record }).code,
+    'STEP_UP_REQUIRED',
+  );
+});
+
+test("a single registration: Marketing is allowed only inside their scope and a missing record gets the same refusal as someone else's", () => {
+  const mk = principalOf('MARKETING', { assignedPins: [hex(5)] });
+  const own = { onboardedBy: mk.id, pins: [hex(5)] };
+  assert.equal(az.authorize(mk, 'get_admin_onboarding_id', { resource: { id: hex(1) }, scopeRecord: own }).allow, true);
+  const others = az.authorize(mk, 'get_admin_onboarding_id', {
+    resource: { id: hex(1) },
+    scopeRecord: { onboardedBy: 'someone-else', pins: [hex(5)] },
+  });
+  const missing = az.authorize(mk, 'get_admin_onboarding_id', { resource: { id: hex(1) }, scopeRecord: { onboardedBy: '', pins: [] } });
+  assert.equal(others.allow, false);
+  assert.equal(missing.allow, false);
+  assert.equal(others.code, missing.code);
+  assert.equal(others.status, missing.status);
+  assert.equal(
+    az.authorize(mk, 'get_admin_onboarding_id', { resource: { id: hex(1) }, scopeRecord: { onboardedBy: mk.id, pins: [hex(6)] } }).allow,
+    false,
+    'a PIN code that is not assigned to them',
+  );
+  assert.equal(
+    az.authorize(principalOf('MARKETING'), 'get_admin_onboarding_id', { resource: { id: hex(1) }, scopeRecord: own }).allow,
+    false,
+    'no assigned PIN code: nothing',
+  );
+});
+
+test('approvalRecordOf names the customer as the requester, and the Marketing user as the creator when there is one', async () => {
+  const self = service({ profiles: [baseProfile()] });
+  assert.deepEqual(await self.svc.approvalRecordOf(hex(1)), { id: hex(1), requestedBy: hex(1), createdBy: hex(1) });
+  const assisted = service({ profiles: [baseProfile({ createdByMarketingUserId: marketingId })] });
+  assert.deepEqual(await assisted.svc.approvalRecordOf(hex(1)), { id: hex(1), requestedBy: hex(1), createdBy: String(marketingId) });
+  assert.equal(await service({}).svc.approvalRecordOf(hex(1)), null);
+  const { svc, calls } = service({});
+  for (const id of ['x', '12', undefined, { $ne: 1 }]) assert.equal(await svc.approvalRecordOf(id), null);
+  assert.equal(calls.profiles.length, 0, 'a malformed id never reaches the database');
 });

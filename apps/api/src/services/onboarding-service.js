@@ -160,13 +160,27 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       );
   }
 
-  // The record scope the engine returned for this caller. null = everything. For Marketing it is "onboarded by me AND in a PIN
-  // code assigned to me"; with no assigned PIN codes nothing matches (fail closed).
+  // The record scope the engine returned for this caller (`decision.filter`). The engine answers null for "everything", and for a
+  // list a Marketing caller gets an ARRAY OF GROUPS, each group an array of filters (groups are alternatives, the filters inside
+  // one group all apply): [[{ kind: 'marketingScope', onboardedBy, pins }]]. A single bare filter is accepted too. Anything this
+  // service does not understand is a programming error and throws (the request fails; it is never widened).
+  // The one rule it understands: "onboarded by me AND in a PIN code assigned to me"; with no assigned PIN code nothing matches.
+  function marketingFilterOf(scope) {
+    if (scope === null || scope === undefined) return null;
+    const groups = Array.isArray(scope) ? scope : [[scope]];
+    const filters = groups.flatMap((g) => (Array.isArray(g) ? g : [g]));
+    for (const f of filters) {
+      if (f?.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(f?.kind)}`);
+    }
+    if (filters.length === 0) return null;
+    if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');
+    return filters[0];
+  }
   function scopeQuery(scope) {
-    if (scope === null || scope === undefined) return {};
-    if (scope.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(scope.kind)}`);
-    const owner = objectIdOf(scope.onboardedBy);
-    const pins = (Array.isArray(scope.pins) ? scope.pins : []).map(objectIdOf).filter(Boolean);
+    const f = marketingFilterOf(scope);
+    if (f === null) return {};
+    const owner = objectIdOf(f.onboardedBy);
+    const pins = (Array.isArray(f.pins) ? f.pins : []).map(objectIdOf).filter(Boolean);
     if (!owner || pins.length === 0) return { _id: { $in: [] } };
     return { createdByMarketingUserId: owner, primaryPinCodeId: { $in: pins } };
   }
@@ -222,6 +236,20 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       return {
         onboardedBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : '',
         pins: p.primaryPinCodeId ? [String(p.primaryPinCodeId)] : [],
+      };
+    },
+
+    // Used by the router's load step for the decisions: the engine must see who made the request so nobody decides their own
+    // (PRD 6.6). The request was made by the customer, or by the Marketing user who prepared it. null when there is no such record.
+    async approvalRecordOf(id) {
+      const userId = objectIdOf(id);
+      if (!userId) return null;
+      const p = await profiles.findOne({ userId }, { projection: { createdByMarketingUserId: 1 } });
+      if (!p) return null;
+      return {
+        id: String(userId),
+        requestedBy: String(userId),
+        createdBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : String(userId),
       };
     },
 

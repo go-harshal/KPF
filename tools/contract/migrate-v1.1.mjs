@@ -2009,11 +2009,11 @@ for (const prop of ['termsVersion', 'privacyNoticeVersion']) {
   const approve = d.paths['/admin/onboarding/{id}/approve'].post;
   approve.parameters = approve.parameters.filter((x) => x.$ref !== '#/components/parameters/IfMatch');
   const REFUSALS =
-    " Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: ";
+    ' Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: ';
   d.paths['/admin/onboarding'].get.description +=
     ' Oldest first. status is PENDING_APPROVAL (the default), ACTIVE or REJECTED, the review outcome; any other value is 422 VALIDATION_ERROR (STATUS_NOT_VALID). pinCodeId must be an id (ID_NOT_VALID). A registration appears here only after the customer has verified their email (or submitted a hand-off): before that there is no profile to review. A Marketing caller sees only registrations they onboarded in a PIN code assigned to them, and nothing when none is assigned.';
   d.paths['/admin/onboarding/{id}'].get.description +=
-    ' The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version.';
+    ' The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version. A Marketing caller asking for a registration outside their scope, or one that does not exist, gets the same 403 SCOPE_DENIED.';
   approve.description +=
     ' General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes.' +
     REFUSALS +

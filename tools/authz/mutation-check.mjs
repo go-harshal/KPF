@@ -724,6 +724,56 @@ const MUTANTS = [
   // ---- Slice A (D-0104): the onboarding review and the customer's own profile. Database-dependent paths are exercised by the CI-only
   // integration suite (onboarding.integration.test.js); the mutants below are those the database-free tests can kill.
   [
+    'onboarding: two scope filters are accepted',
+    "if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');",
+    '',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: an unknown scope filter is ignored',
+    "if (f?.kind !== 'marketingScope') throw",
+    'if (false) throw',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  ['onboarding: the decision record names no requester', 'requestedBy: String(userId),', "requestedBy: '',", ONB_SERVICE_FILE, ONB_TESTS],
+  [
+    'onboarding: the decision record ignores the Marketing creator',
+    'createdBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : String(userId),',
+    'createdBy: String(userId),',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: any role triggers the record read for a decision',
+    '!DECIDERS.includes(principal.role)',
+    'false',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: a missing record is not a 404 for a decider',
+    'if (!resource) throw notFound();',
+    'if (!resource) return {};',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: Marketing gets no record to be judged on',
+    'return { resource: { id: String(req.params.id) }, scopeRecord };',
+    'return { scopeRecord };',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: a missing record is allowed through to Marketing',
+    "?? { onboardedBy: '', pins: [] }",
+    "?? { onboardedBy: String(principal.id), pins: ['x'] }",
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
     'onboarding rules: approve is allowed from REJECTED',
     "APPROVE: { from: 'PENDING_APPROVAL', to: 'ACTIVE' }",
     "APPROVE: { from: 'REJECTED', to: 'ACTIVE' }",
