@@ -2,7 +2,7 @@
 import { ApiError } from '@kpf/shared';
 import { csrfTokenFor } from '../security/tokens.js';
 
-export function createAuthHandlers({ auth, mfa, bootstrap, config }) {
+export function createAuthHandlers({ auth, mfa, bootstrap, config, devices }) {
   const ipSubject = (_req, { ip }) => ({ ip });
   const csrfHeader = (sessionId) => (sessionId ? { 'X-CSRF-Token': csrfTokenFor(config.sessionHmacSecret, sessionId) } : undefined);
   const meta = (ctx) => ({ ip: ctx.ip, requestId: ctx.req.id });
@@ -19,12 +19,14 @@ export function createAuthHandlers({ auth, mfa, bootstrap, config }) {
     post_auth_logout: {
       handle: async ({ session }) => {
         await auth.revoke(session._id, 'LOGOUT');
+        await devices?.dropForSession(session._id);
         return { status: 204 };
       },
     },
     post_auth_logout_all: {
       handle: async ({ session }) => {
         await auth.revokeAll(session.userId, 'LOGOUT_ALL');
+        await devices?.dropForCustomer(session.userId);
         return { status: 204 };
       },
     },

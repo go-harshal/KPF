@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.25
+  version: 1.1.0-draft.26
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.25:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.26:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -15904,7 +15904,7 @@ paths:
         - Notifications
       operationId: post_customers_me_devices
       summary: Register a push device
-      description: Multiple devices per customer are allowed. The token is write-only and never returned. Revoked on logout.
+      description: "Registers this app install for push. Customer only; the device is tied to the signed-in session. The token is write-only: never returned or logged. Registering the same token again updates the same device (still 201); a token held by another customer moves to you (the phone changed hands). At most 10 devices; the oldest registration is dropped to make room. Dropped on logout of that session; logout-all drops all."
       responses:
         "201":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -15947,7 +15947,7 @@ paths:
         - Notifications
       operationId: put_customers_me_devices_deviceId
       summary: Rotate a device push token
-      description: Replaces the token for an owned device.
+      description: Replaces the token of one of your own devices; a device that is not yours is 404.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -15997,7 +15997,7 @@ paths:
         - Notifications
       operationId: delete_customers_me_devices_deviceId
       summary: Revoke a device
-      description: Stops push to that device. Idempotent.
+      description: "Stops push to that device. Idempotent: an absent, unknown or not-yours device id is still 204 (ownership cannot be probed)."
       responses:
         "204":
           description: Operation completed. Response contains only fields visible to the authenticated principal.

@@ -195,3 +195,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.25 (D-0125: favourites)
 - Descriptions only, no schema change: the list, add and remove operations state the decided behaviour (own list only, add needs a product visible to the customer, idempotent add and remove, 200 favourites at most with 409 `FAVOURITES_LIMIT_REACHED`).
+
+## draft.26 (D-0126: push devices)
+- Descriptions only, no schema change: register (201 also on a repeat of the same token), rotate, and remove state the decided behaviour (token write-only, one device per token across customers, 10 devices at most, dropped on logout, remove always 204).

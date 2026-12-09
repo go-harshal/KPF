@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.25
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.26
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.25';
+d.info.version = '1.1.0-draft.26';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1946,6 +1946,14 @@ d.paths['/customers/me/favourites/{productId}'].put.description =
 d.paths['/customers/me/favourites/{productId}'].delete.description =
   'Removes the favourite. Removing one that is absent, or an unknown product id, is still 204.';
 note('N18 draft.25: favourite operations describe the decided behaviour (D-0125)');
+// ---------------------------------------------------------------- draft.26: push devices (D-0126)
+d.paths['/customers/me/devices'].post.description =
+  'Registers this app install for push. Customer only; the device is tied to the signed-in session. The token is write-only: never returned or logged. Registering the same token again updates the same device (still 201); a token held by another customer moves to you (the phone changed hands). At most 10 devices; the oldest registration is dropped to make room. Dropped on logout of that session; logout-all drops all.';
+d.paths['/customers/me/devices/{deviceId}'].put.description =
+  'Replaces the token of one of your own devices; a device that is not yours is 404.';
+d.paths['/customers/me/devices/{deviceId}'].delete.description =
+  'Stops push to that device. Idempotent: an absent, unknown or not-yours device id is still 204 (ownership cannot be probed).';
+note('N19 draft.26: device operations describe the decided behaviour (D-0126)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2420,7 +2428,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.25:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.26:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
