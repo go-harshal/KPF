@@ -583,7 +583,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         'READY_FOR_PICKUP',
         'replay',
       );
-      assert.equal((await step(T(), 'ready-for-pickup', o)).status, 412, 'stale');
+      assert.equal((await step(T(), 'ready-for-pickup', o)).status, 409, 'the order has already moved on');
       const collected = await step(T(), 'collected', ready.json.data);
       assert.equal(collected.json.data.status, 'COLLECTED');
       const done = await step(T(), 'complete', collected.json.data);
