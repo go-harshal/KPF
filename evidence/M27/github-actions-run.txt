@@ -1,0 +1,2 @@
+Run 48259212163 (commit ea77a23): verify success, mobile success, api-db success. api-db: 341 tests, 341 pass, 0 fail, 0 skipped. The five tests of 'products and variants (D-0112)' pass, and the catalogue suite's response-conformance test passes (read from the job log on 2026-12-09).
+Earlier runs on the same slice failed for two real reasons, both fixed: run 48258035569 and 48258605106 (a test sent `attributes` in create-time variant definitions, which the contract does not allow; and MongoDB error 171, a compound index on two array fields, which MongoDB forbids).
