@@ -1,0 +1,2 @@
+GitHub Actions run 48243843493, branch phase1/slice-a-registration, commit afded96: verify success, mobile success, api-db success.
+api-db log: "ok 31 - Marketing drafts on a real replica set" with subtests 1-7 ok (read from job log on 2026-12-09).
