@@ -304,3 +304,8 @@ Create/identify the actual application Git repository and bring the remediated g
 - D-0109 holds six proposals and two contract gaps (no If-Match, no Idempotency-Key); SEC-075 and SEC-076 stay open until P1-169 passes. TEST_MATRIX 219 rows: 142 PASS, 74 NOT RUN, 3 BLOCKED, counted from the file.
 - Next: push, read the CI run; then admin customer and user management (Slice B remainder: get_me, admin users, admin customers) or Slice C (catalogue, units, pricing classes).
 - **GitHub Actions run 48252568057 on commit de07b22: `verify`, `mobile`, `api-db` all succeeded** (api-db 322 tests, 0 failed, none skipped; the nine address tests pass). P1-169 is now PASS: TEST_MATRIX 219 rows, 143 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
+
+## Update 2026-12-09 (13:19 IST "Build admin customer and user management, then Slice C"): users and customers (branch phase1/slice-a-registration)
+- Built 9 operations: `get_me`; admin customers list, read, edit; admin users list, read, edit, deactivate, reactivate. 63 handlers now, 174 of 237 operations without one. NOT built: `post_admin_users` and `post_admin_users_id_delete` (D-0110 e: the contract has no first-password or MFA-enrolment step for a new management user, and no erasure rule).
+- Local `npm run ci` exit 0, 367 tests (evidence/M25/ci-local.txt). **GitHub Actions run 48255991232 on commit da7e3bc: `verify`, `mobile`, `api-db` all succeeded** (api-db 327 tests, 0 failed, none skipped). TEST_MATRIX 221 rows: 145 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file. No mutation run was done for the address or user code.
+- Next: Slice C structure (units, pricing classes, categories, products), no prices or tax codes.

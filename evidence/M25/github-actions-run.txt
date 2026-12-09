@@ -1,0 +1,1 @@
+Run 48255991232 (commit da7e3bc): verify success, mobile success, api-db success. api-db: 327 tests, 327 pass, 0 fail, 0 skipped. The five tests of 'who am I, the staff view of customers, and management users (D-0110)' pass, and the suite's response-conformance test passes (read from the job log on 2026-12-09).
