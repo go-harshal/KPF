@@ -12,6 +12,7 @@ import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
 import { createCaptureTransport } from '../src/email/outbox.js';
 import { sendQueuedEmails } from '../src/worker/jobs.js';
@@ -37,13 +38,16 @@ describe('onboarding review and the customer own profile on a real replica set',
   const placeId = (n) => n.toString(16).padStart(24, '0');
   const PLACE_IDS = { stateId: placeId(1), districtId: placeId(2), talukaId: placeId(3), villageCityId: placeId(4), pinCodeId: placeId(5) };
   const staff = {}; // role -> { id, email, token }
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
 
   before(async () => {
     assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
     dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-onboarding' });
     await ensureCollections(ctx.db);
-    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    // A short re-authentication window, so the override test can show an old sign-in being refused.
+    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1', STEP_UP_MAX_AGE_SECONDS: '900' });
     const geography = {
       resolveServiceableAddress: async (address) =>
         address.pinCodeId === PLACE_IDS.pinCodeId
@@ -56,7 +60,7 @@ describe('onboarding review and the customer own profile on a real replica set',
             }
           : null,
     };
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -82,6 +86,8 @@ describe('onboarding review and the customer own profile on a real replica set',
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
+    // A 500 is always a defect: show what the server logged, so the failure explains itself in the CI log.
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${path}:\n${logLines.slice(-6).join('\n')}`);
     let json;
     try {
       json = text ? JSON.parse(text) : null;

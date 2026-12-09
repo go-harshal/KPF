@@ -132,14 +132,13 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     if (docs.length === 0) return [];
     const ids = docs.map((p) => p.userId);
     const owners = [...new Set(docs.map((p) => String(p.createdByMarketingUserId ?? '')).filter(Boolean))].map((x) => new ObjectId(x));
-    const [userRows, addressRows, ownerRows] = await Promise.all([
-      users.find({ _id: { $in: ids } }, { session }).toArray(),
-      addresses
-        .find({ customerUserId: { $in: ids }, isActive: true }, { session })
-        .sort({ isDefault: -1, createdAt: 1, _id: 1 })
-        .toArray(),
-      owners.length ? users.find({ _id: { $in: owners } }, { session, projection: { fullName: 1 } }).toArray() : [],
-    ]);
+    // One after another: this also runs inside the decision's transaction, where operations on one session must not overlap.
+    const userRows = await users.find({ _id: { $in: ids } }, { session }).toArray();
+    const addressRows = await addresses
+      .find({ customerUserId: { $in: ids }, isActive: true }, { session })
+      .sort({ isDefault: -1, createdAt: 1, _id: 1 })
+      .toArray();
+    const ownerRows = owners.length ? await users.find({ _id: { $in: owners } }, { session, projection: { fullName: 1 } }).toArray() : [];
     const userById = new Map(userRows.map((u) => [String(u._id), u]));
     const ownerById = new Map(ownerRows.map((u) => [String(u._id), u]));
     const addressesBy = new Map();

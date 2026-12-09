@@ -30,10 +30,9 @@ export function createCustomerSelfService({ client, db, clock = () => new Date()
   const addresses = db.collection(CUSTOMER_ADDRESSES);
 
   async function read(userId, session) {
-    const [profile, user] = await Promise.all([
-      profiles.findOne({ userId }, { session }),
-      users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session }),
-    ]);
+    // One after another: inside a transaction the first operation starts it, and two operations on one session must not overlap.
+    const profile = await profiles.findOne({ userId }, { session });
+    const user = await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session });
     if (!profile || !user) throw notFound();
     const rows = await addresses
       .find({ customerUserId: userId, isActive: true }, { session })
