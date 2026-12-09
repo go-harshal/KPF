@@ -62,6 +62,7 @@ export function createOrderHandlers({ orders }) {
   return {
     get_cart: { handle: async ({ user }) => orders.getCart({ user }) },
     put_cart: { handle: async ({ req, user }) => orders.putCart({ user, body: req.body }) },
+    post_cart_coupons_validate: { handle: async ({ req, user }) => orders.validateCoupons({ user, body: req.body }) },
     post_orders_quote: { handle: async ({ req, user }) => orders.quote({ user, body: req.body }) },
     post_orders: { handle: async (ctx) => withEtag(await orders.placeOrder(common(ctx))) },
     get_orders: { handle: async ({ req, user }) => ({ status: 200, page: await orders.listMine({ user, query: req.query }) }) },

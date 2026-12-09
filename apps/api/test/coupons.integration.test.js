@@ -34,6 +34,7 @@ const FULL = () => ({
   usageLimit: 100,
   perCustomerLimit: 2,
   maxDiscountPaise: 50000,
+  stackingPolicy: 'STACKABLE',
 });
 
 test('coupon fields: refuses minimums, bad money, bad type, one language, duplicate ids; trims and upper-cases the code', () => {
@@ -49,6 +50,8 @@ test('coupon fields: refuses minimums, bad money, bad type, one language, duplic
   assert.equal(checkCouponFields({ productIds: [id, id] }).reason, 'DUPLICATE');
   assert.equal(checkCouponFields({ validFrom: 'tomorrow' }).field, 'validFrom');
   assert.equal(checkCouponFields({ code: ' fest10 ' }).value.code, 'FEST10');
+  assert.equal(checkCouponFields({ stackingPolicy: 'whenever' }).reason, 'STACKING_POLICY_NOT_VALID');
+  assert.equal(checkCouponFields({ stackingPolicy: 'EXCLUSIVE' }).value.stackingPolicy, 'EXCLUSIVE');
 });
 
 test('publish blockers: nothing is assumed, every missing item is listed, and the dates must make sense', () => {
@@ -62,6 +65,8 @@ test('publish blockers: nothing is assumed, every missing item is listed, and th
     'PER_CUSTOMER_CAP_REQUIRED',
     'MAX_DISCOUNT_REQUIRED',
     'TARGETING_REQUIRED',
+    'CODE_REQUIRED',
+    'STACKING_POLICY_REQUIRED',
   ])
     assert.ok(empty.includes(m), m);
   const full = checkCouponFields(FULL()).value;

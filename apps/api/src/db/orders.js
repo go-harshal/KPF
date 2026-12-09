@@ -46,12 +46,32 @@ const orderLine = () => ({
     unitCode: bson('string'),
     unitPricePaise: paise(),
     lineTotalPaise: paise(),
+    discountPaise: paise(),
     gstRateBps: nullable('int'),
     gstIncludedPaise: paise(),
     priceRuleId: bson('string'),
     priceRuleVersion: bson('int'),
   },
 });
+
+const appliedCoupons = () =>
+  bson('array', {
+    maxItems: 10,
+    items: {
+      bsonType: 'object',
+      required: ['couponId', 'code', 'discountType', 'discountValue', 'productIds', 'stackingPolicy'],
+      properties: {
+        couponId: bson('objectId'),
+        code: bson('string'),
+        discountType: bson('string'),
+        discountValue: bson(['int', 'long', 'double']),
+        productIds: bson('array', { items: bson('string') }),
+        maxDiscountPaise: nullable('number'),
+        stackingPolicy: bson('string'),
+        discountPaise: bson(['int', 'long', 'double'], { minimum: 0 }),
+      },
+    },
+  });
 
 export const cartsSpec = spec(
   CARTS,
@@ -68,6 +88,7 @@ export const cartsSpec = spec(
         properties: { productId: bson('objectId'), variantId: nullable('objectId'), quantity: bson('string'), unitCode: bson('string') },
       },
     }),
+    couponCodes: bson('array', { maxItems: 5, items: bson('string') }),
     version: bson('int', { minimum: 1 }),
     createdAt: bson('date'),
     updatedAt: bson('date'),
@@ -85,6 +106,7 @@ export const orderQuotesSpec = spec(
     selectedCustomerType: { enum: TYPES },
     lines: bson('array', { minItems: 1, maxItems: 50, items: orderLine() }),
     totalPaise: paise(),
+    appliedCoupons: appliedCoupons(),
     expiresAt: bson('date'),
     usedAt: nullable('date'),
     orderId: nullable('objectId'),
@@ -130,6 +152,7 @@ export const ordersSpec = spec(
     discountPaise: paise(),
     gstIncludedPaise: paise(),
     totalPaise: paise(),
+    appliedCoupons: appliedCoupons(),
     status: { enum: [...ORDER_STATUSES] },
     paymentStatus: nullable('string'),
     acceptedTermsVersion: bson('string', { minLength: 1, maxLength: 50 }),

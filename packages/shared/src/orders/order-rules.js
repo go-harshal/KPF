@@ -2,6 +2,8 @@
 import { CUSTOMER_TYPES } from '../catalogue/price-rule-rules.js';
 
 export const MAX_CART_LINES = 50;
+// A basket may carry this many coupon codes (a proposal, D-0122: the contract gives no number).
+export const MAX_COUPON_CODES = 5;
 export const ORDER_STATUSES = Object.freeze([
   'PLACED',
   'PENDING_APPROVAL',
@@ -18,17 +20,20 @@ export const ORDER_STATUSES = Object.freeze([
 ]);
 // A customer may cancel only before payment (PRD 12.1).
 export const CUSTOMER_CANCELLABLE = Object.freeze(['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING']);
+export const CUSTOMER_TYPE_LIST = CUSTOMER_TYPES;
 const HEX = /^[0-9a-f]{24}$/;
 const bad = (field, reason) => ({ ok: false, field, reason });
 
-/** The cart or quote body: an address, a type, and between 0 (cart only) and 50 distinct lines. Coupons are refused until they exist. */
+/** The cart or quote body: an address, a type, and between 0 (cart only) and 50 distinct lines. Coupon codes are cleaned here (trimmed, upper case, no repeats); whether they apply is decided with the database. */
 export function checkBasket(body, { allowEmpty }) {
   if (typeof body.addressId !== 'string' || !HEX.test(body.addressId)) return bad('addressId', 'ID_NOT_VALID');
   if (!CUSTOMER_TYPES.includes(body.selectedCustomerType)) return bad('selectedCustomerType', 'CUSTOMER_TYPE_NOT_VALID');
   if (!Array.isArray(body.lines)) return bad('lines', 'LINES_REQUIRED');
   if (body.lines.length === 0 && !allowEmpty) return bad('lines', 'LINES_REQUIRED');
   if (body.lines.length > MAX_CART_LINES) return bad('lines', 'TOO_MANY_LINES');
-  if (Array.isArray(body.couponCodes) && body.couponCodes.length > 0) return bad('couponCodes', 'COUPONS_NOT_AVAILABLE');
+  const codes = checkCouponCodes(body.couponCodes, 'couponCodes');
+  if (!codes.ok) return codes;
+  const couponCodes = codes.value;
   if (body.billingAddress !== undefined) return bad('billingAddress', 'BILLING_ADDRESS_NOT_SUPPORTED');
   const seen = new Set();
   const lines = [];
@@ -43,7 +48,21 @@ export function checkBasket(body, { allowEmpty }) {
     seen.add(key);
     lines.push({ productId: l.productId, variantId: l.variantId ?? null, quantity: l.quantity, unitCode: l.unitCode });
   }
-  return { ok: true, value: { addressId: body.addressId, selectedCustomerType: body.selectedCustomerType, lines } };
+  return { ok: true, value: { addressId: body.addressId, selectedCustomerType: body.selectedCustomerType, lines, couponCodes } };
+}
+
+/** Coupon codes typed by a customer: at most MAX_COUPON_CODES, each trimmed and upper-cased, no repeats. Absent means none. */
+export function checkCouponCodes(list, field) {
+  if (list === undefined) return { ok: true, value: [] };
+  if (!Array.isArray(list) || list.length > MAX_COUPON_CODES) return bad(field, 'TOO_MANY_CODES');
+  const out = [];
+  for (const [i, c] of list.entries()) {
+    const code = typeof c === 'string' ? c.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) return bad(`${field}[${i}]`, 'CODE_FORMAT');
+    if (out.includes(code)) return bad(`${field}[${i}]`, 'DUPLICATE_CODE');
+    out.push(code);
+  }
+  return { ok: true, value: out };
 }
 
 /**
@@ -58,11 +77,12 @@ export function gstIncludedPaise(totalPaise, rateBps) {
   return Number((t * r + (10000n + r) / 2n) / (10000n + r));
 }
 
-/** Totals of priced lines; discounts do not exist until coupons do. */
+/** Totals of priced lines. lineTotalPaise is before any discount; a line's discountPaise (if any) is taken off, and its GST is the GST of what is left. */
 export function totalsOf(lines) {
   const subtotalPaise = lines.reduce((s, l) => s + l.lineTotalPaise, 0);
+  const discountPaise = lines.reduce((s, l) => s + Number(l.discountPaise ?? 0), 0);
   const gstIncludedTotal = lines.reduce((s, l) => s + l.gstIncludedPaise, 0);
-  return { subtotalPaise, discountPaise: 0, gstIncludedPaise: gstIncludedTotal, totalPaise: subtotalPaise };
+  return { subtotalPaise, discountPaise, gstIncludedPaise: gstIncludedTotal, totalPaise: subtotalPaise - discountPaise };
 }
 
 /** Do two priced line lists hold the same items at the same prices and quantities (order of lines ignored)? */

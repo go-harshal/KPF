@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.22",
+    "version": "1.1.0-draft.23",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.22:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.23:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -10028,7 +10028,7 @@
         ],
         "operationId": "put_cart",
         "summary": "Replace cart items/address/type",
-        "description": "Replace cart items/address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes must be empty until coupons are built (422 COUPONS_NOT_AVAILABLE). expectedVersion, when sent, must match the saved cart (412).",
+        "description": "Replace cart items/address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes (at most 5) are checked now: a code that cannot be used is 422 naming the code and its reasons (draft.23); one that is usable but covers no line yet is kept. expectedVersion, when sent, must match the saved cart (412).",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10132,7 +10132,7 @@
         ],
         "operationId": "post_cart_coupons_validate",
         "summary": "Validate assigned coupon(s) and stacking order",
-        "description": "Validate assigned coupon(s) and stacking order. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Validate assigned coupon(s) and stacking order. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Checks the codes against the saved cart without changing it (404 CART_NOT_FOUND if there is none) and answers the cart as it would be with exactly these codes. A code that cannot be used is 422 with errors[].path = codes[n] and the reasons in errors[].message (comma separated), for example COUPON_NOT_FOUND, EXPIRED, TOTAL_CAP_REACHED, PER_CUSTOMER_CAP_REACHED, CUSTOMER_TYPE_NOT_TARGETED, PIN_NOT_TARGETED, STACKING_CONFLICT, NO_ELIGIBLE_LINES.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10231,7 +10231,7 @@
         ],
         "operationId": "post_orders_quote",
         "summary": "Server-side quote with current price, tax and discount",
-        "description": "Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes must be empty (422 COUPONS_NOT_AVAILABLE). priceChanged and requiresAcceptance are false on a first quote.",
+        "description": "Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes (at most 5) are applied in the order sent and each must be usable (422 naming the code and its reasons, draft.23). priceChanged and requiresAcceptance are false on a first quote.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10330,7 +10330,7 @@
         ],
         "operationId": "post_orders",
         "summary": "Place order; state = Placed/Pending Approval",
-        "description": "Place order; state = Placed/Pending Approval. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. Needs a quote that is yours, unused and unexpired, with the matching hash. The lines are priced again; if any price differs from the quote the answer is 409 QUOTE_STALE and nothing is created. Creates the order as PENDING_APPROVAL (it is never auto-approved) and empties the cart. No stock is reserved or deducted. acceptedTermsVersion is stored as sent.",
+        "description": "Place order; state = Placed/Pending Approval. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. Needs a quote that is yours, unused and unexpired, with the matching hash. The lines are priced again; if any price differs from the quote the answer is 409 QUOTE_STALE and nothing is created. Creates the order as PENDING_APPROVAL (it is never auto-approved) and empties the cart. No stock is reserved or deducted. acceptedTermsVersion is stored as sent. Coupons on the quote are checked again; if one has ended, run out or takes off a different amount the answer is 409 QUOTE_STALE. Their uses are counted against the total and per-customer caps in the same transaction (409 COUPON_CAP_REACHED if a cap has just run out). A use is given back if the order is rejected or cancelled before payment, and kept once it is paid (PRD 15.2).",
         "responses": {
           "201": {
             "description": "Created.",
@@ -23951,7 +23951,7 @@
         ],
         "operationId": "get_offers",
         "summary": "List offers I may be eligible for",
-        "description": "Offers with eligibility reasons for display. The quote is the authority.",
+        "description": "Offers with eligibility reasons for display. The quote is the authority. Published, unexpired offers aimed at this customer (an offer aimed at another type, PIN, named customer or new customers is not shown) plus offers assigned to the customer. Eligibility is judged for the default address and each approved type. Title and summary follow Accept-Language (hi, otherwise en).",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page.",
@@ -24030,7 +24030,7 @@
         ],
         "operationId": "get_customers_me_offers",
         "summary": "List offers personally assigned to me",
-        "description": "Only coupons assigned to the authenticated customer and not revoked.",
+        "description": "Only coupons assigned to the authenticated customer and not revoked. Same shape as /offers, for the personally assigned offers that are still published and unexpired.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page.",
@@ -29966,7 +29966,12 @@
             "type": "integer"
           },
           "stackingPolicy": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "STACKABLE",
+              "EXCLUSIVE"
+            ],
+            "description": "STACKABLE: may be combined with other coupons. EXCLUSIVE: must be the only coupon on a basket. Required before publish."
           },
           "productIds": {
             "type": "array",
@@ -32503,7 +32508,11 @@
             }
           },
           "stackingPolicy": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "STACKABLE",
+              "EXCLUSIVE"
+            ]
           },
           "redeemedCount": {
             "type": "integer"
@@ -35998,6 +36007,10 @@
               }
             },
             "additionalProperties": false
+          },
+          "code": {
+            "type": "string",
+            "description": "The code to type in the cart (a published coupon always has one)."
           }
         },
         "additionalProperties": false,

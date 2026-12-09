@@ -1,6 +1,9 @@
 // Pure checks for a coupon (D-0121; PRD 15.2). No default is invented: every value arrives in the request, and publishing is blocked with
 // every missing or wrong item listed. A percentage is in basis points (1000 = 10%), a fixed amount is in paise.
 import { ObjectId } from 'mongodb';
+import { couponApply } from '@kpf/shared';
+
+const { STACKING_POLICIES } = couponApply;
 
 export const TYPES_WITH_VALUE = Object.freeze({ PERCENTAGE: 10000, FIXED_AMOUNT: Infinity, PRODUCT_SPECIFIC: 10000 });
 export const PUBLISHABLE_TYPES = Object.freeze(Object.keys(TYPES_WITH_VALUE));
@@ -93,9 +96,8 @@ export function checkCouponFields(body) {
     out[f] = body[f];
   }
   if (body.stackingPolicy !== undefined) {
-    if (typeof body.stackingPolicy !== 'string' || body.stackingPolicy.trim().length < 1 || body.stackingPolicy.length > 100)
-      return bad('stackingPolicy', 'TEXT_LENGTH');
-    out.stackingPolicy = body.stackingPolicy.trim();
+    if (!STACKING_POLICIES.includes(body.stackingPolicy)) return bad('stackingPolicy', 'STACKING_POLICY_NOT_VALID');
+    out.stackingPolicy = body.stackingPolicy;
   }
   return { ok: true, value: out };
 }
@@ -120,6 +122,8 @@ export function publishBlockers(c, now) {
   need(isInt(c.usageLimit ?? 0), 'usageLimit', 'TOTAL_CAP_REQUIRED');
   need(isInt(c.perCustomerLimit ?? 0), 'perCustomerLimit', 'PER_CUSTOMER_CAP_REQUIRED');
   need(isInt(c.maxDiscountPaise ?? 0), 'maxDiscountPaise', 'MAX_DISCOUNT_REQUIRED');
+  need(typeof c.code === 'string' && c.code.length > 0, 'code', 'CODE_REQUIRED');
+  need(STACKING_POLICIES.includes(c.stackingPolicy), 'stackingPolicy', 'STACKING_POLICY_REQUIRED');
   const t = c.targeting ?? {};
   need(
     (t.customerTypes?.length ?? 0) + (t.customerIds?.length ?? 0) + (t.pinCodeIds?.length ?? 0) > 0 || t.newUsersOnly === true,
@@ -130,3 +134,28 @@ export function publishBlockers(c, now) {
 }
 
 export const statusOf = (c, now) => (c.status === 'PUBLISHED' && c.validUntil && c.validUntil <= now ? 'EXPIRED' : c.status);
+
+/**
+ * Why a published coupon cannot be used by this customer right now (empty list = it can). Targeting dimensions are AND-ed (a coupon aimed at
+ * a type and a PIN needs both); inside one dimension any match will do. A personal assignment makes the customer eligible whatever the
+ * targeting says. Dates, status, the total cap and the per-customer cap always apply. (D-0122.)
+ * ctx: { customerId, customerType, pinCodeId, assigned, isNewCustomer, usedByCustomer }
+ */
+export function eligibilityReasons(c, ctx, now) {
+  const r = [];
+  if (c.status !== 'PUBLISHED') return ['COUPON_NOT_AVAILABLE'];
+  if (c.validFrom && c.validFrom > now) r.push('NOT_STARTED');
+  if (c.validUntil && c.validUntil <= now) r.push('EXPIRED');
+  if (!['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC'].includes(c.discountType)) r.push('TYPE_NOT_SUPPORTED_YET');
+  if (Number(c.redeemedCount ?? 0) >= Number(c.usageLimit ?? 0)) r.push('TOTAL_CAP_REACHED');
+  if (Number(ctx.usedByCustomer ?? 0) >= Number(c.perCustomerLimit ?? 0)) r.push('PER_CUSTOMER_CAP_REACHED');
+  if (!ctx.assigned) {
+    const t = c.targeting ?? {};
+    const has = (list, id) => (list ?? []).some((x) => String(x) === String(id));
+    if ((t.customerTypes ?? []).length > 0 && !(t.customerTypes ?? []).includes(ctx.customerType)) r.push('CUSTOMER_TYPE_NOT_TARGETED');
+    if ((t.customerIds ?? []).length > 0 && !has(t.customerIds, ctx.customerId)) r.push('CUSTOMER_NOT_TARGETED');
+    if ((t.pinCodeIds ?? []).length > 0 && !has(t.pinCodeIds, ctx.pinCodeId)) r.push('PIN_NOT_TARGETED');
+    if (t.newUsersOnly === true && !ctx.isNewCustomer) r.push('NEW_CUSTOMERS_ONLY');
+  }
+  return r;
+}

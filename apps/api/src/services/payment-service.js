@@ -8,6 +8,7 @@
 import { Long, ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { COUPON_REDEMPTIONS } from '../db/coupons.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { ORDERS } from '../db/orders.js';
@@ -313,6 +314,10 @@ export function createPaymentService({ client, db, clock = () => new Date(), gat
       session,
     );
     if (payable) {
+      // Paid: the coupon uses this order was holding are now final (PRD 15.2: not given back after payment).
+      await db
+        .collection(COUPON_REDEMPTIONS)
+        .updateMany({ orderId: o._id, status: 'HELD' }, { $set: { status: 'CONSUMED', updatedAt: at } }, { session });
       if (shortage === null) {
         await inventory.deductSale(session, {
           lines: o.lines.map((l) => ({ productId: l.productId, variantId: l.variantId ?? null, quantityMicro: big(l.quantityMicro) })),

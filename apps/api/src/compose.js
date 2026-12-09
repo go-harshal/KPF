@@ -39,6 +39,9 @@ import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
 import { createAuditReadService } from './services/audit-read-service.js';
 import { createCouponService } from './services/coupon-service.js';
+import { createCouponPricing } from './services/coupon-pricing-service.js';
+import { createOfferHandlers } from './handlers/offer-handlers.js';
+import { createOfferService } from './services/offer-service.js';
 import { createOrderService } from './services/order-service.js';
 import { createPaymentService } from './services/payment-service.js';
 import { createRazorpayGateway } from './services/razorpay-gateway.js';
@@ -91,7 +94,8 @@ export function buildApp({
   const priceRuleService = createPriceRuleService({ client, db, clock });
   const catalogueRead = createCatalogueReadService({ db, clock });
   const inventory = createInventoryService({ client, db, clock });
-  const orders = createOrderService({ client, db, clock, catalogueRead, inventory });
+  const couponPricing = createCouponPricing({ db, clock });
+  const orders = createOrderService({ client, db, clock, catalogueRead, inventory, coupons: couponPricing });
   const rz = env.razorpay;
   const paymentGateway =
     gateway ?? (rz?.keyId && rz?.keySecret ? createRazorpayGateway({ keyId: rz.keyId, keySecret: rz.keySecret }) : null);
@@ -104,6 +108,7 @@ export function buildApp({
     inventory,
   });
   const couponService = createCouponService({ client, db, clock });
+  const offerService = createOfferService({ db, clock });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
@@ -134,6 +139,7 @@ export function buildApp({
     ...createPaymentHandlers({ payments, orders }),
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),
+    ...createOfferHandlers({ offerService }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,

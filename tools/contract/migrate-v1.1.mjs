@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.22
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.23
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.22';
+d.info.version = '1.1.0-draft.23';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1852,11 +1852,11 @@ S.OrderResource.properties.pendingPrice = {
   additionalProperties: false,
 };
 d.paths['/cart'].put.description +=
-  ' The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes must be empty until coupons are built (422 COUPONS_NOT_AVAILABLE). expectedVersion, when sent, must match the saved cart (412).';
+  ' The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes (at most 5) are checked now: a code that cannot be used is 422 naming the code and its reasons (draft.23); one that is usable but covers no line yet is kept. expectedVersion, when sent, must match the saved cart (412).';
 d.paths['/cart'].get.description +=
   ' 404 CART_NOT_FOUND until the customer has saved a cart. A line with no current price is returned without a price; availability compares the stock on hand with the quantity.';
 d.paths['/orders/quote'].post.description +=
-  ' Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes must be empty (422 COUPONS_NOT_AVAILABLE). priceChanged and requiresAcceptance are false on a first quote.';
+  ' Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes (at most 5) are applied in the order sent and each must be usable (422 naming the code and its reasons, draft.23). priceChanged and requiresAcceptance are false on a first quote.';
 d.paths['/orders'].post.description +=
   ' Needs a quote that is yours, unused and unexpired, with the matching hash. The lines are priced again; if any price differs from the quote the answer is 409 QUOTE_STALE and nothing is created. Creates the order as PENDING_APPROVAL (it is never auto-approved) and empties the cart. No stock is reserved or deducted. acceptedTermsVersion is stored as sent.';
 d.paths['/admin/orders/{id}/approve'].post.description +=
@@ -1902,6 +1902,29 @@ d.paths['/admin/coupons/{id}/assign'].post.description +=
   ' Personal assignment to named customers only (customerIds, at most 200). Group targeting belongs on the coupon itself. Marketing may assign one own customer at a time, and only offers made by Super Admin or General Manager.';
 note(
   'N15 draft.22: coupons carry perCustomerLimit and maxDiscountPaise and return what was entered; create, publish and assign descriptions state the decided behaviour (D-0121)',
+);
+// ---------------------------------------------------------------- draft.23: coupons on the cart, quote and order; offer lists; code validation (D-0122)
+// An offer has to show the code a customer types, and the stacking policy needs defined values (the contract left it free text).
+S.OfferResource.properties.code = {
+  type: 'string',
+  description: 'The code to type in the cart (a published coupon always has one).',
+};
+S.CouponMutationRequest.properties.stackingPolicy = {
+  type: 'string',
+  enum: ['STACKABLE', 'EXCLUSIVE'],
+  description: 'STACKABLE: may be combined with other coupons. EXCLUSIVE: must be the only coupon on a basket. Required before publish.',
+};
+S.CouponResource.properties.stackingPolicy = { type: 'string', enum: ['STACKABLE', 'EXCLUSIVE'] };
+d.paths['/cart/coupons/validate'].post.description +=
+  ' Checks the codes against the saved cart without changing it (404 CART_NOT_FOUND if there is none) and answers the cart as it would be with exactly these codes. A code that cannot be used is 422 with errors[].path = codes[n] and the reasons in errors[].message (comma separated), for example COUPON_NOT_FOUND, EXPIRED, TOTAL_CAP_REACHED, PER_CUSTOMER_CAP_REACHED, CUSTOMER_TYPE_NOT_TARGETED, PIN_NOT_TARGETED, STACKING_CONFLICT, NO_ELIGIBLE_LINES.';
+d.paths['/offers'].get.description +=
+  ' Published, unexpired offers aimed at this customer (an offer aimed at another type, PIN, named customer or new customers is not shown) plus offers assigned to the customer. Eligibility is judged for the default address and each approved type. Title and summary follow Accept-Language (hi, otherwise en).';
+d.paths['/customers/me/offers'].get.description +=
+  ' Same shape as /offers, for the personally assigned offers that are still published and unexpired.';
+d.paths['/orders'].post.description +=
+  ' Coupons on the quote are checked again; if one has ended, run out or takes off a different amount the answer is 409 QUOTE_STALE. Their uses are counted against the total and per-customer caps in the same transaction (409 COUPON_CAP_REACHED if a cap has just run out). A use is given back if the order is rejected or cancelled before payment, and kept once it is paid (PRD 15.2).';
+note(
+  'N16 draft.23: OfferResource gains code; stackingPolicy has the values STACKABLE and EXCLUSIVE; coupons are applied on cart, quote and order; code validation and the two offer lists are described (D-0122)',
 );
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
@@ -2377,7 +2400,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.22:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.23:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

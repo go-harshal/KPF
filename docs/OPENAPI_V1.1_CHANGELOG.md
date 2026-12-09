@@ -185,3 +185,7 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.22 (D-0121, coupons)
 - `CouponMutationRequest` gains optional `perCustomerLimit` and `maxDiscountPaise` (PRD 15.2 requires both before publish). `CouponResource` now returns `usageLimit`, `perCustomerLimit`, `maxDiscountPaise`, `productIds`, `stackingPolicy`, `redeemedCount` and `createdByRole`. `discountValue` units are stated (basis points for percentages, paise for fixed amounts). Create, publish and assign descriptions state the decided behaviour.
+
+## draft.23 (D-0122, coupons on cart, quote and order; offer lists; code validation)
+- `OfferResource` gains `code` (a customer has to see what to type). `stackingPolicy` on `CouponMutationRequest` and `CouponResource` is now an enum, `STACKABLE` or `EXCLUSIVE` (it was free text with no defined values).
+- Cart, quote and place-order descriptions: coupon codes (at most 5) are applied in the order sent; unusable codes are 422 with the code and reasons; place order re-checks them (409 `QUOTE_STALE`, 409 `COUPON_CAP_REACHED`). `post_cart_coupons_validate`, `get_offers` and `get_customers_me_offers` describe what they return and how a refusal is reported (the cart resource has no place for reasons, so a refusal is 422 with `codes[n]`).

@@ -52,7 +52,7 @@ export function toOrderLineResource(l) {
     quantity: microText(l.quantityMicro),
     unitCode: l.unitCode,
     unitPricePaise: Number(l.unitPricePaise),
-    discountPaise: 0,
+    discountPaise: Number(l.discountPaise ?? 0),
     ...(l.gstRateBps !== null && l.gstRateBps !== undefined ? { gstRateBps: l.gstRateBps } : {}),
     lineTotalPaise: Number(l.lineTotalPaise),
     priceSnapshotId: `${l.priceRuleId}:${l.priceRuleVersion}`,
@@ -73,6 +73,7 @@ export function toOrderResource(o) {
     gstIncludedPaise: Number(o.gstIncludedPaise),
     totalPaise: Number(o.totalPaise),
     currency: 'INR',
+    ...((o.appliedCoupons ?? []).length ? { couponCodes: o.appliedCoupons.map((c) => c.code) } : {}),
     ...(o.paymentStatus ? { paymentStatus: o.paymentStatus } : {}),
     ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
@@ -104,6 +105,7 @@ const storedLine = (i) => ({
   unitCode: i.unitCode,
   unitPricePaise: i.unitPricePaise,
   lineTotalPaise: i.lineTotalPaise,
+  discountPaise: i.discountPaise ?? 0,
   gstRateBps: i.gstRateBps,
   gstIncludedPaise: i.gstIncludedPaise,
   priceRuleId: i.priceRuleId,
@@ -119,17 +121,25 @@ const comparable = (l) => ({
   unitPricePaise: Number(l.unitPricePaise),
   lineTotalPaise: Number(l.lineTotalPaise),
 });
-const hashOf = ({ customerId, addressId, type, items }) =>
+const hashOf = ({ customerId, addressId, type, items, coupons = [] }) =>
   sha256(
     JSON.stringify({
       customerId,
       addressId,
       type,
-      lines: items.map((i) => [i.productId, i.variantId, String(i.quantityMicro), i.unitPricePaise, i.lineTotalPaise]),
+      lines: items.map((i) => [
+        i.productId,
+        i.variantId,
+        String(i.quantityMicro),
+        i.unitPricePaise,
+        i.lineTotalPaise,
+        i.discountPaise ?? 0,
+      ]),
+      coupons: coupons.map((c) => [String(c.couponId), c.discountPaise]),
     }),
   );
 
-export function createOrderService({ client, db, clock = () => new Date(), catalogueRead, inventory }) {
+export function createOrderService({ client, db, clock = () => new Date(), catalogueRead, inventory, coupons }) {
   const carts = db.collection(CARTS);
   const quotes = db.collection(ORDER_QUOTES);
   const orders = db.collection(ORDERS);
@@ -206,10 +216,15 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       unitCode: l.unitCode,
     }));
     let items = null;
+    let sel = null;
     if (input.length > 0) {
       try {
-        items = (await catalogueRead.priceLines({ user, addressId: base.addressId, customerType: base.selectedCustomerType, lines: input }))
-          .items;
+        ({ items, sel } = await catalogueRead.priceLines({
+          user,
+          addressId: base.addressId,
+          customerType: base.selectedCustomerType,
+          lines: input,
+        }));
       } catch (err) {
         // The saved address was removed or the type is no longer approved: show the cart without prices rather than fail.
         if (!(err instanceof ApiError) || err.status !== 422) throw err;
@@ -228,9 +243,22 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         ...(i?.ok ? { unitPricePaise: i.unitPricePaise, lineTotalPaise: i.lineTotalPaise } : {}),
       };
     });
-    const priced = (items ?? []).filter((i) => i.ok);
+    let priced = (items ?? []).filter((i) => i.ok);
+    // Cart changes recalculate the coupons (PRD 15.2). A saved code that no longer applies is left out of what is shown and taken off nothing.
+    let couponCodes = [];
+    if ((cart.couponCodes ?? []).length > 0 && priced.length > 0) {
+      const ev = await coupons.evaluate({
+        user,
+        customerType: base.selectedCustomerType,
+        pinCodeId: sel.pinCodeId,
+        codes: cart.couponCodes,
+        items: priced,
+      });
+      priced = ev.priced.lines;
+      couponCodes = ev.snapshots.map((x) => x.code);
+    }
     const totals = rules.totalsOf(priced);
-    return { ...base, lines, couponCodes: [], ...totals };
+    return { ...base, lines, couponCodes, ...totals };
   }
 
   // ------------------------------------------------------------------ order creation helpers
@@ -287,22 +315,63 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       return { status: 200, data: await toCartResource(cart, user) };
     },
 
+    /**
+     * Check codes against the saved cart without changing anything (post_cart_coupons_validate). The answer is the cart as it would be
+     * with exactly these codes. A code that cannot be used is a 422 naming it and the reasons (the cart resource has no place for them).
+     */
+    async validateCoupons({ user, body }) {
+      const extra = Object.keys(body).filter((k) => !['codes', 'addressId', 'customerType'].includes(k));
+      if (extra.length) throw validation(extra.map((k) => ({ path: k, message: 'NOT_ALLOWED' })));
+      const c = rules.checkCouponCodes(body.codes, 'codes');
+      if (!c.ok) throw validation([{ path: c.field, message: c.reason }]);
+      if (c.value.length === 0) throw validation([{ path: 'codes', message: 'CODES_REQUIRED' }]);
+      const addressId = oidOf(body.addressId);
+      if (!addressId) throw validation([{ path: 'addressId', message: 'ID_NOT_VALID' }]);
+      if (!rules.CUSTOMER_TYPE_LIST.includes(body.customerType))
+        throw validation([{ path: 'customerType', message: 'CUSTOMER_TYPE_NOT_VALID' }]);
+      const cart = await carts.findOne({ customerUserId: user._id });
+      if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Not found', 'No cart has been saved yet.');
+      const virtual = { ...cart, addressId, selectedCustomerType: body.customerType, couponCodes: c.value };
+      const input = cart.lines.map((l) => ({
+        productId: String(l.productId),
+        variantId: l.variantId ? String(l.variantId) : null,
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+      }));
+      const { sel, items } = await catalogueRead.priceLines({
+        user,
+        addressId: String(addressId),
+        customerType: body.customerType,
+        lines: input,
+      });
+      try {
+        await coupons.evaluateStrict({ user, customerType: body.customerType, pinCodeId: sel.pinCodeId, codes: c.value, items });
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 422)
+          throw validation((err.meta?.errors ?? []).map((e) => ({ ...e, path: e.path.replace('couponCodes', 'codes') })));
+        throw err;
+      }
+      return { status: 200, data: await toCartResource(virtual, user) };
+    },
+
     async putCart({ user, body }) {
       const v = checkedBasket(body, { allowEmpty: true });
       if (body.expectedVersion !== undefined && (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1))
         throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
-      if (v.lines.length > 0) {
-        const { items } = await catalogueRead.priceLines({
-          user,
-          addressId: v.addressId,
-          customerType: v.selectedCustomerType,
-          lines: v.lines,
-        });
-        refuseUnsellable(items, { allowNoPrice: true });
-      } else {
-        // An empty cart still names a real address and an approved type.
-        await catalogueRead.priceLines({ user, addressId: v.addressId, customerType: v.selectedCustomerType, lines: [] });
-      }
+      // An empty cart still names a real address and an approved type.
+      const { sel, items } = await catalogueRead.priceLines({
+        user,
+        addressId: v.addressId,
+        customerType: v.selectedCustomerType,
+        lines: v.lines,
+      });
+      if (v.lines.length > 0) refuseUnsellable(items, { allowNoPrice: true });
+      // A code that cannot be used is refused now, with its reasons. One that is fine but covers no line yet is kept.
+      if (v.couponCodes.length > 0)
+        await coupons.evaluateStrict(
+          { user, customerType: v.selectedCustomerType, pinCodeId: sel.pinCodeId, codes: v.couponCodes, items },
+          { lenient: true },
+        );
       const at = clock();
       const stored = v.lines.map((l) => ({
         productId: new ObjectId(l.productId),
@@ -320,6 +389,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             addressId: new ObjectId(v.addressId),
             selectedCustomerType: v.selectedCustomerType,
             lines: stored,
+            couponCodes: v.couponCodes,
             version: 1,
             createdAt: at,
             updatedAt: at,
@@ -335,7 +405,13 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         cart = await carts.findOneAndUpdate(
           { _id: existing._id, version: existing.version },
           {
-            $set: { addressId: new ObjectId(v.addressId), selectedCustomerType: v.selectedCustomerType, lines: stored, updatedAt: at },
+            $set: {
+              addressId: new ObjectId(v.addressId),
+              selectedCustomerType: v.selectedCustomerType,
+              lines: stored,
+              couponCodes: v.couponCodes,
+              updatedAt: at,
+            },
             $inc: { version: 1 },
           },
           { returnDocument: 'after' },
@@ -347,17 +423,30 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
 
     async quote({ user, body }) {
       const v = checkedBasket(body, { allowEmpty: false });
-      const { items } = await catalogueRead.priceLines({
+      const { sel, items: plain } = await catalogueRead.priceLines({
         user,
         addressId: v.addressId,
         customerType: v.selectedCustomerType,
         lines: v.lines,
       });
-      refuseUnsellable(items, { allowNoPrice: false });
+      refuseUnsellable(plain, { allowNoPrice: false });
+      let items = plain;
+      let applied = [];
+      if (v.couponCodes.length > 0) {
+        const ev = await coupons.evaluateStrict({
+          user,
+          customerType: v.selectedCustomerType,
+          pinCodeId: sel.pinCodeId,
+          codes: v.couponCodes,
+          items: plain,
+        });
+        items = ev.priced.lines;
+        applied = ev.snapshots;
+      }
       const totals = rules.totalsOf(items);
       if (!Number.isSafeInteger(totals.totalPaise)) throw validation([{ path: 'lines', message: 'TOTAL_TOO_LARGE' }]);
       const at = clock();
-      const hash = hashOf({ customerId: String(user._id), addressId: v.addressId, type: v.selectedCustomerType, items });
+      const hash = hashOf({ customerId: String(user._id), addressId: v.addressId, type: v.selectedCustomerType, items, coupons: applied });
       const doc = {
         customerUserId: user._id,
         hash,
@@ -365,6 +454,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         selectedCustomerType: v.selectedCustomerType,
         lines: items.map(storedLine),
         totalPaise: totals.totalPaise,
+        appliedCoupons: applied,
         expiresAt: new Date(at.getTime() + QUOTE_TTL_MS),
         usedAt: null,
         orderId: null,
@@ -408,7 +498,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           const at = clock();
           if (q.expiresAt <= at) throw conflict('QUOTE_EXPIRED', 'This quote has expired. Ask for a new quote.');
           // Price the same lines again: the order may only be placed at what the customer saw.
-          const { sel, items } = await catalogueRead.priceLines({
+          const { sel, items: plain } = await catalogueRead.priceLines({
             user,
             addressId: String(q.addressId),
             customerType: q.selectedCustomerType,
@@ -419,8 +509,35 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
               unitCode: l.unitCode,
             })),
           });
-          if (items.some((i) => !i.ok) || !rules.samePricedLines(q.lines.map(comparable), items.map(comparable)))
+          if (plain.some((i) => !i.ok) || !rules.samePricedLines(q.lines.map(comparable), plain.map(comparable)))
             throw conflict('QUOTE_STALE', 'Prices changed since this quote. Ask for a new quote.');
+          // The coupons on the quote are checked again now (they may have ended or run out) and must take off the same amounts.
+          let items = plain;
+          let applied = [];
+          if ((q.appliedCoupons ?? []).length > 0) {
+            let ev;
+            try {
+              ev = await coupons.evaluateStrict({
+                user,
+                customerType: q.selectedCustomerType,
+                pinCodeId: sel.pinCodeId,
+                codes: q.appliedCoupons.map((c) => c.code),
+                items: plain,
+                session,
+              });
+            } catch (err) {
+              if (err instanceof ApiError && err.status === 422)
+                throw conflict('QUOTE_STALE', 'A coupon on this quote can no longer be used. Ask for a new quote.', {
+                  errors: err.meta?.errors ?? [],
+                });
+              throw err;
+            }
+            const sig = (list) => JSON.stringify(list.map((c) => [String(c.couponId), Number(c.discountPaise)]));
+            if (sig(ev.snapshots) !== sig(q.appliedCoupons))
+              throw conflict('QUOTE_STALE', 'A coupon amount changed since this quote. Ask for a new quote.');
+            items = ev.priced.lines;
+            applied = ev.snapshots;
+          }
           const profile = await profiles.findOne({ userId: user._id }, { session, projection: { createdByMarketingUserId: 1 } });
           const totals = rules.totalsOf(items);
           const doc = {
@@ -433,6 +550,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             selectedCustomerType: q.selectedCustomerType,
             lines: relong(q.lines),
             ...totals,
+            appliedCoupons: applied,
             status: 'PENDING_APPROVAL',
             paymentStatus: null,
             acceptedTermsVersion: body.acceptedTermsVersion.trim(),
@@ -450,6 +568,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             updatedAt: at,
           };
           const { insertedId } = await orders.insertOne(doc, { session });
+          // Count the coupon uses against the caps in this same transaction: a cap that has just run out rolls the order back.
+          await coupons.reserve(session, { orderId: insertedId, customerId: user._id, applied, at });
           await quotes.updateOne({ _id: quoteId }, { $set: { usedAt: at, orderId: insertedId } }, { session });
           await carts.updateOne({ customerUserId: user._id }, { $set: { lines: [], updatedAt: at }, $inc: { version: 1 } }, { session });
           const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
@@ -572,6 +692,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
+          await coupons.release(session, { orderId: _id, at });
           await audit(
             'ORDER_CANCELLED_BY_CUSTOMER',
             o,
@@ -612,17 +733,27 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           const at = clock();
           const lines = relong(o.pendingPrice.lines);
           const totals = rules.totalsOf(lines);
+          const appliedCoupons = o.pendingPrice.appliedCoupons ?? o.appliedCoupons ?? [];
           const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
           const done = await orders.findOneAndUpdate(
             { _id, version: o.version, status: 'CONFIRMED' },
             {
-              $set: { lines, ...totals, status: 'PAYMENT_PENDING', priceHash: o.pendingPrice.quoteHash, pendingPrice: null, updatedAt: at },
+              $set: {
+                lines,
+                ...totals,
+                appliedCoupons,
+                status: 'PAYMENT_PENDING',
+                priceHash: o.pendingPrice.quoteHash,
+                pendingPrice: null,
+                updatedAt: at,
+              },
               $inc: { version: 1 },
               $push: { statusHistory: { $each: [history('PAYMENT_PENDING', at, actor, 'price accepted')], $slice: -60 } },
             },
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
+          await coupons.settle(session, { orderId: _id, applied: appliedCoupons, at });
           await audit(
             'ORDER_PRICE_ACCEPTED',
             o,
@@ -701,16 +832,19 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             entries.push(history('PAYMENT_PENDING', at, null, 'prices unchanged'));
           } else {
             const pendingId = String(new ObjectId());
-            const totals = rules.totalsOf(items);
+            // The order's own coupons are applied again to the new prices (their snapshots, not the live coupons).
+            const re = coupons.reapply(items, o.appliedCoupons);
+            const totals = rules.totalsOf(re.lines);
             set.status = 'CONFIRMED';
             set.pendingPrice = {
               quoteId: pendingId,
               quoteHash: sha256(
-                `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items })}`,
+                `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items: re.lines, coupons: re.applied })}`,
               ),
               previousTotalPaise: Number(o.totalPaise),
               totalPaise: totals.totalPaise,
-              lines: items.map(storedLine),
+              lines: re.lines.map(storedLine),
+              appliedCoupons: re.applied,
               createdAt: at,
             };
           }
@@ -801,6 +935,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
+          // A cancelled unpaid order gives its coupon uses back (PRD 15.2 keeps them only after payment).
+          if (to === 'CANCELLED') await coupons.release(session, { orderId: _id, at });
           await audit(
             `ORDER_${to}`,
             o,
@@ -884,15 +1020,17 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             throw conflict('NOTHING_TO_CHANGE', 'This would leave the order exactly as it is.');
           const at = clock();
           const pendingId = String(new ObjectId());
-          const totals = rules.totalsOf(items);
+          const re = coupons.reapply(items, o.appliedCoupons);
+          const totals = rules.totalsOf(re.lines);
           const pendingPrice = {
             quoteId: pendingId,
             quoteHash: sha256(
-              `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items })}`,
+              `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items: re.lines, coupons: re.applied })}`,
             ),
             previousTotalPaise: Number(o.totalPaise),
             totalPaise: totals.totalPaise,
-            lines: items.map(storedLine),
+            lines: re.lines.map(storedLine),
+            appliedCoupons: re.applied,
             createdAt: at,
           };
           const done = await orders.findOneAndUpdate(
@@ -1032,6 +1170,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
+          await coupons.release(session, { orderId: _id, at });
           await audit(
             'ORDER_REJECTED',
             o,

@@ -35,7 +35,13 @@ test('a basket needs an address, a type and distinct lines; an empty cart is fin
 });
 
 test('coupons and a billing address are refused until they are built', () => {
-  assert.equal(r.checkBasket(basket({ couponCodes: ['X'] }), { allowEmpty: true }).reason, 'COUPONS_NOT_AVAILABLE');
+  assert.equal(r.checkBasket(basket({ couponCodes: ['X'] }), { allowEmpty: true }).reason, 'CODE_FORMAT');
+  assert.equal(r.checkBasket(basket({ couponCodes: ['SAVE10', 'save10'] }), { allowEmpty: true }).reason, 'DUPLICATE_CODE');
+  assert.equal(
+    r.checkBasket(basket({ couponCodes: ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF'] }), { allowEmpty: true }).reason,
+    'TOO_MANY_CODES',
+  );
+  assert.deepEqual(r.checkBasket(basket({ couponCodes: [' save10 '] }), { allowEmpty: true }).value.couponCodes, ['SAVE10']);
   assert.equal(r.checkBasket(basket({ couponCodes: [] }), { allowEmpty: true }).ok, true);
   assert.equal(r.checkBasket(basket({ billingAddress: {} }), { allowEmpty: true }).reason, 'BILLING_ADDRESS_NOT_SUPPORTED');
 });
