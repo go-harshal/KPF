@@ -29,6 +29,12 @@ export function createDeviceService({ db, clock = () => new Date() }) {
   }
 
   return Object.freeze({
+    async ownerOf(id) {
+      const _id = oidOf(id);
+      const row = _id ? await col.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
+      return row ? { ownerId: String(row.customerUserId) } : null;
+    },
+
     async register({ user, session, body }) {
       const tokenHash = sha256Hex(body.pushToken);
       const now = clock();
