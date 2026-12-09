@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.15
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.16
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.15';
+d.info.version = '1.1.0-draft.16';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2034,6 +2034,37 @@ for (const prop of ['termsVersion', 'privacyNoticeVersion']) {
 note(
   'N08 draft.15: CustomerResource gains rejectionReason; GET /admin/onboarding/{id} loses its list query parameters; approve loses the If-Match parameter (expectedVersion in the body is the only version carrier, as for reject and override-approve); profileImageAssetId limited to 64 characters, the consent version strings to 1 to 40 characters and the GSTIN of the profile patch to the same 15 capital letters or digits as the registration, so the database never refuses a value the contract accepted; refusal codes described for the queue, the three decisions and the customer profile',
 );
+// ---------------------------------------------------------------- draft.16: PIN assignments and Marketing drafts (D-0105, D-0106)
+// Found while building them: (1) CustomerRegistrationProfile (the customer details of a draft) had no limits at all while the
+// database has, so a long name or GSTIN sent in a draft would have been a 500; they now match self-registration; (2) the two PIN
+// assignment operations and the three draft operations described none of their refusals.
+{
+  const P = S.CustomerRegistrationProfile.properties;
+  must(
+    P.fullName && P.mobile && P.alternateMobile && P.email && P.businessName && P.gstin && P.additionalInformation,
+    'CustomerRegistrationProfile properties',
+  );
+  Object.assign(P.fullName, { minLength: 2, maxLength: 120 });
+  P.mobile.pattern = S.CustomerRegistrationRequest.properties.mobile.pattern;
+  P.alternateMobile.pattern = S.CustomerRegistrationRequest.properties.alternateMobile.pattern;
+  P.email.maxLength = 254;
+  Object.assign(P.businessName, { minLength: 2, maxLength: 150 });
+  P.gstin.pattern = '^[0-9A-Z]{15}$';
+  P.additionalInformation.maxLength = 1000;
+  d.paths['/admin/onboarding/drafts'].post.description +=
+    ' Super Admin, General Manager, or Marketing (Marketing only in a PIN code assigned to them: 403 SCOPE_DENIED). Creates a customer account in status DRAFT with no password and no session; the draft is never in the review queue and no consent is recorded (the customer gives it through the hand-off). The mobile number and email address are reserved from this save: 409 DRAFT_DETAILS_IN_USE when either belongs to another account or draft (the answer does not say which). address.pinCodeId and marketingPinCodeId must name the same place (422 PIN_MISMATCH) and the place must be served (422 PIN_NOT_SERVICEABLE). Returns 201; the ETag is the version to send back in If-Match.';
+  d.paths['/admin/onboarding/drafts'].get.description +=
+    ' Oldest first. Marketing sees only the drafts they created in a PIN code assigned to them; Super Admin, General Manager and Assistant Manager see all drafts. A record leaves this list when the customer submits it.';
+  d.paths['/admin/onboarding/drafts/{id}'].patch.description +=
+    ' The body is the same as for create and replaces the draft data; a date or field left out is not special (all of this body is required). If-Match is required (428, or 412 VERSION_MISMATCH). Only while the account is still DRAFT: 409 DRAFT_NOT_EDITABLE once the customer has submitted (Marketing is refused earlier, 403 CONDITION_FAILED). Marketing may change only their own drafts and only to a PIN code assigned to them (403 SCOPE_DENIED). Sending the same data again changes nothing: no new version and no audit event. A mobile number or email address that belongs to another account is 409 DRAFT_DETAILS_IN_USE. A draft that does not exist is 404 for Super Admin and General Manager and 403 SCOPE_DENIED for Marketing.';
+  d.paths['/admin/marketing-pin-assignments'].post.description +=
+    ' Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to list or read assignments, and none to revoke one: access ends by sending an effectiveTo that is not in the future (D-0105).';
+  d.paths['/admin/marketing-pin-assignments/{id}'].patch.description +=
+    " Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value, and effectiveTo cannot be cleared, only replaced. The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event.";
+}
+note(
+  'N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing draft) gets the limits self-registration already has (name 2 to 120, business name 2 to 150, mobile numbers as in registration, email at most 254, GSTIN 15 capitals or digits, additional information at most 1000), so the database never refuses a value the contract accepted; refusals, scope, versioning and the DRAFT rules described for POST/GET/PATCH /admin/onboarding/drafts and POST/PATCH /admin/marketing-pin-assignments',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -2051,7 +2082,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.15:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.16:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

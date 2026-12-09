@@ -45,6 +45,9 @@ const ONB_SELF_FILE = 'apps/api/src/services/customer-self-service.js';
 const ONB_RECORDS_FILE = 'apps/api/src/services/customer-records.js';
 const ONB_HANDLERS_FILE = 'apps/api/src/handlers/onboarding-handlers.js';
 const ONB_TESTS = ['apps/api/test/onboarding.test.js'];
+const DRAFT_SERVICE_FILE = 'apps/api/src/services/draft-service.js';
+const DRAFT_HANDLERS_FILE = 'apps/api/src/handlers/draft-handlers.js';
+const DRAFT_TESTS = ['apps/api/test/drafts.test.js'];
 const PIN_RULES_FILE = 'packages/shared/src/pin-assignments/pin-assignment-rules.js';
 const PIN_RULES_TESTS = ['packages/shared/test/pin-assignment-rules.test.js'];
 const MUTANTS = [
@@ -742,8 +745,22 @@ const MUTANTS = [
   ['onboarding: the decision record names no requester', 'requestedBy: String(userId),', "requestedBy: '',", ONB_SERVICE_FILE, ONB_TESTS],
   [
     'onboarding: the decision record ignores the Marketing creator',
-    'createdBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : String(userId),',
-    'createdBy: String(userId),',
+    'createdBy: maker ? String(maker) : String(userId)',
+    'createdBy: String(userId)',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: the decision record ignores who prepared the draft',
+    'const maker = p.createdByUserId ?? p.createdByMarketingUserId;',
+    'const maker = p.createdByMarketingUserId;',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: a Marketing owner outranks the maker',
+    'const maker = p.createdByUserId ?? p.createdByMarketingUserId;',
+    'const maker = p.createdByMarketingUserId ?? p.createdByUserId;',
     ONB_SERVICE_FILE,
     ONB_TESTS,
   ],
@@ -914,11 +931,11 @@ const MUTANTS = [
     ONB_RECORDS_FILE,
     ONB_TESTS,
   ],
-  ['customer records: a registration starts approved', "status: 'PENDING',", "status: 'APPROVED',", ONB_RECORDS_FILE, ONB_TESTS],
+  ['customer records: a registration starts approved', 'status: approvalStatus,', "status: 'APPROVED',", ONB_RECORDS_FILE, ONB_TESTS],
   [
     'customer records: marketing consent is assumed',
-    'const marketing = consent.marketingConsent === true;',
-    'const marketing = consent.marketingConsent !== false;',
+    'const marketing = consent?.marketingConsent === true;',
+    'const marketing = consent?.marketingConsent !== false;',
     ONB_RECORDS_FILE,
     ONB_TESTS,
   ],
@@ -1030,6 +1047,158 @@ const MUTANTS = [
     PIN_RULES_TESTS,
   ],
   ['pin rules: no assignment gives scope', 'doc && stateOf', 'stateOf', PIN_RULES_FILE, PIN_RULES_TESTS],
+  // ---- Marketing-assisted drafts ----------------------------------------------------------------------------------------------
+  [
+    'draft rules: a one-letter name accepted',
+    'textBetween(c.fullName, 2, 120)',
+    'textBetween(c.fullName, 1, 120)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a 121-letter name accepted',
+    'textBetween(c.fullName, 2, 120)',
+    'textBetween(c.fullName, 2, 121)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a one-letter business name accepted',
+    'textBetween(c.businessName, 2, 150)',
+    'textBetween(c.businessName, 1, 150)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a 151-letter business name accepted',
+    'textBetween(c.businessName, 2, 150)',
+    'textBetween(c.businessName, 2, 151)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a lower-case GSTIN accepted',
+    'const GSTIN = /^[0-9A-Z]{15}$/;',
+    'const GSTIN = /^[0-9A-Za-z]{15}$/;',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a 14-character GSTIN accepted',
+    'const GSTIN = /^[0-9A-Z]{15}$/;',
+    'const GSTIN = /^[0-9A-Z]{14,15}$/;',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: a 65-character asset id accepted',
+    'textBetween(c.profileImageAssetId, 1, 64)',
+    'textBetween(c.profileImageAssetId, 1, 65)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: an empty asset id accepted',
+    'textBetween(c.profileImageAssetId, 1, 64)',
+    'textBetween(c.profileImageAssetId, 0, 64)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: 1001 characters of information accepted',
+    'c.additionalInformation.length > 1000',
+    'c.additionalInformation.length > 1001',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft rules: the customer types are not checked',
+    'if (!validTypeList(requestedCustomerTypes)) return',
+    'if (false) return',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  ['draft rules: the mobile number is not checked', 'if (mobile === null) return', 'if (false) return', ONB_RULES_FILE, ONB_RULES_TESTS],
+  ['draft rules: the email is not checked', 'if (email === null) return', 'if (false) return', ONB_RULES_FILE, ONB_RULES_TESTS],
+  [
+    'draft rules: the alternate mobile is not checked',
+    "if (alternateMobile === null) return { ok: false, field: 'customerData.alternateMobile'",
+    "if (false) return { ok: false, field: 'customerData.alternateMobile'",
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'draft handlers: the owner comes from the body',
+    'onboardedBy: String(principal.id)',
+    'onboardedBy: String(req.body?.onboardedBy ?? principal.id)',
+    DRAFT_HANDLERS_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft handlers: the PIN code comes from marketingPinCodeId',
+    'const pin = req.body?.address?.pinCodeId;',
+    'const pin = req.body?.marketingPinCodeId;',
+    DRAFT_HANDLERS_FILE,
+    DRAFT_TESTS,
+  ],
+  ['draft handlers: any value counts as a PIN code', "[typeof pin === 'string' ? pin : '']", '[pin]', DRAFT_HANDLERS_FILE, DRAFT_TESTS],
+  [
+    'draft handlers: Marketing create is not scoped',
+    "principal.role !== 'MARKETING') return {};",
+    "principal.role !== 'MARKETING' || true) return {};",
+    DRAFT_HANDLERS_FILE,
+    DRAFT_TESTS,
+  ],
+  ['draft handlers: a record is read for everyone', 'if (!isWriter(principal)) return {};', '', DRAFT_HANDLERS_FILE, DRAFT_TESTS],
+  [
+    'draft handlers: Assistant Manager may write',
+    "const WRITERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING']);",
+    "const WRITERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING', 'ASSISTANT_MANAGER']);",
+    DRAFT_HANDLERS_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft handlers: a missing draft is open to Marketing',
+    "if (principal.role === 'MARKETING') return { resource: { status: 'DRAFT', onboardedBy: '', pins: [] } };",
+    "if (principal.role === 'MARKETING') return { resource: { status: 'DRAFT', onboardedBy: String(principal.id), pins: principal.assignedPins ?? [] } };",
+    DRAFT_HANDLERS_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft service: the two PIN codes may differ',
+    "typeof pin !== 'string' || body.marketingPinCodeId !== pin",
+    "typeof pin !== 'string'",
+    DRAFT_SERVICE_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft service: an unassigned PIN code accepted',
+    "actor.role === 'MARKETING' && !assignedPins.includes(pin)",
+    'false',
+    DRAFT_SERVICE_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft service: If-Match not required',
+    'const expected = parseIfMatch(ifMatch);',
+    'const expected = 1;',
+    DRAFT_SERVICE_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft service: a bad id is not a 404',
+    'if (!userId) throw notFound();\n      const expected',
+    'const expected',
+    DRAFT_SERVICE_FILE,
+    DRAFT_TESTS,
+  ],
+  [
+    'draft service: a submitted record reads as a draft',
+    "p.approval.status === 'DRAFT' ? 'DRAFT' : 'SUBMITTED'",
+    "'DRAFT'",
+    DRAFT_SERVICE_FILE,
+    DRAFT_TESTS,
+  ],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];

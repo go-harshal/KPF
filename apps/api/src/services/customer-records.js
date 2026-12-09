@@ -10,6 +10,7 @@ const orNull = (v) => (v === undefined || v === '' ? null : v);
 
 /**
  * input: {
+ *   createdByUserId / approvalStatus: set for a Marketing-assisted DRAFT (approvalStatus 'DRAFT', consent omitted)
  *   user:      { _id, fullName, mobile }                       the account that was just verified or submitted
  *   source:    'SELF_REGISTRATION' | 'MARKETING_HANDOFF'
  *   marketingUserId: ObjectId | string | null                    the Marketing user who made the draft (hand-off only)
@@ -19,7 +20,17 @@ const orNull = (v) => (v === undefined || v === '' ? null : v);
  *   at:        Date
  * }
  */
-export function buildCustomerRecords({ user, source, marketingUserId = null, profile, address, consent, at }) {
+export function buildCustomerRecords({
+  user,
+  source,
+  marketingUserId = null,
+  createdByUserId = null,
+  approvalStatus = 'PENDING',
+  profile,
+  address,
+  consent = null,
+  at,
+}) {
   const alt = orNull(profile.alternateMobile);
   const profileDoc = {
     userId: user._id,
@@ -29,13 +40,14 @@ export function buildCustomerRecords({ user, source, marketingUserId = null, pro
     customerTypes: [],
     source,
     createdByMarketingUserId: oid(marketingUserId),
+    createdByUserId: oid(createdByUserId),
     primaryPinCodeId: oid(address.pinCodeId),
     alternateMobile: alt === null ? null : uniquenessKeys.mobileStorage(alt),
     gstin: orNull(profile.gstin),
     profilePhotoAssetId: orNull(profile.profileImageAssetId),
     additionalInfo: orNull(profile.additionalInformation),
     approval: {
-      status: 'PENDING',
+      status: approvalStatus,
       approvedBy: null,
       approvedAt: null,
       approverNameSnapshot: null,
@@ -72,8 +84,9 @@ export function buildCustomerRecords({ user, source, marketingUserId = null, pro
     createdAt: at,
     updatedAt: at,
   };
-  const marketing = consent.marketingConsent === true;
-  const consentDoc = {
+  // A draft has no consent yet: the customer gives it themselves when they submit (PRD 7.3 step 3).
+  const marketing = consent?.marketingConsent === true;
+  const consentDoc = consent && {
     userId: user._id,
     noticeVersion: consent.privacyNoticeVersion,
     termsVersion: consent.termsVersion,
@@ -92,5 +105,5 @@ export function buildCustomerRecords({ user, source, marketingUserId = null, pro
 export async function insertCustomerRecords(db, session, docs) {
   await db.collection(CUSTOMER_PROFILES).insertOne(docs.profile, { session });
   await db.collection(CUSTOMER_ADDRESSES).insertOne(docs.address, { session });
-  await db.collection(CONSENT_RECORDS).insertOne(docs.consent, { session });
+  if (docs.consent) await db.collection(CONSENT_RECORDS).insertOne(docs.consent, { session });
 }

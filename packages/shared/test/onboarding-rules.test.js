@@ -166,3 +166,61 @@ test('validTypeList and cleanText', () => {
   assert.equal(r.cleanText(5), null);
   assert.equal(r.cleanText(undefined), null);
 });
+
+const good = () => ({
+  customerData: { fullName: ' Ravi Patel ', mobile: '+919876543210', email: ' Ravi@Example.com ', businessName: 'Patel Poultry' },
+  requestedCustomerTypes: ['TRADER'],
+});
+const bad = (mutate) => {
+  const x = good();
+  mutate(x);
+  return r.checkDraftData(x);
+};
+
+test('draft data: accepts a plain draft and returns trimmed text and the uniqueness keys', () => {
+  const out = r.checkDraftData(good());
+  assert.equal(out.ok, true);
+  assert.equal(out.value.fullName, 'Ravi Patel');
+  assert.equal(out.value.mobileKey, '9876543210');
+  assert.equal(out.value.emailKey, 'ravi@example.com');
+  assert.equal(out.value.email, 'Ravi@Example.com');
+  assert.equal(out.value.alternateMobileKey, null);
+  assert.deepEqual(out.value.customerTypesRequested, ['TRADER']);
+});
+test('draft data: refuses what the database would refuse, with the field and a fixed code', () => {
+  assert.deepEqual(
+    bad((x) => (x.customerData.fullName = 'A')),
+    { ok: false, field: 'customerData.fullName', reason: 'FULL_NAME_NOT_VALID' },
+  );
+  assert.equal(bad((x) => (x.customerData.fullName = 'x'.repeat(121))).reason, 'FULL_NAME_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.fullName = '   ')).reason, 'FULL_NAME_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.businessName = 'B')).reason, 'BUSINESS_NAME_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.businessName = 'x'.repeat(151))).reason, 'BUSINESS_NAME_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.mobile = '98765 43210')).reason, 'MOBILE_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.email = 'nope')).reason, 'EMAIL_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.alternateMobile = '12345')).reason, 'MOBILE_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.gstin = '24AAAAA0000A1Z')).reason, 'GSTIN_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.gstin = '24aaaaa0000a1z5')).reason, 'GSTIN_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.profileImageAssetId = 'x'.repeat(65))).reason, 'ASSET_ID_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.profileImageAssetId = '')).reason, 'ASSET_ID_NOT_VALID');
+  assert.equal(bad((x) => (x.customerData.additionalInformation = 'x'.repeat(1001))).reason, 'ADDITIONAL_INFORMATION_NOT_VALID');
+  assert.equal(bad((x) => (x.requestedCustomerTypes = [])).reason, 'CUSTOMER_TYPES_NOT_VALID');
+  assert.equal(bad((x) => (x.requestedCustomerTypes = ['TRADER', 'TRADER'])).reason, 'CUSTOMER_TYPES_NOT_VALID');
+  assert.equal(bad((x) => (x.requestedCustomerTypes = ['WHOLESALER'])).reason, 'CUSTOMER_TYPES_NOT_VALID');
+  assert.equal(r.checkDraftData({ customerData: null, requestedCustomerTypes: ['TRADER'] }).reason, 'BODY_NOT_VALID');
+});
+test('draft data: accepts the boundary values and every optional field', () => {
+  const x = good();
+  Object.assign(x.customerData, {
+    fullName: 'xx',
+    businessName: 'y'.repeat(150),
+    alternateMobile: '9123456789',
+    gstin: '24AAAAA0000A1Z5',
+    profileImageAssetId: 'a'.repeat(64),
+    additionalInformation: 'z'.repeat(1000),
+  });
+  const out = r.checkDraftData(x);
+  assert.equal(out.ok, true);
+  assert.equal(out.value.alternateMobileKey, '9123456789');
+  assert.equal(out.value.gstin, '24AAAAA0000A1Z5');
+});

@@ -21,7 +21,8 @@ export const CUSTOMER_ADDRESSES = 'customerAddresses';
 export const CONSENT_RECORDS = 'consentRecords';
 
 const TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
-const APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
+// DRAFT: a Marketing-assisted record the customer has not submitted yet (PRD 7.3). It is never in the review queue.
+const APPROVAL_STATUSES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED'];
 const DECISIONS = ['APPROVED', 'REJECTED', 'OVERRIDE_APPROVED'];
 export const PROFILE_SOURCES = Object.freeze(['SELF_REGISTRATION', 'MARKETING_HANDOFF']);
 
@@ -51,6 +52,8 @@ export const customerProfilesSpec = Object.freeze({
         customerTypes: bson('array', { minItems: 0, maxItems: 4, uniqueItems: true, items: { enum: TYPES } }),
         source: { enum: [...PROFILE_SOURCES] },
         createdByMarketingUserId: nullable('objectId'),
+        // Whoever made the draft (Marketing, General Manager or Super Admin). They may never approve it (PRD 6.6, no self-approval).
+        createdByUserId: nullable('objectId'),
         // The PIN code of the registered address, copied here so the queue can be filtered by PIN code without a join.
         primaryPinCodeId: nullable('objectId'),
         alternateMobile: nullable('string', { pattern: '^\\+91[0-9]{10}$' }),

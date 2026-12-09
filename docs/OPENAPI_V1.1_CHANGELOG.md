@@ -1,8 +1,16 @@
-# OpenAPI v1.1.0-draft.15 changelog
+# OpenAPI v1.1.0-draft.16 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.16 (2026-12-09, PIN assignments and Marketing drafts; D-0105, D-0106)
+Defects found while building Slice A part 2 (none was in the Blueprint's list of defects):
+- **The customer details of a draft had no limits.** `CustomerRegistrationProfile` (inside `OnboardingDraftRequest`) accepted any text, while the database refuses a name over 120 characters, a business name over 150 or a GSTIN over 15, so a long value would have passed validation and then failed as a 500. It now has the limits self-registration already has: `fullName` 2 to 120, `businessName` 2 to 150, `mobile` and `alternateMobile` as in the registration, `email` at most 254, `gstin` 15 capital letters or digits, `additionalInformation` at most 1000.
+- **Refusals, scope and versioning were not described** for `POST`, `GET` and `PATCH /admin/onboarding/drafts` and for `POST` and `PATCH /admin/marketing-pin-assignments`. They are now: the Marketing scope (own drafts, assigned PIN codes), 409 `DRAFT_DETAILS_IN_USE`, 422 `PIN_MISMATCH` and `PIN_NOT_SERVICEABLE`, 409 `DRAFT_NOT_EDITABLE`, 409 `PIN_ASSIGNMENT_EXISTS`, the fixed 422 codes of an assignment, the ETag on create and update, and that an unchanged update writes nothing.
+- **Still missing, not invented (D-0105):** no operation lists or reads PIN assignments, none revokes one (access ends by sending an `effectiveTo` that is not in the future), `PATCH` requires `marketingUserId` although the path names the record, `effectiveTo` is a date-time and so cannot be cleared, the assignment operations have no `reason` and no `Idempotency-Key`, and their answer is the generic `ActionResult`.
+- **Still open for the owner (D-0106):** a draft holds a customer's mobile number and email address until the customer submits it or it is removed, and nothing removes an abandoned draft yet.
+- No operation, path or schema added or removed: 237 operations, 201 paths, 322 schemas. Lint: 0 errors, 40 warnings. The migration script's note N09 carries the same list.
 
 ## draft.15 (2026-12-09, the review queue and the customer's own profile; D-0104)
 Defects found in the contract while building Slice A part 1 (none was in the Blueprint's list of defects):

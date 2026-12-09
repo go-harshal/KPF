@@ -24,6 +24,8 @@ const HEX24 = /^[0-9a-f]{24}$/i;
 // PENDING_EMAIL_VERIFICATION entry here (those accounts have no profile yet).
 const STATUS_TO_APPROVAL = Object.freeze({ PENDING_APPROVAL: 'PENDING', ACTIVE: 'APPROVED', REJECTED: 'REJECTED' });
 const APPROVAL_TO_STATUS = Object.freeze({ PENDING: 'PENDING_APPROVAL', APPROVED: 'ACTIVE', REJECTED: 'REJECTED' });
+// A DRAFT has not been reviewed at all, so its status is where the account is on the way to submission: DRAFT, or
+// PENDING_EMAIL_VERIFICATION once the customer has opened the hand-off.
 const ACTION_OF = Object.freeze({
   post_admin_onboarding_id_approve: { action: 'APPROVE', audit: 'onboarding.approve', template: 'account_approved' },
   post_admin_onboarding_id_reject: { action: 'REJECT', audit: 'onboarding.reject', template: 'account_rejected' },
@@ -105,7 +107,7 @@ export function toOnboardingResource({ profile, user, addresses = [], marketingO
   return {
     id: String(user._id),
     customer,
-    status: APPROVAL_TO_STATUS[approval.status],
+    status: approval.status === 'DRAFT' ? user.accountStatus : APPROVAL_TO_STATUS[approval.status],
     ...(marketingOwner
       ? { marketingOwner: { id: String(marketingOwner._id), displayName: marketingOwner.fullName, role: 'MARKETING' } }
       : {}),
@@ -184,35 +186,46 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     return { createdByMarketingUserId: owner, primaryPinCodeId: { $in: pins } };
   }
 
+  // One page of profiles in one review state, oldest first, inside the caller's scope.
+  async function pageOf({ approval, query, scope }) {
+    const limit = parseLimit(query.limit);
+    const filter = { 'approval.status': approval, ...scopeQuery(scope) };
+    if (query.pinCodeId !== undefined) {
+      const pin = objectIdOf(query.pinCodeId);
+      if (!pin) throw invalid('pinCodeId', 'ID_NOT_VALID');
+      if (filter.primaryPinCodeId) {
+        // A Marketing caller can narrow to one of their own PIN codes, never widen.
+        filter.primaryPinCodeId = { $in: filter.primaryPinCodeId.$in.filter((p) => String(p) === String(pin)) };
+      } else filter.primaryPinCodeId = pin;
+    }
+    if (query.cursor !== undefined) {
+      const c = decodeCursor(query.cursor);
+      filter.$and = [{ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] }];
+    }
+    const rows = await profiles
+      .find(filter)
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(limit + 1)
+      .toArray();
+    const more = rows.length > limit;
+    const page = more ? rows.slice(0, limit) : rows;
+    return { items: await resourcesFor(page), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
+  }
+
   return Object.freeze({
     // GET /admin/onboarding?status=&pinCodeId=&limit=&cursor=   Oldest first, so the longest-waiting registration is on top.
     async list({ query = {}, scope = null }) {
-      const limit = parseLimit(query.limit);
       const status = query.status === undefined ? 'PENDING_APPROVAL' : query.status;
       if (typeof status !== 'string' || !Object.hasOwn(STATUS_TO_APPROVAL, status)) {
         throw invalid('status', 'STATUS_NOT_VALID');
       }
-      const filter = { 'approval.status': STATUS_TO_APPROVAL[status], ...scopeQuery(scope) };
-      if (query.pinCodeId !== undefined) {
-        const pin = objectIdOf(query.pinCodeId);
-        if (!pin) throw invalid('pinCodeId', 'ID_NOT_VALID');
-        if (filter.primaryPinCodeId) {
-          // A Marketing caller can narrow to one of their own PIN codes, never widen.
-          filter.primaryPinCodeId = { $in: filter.primaryPinCodeId.$in.filter((p) => String(p) === String(pin)) };
-        } else filter.primaryPinCodeId = pin;
-      }
-      if (query.cursor !== undefined) {
-        const c = decodeCursor(query.cursor);
-        filter.$and = [{ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] }];
-      }
-      const rows = await profiles
-        .find(filter)
-        .sort({ createdAt: 1, _id: 1 })
-        .limit(limit + 1)
-        .toArray();
-      const more = rows.length > limit;
-      const page = more ? rows.slice(0, limit) : rows;
-      return { items: await resourcesFor(page), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
+      return pageOf({ approval: STATUS_TO_APPROVAL[status], query, scope });
+    },
+
+    // GET /admin/onboarding/drafts?limit=&cursor=   Marketing-assisted drafts the customer has not submitted. Never mixed into
+    // the review queue above (its status filter has no DRAFT value), so a General Manager cannot approve one by mistake.
+    async listDrafts({ query = {}, scope = null }) {
+      return pageOf({ approval: 'DRAFT', query, scope });
     },
 
     // GET /admin/onboarding/{id}. A Marketing caller outside their scope gets the same 404 as a record that does not exist.
@@ -243,13 +256,11 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     async approvalRecordOf(id) {
       const userId = objectIdOf(id);
       if (!userId) return null;
-      const p = await profiles.findOne({ userId }, { projection: { createdByMarketingUserId: 1 } });
+      const p = await profiles.findOne({ userId }, { projection: { createdByMarketingUserId: 1, createdByUserId: 1 } });
       if (!p) return null;
-      return {
-        id: String(userId),
-        requestedBy: String(userId),
-        createdBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : String(userId),
-      };
+      // Whoever prepared the draft counts as its creator, even a General Manager or Super Admin, so they cannot approve it.
+      const maker = p.createdByUserId ?? p.createdByMarketingUserId;
+      return { id: String(userId), requestedBy: String(userId), createdBy: maker ? String(maker) : String(userId) };
     },
 
     // POST /admin/onboarding/{id}/approve | reject | override-approve

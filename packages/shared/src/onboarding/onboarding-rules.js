@@ -13,6 +13,8 @@
 //  - an override approves exactly the requested types (the override request carries no type list);
 //  - the reason of a rejection or override is 5 to 1000 characters after trimming, the limits the contract already gives.
 
+import { emailKey, mobileKey } from '../security/uniqueness-keys.js';
+
 export const CUSTOMER_TYPES = Object.freeze(['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER']);
 export const REVIEW_ACTIONS = Object.freeze(['APPROVE', 'REJECT', 'OVERRIDE_APPROVE']);
 export const REASON_MIN = 5;
@@ -108,4 +110,69 @@ export function maskMobile(stored) {
   if (typeof stored !== 'string') return null;
   const m = /^\+91([0-9]{6})([0-9]{4})$/.exec(stored);
   return m ? `+91XXXXXX${m[2]}` : null;
+}
+
+// ---- Marketing-assisted draft data (PRD 7.3; D-0106) --------------------------------------------------------------------------
+// The contract's draft schema (CustomerRegistrationProfile) gives no limits for these fields, but the database does, so a long
+// name would be a 500. These are the limits self-registration already has (CustomerRegistrationRequest), applied to drafts too.
+const GSTIN = /^[0-9A-Z]{15}$/;
+const textBetween = (v, min, max) => {
+  const t = cleanText(v);
+  return t !== null && t.length >= min && t.length <= max ? t : null;
+};
+
+/**
+ * Check the customer's own details of a draft. Answers { ok:true, value } with trimmed text and the uniqueness keys, or
+ * { ok:false, field, reason } naming the first field that is wrong (a fixed code, never the caller's text).
+ */
+export function checkDraftData({ customerData, requestedCustomerTypes }) {
+  const c = customerData;
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) return { ok: false, field: 'customerData', reason: 'BODY_NOT_VALID' };
+  const fullName = textBetween(c.fullName, 2, 120);
+  if (fullName === null) return { ok: false, field: 'customerData.fullName', reason: 'FULL_NAME_NOT_VALID' };
+  const mobile = mobileKey(c.mobile);
+  if (mobile === null) return { ok: false, field: 'customerData.mobile', reason: 'MOBILE_NOT_VALID' };
+  const email = emailKey(c.email);
+  if (email === null) return { ok: false, field: 'customerData.email', reason: 'EMAIL_NOT_VALID' };
+  const businessName = textBetween(c.businessName, 2, 150);
+  if (businessName === null) return { ok: false, field: 'customerData.businessName', reason: 'BUSINESS_NAME_NOT_VALID' };
+  let alternateMobile = null;
+  if (c.alternateMobile !== undefined) {
+    alternateMobile = mobileKey(c.alternateMobile);
+    if (alternateMobile === null) return { ok: false, field: 'customerData.alternateMobile', reason: 'MOBILE_NOT_VALID' };
+  }
+  let gstin = null;
+  if (c.gstin !== undefined) {
+    if (typeof c.gstin !== 'string' || !GSTIN.test(c.gstin)) return { ok: false, field: 'customerData.gstin', reason: 'GSTIN_NOT_VALID' };
+    gstin = c.gstin;
+  }
+  let profileImageAssetId = null;
+  if (c.profileImageAssetId !== undefined) {
+    profileImageAssetId = textBetween(c.profileImageAssetId, 1, 64);
+    if (profileImageAssetId === null) return { ok: false, field: 'customerData.profileImageAssetId', reason: 'ASSET_ID_NOT_VALID' };
+  }
+  let additionalInformation = null;
+  if (c.additionalInformation !== undefined) {
+    if (typeof c.additionalInformation !== 'string' || c.additionalInformation.length > 1000)
+      return { ok: false, field: 'customerData.additionalInformation', reason: 'ADDITIONAL_INFORMATION_NOT_VALID' };
+    additionalInformation = c.additionalInformation === '' ? null : c.additionalInformation;
+  }
+  if (!validTypeList(requestedCustomerTypes)) return { ok: false, field: 'requestedCustomerTypes', reason: 'CUSTOMER_TYPES_NOT_VALID' };
+  return {
+    ok: true,
+    value: {
+      fullName,
+      mobile: c.mobile,
+      mobileKey: mobile,
+      email: c.email.trim(),
+      emailKey: email,
+      businessName,
+      alternateMobile: alternateMobile === null ? undefined : c.alternateMobile,
+      alternateMobileKey: alternateMobile,
+      gstin: gstin ?? undefined,
+      profileImageAssetId: profileImageAssetId ?? undefined,
+      additionalInformation: additionalInformation ?? undefined,
+      customerTypesRequested: [...requestedCustomerTypes],
+    },
+  };
 }

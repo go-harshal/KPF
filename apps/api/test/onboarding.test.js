@@ -14,6 +14,7 @@ import {
   customerProfilesSpec,
   consentRecordsSpec,
 } from '../src/db/customers.js';
+import { fits } from './helpers/validator-fits.js';
 import { createOnboardingHandlers, createCustomerSelfHandlers } from '../src/handlers/onboarding-handlers.js';
 import { createResponseChecker } from '../src/http/response-conformance.js';
 import { buildCustomerRecords } from '../src/services/customer-records.js';
@@ -337,52 +338,6 @@ test('review: a malformed id is 404, an unknown operation is a programming error
 });
 
 // ---- the customer documents a registration produces ------------------------------------------------------------------------------------
-// A tiny checker for the subset of $jsonSchema the collection validators use, so what the builder makes can be compared with the
-// database's own rules without a database. Contract-valid data that the validator would refuse is a 500 at the worst moment.
-function fits(schema, value, path = '$') {
-  const problems = [];
-  const types = [].concat(schema.bsonType ?? []);
-  if (types.length) {
-    const kind = (v) =>
-      v === null
-        ? 'null'
-        : v instanceof ObjectId
-          ? 'objectId'
-          : v instanceof Date
-            ? 'date'
-            : Array.isArray(v)
-              ? 'array'
-              : Number.isInteger(v)
-                ? 'int'
-                : typeof v === 'boolean'
-                  ? 'bool'
-                  : typeof v === 'object'
-                    ? 'object'
-                    : typeof v;
-    if (!types.includes(kind(value))) return [`${path}: expected ${types.join('|')}, got ${kind(value)}`];
-  }
-  if (schema.enum && !schema.enum.includes(value)) problems.push(`${path}: ${JSON.stringify(value)} not in enum`);
-  if (typeof value === 'string') {
-    if (schema.minLength !== undefined && value.length < schema.minLength) problems.push(`${path}: shorter than ${schema.minLength}`);
-    if (schema.maxLength !== undefined && value.length > schema.maxLength) problems.push(`${path}: longer than ${schema.maxLength}`);
-    if (schema.pattern && !new RegExp(schema.pattern).test(value)) problems.push(`${path}: does not match ${schema.pattern}`);
-  }
-  if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) problems.push(`${path}: fewer than ${schema.minItems} items`);
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) problems.push(`${path}: more than ${schema.maxItems} items`);
-    if (schema.uniqueItems && new Set(value.map(String)).size !== value.length) problems.push(`${path}: repeated items`);
-    if (schema.items) value.forEach((v, i) => problems.push(...fits(schema.items, v, `${path}[${i}]`)));
-  }
-  if (typeof schema.minimum === 'number' && typeof value === 'number' && value < schema.minimum)
-    problems.push(`${path}: below ${schema.minimum}`);
-  if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof ObjectId) && !(value instanceof Date)) {
-    for (const key of schema.required ?? []) if (!(key in value)) problems.push(`${path}.${key}: required but missing`);
-    for (const [key, sub] of Object.entries(schema.properties ?? {}))
-      if (key in value) problems.push(...fits(sub, value[key], `${path}.${key}`));
-  }
-  return problems;
-}
-
 // The largest values the contract accepts for the registration (CustomerRegistrationRequest, AddressInput, ConsentInput).
 const maxRegistration = () => ({
   user: { _id: userId, fullName: 'N'.repeat(120), mobile: '+919876543210' },
@@ -763,6 +718,12 @@ test('approvalRecordOf names the customer as the requester, and the Marketing us
   assert.deepEqual(await self.svc.approvalRecordOf(hex(1)), { id: hex(1), requestedBy: hex(1), createdBy: hex(1) });
   const assisted = service({ profiles: [baseProfile({ createdByMarketingUserId: marketingId })] });
   assert.deepEqual(await assisted.svc.approvalRecordOf(hex(1)), { id: hex(1), requestedBy: hex(1), createdBy: String(marketingId) });
+  // A General Manager or Super Admin who prepared the draft is its creator too, and wins over a Marketing owner.
+  const makerId = new ObjectId(hex(8));
+  const byManager = service({ profiles: [baseProfile({ createdByUserId: makerId })] });
+  assert.deepEqual(await byManager.svc.approvalRecordOf(hex(1)), { id: hex(1), requestedBy: hex(1), createdBy: hex(8) });
+  const both = service({ profiles: [baseProfile({ createdByUserId: makerId, createdByMarketingUserId: marketingId })] });
+  assert.equal((await both.svc.approvalRecordOf(hex(1))).createdBy, hex(8));
   assert.equal(await service({}).svc.approvalRecordOf(hex(1)), null);
   const { svc, calls } = service({});
   for (const id of ['x', '12', undefined, { $ne: 1 }]) assert.equal(await svc.approvalRecordOf(id), null);

@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.15",
+    "version": "1.1.0-draft.16",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.15:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.16:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -2629,7 +2629,7 @@
         ],
         "operationId": "post_admin_onboarding_drafts",
         "summary": "Save Marketing-assisted draft",
-        "description": "Save Marketing-assisted draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Save Marketing-assisted draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin, General Manager, or Marketing (Marketing only in a PIN code assigned to them: 403 SCOPE_DENIED). Creates a customer account in status DRAFT with no password and no session; the draft is never in the review queue and no consent is recorded (the customer gives it through the hand-off). The mobile number and email address are reserved from this save: 409 DRAFT_DETAILS_IN_USE when either belongs to another account or draft (the answer does not say which). address.pinCodeId and marketingPinCodeId must name the same place (422 PIN_MISMATCH) and the place must be served (422 PIN_NOT_SERVICEABLE). Returns 201; the ETag is the version to send back in If-Match.",
         "responses": {
           "201": {
             "description": "Created.",
@@ -2755,7 +2755,7 @@
         ],
         "operationId": "get_admin_onboarding_drafts",
         "summary": "Get  admin onboarding drafts",
-        "description": "Get  admin onboarding drafts. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Get  admin onboarding drafts. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Oldest first. Marketing sees only the drafts they created in a PIN code assigned to them; Super Admin, General Manager and Assistant Manager see all drafts. A record leaves this list when the customer submits it.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page. Sensitive fields are masked before serialization.",
@@ -2867,7 +2867,7 @@
         ],
         "operationId": "patch_admin_onboarding_drafts_id",
         "summary": "Update own draft only",
-        "description": "Update own draft only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Update own draft only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The body is the same as for create and replaces the draft data; a date or field left out is not special (all of this body is required). If-Match is required (428, or 412 VERSION_MISMATCH). Only while the account is still DRAFT: 409 DRAFT_NOT_EDITABLE once the customer has submitted (Marketing is refused earlier, 403 CONDITION_FAILED). Marketing may change only their own drafts and only to a PIN code assigned to them (403 SCOPE_DENIED). Sending the same data again changes nothing: no new version and no audit event. A mobile number or email address that belongs to another account is 409 DRAFT_DETAILS_IN_USE. A draft that does not exist is 404 for Super Admin and General Manager and 403 SCOPE_DENIED for Marketing.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -5383,7 +5383,7 @@
         ],
         "operationId": "post_admin_marketing_pin_assignments",
         "summary": "Assign PIN code(s) to Marketing user",
-        "description": "Assign PIN code(s) to Marketing user. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Assign PIN code(s) to Marketing user. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to list or read assignments, and none to revoke one: access ends by sending an effectiveTo that is not in the future (D-0105).",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -5504,7 +5504,7 @@
         ],
         "operationId": "patch_admin_marketing_pin_assignments_id",
         "summary": "Update assigned PINs",
-        "description": "Update assigned PINs. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Update assigned PINs. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value, and effectiveTo cannot be cleared, only replaced. The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -28206,30 +28206,39 @@
         ],
         "properties": {
           "fullName": {
-            "type": "string"
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
           },
           "mobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$"
           },
           "alternateMobile": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(\\+91)?[0-9]{10}$"
           },
           "email": {
             "type": "string",
-            "format": "email"
+            "format": "email",
+            "maxLength": 254
           },
           "businessName": {
-            "type": "string"
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 150
           },
           "gstin": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9A-Z]{15}$"
           },
           "profileImageAssetId": {
             "type": "string",
             "maxLength": 64
           },
           "additionalInformation": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 1000
           }
         },
         "additionalProperties": false

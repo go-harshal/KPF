@@ -48,7 +48,7 @@ PASS: no TypeScript files, configs or dependencies
 > kpf-platform@0.0.0 policy:test-matrix
 > node tools/policy/check-test-matrix.mjs
 
-rows=207 PASS 128, NOT RUN 75, BLOCKED 4
+rows=210 PASS 132, NOT RUN 74, BLOCKED 4
 PASS: test matrix gate
 
 > kpf-platform@0.0.0 test
@@ -58,1908 +58,2004 @@ TAP version 13
 # Subtest: accounts, sessions, MFA, bank number and purge on a real replica set
 ok 1 - accounts, sessions, MFA, bank number and purge on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 0.301238
+  duration_ms: 0.336241
   type: 'suite'
   ...
 # Subtest: GET /api/v1/health returns the contract envelope
 ok 2 - GET /api/v1/health returns the contract envelope
   ---
-  duration_ms: 29.455125
+  duration_ms: 38.244253
   type: 'test'
   ...
 # Subtest: unknown route returns problem+json 404 with requestId
 ok 3 - unknown route returns problem+json 404 with requestId
   ---
-  duration_ms: 5.686721
+  duration_ms: 7.224855
   type: 'test'
   ...
 # Subtest: malformed JSON yields 400 without a stack trace
 ok 4 - malformed JSON yields 400 without a stack trace
   ---
-  duration_ms: 16.807654
+  duration_ms: 22.812006
   type: 'test'
   ...
 # Subtest: unsafe incoming x-request-id is replaced
 ok 5 - unsafe incoming x-request-id is replaced
   ---
-  duration_ms: 10.771516
+  duration_ms: 9.127158
   type: 'test'
   ...
 # Subtest: loadEnv validates and rejects bad values
 ok 6 - loadEnv validates and rejects bad values
   ---
-  duration_ms: 1.487385
+  duration_ms: 7.264485
   type: 'test'
   ...
 # Subtest: loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects values outside 60..86400
 ok 7 - loadEnv: step-up window defaults to 24 hours (owner Q-13) and rejects values outside 60..86400
   ---
-  duration_ms: 1.23782
+  duration_ms: 0.917086
   type: 'test'
   ...
 # Subtest: loadEnv: critical step-up window defaults to 15 minutes, uses the same 60..86400 bounds and may not exceed the standard window
 ok 8 - loadEnv: critical step-up window defaults to 15 minutes, uses the same 60..86400 bounds and may not exceed the standard window
   ---
-  duration_ms: 1.037478
+  duration_ms: 1.265784
   type: 'test'
   ...
 # Subtest: loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded
 ok 9 - loadEnv: public account flow lifetimes; purge is 30 days (owner), link lifetimes are my recommendation, all are bounded
   ---
-  duration_ms: 0.833853
+  duration_ms: 1.179675
   type: 'test'
   ...
 # Subtest: private uploads on a real replica set
 ok 10 - private uploads on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 0.301406
+  duration_ms: 0.311871
   type: 'suite'
   ...
 # Subtest: env: MONGODB settings are optional in development and never echoed in errors
 ok 11 - env: MONGODB settings are optional in development and never echoed in errors
   ---
-  duration_ms: 4.342848
+  duration_ms: 1.972871
   type: 'test'
   ...
 # Subtest: env: staging and production require a TLS, non-local MONGODB_URI
 ok 12 - env: staging and production require a TLS, non-local MONGODB_URI
   ---
-  duration_ms: 1.38489
+  duration_ms: 1.382211
   type: 'test'
   ...
 # Subtest: client: connection strings are redacted from messages
 ok 13 - client: connection strings are redacted from messages
   ---
-  duration_ms: 0.271149
+  duration_ms: 0.255158
   type: 'test'
   ...
 # Subtest: transaction: passes majority/snapshot options, returns the work result and always ends the session
 ok 14 - transaction: passes majority/snapshot options, returns the work result and always ends the session
   ---
-  duration_ms: 0.754497
+  duration_ms: 0.745376
   type: 'test'
   ...
 # Subtest: idempotency: key header validation
 ok 15 - idempotency: key header validation
   ---
-  duration_ms: 0.252409
+  duration_ms: 0.236971
   type: 'test'
   ...
 # Subtest: idempotency: request hash ignores key order, notices every real difference
 ok 16 - idempotency: request hash ignores key order, notices every real difference
   ---
-  duration_ms: 0.852363
+  duration_ms: 0.770118
   type: 'test'
   ...
 # Subtest: idempotency: classify an existing record
 ok 17 - idempotency: classify an existing record
   ---
-  duration_ms: 0.144133
+  duration_ms: 0.290438
   type: 'test'
   ...
 # Subtest: idempotency: spec has a unique claim index and a TTL on expiresAt only
 ok 18 - idempotency: spec has a unique claim index and a TTL on expiresAt only
   ---
-  duration_ms: 0.100896
+  duration_ms: 0.115295
   type: 'test'
   ...
 # Subtest: audit: required fields, secret refusal, system actor rule
 ok 19 - audit: required fields, secret refusal, system actor rule
   ---
-  duration_ms: 1.621462
+  duration_ms: 1.449616
   type: 'test'
   ...
 # Subtest: audit: no update or delete path exists in the module or anywhere else in src
 ok 20 - audit: no update or delete path exists in the module or anywhere else in src
   ---
-  duration_ms: 2.556562
+  duration_ms: 4.308838
   type: 'test'
   ...
 # Subtest: audit: spec has the Blueprint 5.4 indexes and no TTL
 ok 21 - audit: spec has the Blueprint 5.4 indexes and no TTL
   ---
-  duration_ms: 0.178438
+  duration_ms: 0.258533
   type: 'test'
   ...
 # Subtest: version: If-Match parsing and ETag format
 ok 22 - version: If-Match parsing and ETag format
   ---
-  duration_ms: 0.33587
+  duration_ms: 0.452549
   type: 'test'
   ...
 # Subtest: version: updateVersioned maps results and refuses unsafe updates
 ok 23 - version: updateVersioned maps results and refuses unsafe updates
   ---
-  duration_ms: 0.536569
+  duration_ms: 0.768129
   type: 'test'
   ...
 # Subtest: indexes: every collection spec is well formed and names are unique
 ok 24 - indexes: every collection spec is well formed and names are unique
   ---
-  duration_ms: 0.183871
+  duration_ms: 0.255009
   type: 'test'
   ...
 # Subtest: client: an unreachable server fails with a DbError that does not leak credentials
 ok 25 - client: an unreachable server fails with a DbError that does not leak credentials
   ---
-  duration_ms: 5009.647493
+  duration_ms: 5012.134841
   type: 'test'
   ...
 # Subtest: env: staging and production refuse to start without their own secrets, a real https web address and the smtp email transport
 ok 26 - env: staging and production refuse to start without their own secrets, a real https web address and the smtp email transport
   ---
-  duration_ms: 1.579316
+  duration_ms: 1.431017
   type: 'test'
   ...
 # Subtest: env: development and test get throw-away secrets, and the proxy and session settings are bounded
 ok 27 - env: development and test get throw-away secrets, and the proxy and session settings are bounded
   ---
-  duration_ms: 0.711102
+  duration_ms: 0.587709
   type: 'test'
   ...
 # Subtest: env: smtp settings have safe defaults, are checked, and the password never appears in an error
 ok 28 - env: smtp settings have safe defaults, are checked, and the password never appears in an error
   ---
-  duration_ms: 0.875974
+  duration_ms: 0.667007
   type: 'test'
   ...
 # Subtest: env: upload settings have safe defaults, are checked, and staging and production must name the storage, the address and the scanner
 ok 29 - env: upload settings have safe defaults, are checked, and staging and production must name the storage, the address and the scanner
   ---
-  duration_ms: 1.394436
+  duration_ms: 0.955571
   type: 'test'
   ...
 # Subtest: MongoDB core on a real replica set
 ok 30 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
   ---
-  duration_ms: 1.751337
+  duration_ms: 0.31278
   type: 'suite'
   ...
-# Subtest: UserResource from a stored customer and from a stored management user
-ok 31 - UserResource from a stored customer and from a stored management user
+# Subtest: Marketing drafts on a real replica set
+ok 31 - Marketing drafts on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 2.097225
+  duration_ms: 0.324875
+  type: 'suite'
+  ...
+# Subtest: create: a Marketing caller is judged on the ONE PIN code of the address, from the server side; others are handed nothing
+ok 32 - create: a Marketing caller is judged on the ONE PIN code of the address, from the server side; others are handed nothing
+  ---
+  duration_ms: 1.528638
+  type: 'test'
+  ...
+# Subtest: create: the real engine lets a Marketing user draft only in an assigned PIN code, and only for themselves
+ok 33 - create: the real engine lets a Marketing user draft only in an assigned PIN code, and only for themselves
+  ---
+  duration_ms: 1.109194
+  type: 'test'
+  ...
+# Subtest: update: the record is loaded for the three writing roles only, and a missing draft is a 404 (a refusal for Marketing)
+ok 34 - update: the record is loaded for the three writing roles only, and a missing draft is a 404 (a refusal for Marketing)
+  ---
+  duration_ms: 0.634702
+  type: 'test'
+  ...
+# Subtest: update: the real engine stops Marketing on a submitted draft, a draft of someone else and a PIN code no longer assigned
+ok 35 - update: the real engine stops Marketing on a submitted draft, a draft of someone else and a PIN code no longer assigned
+  ---
+  duration_ms: 0.397842
+  type: 'test'
+  ...
+# Subtest: list: the engine hands Marketing a scope group; General Manager, Super Admin and Assistant Manager read everything
+ok 36 - list: the engine hands Marketing a scope group; General Manager, Super Admin and Assistant Manager read everything
+  ---
+  duration_ms: 0.193606
+  type: 'test'
+  ...
+# Subtest: create refuses, before any database work, a bad body, two different PIN codes, an unassigned PIN code and a PIN code not served
+ok 37 - create refuses, before any database work, a bad body, two different PIN codes, an unassigned PIN code and a PIN code not served
+  ---
+  duration_ms: 1.137052
+  type: 'test'
+  ...
+# Subtest: update refuses, before any database work, a bad id, a missing or malformed If-Match, and the same body rules as create
+ok 38 - update refuses, before any database work, a bad id, a missing or malformed If-Match, and the same body rules as create
+  ---
+  duration_ms: 0.563765
+  type: 'test'
+  ...
+# Subtest: a draft makes a profile and an address that fit the collection validators, and no consent
+ok 39 - a draft makes a profile and an address that fit the collection validators, and no consent
+  ---
+  duration_ms: 0.85905
+  type: 'test'
+  ...
+# Subtest: a self-registration still builds exactly what it did: PENDING, with consent, and no maker
+ok 40 - a self-registration still builds exactly what it did: PENDING, with consent, and no maker
+  ---
+  duration_ms: 0.368738
+  type: 'test'
+  ...
+# Subtest: a draft resource fits the contract, shows DRAFT as its status and carries the Marketing owner
+ok 41 - a draft resource fits the contract, shows DRAFT as its status and carries the Marketing owner
+  ---
+  duration_ms: 2.290421
+  type: 'test'
+  ...
+# Subtest: every handler this piece adds exists and is an operation the engine knows
+ok 42 - every handler this piece adds exists and is an operation the engine knows
+  ---
+  duration_ms: 0.186664
+  type: 'test'
+  ...
+# Subtest: recordOf: a draft reads as DRAFT, a submitted record does not, and a missing or malformed id is nothing
+ok 43 - recordOf: a draft reads as DRAFT, a submitted record does not, and a missing or malformed id is nothing
+  ---
+  duration_ms: 0.258521
+  type: 'test'
+  ...
+# Subtest: UserResource from a stored customer and from a stored management user
+ok 44 - UserResource from a stored customer and from a stored management user
+  ---
+  duration_ms: 2.946084
   type: 'test'
   ...
 # Subtest: AuthSessionResource for a mobile sign-in, with and without the activation-only flags
-ok 32 - AuthSessionResource for a mobile sign-in, with and without the activation-only flags
+ok 45 - AuthSessionResource for a mobile sign-in, with and without the activation-only flags
   ---
-  duration_ms: 1.517578
+  duration_ms: 2.120576
   type: 'test'
   ...
 # Subtest: SessionResource page: a signed-in device row and a row with no last-seen time
-ok 33 - SessionResource page: a signed-in device row and a row with no last-seen time
+ok 46 - SessionResource page: a signed-in device row and a row with no last-seen time
   ---
-  duration_ms: 0.446454
+  duration_ms: 0.788568
   type: 'test'
   ...
 # Subtest: CashCollectionResource: counter cash waiting for a bank number, and one with the number recorded
-ok 34 - CashCollectionResource: counter cash waiting for a bank number, and one with the number recorded
+ok 47 - CashCollectionResource: counter cash waiting for a bank number, and one with the number recorded
   ---
-  duration_ms: 0.792013
+  duration_ms: 2.701273
   type: 'test'
   ...
 # Subtest: the check is not blind: a field the contract does not declare is reported by name, not by value
-ok 35 - the check is not blind: a field the contract does not declare is reported by name, not by value
+ok 48 - the check is not blind: a field the contract does not declare is reported by name, not by value
   ---
-  duration_ms: 0.271159
+  duration_ms: 0.314444
   type: 'test'
   ...
 # Subtest: templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari
-ok 36 - templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari
+ok 49 - templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari
   ---
-  duration_ms: 1.281052
+  duration_ms: 1.295938
   type: 'test'
   ...
 # Subtest: templates: durations read naturally; an unknown template or locale never produces a half-empty message
-ok 37 - templates: durations read naturally; an unknown template or locale never produces a half-empty message
+ok 50 - templates: durations read naturally; an unknown template or locale never produces a half-empty message
   ---
-  duration_ms: 0.305378
+  duration_ms: 0.307271
   type: 'test'
   ...
 # Subtest: templates: the reset notice never carries the reason or any secret, and none of the texts ask for a password
-ok 38 - templates: the reset notice never carries the reason or any secret, and none of the texts ask for a password
+ok 51 - templates: the reset notice never carries the reason or any secret, and none of the texts ask for a password
   ---
-  duration_ms: 0.914
+  duration_ms: 1.111894
   type: 'test'
   ...
 # Subtest: templates: the decision emails never carry the rejection reason or any profile detail
-ok 39 - templates: the decision emails never carry the rejection reason or any profile detail
+ok 52 - templates: the decision emails never carry the rejection reason or any profile detail
   ---
-  duration_ms: 0.120627
+  duration_ms: 0.130595
   type: 'test'
   ...
 # Subtest: location master on a real replica set
-ok 40 - location master on a real replica set # SKIP MONGODB_URI not set
+ok 53 - location master on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 0.29777
+  duration_ms: 0.302364
   type: 'suite'
   ...
 # Subtest: registration: an address of five active places that form one chain is serviceable; an empty master serves nothing
-ok 41 - registration: an address of five active places that form one chain is serviceable; an empty master serves nothing
+ok 54 - registration: an address of five active places that form one chain is serviceable; an empty master serves nothing
   ---
-  duration_ms: 1.856389
+  duration_ms: 1.786458
   type: 'test'
   ...
 # Subtest: registration: the resolved address carries the PIN code and the English name of each level, taken from the right place
-ok 42 - registration: the resolved address carries the PIN code and the English name of each level, taken from the right place
+ok 55 - registration: the resolved address carries the PIN code and the English name of each level, taken from the right place
   ---
-  duration_ms: 0.645659
+  duration_ms: 0.634968
   type: 'test'
   ...
 # Subtest: registration: every place must be active, at every level
-ok 43 - registration: every place must be active, at every level
+ok 56 - registration: every place must be active, at every level
   ---
-  duration_ms: 0.405075
+  duration_ms: 0.454966
   type: 'test'
   ...
 # Subtest: registration: each place must be a child of the one before, and each must be the right level
-ok 44 - registration: each place must be a child of the one before, and each must be the right level
+ok 57 - registration: each place must be a child of the one before, and each must be the right level
   ---
-  duration_ms: 0.645434
+  duration_ms: 0.702833
   type: 'test'
   ...
 # Subtest: registration: missing, malformed or unknown ids are not serviceable and never throw
-ok 45 - registration: missing, malformed or unknown ids are not serviceable and never throw
+ok 58 - registration: missing, malformed or unknown ids are not serviceable and never throw
   ---
-  duration_ms: 0.833071
+  duration_ms: 0.82175
   type: 'test'
   ...
 # Subtest: a service cannot be built without a pending-orders guard
-ok 46 - a service cannot be built without a pending-orders guard
+ok 59 - a service cannot be built without a pending-orders guard
   ---
-  duration_ms: 0.327418
+  duration_ms: 0.393037
   type: 'test'
   ...
 # Subtest: the stand-in guard says no pending orders (there is no orders module yet) and cannot be changed
-ok 47 - the stand-in guard says no pending orders (there is no orders module yet) and cannot be changed
+ok 60 - the stand-in guard says no pending orders (there is no orders module yet) and cannot be changed
   ---
-  duration_ms: 0.244494
+  duration_ms: 0.176445
   type: 'test'
   ...
 # Subtest: the public resource has no version or dates; the admin resource has them; a state has no parentId
-ok 48 - the public resource has no version or dates; the admin resource has them; a state has no parentId
+ok 61 - the public resource has no version or dates; the admin resource has them; a state has no parentId
   ---
-  duration_ms: 0.382525
+  duration_ms: 0.36832
   type: 'test'
   ...
 # Subtest: the collection spec is registered, never empty by default, and its unique key is level + code
-ok 49 - the collection spec is registered, never empty by default, and its unique key is level + code
+ok 62 - the collection spec is registered, never empty by default, and its unique key is level + code
   ---
-  duration_ms: 0.254769
+  duration_ms: 0.304349
   type: 'test'
   ...
 # Subtest: the database validator accepts the same codes as the shared rules (drift guard)
-ok 50 - the database validator accepts the same codes as the shared rules (drift guard)
+ok 63 - the database validator accepts the same codes as the shared rules (drift guard)
   ---
-  duration_ms: 0.587139
+  duration_ms: 0.590568
   type: 'test'
   ...
 # Subtest: the handlers cover exactly the eight geography operations of the contract
-ok 51 - the handlers cover exactly the eight geography operations of the contract
+ok 64 - the handlers cover exactly the eight geography operations of the contract
   ---
-  duration_ms: 0.332985
+  duration_ms: 0.396786
   type: 'test'
   ...
 # Subtest: the public pickers are limited per address and only per address; the five limits are the same
-ok 52 - the public pickers are limited per address and only per address; the five limits are the same
+ok 65 - the public pickers are limited per address and only per address; the five limits are the same
   ---
-  duration_ms: 0.141724
+  duration_ms: 0.149109
   type: 'test'
   ...
 # Subtest: the public handlers pass the right level and parent query name; the admin handlers pass the caller and the If-Match header
-ok 53 - the public handlers pass the right level and parent query name; the admin handlers pass the caller and the If-Match header
+ok 66 - the public handlers pass the right level and parent query name; the admin handlers pass the caller and the If-Match header
   ---
-  duration_ms: 0.535823
+  duration_ms: 0.597379
   type: 'test'
   ...
 # Subtest: the import tool refuses bad usage and unusable files (exit 2) before it connects to anything
-ok 54 - the import tool refuses bad usage and unusable files (exit 2) before it connects to anything
+ok 67 - the import tool refuses bad usage and unusable files (exit 2) before it connects to anything
   ---
-  duration_ms: 902.568587
+  duration_ms: 1016.323685
   type: 'test'
   ...
 # Subtest: redact: a secret-looking field name loses its value, at any depth and in arrays
-ok 55 - redact: a secret-looking field name loses its value, at any depth and in arrays
+ok 68 - redact: a secret-looking field name loses its value, at any depth and in arrays
   ---
-  duration_ms: 0.902359
+  duration_ms: 1.197053
   type: 'test'
   ...
 # Subtest: redact: one rule decides what a secret name is, for the audit writer and for the log
-ok 56 - redact: one rule decides what a secret name is, for the audit writer and for the log
+ok 69 - redact: one rule decides what a secret name is, for the audit writer and for the log
   ---
-  duration_ms: 0.593453
+  duration_ms: 0.476963
   type: 'test'
   ...
 # Subtest: redact: emails, mobile numbers, bearer headers and token-shaped strings are masked inside any text
-ok 57 - redact: emails, mobile numbers, bearer headers and token-shaped strings are masked inside any text
+ok 70 - redact: emails, mobile numbers, bearer headers and token-shaped strings are masked inside any text
   ---
-  duration_ms: 0.237923
+  duration_ms: 0.215473
   type: 'test'
   ...
 # Subtest: redact: request ids, uuids, database ids and short numbers stay readable
-ok 58 - redact: request ids, uuids, database ids and short numbers stay readable
+ok 71 - redact: request ids, uuids, database ids and short numbers stay readable
   ---
-  duration_ms: 0.190566
+  duration_ms: 0.198883
   type: 'test'
   ...
 # Subtest: redact: never throws, and bounds depth, keys, array length and string length
-ok 59 - redact: never throws, and bounds depth, keys, array length and string length
+ok 72 - redact: never throws, and bounds depth, keys, array length and string length
   ---
-  duration_ms: 1.324791
+  duration_ms: 1.158811
   type: 'test'
   ...
 # Subtest: logger: one JSON object per line, time and service from the logger, reserved fields cannot be overridden
-ok 60 - logger: one JSON object per line, time and service from the logger, reserved fields cannot be overridden
+ok 73 - logger: one JSON object per line, time and service from the logger, reserved fields cannot be overridden
   ---
-  duration_ms: 0.703354
+  duration_ms: 1.017177
   type: 'test'
   ...
 # Subtest: logger: a newline in a value cannot start a fake log line, and secrets never reach the line
-ok 61 - logger: a newline in a value cannot start a fake log line, and secrets never reach the line
+ok 74 - logger: a newline in a value cannot start a fake log line, and secrets never reach the line
   ---
-  duration_ms: 0.148479
+  duration_ms: 0.166519
   type: 'test'
   ...
 # Subtest: logger: an oversized line is cut down, a failing writer or odd input never throws
-ok 62 - logger: an oversized line is cut down, a failing writer or odd input never throws
+ok 75 - logger: an oversized line is cut down, a failing writer or odd input never throws
   ---
-  duration_ms: 5.288448
+  duration_ms: 6.448202
   type: 'test'
   ...
 # Subtest: logger: a request id of safe characters is kept whole even when it is long enough to look like a token
-ok 63 - logger: a request id of safe characters is kept whole even when it is long enough to look like a token
+ok 76 - logger: a request id of safe characters is kept whole even when it is long enough to look like a token
   ---
-  duration_ms: 0.327394
+  duration_ms: 0.369184
   type: 'test'
   ...
 # Subtest: security events carry the security tag and nothing sends an alert
-ok 64 - security events carry the security tag and nothing sends an alert
+ok 77 - security events carry the security tag and nothing sends an alert
   ---
-  duration_ms: 1.710262
+  duration_ms: 0.290952
   type: 'test'
   ...
 # Subtest: describeError: a database error is described by name and code only, so a quoted stored value cannot leak
-ok 65 - describeError: a database error is described by name and code only, so a quoted stored value cannot leak
+ok 78 - describeError: a database error is described by name and code only, so a quoted stored value cannot leak
   ---
-  duration_ms: 0.373609
+  duration_ms: 0.429285
   type: 'test'
   ...
 # Subtest: access log: one line per request with the operation, status, time, address and actor; never a query string or a header
-ok 66 - access log: one line per request with the operation, status, time, address and actor; never a query string or a header
+ok 79 - access log: one line per request with the operation, status, time, address and actor; never a query string or a header
   ---
-  duration_ms: 230.687185
+  duration_ms: 316.397077
   type: 'test'
   ...
 # Subtest: access log: refusals are tagged as security events, with the actor as an id and a role only
-ok 67 - access log: refusals are tagged as security events, with the actor as an id and a role only
+ok 80 - access log: refusals are tagged as security events, with the actor as an id and a role only
   ---
-  duration_ms: 161.821406
+  duration_ms: 186.747905
   type: 'test'
   ...
 # Subtest: a 500 is logged by error name and code, never with the stored value a database error quotes, and the client sees no detail
-ok 68 - a 500 is logged by error name and code, never with the stored value a database error quotes, and the client sees no detail
+ok 81 - a 500 is logged by error name and code, never with the stored value a database error quotes, and the client sees no detail
   ---
-  duration_ms: 144.494439
+  duration_ms: 152.183302
   type: 'test'
   ...
 # Subtest: onboarding review and the customer own profile on a real replica set
-ok 69 - onboarding review and the customer own profile on a real replica set # SKIP MONGODB_URI not set
+ok 82 - onboarding review and the customer own profile on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 0.338993
+  duration_ms: 0.356186
   type: 'suite'
   ...
 # Subtest: OnboardingResource: pending, approved (with history), rejected (with reason) and Marketing-made all match the contract
-ok 70 - OnboardingResource: pending, approved (with history), rejected (with reason) and Marketing-made all match the contract
+ok 83 - OnboardingResource: pending, approved (with history), rejected (with reason) and Marketing-made all match the contract
   ---
-  duration_ms: 3.820502
+  duration_ms: 4.074304
   type: 'test'
   ...
 # Subtest: the resource never carries a password hash, a raw mobile number, or any field the contract does not name
-ok 71 - the resource never carries a password hash, a raw mobile number, or any field the contract does not name
+ok 84 - the resource never carries a password hash, a raw mobile number, or any field the contract does not name
   ---
-  duration_ms: 0.225982
+  duration_ms: 0.213179
   type: 'test'
   ...
 # Subtest: the customer sees their own profile without the approver, and the rejection reason when rejected
-ok 72 - the customer sees their own profile without the approver, and the rejection reason when rejected
+ok 85 - the customer sees their own profile without the approver, and the rejection reason when rejected
   ---
-  duration_ms: 0.399696
+  duration_ms: 0.496525
   type: 'test'
   ...
 # Subtest: the address resource copies names and masks the contact number; empty strings are left out
-ok 73 - the address resource copies names and masks the contact number; empty strings are left out
+ok 86 - the address resource copies names and masks the contact number; empty strings are left out
   ---
-  duration_ms: 0.150544
+  duration_ms: 0.173102
   type: 'test'
   ...
 # Subtest: list: the default is PENDING_APPROVAL; the three outcomes map to the stored review state; anything else is a 422 that touches nothing
-ok 74 - list: the default is PENDING_APPROVAL; the three outcomes map to the stored review state; anything else is a 422 that touches nothing
+ok 87 - list: the default is PENDING_APPROVAL; the three outcomes map to the stored review state; anything else is a 422 that touches nothing
   ---
-  duration_ms: 1.048412
+  duration_ms: 1.020817
   type: 'test'
   ...
 # Subtest: list: a pinCodeId must be an id; limit and cursor are checked before the database is asked
-ok 75 - list: a pinCodeId must be an id; limit and cursor are checked before the database is asked
+ok 88 - list: a pinCodeId must be an id; limit and cursor are checked before the database is asked
   ---
-  duration_ms: 0.627778
+  duration_ms: 0.721294
   type: 'test'
   ...
 # Subtest: list: a Marketing caller is limited to what they onboarded in their own PIN codes, and to nothing when none is assigned
-ok 76 - list: a Marketing caller is limited to what they onboarded in their own PIN codes, and to nothing when none is assigned
+ok 89 - list: a Marketing caller is limited to what they onboarded in their own PIN codes, and to nothing when none is assigned
   ---
-  duration_ms: 0.399459
+  duration_ms: 0.48342
   type: 'test'
   ...
 # Subtest: list: the cursor is oldest-first and strictly after the last row; a full page says there is more
-ok 77 - list: the cursor is oldest-first and strictly after the last row; a full page says there is more
+ok 90 - list: the cursor is oldest-first and strictly after the last row; a full page says there is more
   ---
-  duration_ms: 0.500253
+  duration_ms: 0.531965
   type: 'test'
   ...
 # Subtest: get: a malformed id is 404 without a database query; a Marketing caller outside their scope gets the same 404 as a missing record
-ok 78 - get: a malformed id is 404 without a database query; a Marketing caller outside their scope gets the same 404 as a missing record
+ok 91 - get: a malformed id is 404 without a database query; a Marketing caller outside their scope gets the same 404 as a missing record
   ---
-  duration_ms: 0.479674
+  duration_ms: 0.57009
   type: 'test'
   ...
 # Subtest: scopeRecordOf gives the engine the owner and PIN code of the record, empty when it has none
-ok 79 - scopeRecordOf gives the engine the owner and PIN code of the record, empty when it has none
+ok 92 - scopeRecordOf gives the engine the owner and PIN code of the record, empty when it has none
   ---
-  duration_ms: 0.321516
+  duration_ms: 0.382071
   type: 'test'
   ...
 # Subtest: review: a malformed id is 404, an unknown operation is a programming error, and nothing reaches the database
-ok 80 - review: a malformed id is 404, an unknown operation is a programming error, and nothing reaches the database
+ok 93 - review: a malformed id is 404, an unknown operation is a programming error, and nothing reaches the database
   ---
-  duration_ms: 0.282014
+  duration_ms: 0.30199
   type: 'test'
   ...
 # Subtest: buildCustomerRecords: the largest and the smallest registration the contract accepts fit the collection validators
-ok 81 - buildCustomerRecords: the largest and the smallest registration the contract accepts fit the collection validators
+ok 94 - buildCustomerRecords: the largest and the smallest registration the contract accepts fit the collection validators
   ---
-  duration_ms: 0.827004
+  duration_ms: 0.85188
   type: 'test'
   ...
 # Subtest: buildCustomerRecords: what is copied, what is left empty, and that nothing else is invented
-ok 82 - buildCustomerRecords: what is copied, what is left empty, and that nothing else is invented
+ok 95 - buildCustomerRecords: what is copied, what is left empty, and that nothing else is invented
   ---
-  duration_ms: 0.215825
+  duration_ms: 0.178241
   type: 'test'
   ...
 # Subtest: the three customer collections are registered once, each with a unique key where one is needed
-ok 83 - the three customer collections are registered once, each with a unique key where one is needed
+ok 96 - the three customer collections are registered once, each with a unique key where one is needed
   ---
-  duration_ms: 0.099981
+  duration_ms: 0.09486
   type: 'test'
   ...
 # Subtest: the collection validators and the rules agree on types, decisions and limits
-ok 84 - the collection validators and the rules agree on types, decisions and limits
+ok 97 - the collection validators and the rules agree on types, decisions and limits
   ---
-  duration_ms: 0.077986
+  duration_ms: 0.076554
   type: 'test'
   ...
 # Subtest: every handler the slice adds exists, and each one is an operation the engine knows
-ok 85 - every handler the slice adds exists, and each one is an operation the engine knows
+ok 98 - every handler the slice adds exists, and each one is an operation the engine knows
   ---
-  duration_ms: 0.218579
+  duration_ms: 0.182675
   type: 'test'
   ...
 # Subtest: the approval and the rejection email exist in both languages and never carry the reason
-ok 86 - the approval and the rejection email exist in both languages and never carry the reason
+ok 99 - the approval and the rejection email exist in both languages and never carry the reason
   ---
-  duration_ms: 0.193959
+  duration_ms: 0.266518
   type: 'test'
   ...
 # Subtest: PATCH /customers/me refuses bad values before it touches the database
-ok 87 - PATCH /customers/me refuses bad values before it touches the database
+ok 100 - PATCH /customers/me refuses bad values before it touches the database
   ---
-  duration_ms: 0.232867
+  duration_ms: 0.252991
   type: 'test'
   ...
 # Subtest: the queue and the single read are given the record scope the engine returned
-ok 88 - the queue and the single read are given the record scope the engine returned
+ok 101 - the queue and the single read are given the record scope the engine returned
   ---
-  duration_ms: 0.207397
+  duration_ms: 0.220982
   type: 'test'
   ...
 # Subtest: only a Marketing caller costs a read to find the record scope; nobody else is asked
-ok 89 - only a Marketing caller costs a read to find the record scope; nobody else is asked
+ok 102 - only a Marketing caller costs a read to find the record scope; nobody else is asked
   ---
-  duration_ms: 0.124748
+  duration_ms: 0.183768
   type: 'test'
   ...
 # Subtest: a decision is made by the signed-in user, with the key from the header; the request body cannot name another actor
-ok 90 - a decision is made by the signed-in user, with the key from the header; the request body cannot name another actor
+ok 103 - a decision is made by the signed-in user, with the key from the header; the request body cannot name another actor
   ---
-  duration_ms: 0.200702
+  duration_ms: 0.302071
   type: 'test'
   ...
 # Subtest: the customer handlers act on the signed-in user only
-ok 91 - the customer handlers act on the signed-in user only
+ok 104 - the customer handlers act on the signed-in user only
   ---
-  duration_ms: 0.140974
+  duration_ms: 0.197438
   type: 'test'
   ...
 # Subtest: a decision loads the record for a General Manager or Super Admin only; a missing record is 404 for them and a plain refusal for everyone else
-ok 92 - a decision loads the record for a General Manager or Super Admin only; a missing record is 404 for them and a plain refusal for everyone else
+ok 105 - a decision loads the record for a General Manager or Super Admin only; a missing record is 404 for them and a plain refusal for everyone else
   ---
-  duration_ms: 0.202694
+  duration_ms: 0.226271
   type: 'test'
   ...
 # Subtest: a Marketing caller asking for a registration that does not exist is judged as one nobody is in scope for
-ok 93 - a Marketing caller asking for a registration that does not exist is judged as one nobody is in scope for
+ok 106 - a Marketing caller asking for a registration that does not exist is judged as one nobody is in scope for
   ---
-  duration_ms: 0.06945
+  duration_ms: 0.066567
   type: 'test'
   ...
 # Subtest: the filter the engine returns for a Marketing list is understood by the queue; for managers it is "everything"
-ok 94 - the filter the engine returns for a Marketing list is understood by the queue; for managers it is "everything"
+ok 107 - the filter the engine returns for a Marketing list is understood by the queue; for managers it is "everything"
   ---
-  duration_ms: 0.864772
+  duration_ms: 0.935297
   type: 'test'
   ...
 # Subtest: a scope this service does not understand, or two at once, stops the request instead of widening it
-ok 95 - a scope this service does not understand, or two at once, stops the request instead of widening it
+ok 108 - a scope this service does not understand, or two at once, stops the request instead of widening it
   ---
-  duration_ms: 0.197916
+  duration_ms: 0.326733
   type: 'test'
   ...
 # Subtest: a decision is authorised only with the record loaded, never by the person who made the request, and never for Assistant Manager or Marketing
-ok 96 - a decision is authorised only with the record loaded, never by the person who made the request, and never for Assistant Manager or Marketing
+ok 109 - a decision is authorised only with the record loaded, never by the person who made the request, and never for Assistant Manager or Marketing
   ---
-  duration_ms: 0.515266
+  duration_ms: 0.493235
   type: 'test'
   ...
 # Subtest: a single registration: Marketing is allowed only inside their scope and a missing record gets the same refusal as someone else's
-ok 97 - a single registration: Marketing is allowed only inside their scope and a missing record gets the same refusal as someone else's
+ok 110 - a single registration: Marketing is allowed only inside their scope and a missing record gets the same refusal as someone else's
   ---
-  duration_ms: 0.206469
+  duration_ms: 0.201223
   type: 'test'
   ...
 # Subtest: approvalRecordOf names the customer as the requester, and the Marketing user as the creator when there is one
-ok 98 - approvalRecordOf names the customer as the requester, and the Marketing user as the creator when there is one
+ok 111 - approvalRecordOf names the customer as the requester, and the Marketing user as the creator when there is one
   ---
-  duration_ms: 0.257585
+  duration_ms: 0.287458
   type: 'test'
   ...
 # Subtest: conformance: every authorisation-map operation has exactly one route, and the gate is the first handler of each
-ok 99 - conformance: every authorisation-map operation has exactly one route, and the gate is the first handler of each
+ok 112 - conformance: every authorisation-map operation has exactly one route, and the gate is the first handler of each
   ---
-  duration_ms: 16.154078
+  duration_ms: 15.720818
   type: 'test'
   ...
 # Subtest: conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each
-ok 100 - conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each
+ok 113 - conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each
   ---
-  duration_ms: 0.260325
+  duration_ms: 0.289055
   type: 'test'
   ...
 # Subtest: routing: a static segment is registered before a parameter segment at the same position
-ok 101 - routing: a static segment is registered before a parameter segment at the same position
+ok 114 - routing: a static segment is registered before a parameter segment at the same position
   ---
-  duration_ms: 13.499002
+  duration_ms: 13.859403
   type: 'test'
   ...
 # Subtest: gate: anonymous callers get 401 on management operations, before any body check
-ok 102 - gate: anonymous callers get 401 on management operations, before any body check
+ok 115 - gate: anonymous callers get 401 on management operations, before any body check
   ---
-  duration_ms: 43.061624
+  duration_ms: 49.331426
   type: 'test'
   ...
 # Subtest: gate: a customer session cannot call a management operation (403), a management session without the grant is refused
-ok 103 - gate: a customer session cannot call a management operation (403), a management session without the grant is refused
+ok 116 - gate: a customer session cannot call a management operation (403), a management session without the grant is refused
   ---
-  duration_ms: 19.81484
+  duration_ms: 14.873343
   type: 'test'
   ...
 # Subtest: gate: allowed but not built yet answers 501 after authorisation; public operations too
-ok 104 - gate: allowed but not built yet answers 501 after authorisation; public operations too
+ok 117 - gate: allowed but not built yet answers 501 after authorisation; public operations too
   ---
-  duration_ms: 12.829246
+  duration_ms: 16.085222
   type: 'test'
   ...
 # Subtest: gate: unknown path is 404; CSRF failure is 403 before anything else
-ok 105 - gate: unknown path is 404; CSRF failure is 403 before anything else
+ok 118 - gate: unknown path is 404; CSRF failure is 403 before anything else
   ---
-  duration_ms: 9.037854
+  duration_ms: 11.433722
   type: 'test'
   ...
 # Subtest: handler path: media type 415, contract validation 422 without echoing values, success envelope, rate limit 429
-ok 106 - handler path: media type 415, contract validation 422 without echoing values, success envelope, rate limit 429
+ok 119 - handler path: media type 415, contract validation 422 without echoing values, success envelope, rate limit 429
   ---
-  duration_ms: 76.750085
+  duration_ms: 67.407758
   type: 'test'
   ...
 # Subtest: handler path: a handler that loads a record has it judged by the engine (object scope) before it runs
-ok 107 - handler path: a handler that loads a record has it judged by the engine (object scope) before it runs
+ok 120 - handler path: a handler that loads a record has it judged by the engine (object scope) before it runs
   ---
-  duration_ms: 6.418554
+  duration_ms: 8.209866
   type: 'test'
   ...
 # Subtest: handler path: a list answers with the contract page envelope (items, nextCursor, requestId), not { data }
-ok 108 - handler path: a list answers with the contract page envelope (items, nextCursor, requestId), not { data }
+ok 121 - handler path: a list answers with the contract page envelope (items, nextCursor, requestId), not { data }
   ---
-  duration_ms: 8.991436
+  duration_ms: 31.208514
   type: 'test'
   ...
 # Subtest: handler path: an upload takes the file types the contract lists (never JSON), reaches the handler as a stream, and the rate limit sees who is asking
-ok 109 - handler path: an upload takes the file types the contract lists (never JSON), reaches the handler as a stream, and the rate limit sees who is asking
+ok 122 - handler path: an upload takes the file types the contract lists (never JSON), reaches the handler as a stream, and the rate limit sees who is asking
   ---
-  duration_ms: 130.715145
+  duration_ms: 136.004626
   type: 'test'
   ...
 # Subtest: Marketing PIN assignments on a real replica set
-ok 110 - Marketing PIN assignments on a real replica set # SKIP MONGODB_URI not set
+ok 123 - Marketing PIN assignments on a real replica set # SKIP MONGODB_URI not set
   ---
-  duration_ms: 0.288001
+  duration_ms: 0.345743
   type: 'suite'
   ...
 # Subtest: checker: a well-formed health answer passes and a malformed one is reported by path and rule, never by value
-ok 111 - checker: a well-formed health answer passes and a malformed one is reported by path and rule, never by value
+ok 124 - checker: a well-formed health answer passes and a malformed one is reported by path and rule, never by value
   ---
-  duration_ms: 4.952165
+  duration_ms: 5.202772
   type: 'test'
   ...
 # Subtest: checker: undeclared status, undeclared media type and an unexpected body are each reported
-ok 112 - checker: undeclared status, undeclared media type and an unexpected body are each reported
+ok 125 - checker: undeclared status, undeclared media type and an unexpected body are each reported
   ---
-  duration_ms: 0.23678
+  duration_ms: 0.151211
   type: 'test'
   ...
 # Subtest: checker: route fallback prefers the static route over a parameter route
-ok 113 - checker: route fallback prefers the static route over a parameter route
+ok 126 - checker: route fallback prefers the static route over a parameter route
   ---
-  duration_ms: 1.179232
+  duration_ms: 1.11404
   type: 'test'
   ...
 # Subtest: every operation answers an anonymous caller, a wrong-role caller and a malformed body with a declared, schema-valid response
-ok 114 - every operation answers an anonymous caller, a wrong-role caller and a malformed body with a declared, schema-valid response
+ok 127 - every operation answers an anonymous caller, a wrong-role caller and a malformed body with a declared, schema-valid response
   ---
-  duration_ms: 973.731755
+  duration_ms: 1021.747062
   type: 'test'
   ...
 # Subtest: a real handler that answers outside the contract is caught, and one that answers inside it is not
-ok 115 - a real handler that answers outside the contract is caught, and one that answers inside it is not
+ok 128 - a real handler that answers outside the contract is caught, and one that answers inside it is not
   ---
-  duration_ms: 360.3981
+  duration_ms: 422.582122
   type: 'test'
   ...
 # Subtest: sessions: limit defaults to 25 and only 1..100 whole numbers are accepted
-ok 116 - sessions: limit defaults to 25 and only 1..100 whole numbers are accepted
+ok 129 - sessions: limit defaults to 25 and only 1..100 whole numbers are accepted
   ---
-  duration_ms: 0.953951
+  duration_ms: 1.505001
   type: 'test'
   ...
 # Subtest: sessions: a cursor round-trips, and anything forged or malformed is refused with 400
-ok 117 - sessions: a cursor round-trips, and anything forged or malformed is refused with 400
+ok 130 - sessions: a cursor round-trips, and anything forged or malformed is refused with 400
   ---
-  duration_ms: 1.055051
+  duration_ms: 1.869767
   type: 'test'
   ...
 # Subtest: sessions: the listed form carries no token, hash or address, marks the current session and leaves empty fields out
-ok 118 - sessions: the listed form carries no token, hash or address, marks the current session and leaves empty fields out
+ok 131 - sessions: the listed form carries no token, hash or address, marks the current session and leaves empty fields out
   ---
-  duration_ms: 0.834756
+  duration_ms: 1.169722
   type: 'test'
   ...
 # Subtest: sessions: the "no such session" owner is a non-empty value that cannot be a person id (the engine refuses an empty one with 403)
-ok 119 - sessions: the "no such session" owner is a non-empty value that cannot be a person id (the engine refuses an empty one with 403)
+ok 132 - sessions: the "no such session" owner is a non-empty value that cannot be a person id (the engine refuses an empty one with 403)
   ---
-  duration_ms: 0.15073
+  duration_ms: 0.270008
   type: 'test'
   ...
 # Subtest: mfa reset: the audit payload passes the audit module secret check and holds counts and facts only
-ok 120 - mfa reset: the audit payload passes the audit module secret check and holds counts and facts only
+ok 133 - mfa reset: the audit payload passes the audit module secret check and holds counts and facts only
   ---
-  duration_ms: 6.854469
+  duration_ms: 8.420514
   type: 'test'
   ...
 # Subtest: smtp options: each TLS mode maps to the right switches, certificates are always checked, nothing is read from disk or the network
-ok 121 - smtp options: each TLS mode maps to the right switches, certificates are always checked, nothing is read from disk or the network
+ok 134 - smtp options: each TLS mode maps to the right switches, certificates are always checked, nothing is read from disk or the network
   ---
-  duration_ms: 1.237915
+  duration_ms: 1.259805
   type: 'test'
   ...
 # Subtest: smtp: a message reaches the server with the right sender, recipient, subject and text, and the login is used
-ok 122 - smtp: a message reaches the server with the right sender, recipient, subject and text, and the login is used
+ok 135 - smtp: a message reaches the server with the right sender, recipient, subject and text, and the login is used
   ---
-  duration_ms: 242.235779
+  duration_ms: 252.078477
   type: 'test'
   ...
 # Subtest: smtp: a header-injection attempt in the subject does not create a second header or a second recipient
-ok 123 - smtp: a header-injection attempt in the subject does not create a second header or a second recipient
+ok 136 - smtp: a header-injection attempt in the subject does not create a second header or a second recipient
   ---
-  duration_ms: 106.642812
+  duration_ms: 107.635463
   type: 'test'
   ...
 # Subtest: smtp: a wrong password fails with a short code and the error never carries the password, the address or the text
-ok 124 - smtp: a wrong password fails with a short code and the error never carries the password, the address or the text
+ok 137 - smtp: a wrong password fails with a short code and the error never carries the password, the address or the text
   ---
-  duration_ms: 206.78207
+  duration_ms: 207.882513
   type: 'test'
   ...
 # Subtest: smtp: starttls mode refuses to send in clear when the server does not offer TLS
-ok 125 - smtp: starttls mode refuses to send in clear when the server does not offer TLS
+ok 138 - smtp: starttls mode refuses to send in clear when the server does not offer TLS
   ---
-  duration_ms: 103.874445
+  duration_ms: 105.065526
   type: 'test'
   ...
 # Subtest: smtp: an unreachable server fails fast with a short code
-ok 126 - smtp: an unreachable server fails fast with a short code
+ok 139 - smtp: an unreachable server fails fast with a short code
   ---
-  duration_ms: 2.823085
+  duration_ms: 3.886952
   type: 'test'
   ...
 # Subtest: storage: bytes are counted while they arrive, stored under a random key, with private permissions, and never overwritten
-ok 127 - storage: bytes are counted while they arrive, stored under a random key, with private permissions, and never overwritten
+ok 140 - storage: bytes are counted while they arrive, stored under a random key, with private permissions, and never overwritten
   ---
-  duration_ms: 13.305128
+  duration_ms: 13.826162
   type: 'test'
   ...
 # Subtest: storage: a body over the cap stops at the cap and leaves nothing; a reader refuses a bigger stored file
-ok 128 - storage: a body over the cap stops at the cap and leaves nothing; a reader refuses a bigger stored file
+ok 141 - storage: a body over the cap stops at the cap and leaves nothing; a reader refuses a bigger stored file
   ---
-  duration_ms: 6.335266
+  duration_ms: 4.462378
   type: 'test'
   ...
 # Subtest: storage: a key that is not 32 hex characters, or a zone that does not exist, never reaches the file system
-ok 129 - storage: a key that is not 32 hex characters, or a zone that does not exist, never reaches the file system
+ok 142 - storage: a key that is not 32 hex characters, or a zone that does not exist, never reaches the file system
   ---
-  duration_ms: 1.184084
+  duration_ms: 1.533912
   type: 'test'
   ...
 # Subtest: storage: old partial files are swept and new ones are kept
-ok 130 - storage: old partial files are swept and new ones are kept
+ok 143 - storage: old partial files are swept and new ones are kept
   ---
-  duration_ms: 2.434577
+  duration_ms: 2.119774
   type: 'test'
   ...
 # Subtest: inspector: a picture is decoded and written again, so hidden data and appended bytes do not survive
-ok 131 - inspector: a picture is decoded and written again, so hidden data and appended bytes do not survive
+ok 144 - inspector: a picture is decoded and written again, so hidden data and appended bytes do not survive
   ---
-  duration_ms: 11.619183
+  duration_ms: 12.47431
   type: 'test'
   ...
 # Subtest: inspector: what the content is decides, never what the sender said
-ok 132 - inspector: what the content is decides, never what the sender said
+ok 145 - inspector: what the content is decides, never what the sender said
   ---
-  duration_ms: 3.185208
+  duration_ms: 3.148245
   type: 'test'
   ...
 # Subtest: inspector: a picture with too many pixels, and an animated picture, are refused
-ok 133 - inspector: a picture with too many pixels, and an animated picture, are refused
+ok 146 - inspector: a picture with too many pixels, and an animated picture, are refused
   ---
-  duration_ms: 296.137584
+  duration_ms: 287.287965
   type: 'test'
   ...
 # Subtest: inspector: a PDF must look like one and must not name a script, a launch action or an attachment (even hidden by an escape)
-ok 134 - inspector: a PDF must look like one and must not name a script, a launch action or an attachment (even hidden by an escape)
+ok 147 - inspector: a PDF must look like one and must not name a script, a launch action or an attachment (even hidden by an escape)
   ---
-  duration_ms: 2.401304
+  duration_ms: 0.699139
   type: 'test'
   ...
 # Subtest: inspector: a CSV is plain UTF-8 text; binary, other encodings and disguised files are refused
-ok 135 - inspector: a CSV is plain UTF-8 text; binary, other encodings and disguised files are refused
+ok 148 - inspector: a CSV is plain UTF-8 text; binary, other encodings and disguised files are refused
   ---
-  duration_ms: 1.492478
+  duration_ms: 2.297406
   type: 'test'
   ...
 # Subtest: scanner: with no scanner every file is recorded as not scanned, never as clean
-ok 136 - scanner: with no scanner every file is recorded as not scanned, never as clean
+ok 149 - scanner: with no scanner every file is recorded as not scanned, never as clean
   ---
-  duration_ms: 0.442162
+  duration_ms: 0.513692
   type: 'test'
   ...
 # Subtest: scanner: clamd answers clean, infected (with the signature name), and every other case fails closed
-ok 137 - scanner: clamd answers clean, infected (with the signature name), and every other case fails closed
+ok 150 - scanner: clamd answers clean, infected (with the signature name), and every other case fails closed
   ---
-  duration_ms: 112.550204
+  duration_ms: 112.884818
   type: 'test'
   ...
 # Subtest: service: an intent returns an address, the headers to send and a one-time token, and stores only the token hash
-ok 138 - service: an intent returns an address, the headers to send and a one-time token, and stores only the token hash
+ok 151 - service: an intent returns an address, the headers to send and a one-time token, and stores only the token hash
   ---
-  duration_ms: 5.938502
+  duration_ms: 5.917335
   type: 'test'
   ...
 # Subtest: service: a management intent is audited with the facts and not the file name
-ok 139 - service: a management intent is audited with the facts and not the file name
+ok 152 - service: a management intent is audited with the facts and not the file name
   ---
-  duration_ms: 3.048397
+  duration_ms: 3.221568
   type: 'test'
   ...
 # Subtest: service: an intent is refused with a fixed reason and creates nothing
-ok 140 - service: an intent is refused with a fixed reason and creates nothing
+ok 153 - service: an intent is refused with a fixed reason and creates nothing
   ---
-  duration_ms: 0.835386
+  duration_ms: 1.157956
   type: 'test'
   ...
 # Subtest: service: the whole path works: bytes, then complete, and the stored file is a new, clean picture
-ok 141 - service: the whole path works: bytes, then complete, and the stored file is a new, clean picture
+ok 154 - service: the whole path works: bytes, then complete, and the stored file is a new, clean picture
   ---
-  duration_ms: 13.064403
+  duration_ms: 12.61934
   type: 'test'
   ...
 # Subtest: service: the token is required for the bytes and for completing, and a wrong one changes nothing
-ok 142 - service: the token is required for the bytes and for completing, and a wrong one changes nothing
+ok 155 - service: the token is required for the bytes and for completing, and a wrong one changes nothing
   ---
-  duration_ms: 3.853484
+  duration_ms: 4.89957
   type: 'test'
   ...
 # Subtest: service: bytes are accepted once, only before expiry, and only with the declared type
-ok 143 - service: bytes are accepted once, only before expiry, and only with the declared type
+ok 156 - service: bytes are accepted once, only before expiry, and only with the declared type
   ---
-  duration_ms: 5.822783
+  duration_ms: 6.436917
   type: 'test'
   ...
 # Subtest: service: too big or the wrong size ends the upload and removes the bytes
-ok 144 - service: too big or the wrong size ends the upload and removes the bytes
+ok 157 - service: too big or the wrong size ends the upload and removes the bytes
   ---
-  duration_ms: 16.817556
+  duration_ms: 13.678005
   type: 'test'
   ...
 # Subtest: service: complete refuses a wrong checksum, a disguised file, a bad picture, and a PDF with a script; each ends the upload for good
-ok 145 - service: complete refuses a wrong checksum, a disguised file, a bad picture, and a PDF with a script; each ends the upload for good
+ok 158 - service: complete refuses a wrong checksum, a disguised file, a bad picture, and a PDF with a script; each ends the upload for good
   ---
-  duration_ms: 14.811007
+  duration_ms: 21.236405
   type: 'test'
   ...
 # Subtest: service: complete before the bytes arrive is a conflict and changes nothing
-ok 146 - service: complete before the bytes arrive is a conflict and changes nothing
+ok 159 - service: complete before the bytes arrive is a conflict and changes nothing
   ---
-  duration_ms: 1.658236
+  duration_ms: 2.868887
   type: 'test'
   ...
 # Subtest: service: a file the scanner calls infected is rejected and recorded; an unreachable scanner publishes nothing and can be retried
-ok 147 - service: a file the scanner calls infected is rejected and recorded; an unreachable scanner publishes nothing and can be retried
+ok 160 - service: a file the scanner calls infected is rejected and recorded; an unreachable scanner publishes nothing and can be retried
   ---
-  duration_ms: 16.266976
+  duration_ms: 21.220727
   type: 'test'
   ...
 # Subtest: service: two requests at once cannot both receive the bytes or both complete
-ok 148 - service: two requests at once cannot both receive the bytes or both complete
+ok 161 - service: two requests at once cannot both receive the bytes or both complete
   ---
-  duration_ms: 6.572506
+  duration_ms: 6.729271
   type: 'test'
   ...
 # Subtest: service: only an owner-shaped answer for a real upload; anything else has no owner
-ok 149 - service: only an owner-shaped answer for a real upload; anything else has no owner
+ok 162 - service: only an owner-shaped answer for a real upload; anything else has no owner
   ---
-  duration_ms: 1.830922
+  duration_ms: 1.594034
   type: 'test'
   ...
 # Subtest: clean-up: expired addresses and stale received files are closed and their bytes deleted; fresh ones and finished files are untouched
-ok 150 - clean-up: expired addresses and stale received files are closed and their bytes deleted; fresh ones and finished files are untouched
+ok 163 - clean-up: expired addresses and stale received files are closed and their bytes deleted; fresh ones and finished files are untouched
   ---
-  duration_ms: 13.695008
+  duration_ms: 14.436486
   type: 'test'
   ...
 # Subtest: four fixed roles only
-ok 151 - four fixed roles only
+ok 164 - four fixed roles only
   ---
-  duration_ms: 1.245607
+  duration_ms: 1.020005
   type: 'test'
   ...
 # Subtest: every matrix row has a cell for every role
-ok 152 - every matrix row has a cell for every role
+ok 165 - every matrix row has a cell for every role
   ---
-  duration_ms: 0.307853
+  duration_ms: 0.23299
   type: 'test'
   ...
 # Subtest: Super Admin sees every module
-ok 153 - Super Admin sees every module
+ok 166 - Super Admin sees every module
   ---
-  duration_ms: 0.370055
+  duration_ms: 0.317993
   type: 'test'
   ...
 # Subtest: General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)
-ok 154 - General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)
+ok 167 - General Manager cannot see refunds, and reads base prices, area/PIN and the audit log like Assistant Manager (owner Q-02, parity)
   ---
-  duration_ms: 0.256631
+  duration_ms: 0.190315
   type: 'test'
   ...
 # Subtest: Assistant Manager and General Manager see the same read-only modules (owner parity)
-ok 155 - Assistant Manager and General Manager see the same read-only modules (owner parity)
+ok 168 - Assistant Manager and General Manager see the same read-only modules (owner parity)
   ---
-  duration_ms: 0.12993
+  duration_ms: 0.096609
   type: 'test'
   ...
 # Subtest: Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
-ok 156 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
+ok 169 - Marketing sees only onboarding drafts, coupons, own orders, cash collection and own tickets
   ---
-  duration_ms: 0.112319
+  duration_ms: 0.079652
   type: 'test'
   ...
 # Subtest: Assistant Manager cannot see refunds or onboarding approval but can read the audit log (owner Q-17)
-ok 157 - Assistant Manager cannot see refunds or onboarding approval but can read the audit log (owner Q-17)
+ok 170 - Assistant Manager cannot see refunds or onboarding approval but can read the audit log (owner Q-17)
   ---
-  duration_ms: 0.153627
+  duration_ms: 0.0669
   type: 'test'
   ...
 # Subtest: every owner-amended cell exists and cites an owner answer
-ok 158 - every owner-amended cell exists and cites an owner answer
+ok 171 - every owner-amended cell exists and cites an owner answer
   ---
-  duration_ms: 0.32291
+  duration_ms: 0.251412
   type: 'test'
   ...
 # Subtest: unknown role or module is hidden
-ok 159 - unknown role or module is hidden
+ok 172 - unknown role or module is hidden
   ---
-  duration_ms: 0.31092
+  duration_ms: 0.178621
   type: 'test'
   ...
 # Subtest: lockout: nothing before 5 failures, 15 minutes at 5, doubling every further 5, capped at 24 hours
-ok 160 - lockout: nothing before 5 failures, 15 minutes at 5, doubling every further 5, capped at 24 hours
+ok 173 - lockout: nothing before 5 failures, 15 minutes at 5, doubling every further 5, capped at 24 hours
   ---
-  duration_ms: 1.014612
+  duration_ms: 0.809328
   type: 'test'
   ...
 # Subtest: password policy: length is the rule; common, repeated and personal passwords are refused
-ok 161 - password policy: length is the rule; common, repeated and personal passwords are refused
+ok 174 - password policy: length is the rule; common, repeated and personal passwords are refused
   ---
-  duration_ms: 1.103541
+  duration_ms: 0.996781
   type: 'test'
   ...
 # Subtest: session settings: Blueprint 4.3 baseline defaults, bounds enforced
-ok 162 - session settings: Blueprint 4.3 baseline defaults, bounds enforced
+ok 175 - session settings: Blueprint 4.3 baseline defaults, bounds enforced
   ---
-  duration_ms: 0.548414
+  duration_ms: 0.647887
   type: 'test'
   ...
 # Subtest: mobile storage form is +91 and the 10 digits, or null
-ok 163 - mobile storage form is +91 and the 10 digits, or null
+ok 176 - mobile storage form is +91 and the 10 digits, or null
   ---
-  duration_ms: 0.235573
+  duration_ms: 0.168895
   type: 'test'
   ...
 # Subtest: email key: trimmed, normalised and lower-cased; malformed addresses give null; plus tags stay distinct
-ok 164 - email key: trimmed, normalised and lower-cased; malformed addresses give null; plus tags stay distinct
+ok 177 - email key: trimmed, normalised and lower-cased; malformed addresses give null; plus tags stay distinct
   ---
-  duration_ms: 0.386346
+  duration_ms: 0.236488
   type: 'test'
   ...
 # Subtest: createAuthorizer refuses to run without a configured step-up window (no invented default)
-ok 165 - createAuthorizer refuses to run without a configured step-up window (no invented default)
+ok 178 - createAuthorizer refuses to run without a configured step-up window (no invented default)
   ---
-  duration_ms: 1.245235
+  duration_ms: 1.031596
   type: 'test'
   ...
 # Subtest: deny by default: unknown, deprecated, anonymous and wrong principal
-ok 166 - deny by default: unknown, deprecated, anonymous and wrong principal
+ok 179 - deny by default: unknown, deprecated, anonymous and wrong principal
   ---
-  duration_ms: 0.672842
+  duration_ms: 0.478807
   type: 'test'
   ...
 # Subtest: management session gates: inactive account, MFA, step-up
-ok 167 - management session gates: inactive account, MFA, step-up
+ok 180 - management session gates: inactive account, MFA, step-up
   ---
-  duration_ms: 0.858032
+  duration_ms: 0.604546
   type: 'test'
   ...
 # Subtest: re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
-ok 168 - re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
+ok 181 - re-authentication tiers (Q-13, D-0066): critical actions use the short window, standard ones the long window, sensitive calls are critical
   ---
-  duration_ms: 1.385432
+  duration_ms: 1.330751
   type: 'test'
   ...
 # Subtest: 6.6 management accounts
-ok 169 - 6.6 management accounts
+ok 182 - 6.6 management accounts
   ---
-  duration_ms: 0.49141
+  duration_ms: 0.397301
   type: 'test'
   ...
 # Subtest: 6.6 end users, onboarding drafts and onboarding approval
-ok 170 - 6.6 end users, onboarding drafts and onboarding approval
+ok 183 - 6.6 end users, onboarding drafts and onboarding approval
   ---
-  duration_ms: 1.126584
+  duration_ms: 0.843002
   type: 'test'
   ...
 # Subtest: base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
-ok 171 - base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
+ok 184 - base prices (Q-02, D-0073): Super Admin and General Manager create, edit and publish; nobody else can hold or be granted any of it
   ---
-  duration_ms: 0.487187
+  duration_ms: 0.289289
   type: 'test'
   ...
 # Subtest: 6.6 catalogue, coupons, advertisements, CMS, area/PIN
-ok 172 - 6.6 catalogue, coupons, advertisements, CMS, area/PIN
+ok 185 - 6.6 catalogue, coupons, advertisements, CMS, area/PIN
   ---
-  duration_ms: 0.543977
+  duration_ms: 0.402292
   type: 'test'
   ...
 # Subtest: 6.6 orders and inventory (including no self-approval)
-ok 173 - 6.6 orders and inventory (including no self-approval)
+ok 186 - 6.6 orders and inventory (including no self-approval)
   ---
-  duration_ms: 0.428504
+  duration_ms: 0.307883
   type: 'test'
   ...
 # Subtest: 6.6 cash collection, refunds, audit log
-ok 174 - 6.6 cash collection, refunds, audit log
+ok 187 - 6.6 cash collection, refunds, audit log
   ---
-  duration_ms: 0.690447
+  duration_ms: 0.486436
   type: 'test'
   ...
 # Subtest: 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
-ok 175 - 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
+ok 188 - 6.6 tickets: L1 Assistant Manager, L2 General Manager, L3 Super Admin
   ---
-  duration_ms: 0.358251
+  duration_ms: 0.254113
   type: 'test'
   ...
 # Subtest: ledgers, payments, reports, settings and other functions follow the policy table
-ok 176 - ledgers, payments, reports, settings and other functions follow the policy table
+ok 189 - ledgers, payments, reports, settings and other functions follow the policy table
   ---
-  duration_ms: 0.256819
+  duration_ms: 0.165564
   type: 'test'
   ...
 # Subtest: upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
-ok 177 - upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
+ok 190 - upload intents: derived from the target function; INVOICE is Super Admin only; customers limited to two purposes
   ---
-  duration_ms: 0.354951
+  duration_ms: 0.226296
   type: 'test'
   ...
 # Subtest: customer ownership is enforced per object and fails closed
-ok 178 - customer ownership is enforced per object and fails closed
+ok 191 - customer ownership is enforced per object and fails closed
   ---
-  duration_ms: 0.252833
+  duration_ms: 0.205023
   type: 'test'
   ...
 # Subtest: customer account status gates (PRD 7.4, 7.6)
-ok 179 - customer account status gates (PRD 7.4, 7.6)
+ok 192 - customer account status gates (PRD 7.4, 7.6)
   ---
-  duration_ms: 0.565906
+  duration_ms: 0.332179
   type: 'test'
   ...
 # Subtest: Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
-ok 180 - Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
+ok 193 - Draft and Pending-email accounts (OPEN-8, D-0077): no customer operation of any kind; the way in is public or hand-off only
   ---
-  duration_ms: 0.549542
+  duration_ms: 0.366538
   type: 'test'
   ...
 # Subtest: a customer operation that admits management but defines no management behaviour is denied (defence in depth)
-ok 181 - a customer operation that admits management but defines no management behaviour is denied (defence in depth)
+ok 194 - a customer operation that admits management but defines no management behaviour is denied (defence in depth)
   ---
-  duration_ms: 0.188781
+  duration_ms: 0.156817
   type: 'test'
   ...
 # Subtest: management users cannot use customer operations, except the seven that define a management behaviour (Q-11, D-0067, D-0102)
-ok 182 - management users cannot use customer operations, except the seven that define a management behaviour (Q-11, D-0067, D-0102)
+ok 195 - management users cannot use customer operations, except the seven that define a management behaviour (Q-11, D-0067, D-0102)
   ---
-  duration_ms: 0.309883
+  duration_ms: 0.267965
   type: 'test'
   ...
 # Subtest: management preview of the customer catalogue and of a base price (Q-11, D-0067)
-ok 183 - management preview of the customer catalogue and of a base price (Q-11, D-0067)
+ok 196 - management preview of the customer catalogue and of a base price (Q-11, D-0067)
   ---
-  duration_ms: 0.333804
+  duration_ms: 0.248264
   type: 'test'
   ...
 # Subtest: management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
-ok 184 - management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
+ok 197 - management uploads through the customer upload operations follow the admin upload rules exactly (Q-11, D-0067)
   ---
-  duration_ms: 0.667725
+  duration_ms: 0.433093
   type: 'test'
   ...
 # Subtest: hand-off sessions reach only hand-off operations and only their own draft
-ok 185 - hand-off sessions reach only hand-off operations and only their own draft
+ok 198 - hand-off sessions reach only hand-off operations and only their own draft
   ---
-  duration_ms: 0.147067
+  duration_ms: 0.166075
   type: 'test'
   ...
 # Subtest: per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
-ok 186 - per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
+ok 199 - per-user grants only ever add what the rules allow; malformed grants are ignored, never widened
   ---
-  duration_ms: 0.223992
+  duration_ms: 0.942457
   type: 'test'
   ...
 # Subtest: no operation can ever edit or delete the audit log, even with an injected operation and a grant
-ok 187 - no operation can ever edit or delete the audit log, even with an injected operation and a grant
+ok 200 - no operation can ever edit or delete the audit log, even with an injected operation and a grant
   ---
-  duration_ms: 0.874141
+  duration_ms: 0.30718
   type: 'test'
   ...
 # Subtest: canGrant: Super Admin and General Manager only, never above own rights, never to self
-ok 188 - canGrant: Super Admin and General Manager only, never above own rights, never to self
+ok 201 - canGrant: Super Admin and General Manager only, never above own rights, never to self
   ---
-  duration_ms: 0.387776
+  duration_ms: 0.221867
   type: 'test'
   ...
 # Subtest: policy table is well formed and every function is used by an operation
-ok 189 - policy table is well formed and every function is used by an operation
+ok 202 - policy table is well formed and every function is used by an operation
   ---
-  duration_ms: 0.566942
+  duration_ms: 0.486428
   type: 'test'
   ...
 # Subtest: Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
-ok 190 - Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
+ok 203 - Assistant Manager and General Manager have identical read grants for every function (owner, 2026-12-08)
   ---
-  duration_ms: 0.774179
+  duration_ms: 0.56249
   type: 'test'
   ...
 # Subtest: policy invariants from the PRD hold for every grant in the table
-ok 191 - policy invariants from the PRD hold for every grant in the table
+ok 204 - policy invariants from the PRD hold for every grant in the table
   ---
-  duration_ms: 0.914789
+  duration_ms: 0.776703
   type: 'test'
   ...
 # Subtest: exhaustive: engine decision equals policy table for all management operations x roles
-ok 192 - exhaustive: engine decision equals policy table for all management operations x roles
+ok 205 - exhaustive: engine decision equals policy table for all management operations x roles
   ---
-  duration_ms: 2.907534
+  duration_ms: 2.796308
   type: 'test'
   ...
 # Subtest: exhaustive: Marketing is never allowed an item operation on a foreign record
-ok 193 - exhaustive: Marketing is never allowed an item operation on a foreign record
+ok 206 - exhaustive: Marketing is never allowed an item operation on a foreign record
   ---
-  duration_ms: 0.378944
+  duration_ms: 0.438721
   type: 'test'
   ...
 # Subtest: MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts
-ok 194 - MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts
+ok 207 - MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts
   ---
-  duration_ms: 0.233523
+  duration_ms: 0.315956
   type: 'test'
   ...
 # Subtest: bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
-ok 195 - bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
+ok 208 - bank transaction number for counter cash: Super Admin only, standard re-authentication, never grantable to anyone else
   ---
-  duration_ms: 0.174789
+  duration_ms: 0.185567
   type: 'test'
   ...
 # Subtest: a node is checked: level, code, both names, status and sort order; the result is normalised
-ok 196 - a node is checked: level, code, both names, status and sort order; the result is normalised
+ok 209 - a node is checked: level, code, both names, status and sort order; the result is normalised
   ---
-  duration_ms: 1.905674
+  duration_ms: 2.044337
   type: 'test'
   ...
 # Subtest: names: joiners that Hindi spelling needs are kept; hidden and reordering characters are refused; line breaks are flattened
-ok 197 - names: joiners that Hindi spelling needs are kept; hidden and reordering characters are refused; line breaks are flattened
+ok 210 - names: joiners that Hindi spelling needs are kept; hidden and reordering characters are refused; line breaks are flattened
   ---
-  duration_ms: 0.29822
+  duration_ms: 0.37175
   type: 'test'
   ...
 # Subtest: a name is counted in characters, not in UTF-16 units: 150 characters outside the basic plane are allowed, 151 are not
-ok 198 - a name is counted in characters, not in UTF-16 units: 150 characters outside the basic plane are allowed, 151 are not
+ok 211 - a name is counted in characters, not in UTF-16 units: 150 characters outside the basic plane are allowed, 151 are not
   ---
-  duration_ms: 0.102961
+  duration_ms: 0.110524
   type: 'test'
   ...
 # Subtest: a PIN code is six digits and does not start with 0; other codes are short letters, digits, dash and underscore
-ok 199 - a PIN code is six digits and does not start with 0; other codes are short letters, digits, dash and underscore
+ok 212 - a PIN code is six digits and does not start with 0; other codes are short letters, digits, dash and underscore
   ---
-  duration_ms: 0.148651
+  duration_ms: 0.17479
   type: 'test'
   ...
 # Subtest: the levels run State, District, Taluka, Village/City, PIN code and each has one parent level
-ok 200 - the levels run State, District, Taluka, Village/City, PIN code and each has one parent level
+ok 213 - the levels run State, District, Taluka, Village/City, PIN code and each has one parent level
   ---
-  duration_ms: 0.19839
+  duration_ms: 0.136284
   type: 'test'
   ...
 # Subtest: csv: quotes, doubled quotes, commas and line breaks inside quotes, CRLF, LF, a byte order mark, no final line break
-ok 201 - csv: quotes, doubled quotes, commas and line breaks inside quotes, CRLF, LF, a byte order mark, no final line break
+ok 214 - csv: quotes, doubled quotes, commas and line breaks inside quotes, CRLF, LF, a byte order mark, no final line break
   ---
-  duration_ms: 0.339947
+  duration_ms: 0.293784
   type: 'test'
   ...
 # Subtest: csv: line numbers are the line where the record starts, even after a quoted line break
-ok 202 - csv: line numbers are the line where the record starts, even after a quoted line break
+ok 215 - csv: line numbers are the line where the record starts, even after a quoted line break
   ---
-  duration_ms: 0.103275
+  duration_ms: 0.111999
   type: 'test'
   ...
 # Subtest: csv: a quote in the middle of a cell, junk after a closing quote, or a quote never closed is an error with the line
-ok 203 - csv: a quote in the middle of a cell, junk after a closing quote, or a quote never closed is an error with the line
+ok 216 - csv: a quote in the middle of a cell, junk after a closing quote, or a quote never closed is an error with the line
   ---
-  duration_ms: 0.292832
+  duration_ms: 0.31506
   type: 'test'
   ...
 # Subtest: csv: a cell that looks like a formula is written with an apostrophe in front, and quotes are doubled
-ok 204 - csv: a cell that looks like a formula is written with an apostrophe in front, and quotes are doubled
+ok 217 - csv: a cell that looks like a formula is written with an apostrophe in front, and quotes are doubled
   ---
-  duration_ms: 0.302738
+  duration_ms: 0.272647
   type: 'test'
   ...
 # Subtest: the list shipped with the project is an EMPTY list: the header and no rows (the owner has supplied no PIN coverage)
-ok 205 - the list shipped with the project is an EMPTY list: the header and no rows (the owner has supplied no PIN coverage)
+ok 218 - the list shipped with the project is an EMPTY list: the header and no rows (the owner has supplied no PIN coverage)
   ---
-  duration_ms: 0.815308
+  duration_ms: 0.970054
   type: 'test'
   ...
 # Subtest: a list file: a header-only file is valid; columns may be in any order and in any case; blank lines are skipped
-ok 206 - a list file: a header-only file is valid; columns may be in any order and in any case; blank lines are skipped
+ok 219 - a list file: a header-only file is valid; columns may be in any order and in any case; blank lines are skipped
   ---
-  duration_ms: 0.173871
+  duration_ms: 1.164306
   type: 'test'
   ...
 # Subtest: a list file the tool cannot use at all: empty, no columns, unknown, repeated or missing columns, too many rows, bad quotes
-ok 207 - a list file the tool cannot use at all: empty, no columns, unknown, repeated or missing columns, too many rows, bad quotes
+ok 220 - a list file the tool cannot use at all: empty, no columns, unknown, repeated or missing columns, too many rows, bad quotes
   ---
-  duration_ms: 119.852643
+  duration_ms: 141.288768
   type: 'test'
   ...
 # Subtest: a line with the wrong number of cells is a rejected row, not a broken file
-ok 208 - a line with the wrong number of cells is a rejected row, not a broken file
+ok 221 - a line with the wrong number of cells is a rejected row, not a broken file
   ---
-  duration_ms: 0.272301
+  duration_ms: 2.739044
   type: 'test'
   ...
 # Subtest: plan: a new chain is created parents first even when the file lists it backwards; the file status is used for new nodes
-ok 209 - plan: a new chain is created parents first even when the file lists it backwards; the file status is used for new nodes
+ok 222 - plan: a new chain is created parents first even when the file lists it backwards; the file status is used for new nodes
   ---
-  duration_ms: 0.424055
+  duration_ms: 0.469479
   type: 'test'
   ...
 # Subtest: plan: a row under a node that is already stored uses its id; a second run of the same file changes nothing
-ok 210 - plan: a row under a node that is already stored uses its id; a second run of the same file changes nothing
+ok 223 - plan: a row under a node that is already stored uses its id; a second run of the same file changes nothing
   ---
-  duration_ms: 0.265419
+  duration_ms: 0.283378
   type: 'test'
   ...
 # Subtest: plan: names and sort order of a stored node are updated; its status is NEVER changed by an import, only reported
-ok 211 - plan: names and sort order of a stored node are updated; its status is NEVER changed by an import, only reported
+ok 224 - plan: names and sort order of a stored node are updated; its status is NEVER changed by an import, only reported
   ---
-  duration_ms: 0.172162
+  duration_ms: 0.239104
   type: 'test'
   ...
 # Subtest: plan: a node never moves, and a state never has a parent
-ok 212 - plan: a node never moves, and a state never has a parent
+ok 225 - plan: a node never moves, and a state never has a parent
   ---
-  duration_ms: 0.18833
+  duration_ms: 0.158637
   type: 'test'
   ...
 # Subtest: plan: a repeated level and code refuses every copy; rows below a refused row are refused with their own reason
-ok 213 - plan: a repeated level and code refuses every copy; rows below a refused row are refused with their own reason
+ok 226 - plan: a repeated level and code refuses every copy; rows below a refused row are refused with their own reason
   ---
-  duration_ms: 0.109006
+  duration_ms: 0.100824
   type: 'test'
   ...
 # Subtest: plan: the same code at two different levels is two different nodes
-ok 214 - plan: the same code at two different levels is two different nodes
+ok 227 - plan: the same code at two different levels is two different nodes
   ---
-  duration_ms: 0.051175
+  duration_ms: 0.050622
   type: 'test'
   ...
 # Subtest: plan: each kind of bad row is refused with a fixed code, and the report echoes at most 40 characters
-ok 215 - plan: each kind of bad row is refused with a fixed code, and the report echoes at most 40 characters
+ok 228 - plan: each kind of bad row is refused with a fixed code, and the report echoes at most 40 characters
   ---
-  duration_ms: 0.303608
+  duration_ms: 0.309077
   type: 'test'
   ...
 # Subtest: plan: a Hindi name with no Devanagari letter is a warning, not a refusal; a missing sort order is 0
-ok 216 - plan: a Hindi name with no Devanagari letter is a warning, not a refusal; a missing sort order is 0
+ok 229 - plan: a Hindi name with no Devanagari letter is a warning, not a refusal; a missing sort order is 0
   ---
-  duration_ms: 0.085224
+  duration_ms: 0.08878
   type: 'test'
   ...
 # Subtest: the reject file keeps the original cells, adds the reason and the line, and cannot run a formula
-ok 217 - the reject file keeps the original cells, adds the reason and the line, and cannot run a formula
+ok 230 - the reject file keeps the original cells, adds the reason and the line, and cannot run a formula
   ---
-  duration_ms: 0.121875
+  duration_ms: 0.268022
   type: 'test'
   ...
 # Subtest: the four customer types are fixed
-ok 218 - the four customer types are fixed
+ok 231 - the four customer types are fixed
   ---
-  duration_ms: 0.915506
+  duration_ms: 1.137334
   type: 'test'
   ...
 # Subtest: approve: PENDING_APPROVAL becomes ACTIVE with the types chosen, in the order given
-ok 219 - approve: PENDING_APPROVAL becomes ACTIVE with the types chosen, in the order given
+ok 232 - approve: PENDING_APPROVAL becomes ACTIVE with the types chosen, in the order given
   ---
-  duration_ms: 0.263684
+  duration_ms: 0.239472
   type: 'test'
   ...
 # Subtest: approve: only types the customer asked for; at least one; no repeats; known names only
-ok 220 - approve: only types the customer asked for; at least one; no repeats; known names only
+ok 233 - approve: only types the customer asked for; at least one; no repeats; known names only
   ---
-  duration_ms: 0.19686
+  duration_ms: 0.250046
   type: 'test'
   ...
 # Subtest: approve: remarks are optional, trimmed, and at most 500 characters; blank means none
-ok 221 - approve: remarks are optional, trimmed, and at most 500 characters; blank means none
+ok 234 - approve: remarks are optional, trimmed, and at most 500 characters; blank means none
   ---
-  duration_ms: 0.097432
+  duration_ms: 0.112381
   type: 'test'
   ...
 # Subtest: reject: PENDING_APPROVAL becomes REJECTED, nothing is approved, the reason is kept trimmed
-ok 222 - reject: PENDING_APPROVAL becomes REJECTED, nothing is approved, the reason is kept trimmed
+ok 235 - reject: PENDING_APPROVAL becomes REJECTED, nothing is approved, the reason is kept trimmed
   ---
-  duration_ms: 0.087595
+  duration_ms: 0.090726
   type: 'test'
   ...
 # Subtest: reject and override: the reason is 5 to 1000 characters after trimming
-ok 223 - reject and override: the reason is 5 to 1000 characters after trimming
+ok 236 - reject and override: the reason is 5 to 1000 characters after trimming
   ---
-  duration_ms: 0.12704
+  duration_ms: 0.147296
   type: 'test'
   ...
 # Subtest: override: REJECTED becomes ACTIVE with exactly the requested types
-ok 224 - override: REJECTED becomes ACTIVE with exactly the requested types
+ok 237 - override: REJECTED becomes ACTIVE with exactly the requested types
   ---
-  duration_ms: 0.093755
+  duration_ms: 0.098405
   type: 'test'
   ...
 # Subtest: override ignores any type list sent with it: the requested types are what is approved
-ok 225 - override ignores any type list sent with it: the requested types are what is approved
+ok 238 - override ignores any type list sent with it: the requested types are what is approved
   ---
-  duration_ms: 0.062067
+  duration_ms: 0.0717
   type: 'test'
   ...
 # Subtest: each decision needs its own starting state; anything else is a 409 that says which state was found
-ok 226 - each decision needs its own starting state; anything else is a 409 that says which state was found
+ok 239 - each decision needs its own starting state; anything else is a 409 that says which state was found
   ---
-  duration_ms: 0.393706
+  duration_ms: 0.31638
   type: 'test'
   ...
 # Subtest: the state check comes before the field checks, so a stale click is a 409, not a 422
-ok 227 - the state check comes before the field checks, so a stale click is a 409, not a 422
+ok 240 - the state check comes before the field checks, so a stale click is a 409, not a 422
   ---
-  duration_ms: 0.226377
+  duration_ms: 0.243871
   type: 'test'
   ...
 # Subtest: a stored registration without a usable requested-type list is a data fault (409), never approved
-ok 228 - a stored registration without a usable requested-type list is a data fault (409), never approved
+ok 241 - a stored registration without a usable requested-type list is a data fault (409), never approved
   ---
-  duration_ms: 0.119225
+  duration_ms: 0.131707
   type: 'test'
   ...
 # Subtest: an action nobody defined is a programming error, not a refusal
-ok 229 - an action nobody defined is a programming error, not a refusal
+ok 242 - an action nobody defined is a programming error, not a refusal
   ---
-  duration_ms: 0.306235
+  duration_ms: 0.333747
   type: 'test'
   ...
 # Subtest: decision names, actions and limits match the contract
-ok 230 - decision names, actions and limits match the contract
+ok 243 - decision names, actions and limits match the contract
   ---
-  duration_ms: 0.094393
+  duration_ms: 0.149245
   type: 'test'
   ...
 # Subtest: maskMobile keeps the country code and the last four digits and never echoes odd text
-ok 231 - maskMobile keeps the country code and the last four digits and never echoes odd text
+ok 244 - maskMobile keeps the country code and the last four digits and never echoes odd text
   ---
-  duration_ms: 0.110677
+  duration_ms: 0.153421
   type: 'test'
   ...
 # Subtest: validTypeList and cleanText
-ok 232 - validTypeList and cleanText
+ok 245 - validTypeList and cleanText
   ---
-  duration_ms: 0.046746
+  duration_ms: 0.735123
+  type: 'test'
+  ...
+# Subtest: draft data: accepts a plain draft and returns trimmed text and the uniqueness keys
+ok 246 - draft data: accepts a plain draft and returns trimmed text and the uniqueness keys
+  ---
+  duration_ms: 0.360687
+  type: 'test'
+  ...
+# Subtest: draft data: refuses what the database would refuse, with the field and a fixed code
+ok 247 - draft data: refuses what the database would refuse, with the field and a fixed code
+  ---
+  duration_ms: 0.267129
+  type: 'test'
+  ...
+# Subtest: draft data: accepts the boundary values and every optional field
+ok 248 - draft data: accepts the boundary values and every optional field
+  ---
+  duration_ms: 0.10838
   type: 'test'
   ...
 # Subtest: a plain request is accepted; from defaults to now, to defaults to none
-ok 233 - a plain request is accepted; from defaults to now, to defaults to none
+ok 249 - a plain request is accepted; from defaults to now, to defaults to none
   ---
-  duration_ms: 0.97305
+  duration_ms: 1.120373
   type: 'test'
   ...
 # Subtest: identifiers are lower-cased so one place cannot be listed twice in two cases
-ok 234 - identifiers are lower-cased so one place cannot be listed twice in two cases
+ok 250 - identifiers are lower-cased so one place cannot be listed twice in two cases
   ---
-  duration_ms: 0.123693
+  duration_ms: 0.169607
   type: 'test'
   ...
 # Subtest: bad shapes are refused with a fixed reason
-ok 235 - bad shapes are refused with a fixed reason
+ok 251 - bad shapes are refused with a fixed reason
   ---
-  duration_ms: 0.149302
+  duration_ms: 0.186398
   type: 'test'
   ...
 # Subtest: dates: must be real timestamps and the end must be after the start
-ok 236 - dates: must be real timestamps and the end must be after the start
+ok 252 - dates: must be real timestamps and the end must be after the start
   ---
-  duration_ms: 0.343139
+  duration_ms: 0.47123
   type: 'test'
   ...
 # Subtest: state and effective pins follow the period and the active flag
-ok 237 - state and effective pins follow the period and the active flag
+ok 253 - state and effective pins follow the period and the active flag
   ---
-  duration_ms: 0.203514
+  duration_ms: 0.221514
   type: 'test'
   ...
 # Subtest: a change keeps the stored dates the request leaves out, and still checks the end against the start
-ok 238 - a change keeps the stored dates the request leaves out, and still checks the end against the start
+ok 254 - a change keeps the stored dates the request leaves out, and still checks the end against the start
   ---
-  duration_ms: 0.114627
+  duration_ms: 0.138048
   type: 'test'
   ...
 # Subtest: the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
-ok 239 - the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
+ok 255 - the five public account routes are exactly the ones the policy covers, and all are public in the authorisation map
   ---
-  duration_ms: 0.919336
+  duration_ms: 1.018039
   type: 'test'
   ...
 # Subtest: no policed route may return a status that tells a caller about an account or a token
-ok 240 - no policed route may return a status that tells a caller about an account or a token
+ok 256 - no policed route may return a status that tells a caller about an account or a token
   ---
-  duration_ms: 0.244085
+  duration_ms: 0.23543
   type: 'test'
   ...
 # Subtest: the success answer is identical for any account state: it carries only the request id and a fixed message
-ok 241 - the success answer is identical for any account state: it carries only the request id and a fixed message
+ok 257 - the success answer is identical for any account state: it carries only the request id and a fixed message
   ---
-  duration_ms: 0.300433
+  duration_ms: 0.431768
   type: 'test'
   ...
 # Subtest: verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
-ok 242 - verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
+ok 258 - verify and reset have one failure for unknown, expired, used and orphaned links; other routes have none
   ---
-  duration_ms: 0.297119
+  duration_ms: 0.334833
   type: 'test'
   ...
 # Subtest: the recommended numbers are what the review and contract say they are
-ok 243 - the recommended numbers are what the review and contract say they are
+ok 259 - the recommended numbers are what the review and contract say they are
   ---
-  duration_ms: 0.215233
+  duration_ms: 0.227019
   type: 'test'
   ...
 # Subtest: lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
-ok 244 - lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
+ok 260 - lifetime settings: 30 days purge is the owner number; the two link lifetimes were accepted by the owner; all are bounded
   ---
-  duration_ms: 0.11978
+  duration_ms: 0.092203
   type: 'test'
   ...
 # Subtest: rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
-ok 245 - rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
+ok 261 - rate limiter: refuses after the budget, reports Retry-After, and recovers when the window ends
   ---
-  duration_ms: 0.294753
+  duration_ms: 0.341758
   type: 'test'
   ...
 # Subtest: rate limiter: a refused attempt is not counted and a different caller is unaffected
-ok 246 - rate limiter: a refused attempt is not counted and a different caller is unaffected
+ok 262 - rate limiter: a refused attempt is not counted and a different caller is unaffected
   ---
-  duration_ms: 0.092777
+  duration_ms: 0.095717
   type: 'test'
   ...
 # Subtest: rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
-ok 247 - rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
+ok 263 - rate limiter: resend and forgot enforce the 60 s cooldown per email, whether or not the account exists
   ---
-  duration_ms: 0.192304
+  duration_ms: 0.198402
   type: 'test'
   ...
 # Subtest: rate limiter: missing or empty subjects are a programming error, not an open door
-ok 248 - rate limiter: missing or empty subjects are a programming error, not an open door
+ok 264 - rate limiter: missing or empty subjects are a programming error, not an open door
   ---
-  duration_ms: 0.304744
+  duration_ms: 0.285077
   type: 'test'
   ...
 # Subtest: rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
-ok 249 - rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
+ok 265 - rate limiter: attempts refused by the email limit do not use up the IP budget of the caller who made them
   ---
-  duration_ms: 0.136654
+  duration_ms: 0.208702
   type: 'test'
   ...
 # Subtest: formatPaise is exact
-ok 250 - formatPaise is exact
+ok 266 - formatPaise is exact
   ---
-  duration_ms: 0.470021
+  duration_ms: 0.540848
   type: 'test'
   ...
 # Subtest: toPaise rejects floats, negatives and unsafe integers
-ok 251 - toPaise rejects floats, negatives and unsafe integers
+ok 267 - toPaise rejects floats, negatives and unsafe integers
   ---
-  duration_ms: 0.253362
+  duration_ms: 0.390764
   type: 'test'
   ...
 # Subtest: problem body has the required contract fields
-ok 252 - problem body has the required contract fields
+ok 268 - problem body has the required contract fields
   ---
-  duration_ms: 0.119305
+  duration_ms: 0.137303
   type: 'test'
   ...
 # Subtest: hotp matches the RFC 4226 test vectors
-ok 253 - hotp matches the RFC 4226 test vectors
+ok 269 - hotp matches the RFC 4226 test vectors
   ---
-  duration_ms: 0.979698
+  duration_ms: 1.592883
   type: 'test'
   ...
 # Subtest: totp matches the RFC 6238 SHA-1 test vectors (8 digits)
-ok 254 - totp matches the RFC 6238 SHA-1 test vectors (8 digits)
+ok 270 - totp matches the RFC 6238 SHA-1 test vectors (8 digits)
   ---
-  duration_ms: 0.154497
+  duration_ms: 0.346817
   type: 'test'
   ...
 # Subtest: base32 round trips and refuses bad input
-ok 255 - base32 round trips and refuses bad input
+ok 271 - base32 round trips and refuses bad input
   ---
-  duration_ms: 0.709827
+  duration_ms: 1.080655
   type: 'test'
   ...
 # Subtest: verifyTotp accepts the current step and one step either side, and nothing further
-ok 256 - verifyTotp accepts the current step and one step either side, and nothing further
+ok 272 - verifyTotp accepts the current step and one step either side, and nothing further
   ---
-  duration_ms: 0.591453
+  duration_ms: 0.876663
   type: 'test'
   ...
 # Subtest: verifyTotp refuses a step that was already used, and returns the step to store
-ok 257 - verifyTotp refuses a step that was already used, and returns the step to store
+ok 273 - verifyTotp refuses a step that was already used, and returns the step to store
   ---
-  duration_ms: 0.585729
+  duration_ms: 0.993578
   type: 'test'
   ...
 # Subtest: verifyTotp refuses malformed codes without throwing
-ok 258 - verifyTotp refuses malformed codes without throwing
+ok 274 - verifyTotp refuses malformed codes without throwing
   ---
-  duration_ms: 0.247766
+  duration_ms: 0.332031
   type: 'test'
   ...
 # Subtest: otpauth uri carries issuer, account, secret and the 30 second period
-ok 259 - otpauth uri carries issuer, account, secret and the 30 second period
+ok 275 - otpauth uri carries issuer, account, secret and the 30 second period
   ---
-  duration_ms: 0.168931
+  duration_ms: 0.305546
   type: 'test'
   ...
 # Subtest: mobile key: Indian numbers only; the key is the 10 digits, with or without +91
-ok 260 - mobile key: Indian numbers only; the key is the 10 digits, with or without +91
+ok 276 - mobile key: Indian numbers only; the key is the 10 digits, with or without +91
   ---
-  duration_ms: 0.747303
+  duration_ms: 0.745771
   type: 'test'
   ...
 # Subtest: mobile pattern matches what the key accepts
-ok 261 - mobile pattern matches what the key accepts
+ok 277 - mobile pattern matches what the key accepts
   ---
-  duration_ms: 0.294325
+  duration_ms: 0.215531
   type: 'test'
   ...
 # Subtest: bank number key: case, spaces and separators do not make a different number
-ok 262 - bank number key: case, spaces and separators do not make a different number
+ok 278 - bank number key: case, spaces and separators do not make a different number
   ---
-  duration_ms: 0.260375
+  duration_ms: 0.179406
   type: 'test'
   ...
 # Subtest: bank number key: too short, punctuation-only, bad characters and non-strings are refused
-ok 263 - bank number key: too short, punctuation-only, bad characters and non-strings are refused
+ok 279 - bank number key: too short, punctuation-only, bad characters and non-strings are refused
   ---
-  duration_ms: 0.921675
+  duration_ms: 1.111963
   type: 'test'
   ...
 # Subtest: bank number pattern matches what the key accepts, apart from the length rules
-ok 264 - bank number pattern matches what the key accepts, apart from the length rules
+ok 280 - bank number pattern matches what the key accepts, apart from the length rules
   ---
-  duration_ms: 0.215713
+  duration_ms: 0.202339
   type: 'test'
   ...
 # Subtest: sign-in lookup: an "@" is an email, anything else must be an Indian mobile number, and nothing else is guessed
-ok 265 - sign-in lookup: an "@" is an email, anything else must be an Indian mobile number, and nothing else is guessed
+ok 281 - sign-in lookup: an "@" is an email, anything else must be an Indian mobile number, and nothing else is guessed
   ---
-  duration_ms: 0.974092
+  duration_ms: 0.797405
   type: 'test'
   ...
 # Subtest: every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list
-ok 266 - every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list
+ok 282 - every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list
   ---
-  duration_ms: 1.24329
+  duration_ms: 1.358707
   type: 'test'
   ...
 # Subtest: nothing that can run in a browser or hold a macro is accepted for any purpose (SVG, HTML, GIF, workbooks)
-ok 267 - nothing that can run in a browser or hold a macro is accepted for any purpose (SVG, HTML, GIF, workbooks)
+ok 283 - nothing that can run in a browser or hold a macro is accepted for any purpose (SVG, HTML, GIF, workbooks)
   ---
-  duration_ms: 0.193467
+  duration_ms: 0.208868
   type: 'test'
   ...
 # Subtest: a file name is cleaned: no path, no control or direction characters, no hidden file, length capped, extension kept
-ok 268 - a file name is cleaned: no path, no control or direction characters, no hidden file, length capped, extension kept
+ok 284 - a file name is cleaned: no path, no control or direction characters, no hidden file, length capped, extension kept
   ---
-  duration_ms: 1.324793
+  duration_ms: 1.456476
   type: 'test'
   ...
 # Subtest: an intent is refused with a fixed reason code and never with the submitted text
-ok 269 - an intent is refused with a fixed reason code and never with the submitted text
+ok 285 - an intent is refused with a fixed reason code and never with the submitted text
   ---
-  duration_ms: 0.309956
+  duration_ms: 0.317775
   type: 'test'
   ...
 # Subtest: size caps come from the environment, are whole numbers, and never pass the ceiling
-ok 270 - size caps come from the environment, are whole numbers, and never pass the ceiling
+ok 286 - size caps come from the environment, are whole numbers, and never pass the ceiling
   ---
-  duration_ms: 0.4218
+  duration_ms: 0.473916
   type: 'test'
   ...
 # Subtest: the attempt policy covers exactly the three upload routes and the admin intent
-ok 271 - the attempt policy covers exactly the three upload routes and the admin intent
+ok 287 - the attempt policy covers exactly the three upload routes and the admin intent
   ---
-  duration_ms: 0.133309
+  duration_ms: 0.144426
   type: 'test'
   ...
 # Subtest: app id: Android namespace, applicationId and every iOS bundle id are the same value
-ok 272 - app id: Android namespace, applicationId and every iOS bundle id are the same value
+ok 288 - app id: Android namespace, applicationId and every iOS bundle id are the same value
   ---
-  duration_ms: 0.785944
+  duration_ms: 0.60858
   type: 'test'
   ...
 # Subtest: app id: valid shape, no reserved word segment, not the placeholder
-ok 273 - app id: valid shape, no reserved word segment, not the placeholder
+ok 289 - app id: valid shape, no reserved word segment, not the placeholder
   ---
-  duration_ms: 0.306955
+  duration_ms: 0.210428
   type: 'test'
   ...
 # Subtest: app id: Kotlin sources sit in a directory matching their package and declare the same package
-ok 274 - app id: Kotlin sources sit in a directory matching their package and declare the same package
+ok 290 - app id: Kotlin sources sit in a directory matching their package and declare the same package
   ---
-  duration_ms: 1.847101
+  duration_ms: 1.947492
   type: 'test'
   ...
 # Subtest: every contract operation has exactly one authz map entry and the map lists nothing else
-ok 275 - every contract operation has exactly one authz map entry and the map lists nothing else
+ok 291 - every contract operation has exactly one authz map entry and the map lists nothing else
   ---
-  duration_ms: 1.376176
+  duration_ms: 1.647697
   type: 'test'
   ...
 # Subtest: authz kind agrees with the contract security scheme
-ok 276 - authz kind agrees with the contract security scheme
+ok 292 - authz kind agrees with the contract security scheme
   ---
-  duration_ms: 2.005556
+  duration_ms: 2.379595
   type: 'test'
   ...
 # Subtest: the deprecated staff submit operation is disabled and no longer advertised as public
-ok 277 - the deprecated staff submit operation is disabled and no longer advertised as public
+ok 293 - the deprecated staff submit operation is disabled and no longer advertised as public
   ---
-  duration_ms: 0.156709
+  duration_ms: 0.142137
   type: 'test'
   ...
 # Subtest: no operation still carries the pending-policy-matrix marker; every management scope is explicit
-ok 278 - no operation still carries the pending-policy-matrix marker; every management scope is explicit
+ok 294 - no operation still carries the pending-policy-matrix marker; every management scope is explicit
   ---
-  duration_ms: 11.628727
+  duration_ms: 10.8931
   type: 'test'
   ...
 # Subtest: x-required-roles on every management operation is derived from the policy table (D-0011)
-ok 279 - x-required-roles on every management operation is derived from the policy table (D-0011)
+ok 295 - x-required-roles on every management operation is derived from the policy table (D-0011)
   ---
-  duration_ms: 0.908177
+  duration_ms: 1.171424
   type: 'test'
   ...
 # Subtest: x-self-approval-policy:false is on exactly the approval-controlled operations the engine enforces
-ok 280 - x-self-approval-policy:false is on exactly the approval-controlled operations the engine enforces
+ok 296 - x-self-approval-policy:false is on exactly the approval-controlled operations the engine enforces
   ---
-  duration_ms: 0.220938
+  duration_ms: 0.458503
   type: 'test'
   ...
 # Subtest: step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract
-ok 281 - step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract
+ok 297 - step-up operations: critical tier (D-0066) and standard tier, in both the engine map and the contract
   ---
-  duration_ms: 0.50578
+  duration_ms: 0.63613
   type: 'test'
   ...
 # Subtest: mutating management operations carry an audit event and idempotency where money or stock moves
-ok 282 - mutating management operations carry an audit event and idempotency where money or stock moves
+ok 298 - mutating management operations carry an audit event and idempotency where money or stock moves
   ---
-  duration_ms: 0.071417
+  duration_ms: 0.106411
   type: 'test'
   ...
 # Subtest: base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)
-ok 283 - base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)
+ok 299 - base-price text in the contract agrees with the owner decision Q-02 (General Manager creates, edits and publishes)
   ---
-  duration_ms: 0.542654
+  duration_ms: 0.697018
   type: 'test'
   ...
 # Subtest: counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema
-ok 284 - counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema
+ok 300 - counter cash waiver (owner 2026-12-08): the contract and the engine agree on who is waived, and the mode is in the response schema
   ---
-  duration_ms: 0.341841
+  duration_ms: 0.485215
   type: 'test'
   ...
 # Subtest: MFA reset (owner 2026-12-08 19:08 IST, OPEN-18): operation, request, rights and idempotency match the engine
-ok 285 - MFA reset (owner 2026-12-08 19:08 IST, OPEN-18): operation, request, rights and idempotency match the engine
+ok 301 - MFA reset (owner 2026-12-08 19:08 IST, OPEN-18): operation, request, rights and idempotency match the engine
   ---
-  duration_ms: 0.335101
+  duration_ms: 0.326352
   type: 'test'
   ...
 # Subtest: counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine
-ok 286 - counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine
+ok 302 - counter cash bank transaction number (owner 2026-12-08, OPEN-13): operation, fields, filter and rights match the engine
   ---
-  duration_ms: 0.139328
+  duration_ms: 0.22543
   type: 'test'
   ...
 # Subtest: public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy
-ok 287 - public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy
+ok 303 - public account routes (PRD 7.4, D-0080): same answer whether or not an account exists, revealing statuses removed, limits derived from the policy
   ---
-  duration_ms: 0.251107
+  duration_ms: 0.388734
   type: 'test'
   ...
 # Subtest: registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer
-ok 288 - registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer
+ok 304 - registration states the no-duplicate-mobile rule (owner 2026-12-08 17:46 IST) without changing the answer
   ---
-  duration_ms: 0.063315
+  duration_ms: 0.087794
   type: 'test'
   ...
 # Subtest: docs/AUTHZ_POLICY_REVIEW.md is current (regenerate with: node tools/authz/generate-review.mjs --write)
-ok 289 - docs/AUTHZ_POLICY_REVIEW.md is current (regenerate with: node tools/authz/generate-review.mjs --write)
+ok 305 - docs/AUTHZ_POLICY_REVIEW.md is current (regenerate with: node tools/authz/generate-review.mjs --write)
   ---
-  duration_ms: 2.938292
+  duration_ms: 4.256965
   type: 'test'
   ...
 # Subtest: the frozen draft.1 role baseline covers every operation and open questions are uniquely numbered
-ok 290 - the frozen draft.1 role baseline covers every operation and open questions are uniquely numbered
+ok 306 - the frozen draft.1 role baseline covers every operation and open questions are uniquely numbered
   ---
-  duration_ms: 0.325633
+  duration_ms: 0.482527
   type: 'test'
   ...
 # Subtest: v1.1 is structurally valid and counts are as migrated
-ok 291 - v1.1 is structurally valid and counts are as migrated
+ok 307 - v1.1 is structurally valid and counts are as migrated
   ---
-  duration_ms: 11.43491
+  duration_ms: 16.893764
   type: 'test'
   ...
 # Subtest: no v1.0 operationId was dropped or re-pathed
-ok 292 - no v1.0 operationId was dropped or re-pathed
+ok 308 - no v1.0 operationId was dropped or re-pathed
   ---
-  duration_ms: 0.447998
+  duration_ms: 0.437489
   type: 'test'
   ...
 # Subtest: every operation carries x-permission-action and x-record-scope
-ok 293 - every operation carries x-permission-action and x-record-scope
+ok 309 - every operation carries x-permission-action and x-record-scope
   ---
-  duration_ms: 0.273658
+  duration_ms: 0.254164
   type: 'test'
   ...
 # Subtest: every x-idempotency-required POST declares the Idempotency-Key header
-ok 294 - every x-idempotency-required POST declares the Idempotency-Key header
+ok 310 - every x-idempotency-required POST declares the Idempotency-Key header
   ---
-  duration_ms: 0.213542
+  duration_ms: 0.285057
   type: 'test'
   ...
 # Subtest: spec section 4 defects are corrected
-ok 295 - spec section 4 defects are corrected
+ok 311 - spec section 4 defects are corrected
   ---
-  duration_ms: 7.449189
+  duration_ms: 7.351392
   type: 'test'
   ...
 # Subtest: staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
-ok 296 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
+ok 312 - staff cannot submit onboarding: legacy admin submit is deprecated and hand-off submit is customer-only
   ---
-  duration_ms: 0.144995
+  duration_ms: 0.133249
   type: 'test'
   ...
 # Subtest: financial export is the only SA-only export action; refunds stay SA-only
-ok 297 - financial export is the only SA-only export action; refunds stay SA-only
+ok 313 - financial export is the only SA-only export action; refunds stay SA-only
   ---
-  duration_ms: 0.140503
+  duration_ms: 0.205348
   type: 'test'
   ...
 # Subtest: new operations do not duplicate an existing method+path
-ok 298 - new operations do not duplicate an existing method+path
+ok 314 - new operations do not duplicate an existing method+path
   ---
-  duration_ms: 0.135844
+  duration_ms: 0.15405
   type: 'test'
   ...
 # Subtest: owner decisions: SMS dropped, audit log read by Super Admin, General Manager and Assistant Manager (Q-17 and parity), export Super Admin only, customer can mark own order collected
-ok 299 - owner decisions: SMS dropped, audit log read by Super Admin, General Manager and Assistant Manager (Q-17 and parity), export Super Admin only, customer can mark own order collected
+ok 315 - owner decisions: SMS dropped, audit log read by Super Admin, General Manager and Assistant Manager (Q-17 and parity), export Super Admin only, customer can mark own order collected
   ---
-  duration_ms: 3.228056
+  duration_ms: 4.342334
   type: 'test'
   ...
 # Subtest: customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)
-ok 300 - customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)
+ok 316 - customer price quote takes the customer selection and returns the price quote, not the product (D-0072, owner 2026-12-08)
   ---
-  duration_ms: 0.465777
+  duration_ms: 0.460414
   type: 'test'
   ...
 # Subtest: v1.1 contract: every mobile number input is Indian only (10 digits, optional +91); only the main mobile is checked for duplicates
-ok 301 - v1.1 contract: every mobile number input is Indian only (10 digits, optional +91); only the main mobile is checked for duplicates
+ok 317 - v1.1 contract: every mobile number input is Indian only (10 digits, optional +91); only the main mobile is checked for duplicates
   ---
-  duration_ms: 0.225783
+  duration_ms: 0.249417
   type: 'test'
   ...
 # Subtest: draft.9: sign-in, token and MFA text describes what the server does
-ok 302 - draft.9: sign-in, token and MFA text describes what the server does
+ok 318 - draft.9: sign-in, token and MFA text describes what the server does
   ---
-  duration_ms: 0.162266
+  duration_ms: 0.243653
   type: 'test'
   ...
 # Subtest: structure: clean doc passes
-ok 303 - structure: clean doc passes
+ok 319 - structure: clean doc passes
   ---
-  duration_ms: 1.065288
+  duration_ms: 1.203892
   type: 'test'
   ...
 # Subtest: structure: detects duplicate operationId, undeclared param, unresolved ref
-ok 304 - structure: detects duplicate operationId, undeclared param, unresolved ref
+ok 320 - structure: detects duplicate operationId, undeclared param, unresolved ref
   ---
-  duration_ms: 0.256912
+  duration_ms: 0.286075
   type: 'test'
   ...
 # Subtest: csv: BOM + CRLF + quoting
-ok 305 - csv: BOM + CRLF + quoting
+ok 321 - csv: BOM + CRLF + quoting
   ---
-  duration_ms: 0.234187
+  duration_ms: 0.266263
   type: 'test'
   ...
 # Subtest: matrix gate: PASS needs evidence; duplicate and bad status caught
-ok 306 - matrix gate: PASS needs evidence; duplicate and bad status caught
+ok 322 - matrix gate: PASS needs evidence; duplicate and bad status caught
   ---
-  duration_ms: 0.231831
+  duration_ms: 0.249399
   type: 'test'
   ...
 # Subtest: matrix gate: missing evidence file caught, existing accepted
-ok 307 - matrix gate: missing evidence file caught, existing accepted
+ok 323 - matrix gate: missing evidence file caught, existing accepted
   ---
-  duration_ms: 0.529371
+  duration_ms: 1.178221
   type: 'test'
   ...
 # Subtest: js-only: flags .ts, tsconfig and TS deps
-ok 308 - js-only: flags .ts, tsconfig and TS deps
+ok 324 - js-only: flags .ts, tsconfig and TS deps
   ---
-  duration_ms: 4.171163
+  duration_ms: 4.769709
   type: 'test'
   ...
 # Subtest: js-only: ignores generated .next output but flags a tracked TS file inside it
-ok 309 - js-only: ignores generated .next output but flags a tracked TS file inside it
+ok 325 - js-only: ignores generated .next output but flags a tracked TS file inside it
   ---
-  duration_ms: 15.066412
+  duration_ms: 14.070408
   type: 'test'
   ...
 # Subtest: CLAUDE.md states the owner ruling on base prices and counter cash
-ok 310 - CLAUDE.md states the owner ruling on base prices and counter cash
+ok 326 - CLAUDE.md states the owner ruling on base prices and counter cash
   ---
-  duration_ms: 0.656491
+  duration_ms: 0.59042
   type: 'test'
   ...
 # Subtest: the PRD no longer says only Super Admin edits or publishes base prices, and carries the amendment log
-ok 311 - the PRD no longer says only Super Admin edits or publishes base prices, and carries the amendment log
+ok 327 - the PRD no longer says only Super Admin edits or publishes base prices, and carries the amendment log
   ---
-  duration_ms: 1.40799
+  duration_ms: 1.368178
   type: 'test'
   ...
 # Subtest: the payment-ledger skill states counter cash without approval and the manual bank transaction number (D-0079, D-0081)
-ok 312 - the payment-ledger skill states counter cash without approval and the manual bank transaction number (D-0079, D-0081)
+ok 328 - the payment-ledger skill states counter cash without approval and the manual bank transaction number (D-0079, D-0081)
   ---
-  duration_ms: 1.246931
+  duration_ms: 1.20493
   type: 'test'
   ...
 # Subtest: the nextjs-admin skill no longer says General Manager cannot modify base prices
-ok 313 - the nextjs-admin skill no longer says General Manager cannot modify base prices
+ok 329 - the nextjs-admin skill no longer says General Manager cannot modify base prices
   ---
-  duration_ms: 0.27291
+  duration_ms: 0.213006
   type: 'test'
   ...
 # Subtest: the Blueprint carries the amendment banner and none of the superseded base-price, audit-log or SMS rules (D-0081)
-ok 314 - the Blueprint carries the amendment banner and none of the superseded base-price, audit-log or SMS rules (D-0081)
+ok 330 - the Blueprint carries the amendment banner and none of the superseded base-price, audit-log or SMS rules (D-0081)
   ---
-  duration_ms: 1.069825
+  duration_ms: 1.211354
   type: 'test'
   ...
 # Subtest: OpenAPI v1.0 is marked superseded and no longer states that only Super Admin manages base prices (D-0081)
-ok 315 - OpenAPI v1.0 is marked superseded and no longer states that only Super Admin manages base prices (D-0081)
+ok 331 - OpenAPI v1.0 is marked superseded and no longer states that only Super Admin manages base prices (D-0081)
   ---
-  duration_ms: 4.413714
+  duration_ms: 5.482522
   type: 'test'
   ...
 # Subtest: the design screens no longer say base price is Super Admin only or that only Super Admin searches the audit log (D-0081)
-ok 316 - the design screens no longer say base price is Super Admin only or that only Super Admin searches the audit log (D-0081)
+ok 332 - the design screens no longer say base price is Super Admin only or that only Super Admin searches the audit log (D-0081)
   ---
-  duration_ms: 1.654786
+  duration_ms: 2.253324
   type: 'test'
   ...
-1..316
-# tests 310
-# suites 6
-# pass 310
+1..332
+# tests 325
+# suites 7
+# pass 325
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 20706.749767
+# duration_ms 25260.858112
 
 > kpf-platform@0.0.0 web:build
 > npm run build --workspace=@kpf/web
@@ -1969,10 +2065,10 @@ ok 316 - the design screens no longer say base price is Super Admin only or that
 > next build
 
 ▲ Next.js 16.5.1 (Turbopack)
-✓ Running next.config.mjs took 18ms
+✓ Running next.config.mjs took 13ms
 
   Creating an optimized production build ...
-✓ Compiled successfully in 166ms
+✓ Compiled successfully in 206ms
   Running TypeScript ...
   Finished TypeScript in 1ms ...
   Collecting page data using 1 worker ...
@@ -1980,7 +2076,7 @@ ok 316 - the design screens no longer say base price is Super Admin only or that
   Generating static pages using 1 worker (1/4) 
   Generating static pages using 1 worker (2/4) 
   Generating static pages using 1 worker (3/4) 
-✓ Generating static pages using 1 worker (4/4) in 143ms
+✓ Generating static pages using 1 worker (4/4) in 140ms
   Finalizing page optimization ...
 
 Route (app)
@@ -1991,4 +2087,3 @@ Route (app)
 
 ○  (Static)  prerendered as static content
 
-EXIT=0
