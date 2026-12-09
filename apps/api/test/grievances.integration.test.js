@@ -332,14 +332,20 @@ describe('grievances on a real replica set', { skip: URI ? false : 'MONGODB_URI 
     const orderId = new ObjectId();
     await ctx.db
       .collection('orders')
-      .insertOne({ _id: orderId, orderNumber: `T-${rand(4)}`, customerUserId: new ObjectId(other.id) }, { bypassDocumentValidation: true });
+      .insertOne(
+        { _id: orderId, orderNumber: `T-${rand(4)}`, quoteId: new ObjectId(), customerUserId: new ObjectId(other.id) },
+        { bypassDocumentValidation: true },
+      );
     await bad({ orderId: String(orderId) }, 'orderId');
     assert.equal((await file(who, { title: 'abc' })).status, 422);
     assert.equal((await file(who, { priority: 'EXTREME' })).status, 422);
     const mine = new ObjectId();
     await ctx.db
       .collection('orders')
-      .insertOne({ _id: mine, orderNumber: `T-${rand(4)}`, customerUserId: new ObjectId(who.id) }, { bypassDocumentValidation: true });
+      .insertOne(
+        { _id: mine, orderNumber: `T-${rand(4)}`, quoteId: new ObjectId(), customerUserId: new ObjectId(who.id) },
+        { bypassDocumentValidation: true },
+      );
     const ok = await file(who, { orderId: String(mine) });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     assert.equal(ok.json.data.orderId, String(mine));
