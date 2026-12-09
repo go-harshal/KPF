@@ -8,7 +8,14 @@ const LINK = 'https://web.dummy-host.net/verify?token=abc123';
 const WITH_LINK = ['verify_email', 'password_reset'];
 
 test('templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari', () => {
-  assert.deepEqual([...TEMPLATE_NAMES].sort(), ['details_in_use', 'mfa_reset_notice', 'password_reset', 'verify_email']);
+  assert.deepEqual([...TEMPLATE_NAMES].sort(), [
+    'account_approved',
+    'account_rejected',
+    'details_in_use',
+    'mfa_reset_notice',
+    'password_reset',
+    'verify_email',
+  ]);
   for (const name of TEMPLATE_NAMES)
     for (const locale of ['en', 'hi']) {
       const m = render(name, locale, { link: LINK, expiresText: humanDuration(1440, locale) });
@@ -45,5 +52,16 @@ test('templates: the reset notice never carries the reason or any secret, and no
     for (const locale of ['en', 'hi']) {
       const { text } = render(name, locale, { link: LINK, expiresText: '1 day' });
       assert.ok(!/send (us )?your password|reply with your password|अपना पासवर्ड भेज/i.test(text), `${name} ${locale}`);
+    }
+});
+
+test('templates: the decision emails never carry the rejection reason or any profile detail', () => {
+  for (const name of ['account_approved', 'account_rejected'])
+    for (const locale of ['en', 'hi']) {
+      const m = render(name, locale, { reason: 'SECRET-REASON', fullName: 'SECRET-NAME', email: 'secret@example.test' });
+      assert.ok(
+        !m.text.includes('SECRET-REASON') && !m.text.includes('SECRET-NAME') && !m.text.includes('secret@example.test'),
+        `${name} ${locale}`,
+      );
     }
 });

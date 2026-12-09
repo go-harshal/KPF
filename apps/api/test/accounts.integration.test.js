@@ -37,6 +37,9 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
   const transport = createCaptureTransport();
   // Every response this suite provokes is also compared with the contract (see the last test of this suite).
   const conformance = createConformanceMiddleware();
+  // Place ids are real-looking ObjectId strings, because the customer address row stores them as ObjectIds.
+  const placeId = (n) => n.toString(16).padStart(24, '0');
+  const PLACE_IDS = { stateId: placeId(1), districtId: placeId(2), talukaId: placeId(3), villageCityId: placeId(4), pinCodeId: placeId(5) };
   // Every log line the API writes during this suite is kept, and the second-to-last test reads them all back.
   const logLines = [];
   const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
@@ -47,7 +50,19 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-accounts' });
     await ensureCollections(ctx.db);
     env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
-    const geography = { isServiceableAddress: async (address) => address.pinCodeId === 'pin-ok' };
+    // Registration asks the geography service to resolve the address; here it knows exactly one served PIN code (a test value).
+    const geography = {
+      resolveServiceableAddress: async (address) =>
+        address.pinCodeId === PLACE_IDS.pinCodeId
+          ? {
+              pinCode: '999999',
+              stateName: 'Test State',
+              districtName: 'Test District',
+              talukaName: 'Test Taluka',
+              villageCityName: 'Test Town',
+            }
+          : null,
+    };
     const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -91,7 +106,7 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
     password: PASSWORD,
     businessName: 'Test Traders',
     customerTypesRequested: ['TRADER'],
-    address: { stateId: 's', districtId: 'd', talukaId: 't', villageCityId: 'v', pinCodeId: 'pin-ok', addressLine1: '12 Test Road' },
+    address: { ...PLACE_IDS, addressLine1: '12 Test Road' },
     consent: { accepted: true, termsVersion: 't1', privacyNoticeVersion: 'p1', language: 'en' },
     ...over,
   });
@@ -125,7 +140,28 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       assert.equal(await ctx.db.collection('emailVerificationTokens').countDocuments({ tokenHash: token }), 0);
       const v = await call('POST', '/auth/email/verify', { body: { token } });
       assert.equal(v.status, 200);
-      assert.equal((await users().findOne({ _id: u._id })).accountStatus, 'PENDING_APPROVAL');
+      const verified = await users().findOne({ _id: u._id });
+      assert.equal(verified.accountStatus, 'PENDING_APPROVAL');
+      assert.equal(verified.pendingRegistration, undefined, 'the registration answers move to the customer documents');
+      // The three customer documents were created in the same step (D-0104).
+      const profile = await ctx.db.collection('customerProfiles').findOne({ userId: u._id });
+      assert.equal(profile.approval.status, 'PENDING');
+      assert.equal(profile.source, 'SELF_REGISTRATION');
+      assert.deepEqual(profile.requestedCustomerTypes, ['TRADER']);
+      assert.deepEqual(profile.customerTypes, [], 'nothing is approved yet');
+      assert.equal(profile.version, 1);
+      assert.equal(profile.createdByMarketingUserId, null);
+      const address = await ctx.db.collection('customerAddresses').findOne({ customerUserId: u._id });
+      assert.equal(address.pinCode, '999999');
+      assert.equal(address.villageCityName, 'Test Town');
+      assert.equal(address.isDefault, true);
+      assert.equal(address.contactMobile, `+91${body.mobile}`);
+      const consent = await ctx.db.collection('consentRecords').findOne({ userId: u._id });
+      assert.deepEqual(consent.scopes, ['ESSENTIAL']);
+      assert.equal(consent.termsVersion, 't1');
+      const event = await ctx.db.collection('auditEvents').findOne({ action: 'onboarding.submit', targetId: String(u._id) });
+      assert.equal(event.after.accountStatus, 'PENDING_APPROVAL');
+      assert.equal(event.actorRole, 'CUSTOMER');
       const again = await call('POST', '/auth/email/verify', { body: { token } });
       assert.equal(again.status, 400);
       assert.equal(again.json.code, 'LINK_INVALID_OR_EXPIRED');

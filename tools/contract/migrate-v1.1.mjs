@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.14
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.15
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.14';
+d.info.version = '1.1.0-draft.15';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1973,6 +1973,67 @@ for (const [pth, method] of [
 note(
   'N07 draft.14: GeoNodeResource.level PINCODE -> PIN_CODE (matches the request and the Blueprint); GeoNodeResource gains sortOrder and version; GeoNodeRequest gains sortOrder and length limits (code 1-20, names 1-150); the list filters removed from POST and PATCH; ETag documented on create and update; refusals described; registration accepts an address only when its five places form an active chain',
 );
+// ---------------------------------------------------------------- draft.15: the review queue and the customer's own profile (D-0104)
+// Found while building it: (1) a rejected customer must see the reason (PRD 7.4) but CustomerResource has nowhere to carry it,
+// (2) GET /admin/onboarding/{id} carried list filters as query parameters, (3) approve asked for the version twice (If-Match header
+// AND expectedVersion in the body) while reject and override-approve use the body only, (4) nothing bounded the profile photograph
+// id or the consent version strings, so a value the contract accepted could be refused by the database, (5) refusals not described.
+S.CustomerResource.properties.rejectionReason = {
+  type: 'string',
+  maxLength: 1000,
+  readOnly: true,
+  description:
+    'Why the registration was rejected. Present only while the account is REJECTED. Shown to the customer in their own profile (GET /customers/me) and to reviewers; never put in an email.',
+};
+for (const [schema, prop] of [
+  ['CustomerRegistrationRequest', 'profileImageAssetId'],
+  ['CustomerRegistrationProfile', 'profileImageAssetId'],
+  ['HandoffDraftPatchRequest', 'profileImageAssetId'],
+  ['HandoffDraftResource', 'profileImageAssetId'],
+  ['CustomerProfilePatch', 'profileImageAssetId'],
+]) {
+  must(S[schema]?.properties?.[prop], `${schema}.${prop} missing`);
+  S[schema].properties[prop].maxLength = 64;
+}
+// The registration already limits the GSTIN to 15 capital letters or digits; the profile patch took any string while the
+// collection validator refuses more than 15 characters, so a long GSTIN sent to PATCH /customers/me would have been a 500.
+must(S.CustomerProfilePatch?.properties?.gstin?.type === 'string', 'CustomerProfilePatch.gstin exists as a plain string');
+S.CustomerProfilePatch.properties.gstin.pattern = '^[0-9A-Z]{15}$';
+for (const prop of ['termsVersion', 'privacyNoticeVersion']) {
+  S.ConsentInput.properties[prop].minLength = 1;
+  S.ConsentInput.properties[prop].maxLength = 40;
+}
+{
+  const byId = d.paths['/admin/onboarding/{id}'].get;
+  byId.parameters = byId.parameters.filter((x) => x.in === 'path');
+  const approve = d.paths['/admin/onboarding/{id}/approve'].post;
+  approve.parameters = approve.parameters.filter((x) => x.$ref !== '#/components/parameters/IfMatch');
+  const REFUSALS =
+    " Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: ";
+  d.paths['/admin/onboarding'].get.description +=
+    ' Oldest first. status is PENDING_APPROVAL (the default), ACTIVE or REJECTED, the review outcome; any other value is 422 VALIDATION_ERROR (STATUS_NOT_VALID). pinCodeId must be an id (ID_NOT_VALID). A registration appears here only after the customer has verified their email (or submitted a hand-off): before that there is no profile to review. A Marketing caller sees only registrations they onboarded in a PIN code assigned to them, and nothing when none is assigned.';
+  d.paths['/admin/onboarding/{id}'].get.description +=
+    ' The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version.';
+  approve.description +=
+    ' General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes.' +
+    REFUSALS +
+    'TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved.';
+  d.paths['/admin/onboarding/{id}/reject'].post.description +=
+    ' General Manager or Super Admin, state PENDING_APPROVAL only. The reason is mandatory (5 to 1000 characters after trimming) and is shown to the customer in the app; the email says only that the registration was not approved.' +
+    REFUSALS +
+    'REASON_REQUIRED.';
+  d.paths['/admin/onboarding/{id}/override-approve'].post.description +=
+    ' Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history.' +
+    REFUSALS +
+    'REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21).';
+  d.paths['/customers/me'].get.description +=
+    ' Works while the account is PENDING_APPROVAL, ACTIVE, REJECTED or SUSPENDED, so a customer who is not yet approved can see their profile and status (the app shows "Not Activated"), and a rejected customer can read rejectionReason. The approver is not shown. approvedCustomerTypes is present only after approval.';
+  d.paths['/customers/me'].patch.description +=
+    ' ACTIVE accounts only (403 otherwise). Only the fields in CustomerProfilePatch can be sent; mobile number, email address and business name cannot be changed here (PRD 7.5). Nothing differing from what is stored means no new version and no audit event. There is no If-Match: two simultaneous edits are both applied.';
+}
+note(
+  'N08 draft.15: CustomerResource gains rejectionReason; GET /admin/onboarding/{id} loses its list query parameters; approve loses the If-Match parameter (expectedVersion in the body is the only version carrier, as for reject and override-approve); profileImageAssetId limited to 64 characters, the consent version strings to 1 to 40 characters and the GSTIN of the profile patch to the same 15 capital letters or digits as the registration, so the database never refuses a value the contract accepted; refusal codes described for the queue, the three decisions and the customer profile',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -1990,7 +2051,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.14:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.15:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -184,7 +184,7 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
     return out;
   }
 
-  return Object.freeze({
+  const service = {
     // level STATE takes no parent; every other level needs its parent's id in the query (named by `parentParam`).
     async listPublic({ level, parentParam, query = {} }) {
       const filter = { type: level, active: true };
@@ -336,21 +336,34 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
       });
     },
 
-    // Registration: the five places named by the address must exist, form one chain, and all be active.
-    async isServiceableAddress(address) {
+    // Registration: the five places named by the address must exist, form one chain, and all be active. Answers null when they do
+    // not, otherwise what an address row needs to keep as its own COPY (the PIN code and the English place names), so a later
+    // change to the master never rewrites an address that was accepted (Blueprint 5.3.4).
+    async resolveServiceableAddress(address) {
       const ids = ID_KEYS.map((k) => idOf(address?.[k]));
-      if (ids.some((i) => i === null) || new Set(ids.map(String)).size !== ID_KEYS.length) return false;
+      if (ids.some((i) => i === null) || new Set(ids.map(String)).size !== ID_KEYS.length) return null;
       const docs = await nodes.find({ _id: { $in: ids } }).toArray();
-      if (docs.length !== ID_KEYS.length) return false;
+      if (docs.length !== ID_KEYS.length) return null;
       const byId = new Map(docs.map((d) => [String(d._id), d]));
       let above = null;
       for (let i = 0; i < ids.length; i += 1) {
         const d = byId.get(String(ids[i]));
-        if (d.type !== rules.GEO_LEVELS[i] || !d.active) return false;
-        if ((d.parentId ? String(d.parentId) : '') !== (above ? String(above._id) : '')) return false;
+        if (d.type !== rules.GEO_LEVELS[i] || !d.active) return null;
+        if ((d.parentId ? String(d.parentId) : '') !== (above ? String(above._id) : '')) return null;
         above = d;
       }
-      return true;
+      const name = (i) => byId.get(String(ids[i])).nameEn;
+      return {
+        pinCode: byId.get(String(ids[4])).code,
+        stateName: name(0),
+        districtName: name(1),
+        talukaName: name(2),
+        villageCityName: name(3),
+      };
+    },
+
+    async isServiceableAddress(address) {
+      return (await service.resolveServiceableAddress(address)) !== null;
     },
 
     // ---- import tool (apps/api/scripts/import-geography.js) ----
@@ -466,5 +479,6 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
       }
       return { created, updated, batches, skipped };
     },
-  });
+  };
+  return Object.freeze(service);
 }

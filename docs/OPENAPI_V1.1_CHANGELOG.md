@@ -1,8 +1,18 @@
-# OpenAPI v1.1.0-draft.14 changelog
+# OpenAPI v1.1.0-draft.15 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.15 (2026-12-09, the review queue and the customer's own profile; D-0104)
+Defects found in the contract while building Slice A part 1 (none was in the Blueprint's list of defects):
+- **A rejected customer could not be shown the reason.** PRD 7.4 says a rejected user sees the reason, but `CustomerResource` had nowhere to carry it. It now has `rejectionReason` (read-only, at most 1000 characters, present only while the account is REJECTED). It is shown to the customer in `GET /customers/me` and to reviewers; it is never put in an email.
+- **`GET /admin/onboarding/{id}` carried the list filters** (`status`, `pinCodeId`, `limit`, `cursor`) as query parameters. Removed; only the path parameter remains.
+- **Approve asked for the version twice.** `POST /admin/onboarding/{id}/approve` required an `If-Match` header and `expectedVersion` in the body, while reject and override-approve use the body only. The header parameter is removed; `expectedVersion` is the one carrier for all three decisions.
+- **Values the contract accepted could be refused by the database.** `profileImageAssetId` is now at most 64 characters in the five schemas that carry it, `termsVersion` and `privacyNoticeVersion` are 1 to 40 characters, and the GSTIN of `CustomerProfilePatch` is the same 15 capital letters or digits (`^[0-9A-Z]{15}$`) as in the registration request. Without these a long value would have passed validation and then failed as a 500.
+- **Refusals were not described.** The queue, the three decisions and both `/customers/me` operations now list their fixed refusal codes (404 NOT_FOUND, 412 VERSION_MISMATCH, 409 ONBOARDING_STATE_INVALID, 422 STATUS_NOT_VALID, ID_NOT_VALID, TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID, REASON_REQUIRED).
+- **Still missing, not invented:** no operation lets anyone correct a rejected profile and resubmit it (PRD 7.4 speaks of "the available re-submission route"). The only way out of REJECTED is the Super Admin override, which approves the profile as submitted. Recorded as OPEN-21; the override description says so.
+- No operation, path or schema added or removed: 237 operations, 201 paths, 322 schemas. Lint: 0 errors, 40 warnings. The migration script's note N08 carries the same list.
 
 ## draft.14 (2026-12-08, the location master; D-0103)
 Defects found in the contract while building the geography master (none was in the Blueprint's list of defects):

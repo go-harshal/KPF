@@ -6,16 +6,21 @@
 //  - the registration does the same password-hashing work whether or not the account exists, to narrow the timing difference
 //    (SEC-044 residual: database work still differs slightly);
 //  - tokens are random, stored as hashes, single use, expiring (lifetimes are owner-accepted settings);
+//  - using the verification link creates the customer profile, address and consent record and moves the account to PENDING_APPROVAL in one
+//    transaction with its audit event (D-0104); the registration answers are kept on the account until then;
 //  - a password reset signs the person out everywhere (authVersion rises) and clears any lockout;
 //  - only CUSTOMER accounts use the reset email; management password recovery is the documented admin process, not this route.
 import { ApiError, passwordPolicy, publicRoutes, uniquenessKeys } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { runInTransaction } from '../db/transaction.js';
 import { hashPassword } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
+import { buildCustomerRecords, insertCustomerRecords } from './customer-records.js';
 
 const MINUTE = 60 * 1000;
 const RESET_STATUSES = ['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
 
-export function createPublicAccountService({ db, config, clock = () => new Date(), outbox, auth, geography }) {
+export function createPublicAccountService({ client, db, config, clock = () => new Date(), outbox, auth, geography }) {
   const users = db.collection('users');
   const verifyTokens = db.collection('emailVerificationTokens');
   const resetTokens = db.collection('passwordResetTokens');
@@ -54,8 +59,8 @@ export function createPublicAccountService({ db, config, clock = () => new Date(
         'Password not accepted',
         `Choose a longer, less common password (${pw.problems.join(', ')}).`,
       );
-    if (!(await geography.isServiceableAddress(body.address)))
-      throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
+    const placeCopies = await geography.resolveServiceableAddress(body.address);
+    if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
     const language = body.consent.language;
     const passwordHash = await hashPassword(body.password); // same work on both paths below
     const existing = await users.findOne({ $or: [{ emailKey }, { mobileKey }] }, { projection: { _id: 1 } });
@@ -70,6 +75,8 @@ export function createPublicAccountService({ db, config, clock = () => new Date(
         .filter((k) => body[k] !== undefined)
         .map((k) => [k, body[k]]),
     );
+    // The address keeps its own copy of the PIN code and the English place names, taken now (Blueprint 5.3.4).
+    profile.address = { ...body.address, ...placeCopies };
     const { consent, fullName } = body;
     const doc = {
       principalType: 'CUSTOMER',
@@ -88,7 +95,8 @@ export function createPublicAccountService({ db, config, clock = () => new Date(
       authVersion: 1,
       mfaRequired: false,
       language,
-      // Held here until the approval workflow creates customerProfiles, customerAddresses and consentRecords (Phase 4). Removed with the account by the purge job.
+      // Held here until the email-verification link creates customerProfiles, customerAddresses and consentRecords (db/customers.js).
+      // An account that is never verified keeps this and is removed with it by the purge job.
       pendingRegistration: { ...profile, consent: { ...consent, acceptedAt: t } },
       createdAt: t,
       updatedAt: t,
@@ -113,18 +121,54 @@ export function createPublicAccountService({ db, config, clock = () => new Date(
     });
   }
 
-  async function verifyEmail({ token }, operationId) {
+  async function verifyEmail({ token }, operationId, { requestId = 'verify-email', ip = null } = {}) {
     const t = now();
-    const tok = await verifyTokens.findOneAndUpdate(
-      { tokenHash: sha256Hex(token), usedAt: null, expiresAt: { $gt: t } },
-      { $set: { usedAt: t } },
-    );
-    if (!tok) throw linkInvalid(operationId);
-    const user = await users.findOneAndUpdate(
-      { _id: tok.userId, principalType: 'CUSTOMER', accountStatus: 'PENDING_EMAIL_VERIFICATION' },
-      { $set: { accountStatus: 'PENDING_APPROVAL', emailVerifiedAt: t, updatedAt: t } },
-    );
-    if (!user) throw linkInvalid(operationId);
+    // The link, the account change, the three customer documents and the audit event commit together or not at all. A link that
+    // cannot be used (unknown, used, expired, account in another state) answers the same single refusal.
+    const done = await runInTransaction(client, async (session) => {
+      const tok = await verifyTokens.findOneAndUpdate(
+        { tokenHash: sha256Hex(token), usedAt: null, expiresAt: { $gt: t } },
+        { $set: { usedAt: t } },
+        { session },
+      );
+      if (!tok) return false;
+      const user = await users.findOne(
+        { _id: tok.userId, principalType: 'CUSTOMER', accountStatus: 'PENDING_EMAIL_VERIFICATION' },
+        { session },
+      );
+      if (!user || !user.pendingRegistration) return false;
+      const reg = user.pendingRegistration;
+      await insertCustomerRecords(
+        db,
+        session,
+        buildCustomerRecords({ user, source: 'SELF_REGISTRATION', profile: reg, address: reg.address, consent: reg.consent, at: t }),
+      );
+      await users.updateOne(
+        { _id: user._id },
+        { $set: { accountStatus: 'PENDING_APPROVAL', emailVerifiedAt: t, updatedAt: t }, $unset: { pendingRegistration: '' } },
+        { session },
+      );
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(user._id),
+          actorRole: 'CUSTOMER',
+          actorName: user.fullName,
+          action: 'onboarding.submit',
+          module: 'onboarding',
+          targetType: 'customer',
+          targetId: String(user._id),
+          before: { accountStatus: 'PENDING_EMAIL_VERIFICATION' },
+          after: { accountStatus: 'PENDING_APPROVAL', source: 'SELF_REGISTRATION', requestedCustomerTypes: reg.customerTypesRequested },
+          ip,
+          requestId,
+          reason: null,
+        },
+        { session, clock },
+      );
+      return true;
+    });
+    if (!done) throw linkInvalid(operationId);
   }
 
   async function resend({ email }) {

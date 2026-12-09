@@ -38,6 +38,13 @@ const GEO_HANDLERS_FILE = 'apps/api/src/handlers/geography-handlers.js';
 const GEO_DB_FILE = 'apps/api/src/db/geo.js';
 const GEO_CLI_FILE = 'apps/api/scripts/import-geography.js';
 const GEO_API_TESTS = ['apps/api/test/geography.test.js'];
+const ONB_RULES_FILE = 'packages/shared/src/onboarding/onboarding-rules.js';
+const ONB_RULES_TESTS = ['packages/shared/test/onboarding-rules.test.js'];
+const ONB_SERVICE_FILE = 'apps/api/src/services/onboarding-service.js';
+const ONB_SELF_FILE = 'apps/api/src/services/customer-self-service.js';
+const ONB_RECORDS_FILE = 'apps/api/src/services/customer-records.js';
+const ONB_HANDLERS_FILE = 'apps/api/src/handlers/onboarding-handlers.js';
+const ONB_TESTS = ['apps/api/test/onboarding.test.js'];
 const MUTANTS = [
   ['self-approval check removed', 'if (r.createdBy === p.id || r.requestedBy === p.id) {', 'if (false) {'],
   ['Marketing intersection becomes union', 'rec.onboardedBy === p.id && rec.pins.some', 'rec.onboardedBy === p.id || rec.pins.some'],
@@ -616,7 +623,7 @@ const MUTANTS = [
     GEO_SERVICE_FILE,
     GEO_API_TESTS,
   ],
-  ['geo service: unknown places accepted', 'if (docs.length !== ID_KEYS.length) return false;', '', GEO_SERVICE_FILE, GEO_API_TESTS],
+  ['geo service: unknown places accepted', 'if (docs.length !== ID_KEYS.length) return null;', '', GEO_SERVICE_FILE, GEO_API_TESTS],
   ['geo service: wrong level accepted', 'd.type !== rules.GEO_LEVELS[i] || ', '', GEO_SERVICE_FILE, GEO_API_TESTS],
   [
     'geo service: inactive place accepted',
@@ -627,8 +634,36 @@ const MUTANTS = [
   ],
   [
     'geo service: broken chain accepted',
-    "if ((d.parentId ? String(d.parentId) : '') !== (above ? String(above._id) : '')) return false;",
+    "if ((d.parentId ? String(d.parentId) : '') !== (above ? String(above._id) : '')) return null;",
     '',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo service: the resolved PIN code is taken from the state',
+    'pinCode: byId.get(String(ids[4])).code',
+    'pinCode: byId.get(String(ids[0])).code',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo service: the resolved district name is the state name',
+    'districtName: name(1)',
+    'districtName: name(0)',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo service: the resolved village name is the taluka name',
+    'villageCityName: name(3)',
+    'villageCityName: name(2)',
+    GEO_SERVICE_FILE,
+    GEO_API_TESTS,
+  ],
+  [
+    'geo service: every address is called serviceable',
+    '(await service.resolveServiceableAddress(address)) !== null',
+    'true',
     GEO_SERVICE_FILE,
     GEO_API_TESTS,
   ],
@@ -686,6 +721,198 @@ const MUTANTS = [
     GEO_API_TESTS,
   ],
   ['geo cli: file in an old code page accepted', '{ fatal: true }', '{ fatal: false }', GEO_CLI_FILE, GEO_API_TESTS],
+  // ---- Slice A (D-0104): the onboarding review and the customer's own profile. Database-dependent paths are exercised by the CI-only
+  // integration suite (onboarding.integration.test.js); the mutants below are those the database-free tests can kill.
+  [
+    'onboarding rules: approve is allowed from REJECTED',
+    "APPROVE: { from: 'PENDING_APPROVAL', to: 'ACTIVE' }",
+    "APPROVE: { from: 'REJECTED', to: 'ACTIVE' }",
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'onboarding rules: override is allowed from PENDING_APPROVAL',
+    "OVERRIDE_APPROVE: { from: 'REJECTED', to: 'ACTIVE' }",
+    "OVERRIDE_APPROVE: { from: 'PENDING_APPROVAL', to: 'ACTIVE' }",
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'onboarding rules: a rejection activates the account',
+    "REJECT: { from: 'PENDING_APPROVAL', to: 'REJECTED' }",
+    "REJECT: { from: 'PENDING_APPROVAL', to: 'ACTIVE' }",
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  ['onboarding rules: a reason of one character is enough', 'REASON_MIN = 5', 'REASON_MIN = 1', ONB_RULES_FILE, ONB_RULES_TESTS],
+  [
+    'onboarding rules: a reason may be 1001 characters',
+    'reasonText.length > REASON_MAX',
+    'reasonText.length > REASON_MAX + 1',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'onboarding rules: text is not trimmed',
+    "return typeof value === 'string' ? value.trim() : null;",
+    "return typeof value === 'string' ? value : null;",
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'onboarding rules: a type that was not requested can be approved',
+    'approvedTypes.filter((x) => !requestedTypes.includes(x))',
+    'approvedTypes.filter(() => false)',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  [
+    'onboarding rules: an override takes the types from the request',
+    'granted = [...requestedTypes];',
+    'granted = [...(approvedTypes ?? requestedTypes)];',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  ['onboarding rules: a repeated type is accepted', 'new Set(types).size === types.length', 'true', ONB_RULES_FILE, ONB_RULES_TESTS],
+  [
+    'onboarding rules: remarks may be 501 characters',
+    'remarksText.length > REMARKS_MAX',
+    'remarksText.length > REMARKS_MAX + 1',
+    ONB_RULES_FILE,
+    ONB_RULES_TESTS,
+  ],
+  ['onboarding rules: the mask shows the first digits', '`+91XXXXXX${m[2]}`', '`+91XXXXXX${m[1]}`', ONB_RULES_FILE, ONB_RULES_TESTS],
+  ['onboarding rules: the mask accepts a short number', '{6})([0-9]{4})$/', '{5})([0-9]{4})$/', ONB_RULES_FILE, ONB_RULES_TESTS],
+  [
+    'onboarding: the queue defaults to approved accounts',
+    "query.status === undefined ? 'PENDING_APPROVAL' : query.status",
+    "query.status === undefined ? 'ACTIVE' : query.status",
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: ACTIVE in the queue means still pending',
+    "ACTIVE: 'APPROVED', REJECTED: 'REJECTED' });\nconst APPROVAL_TO_STATUS",
+    "ACTIVE: 'PENDING', REJECTED: 'REJECTED' });\nconst APPROVAL_TO_STATUS",
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: Marketing sees records they did not onboard',
+    'return { createdByMarketingUserId: owner, primaryPinCodeId: { $in: pins } };',
+    'return { primaryPinCodeId: { $in: pins } };',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: Marketing with no assigned PIN code sees everything',
+    'if (!owner || pins.length === 0) return',
+    'if (!owner) return',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: a PIN code filter widens a Marketing scope',
+    'filter.primaryPinCodeId = { $in: filter.primaryPinCodeId.$in.filter((p) => String(p) === String(pin)) };',
+    'filter.primaryPinCodeId = pin;',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  ['onboarding: the cursor goes backwards', '{ createdAt: { $gt: c.t } }', '{ createdAt: { $lt: c.t } }', ONB_SERVICE_FILE, ONB_TESTS],
+  [
+    'onboarding: a malformed id reaches the database',
+    "if (typeof raw !== 'string' || !HEX24.test(raw)) return null;",
+    "if (typeof raw !== 'string') return null;",
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: the single read ignores the record scope',
+    'profiles.findOne({ userId, ...scopeQuery(scope) })',
+    'profiles.findOne({ userId })',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: the address shows the full contact number',
+    'contactMobileMasked: rules.maskMobile(a.contactMobile)',
+    'contactMobileMasked: a.contactMobile',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: the resource shows the rejection reason to nobody',
+    "...(typeof approval.rejectionReason === 'string' ? { rejectionReason: approval.rejectionReason } : {}),",
+    '',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding: approved types shown before approval',
+    '...(profile.customerTypes.length > 0 ? { approvedCustomerTypes: [...profile.customerTypes] } : {}),',
+    'approvedCustomerTypes: [...profile.requestedCustomerTypes],',
+    ONB_SERVICE_FILE,
+    ONB_TESTS,
+  ],
+  ['customer self: the approver is shown to the customer', 'delete own.approvedBy;', '', ONB_SELF_FILE, ONB_TESTS],
+  [
+    'customer records: types are approved at registration',
+    'customerTypes: [],',
+    'customerTypes: [...profile.customerTypesRequested],',
+    ONB_RECORDS_FILE,
+    ONB_TESTS,
+  ],
+  ['customer records: a registration starts approved', "status: 'PENDING',", "status: 'APPROVED',", ONB_RECORDS_FILE, ONB_TESTS],
+  [
+    'customer records: marketing consent is assumed',
+    'const marketing = consent.marketingConsent === true;',
+    'const marketing = consent.marketingConsent !== false;',
+    ONB_RECORDS_FILE,
+    ONB_TESTS,
+  ],
+  ['customer records: the address is not the default', 'isDefault: true,', 'isDefault: false,', ONB_RECORDS_FILE, ONB_TESTS],
+  [
+    'onboarding handlers: the queue ignores the record scope',
+    'scope: decision.filter ?? null });\n        return { status: 200, page };',
+    'scope: null });\n        return { status: 200, page };',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: the single read ignores the record scope',
+    'scope: decision.filter ?? null });\n        return { status, data };',
+    'scope: null });\n        return { status, data };',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: every caller costs a record read',
+    "if (principal.kind !== 'management' || principal.role !== 'MARKETING') return {};",
+    'if (false) return {};',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: the actor comes from the request body',
+    'actor: actorOf(user),',
+    'actor: req.body?.actor ?? actorOf(user),',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: the idempotency key comes from the body',
+    "idempotencyKey: req.get('Idempotency-Key'),",
+    "idempotencyKey: req.body?.idempotencyKey ?? req.get('Idempotency-Key'),",
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
+  [
+    'onboarding handlers: the customer view takes the id from the query',
+    'get_customers_me: { handle: async ({ user }) => customerSelf.me({ user }) },',
+    'get_customers_me: { handle: async ({ user, req }) => customerSelf.me({ user: { ...user, _id: req.query?.userId ?? user._id } }) },',
+    ONB_HANDLERS_FILE,
+    ONB_TESTS,
+  ],
 ];
 
 const files = [...new Set([FILE, ...MUTANTS.map((m) => m[3]).filter(Boolean)])];
@@ -714,7 +941,18 @@ console.log(rows.join('\n'));
 console.log(`\n${rows.length - survived}/${rows.length} mutants killed, ${survived} survived${only ? ` (filter: ${only})` : ''}`);
 const clean = spawnSync(
   process.execPath,
-  ['--test', ...TESTS, ...PUBLIC_TESTS, ...UNIQ_TESTS, ...AUTH_TESTS, ...ROUTER_TESTS, ...GEO_TESTS, ...GEO_API_TESTS],
+  [
+    '--test',
+    ...TESTS,
+    ...PUBLIC_TESTS,
+    ...UNIQ_TESTS,
+    ...AUTH_TESTS,
+    ...ROUTER_TESTS,
+    ...GEO_TESTS,
+    ...GEO_API_TESTS,
+    ...ONB_RULES_TESTS,
+    ...ONB_TESTS,
+  ],
   {
     encoding: 'utf8',
   },

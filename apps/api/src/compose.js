@@ -9,6 +9,7 @@ import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createGeographyHandlers } from './handlers/geography-handlers.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
+import { createCustomerSelfHandlers, createOnboardingHandlers } from './handlers/onboarding-handlers.js';
 import { createPublicHandlers } from './handlers/public-handlers.js';
 import { createSessionHandlers } from './handlers/session-handlers.js';
 import { createPrincipalResolver } from './http/principal.js';
@@ -19,7 +20,9 @@ import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD } from './services/geography-service.js';
+import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
+import { createOnboardingService } from './services/onboarding-service.js';
 import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
 import { createSessionService } from './services/session-service.js';
@@ -32,7 +35,7 @@ export function buildApp({
   client,
   log = () => {},
   clock = () => new Date(),
-  geography, // optional stand-in for the registration check only ({ isServiceableAddress }); tests use it
+  geography, // optional stand-in for the registration check only ({ resolveServiceableAddress }); tests use it
   storage = createFileStorage({ rootDir: env.assetStorageDir }),
   scanner = createScanner(env.uploadScanner),
   version,
@@ -45,7 +48,9 @@ export function buildApp({
   // Nothing is served until a Super Admin (or the import tool) adds places: the master starts empty. The pending-orders guard is
   // the stand-in named in services/geography-service.js (SEC-059) until the orders module exists.
   const geographyService = createGeographyService({ client, db, clock, areaGuard: NO_ORDERS_MODULE_YET_GUARD });
-  const accounts = createPublicAccountService({ db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
+  const accounts = createPublicAccountService({ client, db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
+  const onboarding = createOnboardingService({ client, db, clock, outbox, log });
+  const customerSelf = createCustomerSelfService({ client, db, clock });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
@@ -58,6 +63,8 @@ export function buildApp({
     ...createMfaResetHandlers({ mfaReset }),
     ...createAssetHandlers({ assetService, config: env }),
     ...createGeographyHandlers({ geography: geographyService }),
+    ...createOnboardingHandlers({ onboarding }),
+    ...createCustomerSelfHandlers({ customerSelf }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,

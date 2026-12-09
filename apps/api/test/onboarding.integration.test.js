@@ -1,0 +1,706 @@
+// End-to-end tests of the onboarding review (queue, one registration, approve, reject, Super Admin override) and the customer's
+// own profile (GET and PATCH /customers/me), over real HTTP against the composed app and a real MongoDB replica set.
+// Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import { ObjectId } from 'mongodb';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { hashPassword } from '../src/security/passwords.js';
+import { createCaptureTransport } from '../src/email/outbox.js';
+import { sendQueuedEmails } from '../src/worker/jobs.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+
+const PASSWORD = 'correct horse battery staple 7';
+const MANAGER_PASSWORD = 'general manager pass 4455';
+const REASON = 'Business name does not match the GSTIN';
+
+describe('onboarding review and the customer own profile on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let env;
+  let ipCounter = 10;
+  const transport = createCaptureTransport();
+  const conformance = createConformanceMiddleware();
+  const placeId = (n) => n.toString(16).padStart(24, '0');
+  const PLACE_IDS = { stateId: placeId(1), districtId: placeId(2), talukaId: placeId(3), villageCityId: placeId(4), pinCodeId: placeId(5) };
+  const staff = {}; // role -> { id, email, token }
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-onboarding' });
+    await ensureCollections(ctx.db);
+    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    const geography = {
+      resolveServiceableAddress: async (address) =>
+        address.pinCodeId === PLACE_IDS.pinCodeId
+          ? {
+              pinCode: '999999',
+              stateName: 'Test State',
+              districtName: 'Test District',
+              talukaName: 'Test Taluka',
+              villageCityName: 'Test Town',
+            }
+          : null,
+    };
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) staff[role] = await signedInManager(role);
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const newIp = () => `10.2.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, path, { body, token, ip = newIp(), headers = {} } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'X-Forwarded-For': ip,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const mobile = () => `9${String(crypto.randomInt(0, 1e9)).padStart(9, '0')}`;
+  const users = () => ctx.db.collection('users');
+  const profiles = () => ctx.db.collection('customerProfiles');
+  const audit = (action, targetId) => ctx.db.collection('auditEvents').find({ action, targetId }).toArray();
+  const outbox = (to, template) => ctx.db.collection('emailOutbox').find({ to, template }).toArray();
+
+  // ---- people --------------------------------------------------------------------------------------------------------------------
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await users().insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    assert.equal(enrol.status, 200, JSON.stringify(enrol.json));
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), email, token };
+  }
+
+  const registration = (over = {}) => ({
+    fullName: 'Test Buyer',
+    mobile: mobile(),
+    email: `buyer-${rand(5)}@example.test`,
+    password: PASSWORD,
+    businessName: 'Test Traders',
+    customerTypesRequested: ['TRADER'],
+    address: { ...PLACE_IDS, addressLine1: '12 Test Road' },
+    consent: { accepted: true, termsVersion: 't1', privacyNoticeVersion: 'p1', language: 'en' },
+    ...over,
+  });
+  const transportMail = async (to) => {
+    await sendQueuedEmails({ db: ctx.db, transport, limit: 500 });
+    return [...transport.sent].reverse().find((m) => m.to === to);
+  };
+  // Register, confirm the email, sign in: a customer waiting for approval.
+  async function newCustomer(over = {}) {
+    const body = registration(over);
+    const reg = await call('POST', '/auth/customer/register', { body });
+    assert.equal(reg.status, 202, JSON.stringify(reg.json));
+    const mail = await transportMail(body.email);
+    const verify = await call('POST', '/auth/email/verify', { body: { token: /token=([A-Za-z0-9_-]+)/.exec(mail.text)[1] } });
+    assert.equal(verify.status, 200, JSON.stringify(verify.json));
+    const user = await users().findOne({ emailKey: body.email });
+    const login = await call('POST', '/auth/login', { body: { identifier: body.email, password: PASSWORD, deviceName: 'phone' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    return { id: String(user._id), email: body.email, body, token: login.json.data.accessToken };
+  }
+
+  const queue = (role, query = '') => call('GET', `/admin/onboarding${query}`, { token: staff[role].token });
+  const one = (role, id) => call('GET', `/admin/onboarding/${id}`, { token: staff[role].token });
+  const decide = (role, id, action, body, { key = crypto.randomUUID(), noKey = false, token } = {}) =>
+    call('POST', `/admin/onboarding/${id}/${action}`, {
+      token: token ?? staff[role].token,
+      headers: noKey ? {} : { 'Idempotency-Key': key },
+      body,
+    });
+
+  // ---- the queue and the single read ----------------------------------------------------------------------------------------------
+  describe('the queue and one registration', () => {
+    let c1;
+    let c2;
+    before(async () => {
+      c1 = await newCustomer({ customerTypesRequested: ['TRADER', 'RESTAURANT'] });
+      c2 = await newCustomer();
+    });
+
+    test('Super Admin, General Manager and Assistant Manager read the queue, oldest first, with the registration in full', async () => {
+      for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+        const r = await queue(role);
+        assert.equal(r.status, 200, `${role} ${JSON.stringify(r.json)}`);
+        const ids = r.json.items.map((i) => i.id);
+        assert.ok(ids.includes(c1.id) && ids.includes(c2.id), role);
+        assert.ok(ids.indexOf(c1.id) < ids.indexOf(c2.id), 'the longer-waiting registration is first');
+      }
+      const item = (await queue('SUPER_ADMIN')).json.items.find((i) => i.id === c1.id);
+      assert.equal(item.status, 'PENDING_APPROVAL');
+      assert.equal(item.version, 1);
+      assert.deepEqual(item.customer.requestedCustomerTypes, ['TRADER', 'RESTAURANT']);
+      assert.equal(item.customer.approvedCustomerTypes, undefined, 'nothing is approved yet');
+      assert.equal(item.customer.mobileMasked, `+91XXXXXX${c1.body.mobile.slice(-4)}`);
+      assert.equal(item.customer.addresses[0].pinCode, '999999');
+      assert.equal(item.customer.addresses[0].villageCity, 'Test Town');
+      assert.deepEqual(item.approvalHistory, []);
+      assert.equal(item.marketingOwner, undefined);
+      const text = JSON.stringify(item);
+      for (const leak of ['passwordHash', 'argon2', c1.body.mobile + '"', '+91' + c1.body.mobile])
+        assert.equal(text.includes(leak), false, leak);
+    });
+
+    test('GET one: the same resource; an unknown id and a malformed id are both 404', async () => {
+      const r = await one('GENERAL_MANAGER', c1.id);
+      assert.equal(r.status, 200);
+      assert.equal(r.json.data.id, c1.id);
+      assert.equal(r.json.data.customer.email, c1.email);
+      assert.equal((await one('GENERAL_MANAGER', placeId(99))).status, 404);
+      assert.equal((await one('GENERAL_MANAGER', 'not-an-id')).status, 404);
+      assert.equal((await one('GENERAL_MANAGER', c1.id + 'f')).status, 404);
+    });
+
+    test('paging, the status filter and the PIN code filter', async () => {
+      const first = await queue('SUPER_ADMIN', '?limit=1');
+      assert.equal(first.json.items.length, 1);
+      assert.ok(first.json.nextCursor);
+      const second = await queue('SUPER_ADMIN', `?limit=1&cursor=${first.json.nextCursor}`);
+      assert.equal(second.status, 200);
+      assert.notEqual(second.json.items[0].id, first.json.items[0].id);
+      const walked = [];
+      let cursor = null;
+      for (let i = 0; i < 20; i++) {
+        const page = await queue('SUPER_ADMIN', `?limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+        walked.push(...page.json.items.map((x) => x.id));
+        cursor = page.json.nextCursor;
+        if (!cursor) break;
+      }
+      assert.equal(new Set(walked).size, walked.length, 'no registration on two pages');
+      assert.ok(walked.includes(c1.id) && walked.includes(c2.id));
+
+      assert.equal((await queue('SUPER_ADMIN', '?cursor=not-a-cursor')).status, 400);
+      assert.equal((await queue('SUPER_ADMIN', '?limit=0')).status, 422);
+      assert.equal((await queue('SUPER_ADMIN', '?status=SUSPENDED')).status, 422);
+      assert.equal((await queue('SUPER_ADMIN', '?status=ACTIVE&status=REJECTED')).status, 422, 'a repeated parameter is not a status');
+      assert.equal((await queue('SUPER_ADMIN', '?pinCodeId=zzz')).status, 422);
+      const here = await queue('SUPER_ADMIN', `?pinCodeId=${PLACE_IDS.pinCodeId}`);
+      assert.ok(here.json.items.some((i) => i.id === c1.id));
+      const elsewhere = await queue('SUPER_ADMIN', `?pinCodeId=${placeId(77)}`);
+      assert.deepEqual(elsewhere.json.items, []);
+      const approvedList = await queue('SUPER_ADMIN', '?status=ACTIVE');
+      assert.equal(
+        approvedList.json.items.some((i) => i.id === c1.id),
+        false,
+      );
+    });
+
+    test('who is refused: nobody signed in, a customer, and Marketing (who sees nothing until PIN codes are assigned to them)', async () => {
+      assert.equal((await call('GET', '/admin/onboarding')).status, 401);
+      assert.equal((await call('GET', `/admin/onboarding/${c1.id}`)).status, 401);
+      assert.equal((await call('GET', '/admin/onboarding', { token: c1.token })).status, 403);
+      assert.equal((await call('GET', `/admin/onboarding/${c1.id}`, { token: c1.token })).status, 403);
+      const marketing = await queue('MARKETING');
+      assert.equal(marketing.status, 200);
+      assert.deepEqual(marketing.json.items, [], 'no assigned PIN codes: nothing is in scope');
+      assert.equal((await one('MARKETING', c1.id)).status, 404, 'the same answer as a record that does not exist');
+      assert.equal((await decide('MARKETING', c1.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 })).status, 403);
+    });
+  });
+
+  // ---- approve --------------------------------------------------------------------------------------------------------------------
+  describe('approve', () => {
+    let c;
+    before(async () => {
+      c = await newCustomer({ customerTypesRequested: ['TRADER', 'RESTAURANT'] });
+    });
+
+    test('who may decide: not Assistant Manager, not a customer, nobody signed in; no key is a 400', async () => {
+      const body = { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 };
+      assert.equal((await decide('ASSISTANT_MANAGER', c.id, 'approve', body)).status, 403);
+      assert.equal(
+        (await decide('GENERAL_MANAGER', c.id, 'approve', body, { token: c.token })).status,
+        403,
+        'a customer is not a reviewer',
+      );
+      const anonymous = await call('POST', `/admin/onboarding/${c.id}/approve`, {
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body,
+      });
+      assert.equal(anonymous.status, 401);
+      assert.equal((await decide('GENERAL_MANAGER', c.id, 'approve', body, { noKey: true })).status, 400);
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'PENDING_APPROVAL', 'nothing changed');
+    });
+
+    test('bad bodies are refused before anything is read: empty, repeated or unknown types, extra fields, long remarks, wrong version type', async () => {
+      const ok = { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 };
+      for (const bad of [
+        { ...ok, approvedCustomerTypes: [] },
+        { ...ok, approvedCustomerTypes: ['TRADER', 'TRADER'] },
+        { ...ok, approvedCustomerTypes: ['WHOLESALER'] },
+        { ...ok, role: 'SUPER_ADMIN' },
+        { ...ok, remarks: 'r'.repeat(501) },
+        { ...ok, expectedVersion: '1' },
+        { ...ok, expectedVersion: 0 },
+        { approvedCustomerTypes: ['TRADER'] },
+      ]) {
+        const r = await decide('GENERAL_MANAGER', c.id, 'approve', bad);
+        assert.equal(r.status, 422, JSON.stringify(bad));
+      }
+      const wrong = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['SHOP_OWNER'], expectedVersion: 1 });
+      assert.equal(wrong.status, 422);
+      assert.equal(wrong.json.code, 'TYPE_NOT_REQUESTED', 'a type the customer did not ask for');
+      const stale = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 7 });
+      assert.equal(stale.status, 412);
+      assert.equal(stale.json.code, 'VERSION_MISMATCH');
+      assert.equal((await decide('GENERAL_MANAGER', placeId(98), 'approve', ok)).status, 404);
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'PENDING_APPROVAL', 'still waiting');
+    });
+
+    test('General Manager approves a subset of what was asked: account, profile, history, audit event and one email, together', async () => {
+      const key = crypto.randomUUID();
+      const r = await decide(
+        'GENERAL_MANAGER',
+        c.id,
+        'approve',
+        { approvedCustomerTypes: ['TRADER'], expectedVersion: 1, remarks: ' Visited the shop ' },
+        { key },
+      );
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      const d = r.json.data;
+      assert.equal(d.status, 'ACTIVE');
+      assert.equal(d.version, 2);
+      assert.equal(d.customer.status, 'ACTIVE');
+      assert.deepEqual(d.customer.approvedCustomerTypes, ['TRADER']);
+      assert.deepEqual(d.customer.requestedCustomerTypes, ['TRADER', 'RESTAURANT'], 'what was asked is kept');
+      assert.equal(d.customer.approvedBy.id, staff.GENERAL_MANAGER.id);
+      assert.equal(d.customer.approvedBy.displayName, 'Test GENERAL_MANAGER');
+      assert.equal(d.approvalHistory.length, 1);
+      assert.equal(d.approvalHistory[0].decision, 'APPROVED');
+      assert.equal(d.approvalHistory[0].actor.role, 'GENERAL_MANAGER');
+      assert.equal(d.approvalHistory[0].remarks, 'Visited the shop', 'trimmed');
+
+      const user = await users().findOne({ _id: new ObjectId(c.id) });
+      const profile = await profiles().findOne({ userId: user._id });
+      assert.equal(user.accountStatus, 'ACTIVE');
+      assert.deepEqual(profile.customerTypes, ['TRADER']);
+      assert.equal(profile.approval.status, 'APPROVED');
+      assert.equal(profile.version, 2);
+
+      const events = await audit('onboarding.approve', c.id);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].actorRole, 'GENERAL_MANAGER');
+      assert.equal(events[0].before.accountStatus, 'PENDING_APPROVAL');
+      assert.equal(events[0].after.accountStatus, 'ACTIVE');
+      assert.deepEqual(events[0].after.customerTypes, ['TRADER']);
+      assert.equal(events[0].after.version, 2);
+
+      const mail = await transportMail(c.email);
+      assert.ok(mail.subject.includes('approved'), mail.subject);
+      assert.equal((await outbox(c.email, 'account_approved')).length, 1);
+
+      // The same request again, with the same key: the same answer, and nothing done twice.
+      const replay = await decide(
+        'GENERAL_MANAGER',
+        c.id,
+        'approve',
+        { approvedCustomerTypes: ['TRADER'], expectedVersion: 1, remarks: ' Visited the shop ' },
+        { key },
+      );
+      assert.equal(replay.status, 200);
+      assert.deepEqual(replay.json.data, d);
+      assert.equal((await audit('onboarding.approve', c.id)).length, 1);
+      assert.equal((await outbox(c.email, 'account_approved')).length, 1, 'no second email');
+      assert.equal((await profiles().findOne({ userId: user._id })).version, 2);
+      const reused = await decide(
+        'GENERAL_MANAGER',
+        c.id,
+        'approve',
+        { approvedCustomerTypes: ['TRADER', 'RESTAURANT'], expectedVersion: 1 },
+        { key },
+      );
+      assert.equal(reused.status, 422);
+      assert.equal(reused.json.code, 'IDEMPOTENCY_KEY_REUSED');
+
+      // A new decision on an account that is already active is a conflict, not a second approval.
+      const again = await decide('SUPER_ADMIN', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 2 });
+      assert.equal(again.status, 409);
+      assert.equal(again.json.code, 'ONBOARDING_STATE_INVALID');
+      const rejectActive = await decide('SUPER_ADMIN', c.id, 'reject', { reason: REASON, expectedVersion: 2 });
+      assert.equal(rejectActive.status, 409);
+      assert.equal((await audit('onboarding.approve', c.id)).length, 1);
+    });
+
+    test('the approved customer sees the new status with the token they already had, without the approver; the queue moves them', async () => {
+      const me = await call('GET', '/customers/me', { token: c.token });
+      assert.equal(me.status, 200, JSON.stringify(me.json));
+      assert.equal(me.json.data.status, 'ACTIVE');
+      assert.deepEqual(me.json.data.approvedCustomerTypes, ['TRADER']);
+      assert.equal(me.json.data.approvedBy, undefined);
+      assert.equal(JSON.stringify(me.json).includes('Test GENERAL_MANAGER'), false);
+      assert.equal(me.json.data.rejectionReason, undefined);
+      const pending = await queue('SUPER_ADMIN');
+      assert.equal(
+        pending.json.items.some((i) => i.id === c.id),
+        false,
+      );
+      const approved = await queue('SUPER_ADMIN', '?status=ACTIVE');
+      assert.ok(approved.json.items.some((i) => i.id === c.id));
+    });
+
+    test('Super Admin can approve too; two decisions at once on one registration: exactly one wins', async () => {
+      const a = await newCustomer();
+      const r = await decide('SUPER_ADMIN', a.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.data.approvalHistory[0].actor.role, 'SUPER_ADMIN');
+
+      const b = await newCustomer();
+      const results = await Promise.all([
+        decide('GENERAL_MANAGER', b.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 }),
+        decide('SUPER_ADMIN', b.id, 'reject', { reason: 'Documents are not readable', expectedVersion: 1 }),
+      ]);
+      assert.deepEqual(results.map((x) => x.status).filter((s) => s === 200).length, 1, JSON.stringify(results.map((x) => x.status)));
+      assert.ok(
+        results.every((x) => [200, 409, 412].includes(x.status)),
+        JSON.stringify(results.map((x) => x.status)),
+      );
+      const profile = await profiles().findOne({ userId: new ObjectId(b.id) });
+      assert.equal(profile.version, 2, 'one decision applied');
+      assert.equal(profile.approval.history.length, 1);
+      const events = (await audit('onboarding.approve', b.id)).length + (await audit('onboarding.reject', b.id)).length;
+      assert.equal(events, 1, 'one audit event');
+      const mails = (await outbox(b.email, 'account_approved')).length + (await outbox(b.email, 'account_rejected')).length;
+      assert.equal(mails, 1, 'one email');
+    });
+  });
+
+  // ---- reject, the customer's view, and the override -------------------------------------------------------------------------------
+  describe('reject and override', () => {
+    let c;
+    before(async () => {
+      c = await newCustomer({ customerTypesRequested: ['RESTAURANT', 'SHOP_OWNER'] });
+    });
+
+    test('a reason is required: too short, only spaces, missing, or an extra field', async () => {
+      for (const bad of [
+        { expectedVersion: 1 },
+        { reason: 'abcd', expectedVersion: 1 },
+        { reason: 'x'.repeat(1001), expectedVersion: 1 },
+        { reason: REASON, expectedVersion: 1, approvedCustomerTypes: ['RESTAURANT'] },
+      ]) {
+        assert.equal((await decide('GENERAL_MANAGER', c.id, 'reject', bad)).status, 422, JSON.stringify(bad).slice(0, 60));
+      }
+      const spaces = await decide('GENERAL_MANAGER', c.id, 'reject', { reason: '       ', expectedVersion: 1 });
+      assert.equal(spaces.status, 422);
+      assert.equal(spaces.json.code, 'REASON_REQUIRED', 'five spaces satisfy the length, not the rule');
+      assert.equal((await decide('ASSISTANT_MANAGER', c.id, 'reject', { reason: REASON, expectedVersion: 1 })).status, 403);
+      assert.equal((await decide('GENERAL_MANAGER', c.id, 'reject', { reason: REASON, expectedVersion: 1 }, { noKey: true })).status, 400);
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'PENDING_APPROVAL');
+    });
+
+    test('General Manager rejects: the reason is kept and shown to the customer, never emailed; the queue and the audit event follow', async () => {
+      const key = crypto.randomUUID();
+      const r = await decide('GENERAL_MANAGER', c.id, 'reject', { reason: `  ${REASON}  `, expectedVersion: 1 }, { key });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'REJECTED');
+      assert.equal(r.json.data.customer.rejectionReason, REASON, 'trimmed');
+      assert.equal(r.json.data.customer.approvedCustomerTypes, undefined);
+      assert.equal(r.json.data.version, 2);
+      assert.equal(r.json.data.approvalHistory[0].decision, 'REJECTED');
+      assert.equal(r.json.data.approvalHistory[0].reason, REASON);
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'REJECTED');
+      assert.equal((await profiles().findOne({ userId: new ObjectId(c.id) })).customerTypes.length, 0);
+      const events = await audit('onboarding.reject', c.id);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].reason, REASON);
+
+      const mail = await transportMail(c.email);
+      assert.ok(mail.subject.includes('not approved'), mail.subject);
+      assert.equal(mail.text.includes(REASON), false, 'the reason is not in the email');
+      const queued = await outbox(c.email, 'account_rejected');
+      assert.equal(queued.length, 1);
+      assert.equal(JSON.stringify(queued[0]).includes(REASON), false);
+      const replay = await decide('GENERAL_MANAGER', c.id, 'reject', { reason: `  ${REASON}  `, expectedVersion: 1 }, { key });
+      assert.deepEqual(replay.json.data, r.json.data);
+      assert.equal((await outbox(c.email, 'account_rejected')).length, 1);
+
+      const listed = await queue('GENERAL_MANAGER', '?status=REJECTED');
+      assert.ok(listed.json.items.some((i) => i.id === c.id));
+      assert.equal(
+        (await queue('GENERAL_MANAGER')).json.items.some((i) => i.id === c.id),
+        false,
+      );
+      assert.equal((await decide('SUPER_ADMIN', c.id, 'reject', { reason: REASON, expectedVersion: 2 })).status, 409);
+      assert.equal(
+        (await decide('SUPER_ADMIN', c.id, 'approve', { approvedCustomerTypes: ['RESTAURANT'], expectedVersion: 2 })).status,
+        409,
+      );
+    });
+
+    test('the rejected customer signs in, reads the reason, and cannot change the profile', async () => {
+      const me = await call('GET', '/customers/me', { token: c.token });
+      assert.equal(me.status, 200, JSON.stringify(me.json));
+      assert.equal(me.json.data.status, 'REJECTED');
+      assert.equal(me.json.data.rejectionReason, REASON);
+      assert.equal(JSON.stringify(me.json).includes('Test GENERAL_MANAGER'), false);
+      const patch = await call('PATCH', '/customers/me', { token: c.token, body: { additionalInformation: 'please look again' } });
+      assert.equal(patch.status, 403);
+      assert.equal((await call('GET', '/customers/me')).status, 401);
+      assert.equal(
+        (await call('GET', '/customers/me', { token: staff.SUPER_ADMIN.token })).status,
+        403,
+        'a manager has no customer profile',
+      );
+    });
+
+    test('override: Super Admin only, with a recent sign-in, with a reason; it approves exactly what was asked', async () => {
+      const body = { reason: 'Owner checked the documents in person', expectedVersion: 2 };
+      assert.equal((await decide('GENERAL_MANAGER', c.id, 'override-approve', body)).status, 403, 'General Manager cannot override');
+      assert.equal((await decide('ASSISTANT_MANAGER', c.id, 'override-approve', body)).status, 403);
+      assert.equal((await decide('SUPER_ADMIN', c.id, 'override-approve', body, { noKey: true })).status, 400);
+      assert.equal((await decide('SUPER_ADMIN', c.id, 'override-approve', { expectedVersion: 2 })).status, 422);
+
+      // A sign-in older than the re-authentication window is refused with the step-up signal.
+      await ctx.db
+        .collection('authSessions')
+        .updateMany({ userId: new ObjectId(staff.SUPER_ADMIN.id) }, { $set: { recentAuthAt: new Date(Date.now() - 3600 * 1000) } });
+      const old = await decide('SUPER_ADMIN', c.id, 'override-approve', body);
+      assert.equal(old.status, 403);
+      assert.equal(old.json.code, 'STEP_UP_REQUIRED');
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'REJECTED', 'nothing changed');
+      await ctx.db
+        .collection('authSessions')
+        .updateMany({ userId: new ObjectId(staff.SUPER_ADMIN.id) }, { $set: { recentAuthAt: new Date() } });
+
+      const key = crypto.randomUUID();
+      const r = await decide('SUPER_ADMIN', c.id, 'override-approve', body, { key });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'ACTIVE');
+      assert.equal(r.json.data.version, 3);
+      assert.deepEqual(r.json.data.customer.approvedCustomerTypes, ['RESTAURANT', 'SHOP_OWNER'], 'exactly what was asked');
+      assert.equal(r.json.data.customer.rejectionReason, undefined, 'the reason no longer applies');
+      assert.deepEqual(
+        r.json.data.approvalHistory.map((h) => h.decision),
+        ['REJECTED', 'OVERRIDE_APPROVED'],
+      );
+      assert.equal(r.json.data.approvalHistory[1].reason, 'Owner checked the documents in person');
+      assert.equal(r.json.data.approvalHistory[1].actor.role, 'SUPER_ADMIN');
+      const events = await audit('onboarding.override_approve', c.id);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].before.accountStatus, 'REJECTED');
+      assert.equal(events[0].after.accountStatus, 'ACTIVE');
+      assert.equal((await audit('onboarding.reject', c.id)).length, 1, 'the earlier rejection stays on record');
+      assert.equal((await outbox(c.email, 'account_approved')).length, 1);
+      assert.deepEqual((await decide('SUPER_ADMIN', c.id, 'override-approve', body, { key })).json.data, r.json.data);
+      assert.equal((await outbox(c.email, 'account_approved')).length, 1, 'no second email on replay');
+      // An active account cannot be overridden again.
+      assert.equal(
+        (await decide('SUPER_ADMIN', c.id, 'override-approve', { reason: 'second time round', expectedVersion: 3 })).status,
+        409,
+      );
+    });
+  });
+
+  // ---- the customer's own profile -------------------------------------------------------------------------------------------------
+  describe('GET and PATCH /customers/me', () => {
+    let c;
+    before(async () => {
+      c = await newCustomer({ alternateMobile: '9123456780' });
+    });
+
+    test('a customer waiting for approval sees their profile as not yet approved', async () => {
+      const me = await call('GET', '/customers/me', { token: c.token });
+      assert.equal(me.status, 200, JSON.stringify(me.json));
+      assert.equal(me.json.data.status, 'PENDING_APPROVAL');
+      assert.equal(me.json.data.approvedCustomerTypes, undefined);
+      assert.equal(me.json.data.email, c.email);
+      assert.equal(me.json.data.version, 1);
+      assert.equal(me.json.data.addresses.length, 1);
+      assert.equal(me.json.data.mobileMasked, `+91XXXXXX${c.body.mobile.slice(-4)}`);
+      assert.equal(JSON.stringify(me.json).includes(c.body.mobile + '"'), false, 'the full number is not sent back');
+    });
+
+    test('a customer who is not approved yet cannot change the profile', async () => {
+      const r = await call('PATCH', '/customers/me', { token: c.token, body: { additionalInformation: 'too early' } });
+      assert.equal(r.status, 403);
+      assert.equal((await profiles().findOne({ userId: new ObjectId(c.id) })).version, 1);
+    });
+
+    test('after approval: the five allowed fields change, the version moves once, one audit event, nothing else is touched', async () => {
+      const approve = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(approve.status, 200);
+      const before = await profiles().findOne({ userId: new ObjectId(c.id) });
+      const r = await call('PATCH', '/customers/me', {
+        token: c.token,
+        body: {
+          fullName: '  Asha Verma  ',
+          alternateMobile: '+919876500001',
+          gstin: '27AAPFU0939F1ZV',
+          profileImageAssetId: 'asset-1',
+          additionalInformation: 'Delivery contact is my brother',
+        },
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.fullName, 'Asha Verma');
+      assert.equal(r.json.data.version, before.version + 1);
+      const after = await profiles().findOne({ userId: new ObjectId(c.id) });
+      assert.equal(after.alternateMobile, '+919876500001');
+      assert.equal(after.gstin, '27AAPFU0939F1ZV');
+      assert.equal(after.profilePhotoAssetId, 'asset-1');
+      assert.equal(after.additionalInfo, 'Delivery contact is my brother');
+      assert.equal(after.businessName, before.businessName, 'the business name is not editable here');
+      assert.deepEqual(after.customerTypes, ['TRADER']);
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).fullName, 'Asha Verma', 'the account name follows');
+      const events = await audit('customer.profile.update', c.id);
+      assert.equal(events.length, 1);
+      assert.equal(events[0].actorRole, 'CUSTOMER');
+      assert.equal(events[0].after.gstin, '27AAPFU0939F1ZV');
+      assert.equal(events[0].before.fullName, 'Test Buyer');
+    });
+
+    test('sending what is already stored changes nothing: no new version, no audit event', async () => {
+      const v = (await profiles().findOne({ userId: new ObjectId(c.id) })).version;
+      const r = await call('PATCH', '/customers/me', { token: c.token, body: { gstin: '27AAPFU0939F1ZV', fullName: 'Asha Verma' } });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.data.version, v);
+      assert.equal((await audit('customer.profile.update', c.id)).length, 1);
+      const empty = await call('PATCH', '/customers/me', { token: c.token, body: {} });
+      assert.equal(empty.status, 200);
+      assert.equal(empty.json.data.version, v);
+    });
+
+    test('values the contract refuses are 422, and the largest values it accepts are stored without a database refusal', async () => {
+      for (const bad of [
+        { businessName: 'Another Name' },
+        { email: 'x@example.test' },
+        { mobile: '9000000000' },
+        { fullName: 'a' },
+        { fullName: 'N'.repeat(121) },
+        { alternateMobile: '12345' },
+        { alternateMobile: '+441234567890' },
+        { gstin: 'short' },
+        { gstin: '27aapfu0939f1zv' },
+        { gstin: '27AAPFU0939F1ZV0' },
+        { profileImageAssetId: 'a'.repeat(65) },
+        { additionalInformation: 'i'.repeat(1001) },
+        { fullName: { $ne: '' } },
+      ]) {
+        assert.equal((await call('PATCH', '/customers/me', { token: c.token, body: bad })).status, 422, JSON.stringify(bad).slice(0, 60));
+      }
+      const biggest = await call('PATCH', '/customers/me', {
+        token: c.token,
+        body: {
+          fullName: 'N'.repeat(120),
+          profileImageAssetId: 'a'.repeat(64),
+          additionalInformation: 'i'.repeat(1000),
+          gstin: '29ABCDE1234F1Z5',
+        },
+      });
+      assert.equal(biggest.status, 200, JSON.stringify(biggest.json).slice(0, 300));
+      const stored = await profiles().findOne({ userId: new ObjectId(c.id) });
+      assert.equal(stored.fullName.length, 120);
+      assert.equal(stored.additionalInfo.length, 1000);
+    });
+
+    test('a customer changes only their own profile: the token decides, not any id in the request', async () => {
+      const other = await newCustomer();
+      await decide('SUPER_ADMIN', other.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      const r = await call('PATCH', `/customers/me?userId=${c.id}`, { token: other.token, body: { additionalInformation: 'mine only' } });
+      assert.equal(r.status, 200);
+      assert.equal((await profiles().findOne({ userId: new ObjectId(other.id) })).additionalInfo, 'mine only');
+      assert.notEqual((await profiles().findOne({ userId: new ObjectId(c.id) })).additionalInfo, 'mine only');
+    });
+  });
+
+  // ---- registrations with the largest values the contract accepts ---------------------------------------------------------------------
+  describe('registration then verification with the largest accepted values', () => {
+    test('nothing the contract accepts at registration is refused by the customer collections at verification', async () => {
+      const c = await newCustomer({
+        fullName: 'N'.repeat(120),
+        businessName: 'B'.repeat(150),
+        customerTypesRequested: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'],
+        alternateMobile: '9123456780',
+        gstin: '27AAPFU0939F1ZV',
+        profileImageAssetId: 'a'.repeat(64),
+        additionalInformation: 'i'.repeat(1000),
+        address: {
+          ...PLACE_IDS,
+          addressLine1: 'L'.repeat(200),
+          addressLine2: 'M'.repeat(200),
+          landmark: 'K'.repeat(150),
+          businessName: 'B'.repeat(150),
+          contactPerson: 'P'.repeat(100),
+          contactMobile: mobile(),
+        },
+        consent: {
+          accepted: true,
+          termsVersion: 't'.repeat(40),
+          privacyNoticeVersion: 'p'.repeat(40),
+          language: 'hi',
+          marketingConsent: true,
+        },
+      });
+      const r = await one('SUPER_ADMIN', c.id);
+      assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 300));
+      assert.equal(r.json.data.customer.requestedCustomerTypes.length, 4);
+      assert.equal(r.json.data.customer.businessName.length, 150);
+      const consent = await ctx.db.collection('consentRecords').findOne({ userId: new ObjectId(c.id) });
+      assert.deepEqual(consent.scopes, ['ESSENTIAL', 'MARKETING']);
+    });
+  });
+
+  test('every response this suite provoked matches the contract', () => {
+    assert.ok(conformance.stats.checked > 150, `only ${conformance.stats.checked} responses were checked`);
+    const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);
+    assert.deepEqual(lines, []);
+  });
+});

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.14
+  version: 1.1.0-draft.15
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.14:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.15:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -1373,7 +1373,7 @@ paths:
         - Customers
       operationId: get_customers_me
       summary: Own customer profile and approved types
-      description: Own customer profile and approved types. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Own customer profile and approved types. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Works while the account is PENDING_APPROVAL, ACTIVE, REJECTED or SUSPENDED, so a customer who is not yet approved can see their profile and status (the app shows "Not Activated"), and a rejected customer can read rejectionReason. The approver is not shown. approvedCustomerTypes is present only after approval.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -1424,7 +1424,7 @@ paths:
         - Customers
       operationId: patch_customers_me
       summary: Customer self-edit allowed fields only
-      description: Customer self-edit allowed fields only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Customer self-edit allowed fields only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. ACTIVE accounts only (403 otherwise). Only the fields in CustomerProfilePatch can be sent; mobile number, email address and business name cannot be changed here (PRD 7.5). Nothing differing from what is stored means no new version and no audit event. There is no If-Match: two simultaneous edits are both applied."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2230,7 +2230,7 @@ paths:
         - Onboarding
       operationId: get_admin_onboarding
       summary: Approval queue
-      description: Approval queue. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Approval queue. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Oldest first. status is PENDING_APPROVAL (the default), ACTIVE or REJECTED, the review outcome; any other value is 422 VALIDATION_ERROR (STATUS_NOT_VALID). pinCodeId must be an id (ID_NOT_VALID). A registration appears here only after the customer has verified their email (or submitted a hand-off): before that there is no profile to review. A Marketing caller sees only registrations they onboarded in a PIN code assigned to them, and nothing when none is assigned."
       responses:
         "200":
           description: Filtered, permission-scoped page. Sensitive fields are masked before serialization.
@@ -2317,7 +2317,7 @@ paths:
         - Onboarding
       operationId: get_admin_onboarding_id
       summary: View submitted profile
-      description: View submitted profile. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: View submitted profile. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The status is the review outcome; customer.status is the account status. The version to send back in expectedVersion is version.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2364,29 +2364,6 @@ paths:
           schema:
             type: string
             minLength: 1
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: pinCodeId
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - name: cursor
-          in: query
-          required: false
-          schema:
-            type: string
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -2410,7 +2387,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_approve
       summary: Activate account and approved type list
-      description: Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2464,7 +2441,6 @@ paths:
             type: string
             minLength: 1
         - $ref: "#/components/parameters/CsrfToken"
-        - $ref: "#/components/parameters/IfMatch"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -2502,7 +2478,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_reject
       summary: Reject with mandatory reason
-      description: Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The reason is mandatory (5 to 1000 characters after trimming) and is shown to the customer in the app; the email says only that the registration was not approved. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2593,7 +2569,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_override_approve
       summary: Super Admin override of rejection
-      description: Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history. Refusals: 404 NOT_FOUND (no such registration, or outside a Marketing caller's scope: the same answer), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -18264,8 +18240,12 @@ components:
           const: true
         termsVersion:
           type: string
+          minLength: 1
+          maxLength: 40
         privacyNoticeVersion:
           type: string
+          minLength: 1
+          maxLength: 40
         language:
           type: string
           enum:
@@ -18328,6 +18308,7 @@ components:
           pattern: ^[0-9A-Z]{15}$
         profileImageAssetId:
           type: string
+          maxLength: 64
         additionalInformation:
           type: string
           maxLength: 1000
@@ -18462,8 +18443,10 @@ components:
           description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. Optional. Not compared with any other account (owner 2026-12-08 17:57 IST)."
         gstin:
           type: string
+          pattern: ^[0-9A-Z]{15}$
         profileImageAssetId:
           type: string
+          maxLength: 64
         additionalInformation:
           type: string
           maxLength: 1000
@@ -18540,6 +18523,7 @@ components:
           type: string
         profileImageAssetId:
           type: string
+          maxLength: 64
         additionalInformation:
           type: string
       additionalProperties: false
@@ -20170,6 +20154,11 @@ components:
           $ref: "#/components/schemas/ActorResource"
         version:
           type: integer
+        rejectionReason:
+          type: string
+          maxLength: 1000
+          readOnly: true
+          description: Why the registration was rejected. Present only while the account is REJECTED. Shown to the customer in their own profile (GET /customers/me) and to reviewers; never put in an email.
       additionalProperties: false
     ActorResource:
       type: object
@@ -23376,6 +23365,7 @@ components:
           type: string
         profileImageAssetId:
           type: string
+          maxLength: 64
         additionalInformation:
           type: string
       additionalProperties: false
@@ -23432,6 +23422,7 @@ components:
           pattern: ^[0-9A-Z]{15}$
         profileImageAssetId:
           type: string
+          maxLength: 64
         additionalInformation:
           type: string
           maxLength: 1000

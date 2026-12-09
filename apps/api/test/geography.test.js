@@ -64,6 +64,25 @@ test('registration: an address of five active places that form one chain is serv
   assert.equal(await serviceOver([]).isServiceableAddress(addressOf(docs)), false, 'the master starts empty and then serves nothing');
 });
 
+test('registration: the resolved address carries the PIN code and the English name of each level, taken from the right place', async () => {
+  const docs = chainDocs();
+  docs.forEach((d, i) => (d.nameEn = `Name of level ${i}`));
+  docs[4].code = '999123';
+  const resolved = await serviceOver(docs).resolveServiceableAddress(addressOf(docs));
+  assert.deepEqual(resolved, {
+    pinCode: '999123',
+    stateName: 'Name of level 0',
+    districtName: 'Name of level 1',
+    talukaName: 'Name of level 2',
+    villageCityName: 'Name of level 3',
+  });
+  assert.equal(
+    await serviceOver([]).resolveServiceableAddress(addressOf(docs)),
+    null,
+    'nothing is resolved for an address that is not served',
+  );
+});
+
 test('registration: every place must be active, at every level', async () => {
   for (let i = 0; i < LEVELS.length; i += 1) {
     const docs = chainDocs();

@@ -1,0 +1,22 @@
+# Slice A part 1 tests, run locally 2026-12-09T10:14:57+05:30
+# tests 60
+# suites 0
+# pass 60
+# fail 0
+# cancelled 0
+# skipped 0
+
+## onboarding-rules.test.js
+# tests 15
+# pass 15
+# fail 0
+## onboarding.test.js
+# tests 22
+# pass 22
+# fail 0
+## onboarding.integration.test.js (no database here)
+ok 1 - onboarding review and the customer own profile on a real replica set # SKIP MONGODB_URI not set
+# tests 0
+# pass 0
+# fail 0
+# skipped 0

@@ -10,3 +10,4 @@ export * as passwordPolicy from './security/password-policy.js';
 export * as authRouteLimits from './security/auth-route-limits.js';
 export * as uploadPolicy from './security/upload-policy.js';
 export * as geographyRules from './geography/geo-rules.js';
+export * as onboardingRules from './onboarding/onboarding-rules.js';

@@ -45,6 +45,30 @@ const T = {
         `नमस्कार,\n\nहमें आपके ${BRAND} खाते का पासवर्ड रीसेट करने का अनुरोध मिला है।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है। इसे ${expiresText} के भीतर खोलें; उसके बाद यह काम नहीं करेगा। आपकी सुरक्षा के लिए, पासवर्ड रीसेट होते ही आप सभी डिवाइस से लॉग आउट हो जाएँगे।\n\nयदि आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा कर दें। आपका पासवर्ड नहीं बदलेगा।\n`,
     },
   },
+  account_approved: {
+    en: {
+      subject: `${BRAND}: your account is approved`,
+      body: () =>
+        `Hello,\n\nYour ${BRAND} account has been approved. Open the app and sign in to see what is available to you.\n\nIf you did not register with us, please ignore this email.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका खाता स्वीकृत हो गया है`,
+      body: () =>
+        `नमस्कार,\n\nआपका ${BRAND} खाता स्वीकृत हो गया है। ऐप खोलें और लॉग इन करके देखें कि आपके लिए क्या उपलब्ध है।\n\nयदि आपने हमारे साथ पंजीकरण नहीं किया था, तो कृपया इस ईमेल को अनदेखा करें।\n\n${BRAND}`,
+    },
+  },
+  account_rejected: {
+    en: {
+      subject: `${BRAND}: your registration was not approved`,
+      body: () =>
+        `Hello,\n\nYour ${BRAND} registration was not approved. Open the app and sign in to read the reason. The reason is not written in this email.\n\nIf you did not register with us, please ignore this email.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका पंजीकरण स्वीकृत नहीं हुआ`,
+      body: () =>
+        `नमस्कार,\n\nआपका ${BRAND} पंजीकरण स्वीकृत नहीं हुआ। कारण जानने के लिए ऐप खोलकर लॉग इन करें। कारण इस ईमेल में नहीं लिखा है।\n\nयदि आपने हमारे साथ पंजीकरण नहीं किया था, तो कृपया इस ईमेल को अनदेखा करें।\n\n${BRAND}`,
+    },
+  },
   mfa_reset_notice: {
     en: {
       subject: `${BRAND}: your two-step verification was reset`,

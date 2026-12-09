@@ -21,8 +21,8 @@ export function createPublicHandlers({ accounts }) {
     },
     post_auth_email_verify: {
       rateLimit: (_req, { ip }) => ({ ip }),
-      handle: async ({ req }) => {
-        await accounts.verifyEmail(req.body, 'post_auth_email_verify');
+      handle: async ({ req, ip }) => {
+        await accounts.verifyEmail(req.body, 'post_auth_email_verify', { requestId: req.id, ip });
         return ack('post_auth_email_verify', req, 200);
       },
     },

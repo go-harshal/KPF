@@ -1,0 +1,17 @@
+# npm run ci, local, 2026-12-09T10:23:48+05:30
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+PASS: no TypeScript files, configs or dependencies
+PASS: test matrix gate
+ok 1 - accounts, sessions, MFA, bank number and purge on a real replica set # SKIP MONGODB_URI not set
+ok 10 - private uploads on a real replica set # SKIP MONGODB_URI not set
+ok 30 - MongoDB core on a real replica set # SKIP MONGODB_URI not set; these tests need a replica set
+ok 40 - location master on a real replica set # SKIP MONGODB_URI not set
+ok 69 - onboarding review and the customer own profile on a real replica set # SKIP MONGODB_URI not set
+# tests 297
+# suites 5
+# pass 297
+# fail 0
+# cancelled 0
+# skipped 0
+EXIT=0
