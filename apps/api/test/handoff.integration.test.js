@@ -412,7 +412,7 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
     assert.equal((await redeem(d.link)).status, 410);
     // Marketing cannot edit it any more; it is in the review queue; a different person approves it; the customer signs in with their own password
     assert.equal((await patch(d.id, d.body, '"1"')).status, 403);
-    const q = await call('GET', '/admin/onboarding?status=PENDING&limit=100', { token: staff.GENERAL_MANAGER.token });
+    const q = await call('GET', '/admin/onboarding?status=PENDING_APPROVAL&limit=100', { token: staff.GENERAL_MANAGER.token });
     assert.ok(q.json.items.some((x) => x.id === d.id));
     const approve = await decide('GENERAL_MANAGER', d.id, 'approve', {
       approvedCustomerTypes: ['TRADER'],
@@ -462,7 +462,13 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
     const done = await opened();
     await verified(done);
     await submit(done.session, { password: PASSWORD, consent: consent(), expectedVersion: done.version });
-    assert.equal((await issue(done.id)).status, 409);
+    // Marketing is stopped by the policy (a submitted record is no longer a draft); General Manager and Super Admin by the service.
+    assert.equal((await issue(done.id)).status, 403);
+    for (const who of ['GENERAL_MANAGER', 'SUPER_ADMIN']) {
+      const r = await issue(done.id, who);
+      assert.equal(r.status, 409, who);
+      assert.equal(r.json.code, 'DRAFT_NOT_EDITABLE', who);
+    }
     assert.equal((await issue('0'.repeat(24), 'GENERAL_MANAGER')).status, 404);
     assert.equal((await state('0'.repeat(24), 'GENERAL_MANAGER')).status, 404);
     assert.equal((await issue('not-an-id', 'GENERAL_MANAGER')).status, 404);
