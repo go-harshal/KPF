@@ -8,6 +8,7 @@ import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createCatalogueMastersHandlers } from './handlers/catalogue-masters-handlers.js';
+import { createAuditHandlers } from './handlers/audit-handlers.js';
 import { createOrderHandlers } from './handlers/order-handlers.js';
 import { createPaymentHandlers } from './handlers/payment-handlers.js';
 import { createInventoryHandlers } from './handlers/inventory-handlers.js';
@@ -35,6 +36,7 @@ import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
+import { createAuditReadService } from './services/audit-read-service.js';
 import { createOrderService } from './services/order-service.js';
 import { createPaymentService } from './services/payment-service.js';
 import { createRazorpayGateway } from './services/razorpay-gateway.js';
@@ -99,6 +101,7 @@ export function buildApp({
     webhookSecret: rz?.webhookSecret ?? null,
     inventory,
   });
+  const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
@@ -126,6 +129,7 @@ export function buildApp({
     ...createInventoryHandlers({ inventory }),
     ...createOrderHandlers({ orders }),
     ...createPaymentHandlers({ payments, orders }),
+    ...createAuditHandlers({ auditRead }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,

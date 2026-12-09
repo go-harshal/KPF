@@ -97,5 +97,7 @@ export const auditSpec = Object.freeze({
     { key: { createdAt: -1 }, options: { name: 'createdAt_desc' } },
     { key: { targetType: 1, targetId: 1, createdAt: -1 }, options: { name: 'target_createdAt' } },
     { key: { actorUserId: 1, createdAt: -1 }, options: { name: 'actor_createdAt' } },
+    { key: { module: 1, createdAt: -1 }, options: { name: 'module_createdAt' } },
+    { key: { action: 1, createdAt: -1 }, options: { name: 'action_createdAt' } },
   ],
 });
