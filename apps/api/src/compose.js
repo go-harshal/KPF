@@ -8,6 +8,7 @@ import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createCatalogueMastersHandlers } from './handlers/catalogue-masters-handlers.js';
+import { createInventoryHandlers } from './handlers/inventory-handlers.js';
 import { createCatalogueReadHandlers } from './handlers/catalogue-read-handlers.js';
 import { createPriceRuleHandlers } from './handlers/price-rule-handlers.js';
 import { createProductHandlers } from './handlers/product-handlers.js';
@@ -32,6 +33,7 @@ import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
+import { createInventoryService } from './services/inventory-service.js';
 import { createCatalogueReadService } from './services/catalogue-read-service.js';
 import { createPriceRuleService } from './services/price-rule-service.js';
 import { createProductService } from './services/product-service.js';
@@ -78,6 +80,7 @@ export function buildApp({
   const productService = createProductService({ client, db, clock });
   const priceRuleService = createPriceRuleService({ client, db, clock });
   const catalogueRead = createCatalogueReadService({ db, clock });
+  const inventory = createInventoryService({ client, db, clock });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
@@ -102,6 +105,7 @@ export function buildApp({
     ...createProductHandlers({ productService }),
     ...createPriceRuleHandlers({ priceRules: priceRuleService }),
     ...createCatalogueReadHandlers({ catalogueRead }),
+    ...createInventoryHandlers({ inventory }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,

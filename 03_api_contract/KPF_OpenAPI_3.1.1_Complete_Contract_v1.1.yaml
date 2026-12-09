@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.19
+  version: 1.1.0-draft.20
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.19:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.20:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -5732,7 +5732,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_opening_balance
       summary: Opening stock import/post
-      description: Opening stock import/post. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Opening stock import/post. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_ALREADY_POSTED for a product or variant that already has stock records. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -5898,7 +5898,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_adjustments
       summary: Create adjustment draft
-      description: Create adjustment draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Create adjustment draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Creates the adjustment waiting for approval (PENDING_APPROVAL). The contract has no submit or reject operation, so DRAFT and REJECTED are not reachable (D-0115); the status parameter, if sent, must be PENDING_APPROVAL. The approver can never be the creator.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -18199,6 +18199,108 @@ paths:
       x-authz-scope:
         SUPER_ADMIN: ALL
         GENERAL_MANAGER: ALL
+  /admin/inventory/location:
+    get:
+      tags:
+        - Inventory
+      operationId: get_admin_inventory_location
+      summary: The central stock location
+      description: The one stock and pickup location of Release 1 (code CENTRAL). Until the Super Admin has validated it the record exists with no name or address and validated:false. Super Admin, General Manager and Assistant Manager read.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryLocationResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+      x-permission-action: location:list
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: inventory
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+    put:
+      tags:
+        - Inventory
+      operationId: put_admin_inventory_location
+      summary: Enter and validate the central stock location
+      description: Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. Changing the name or address of a validated location clears the validation, so it must be confirmed again. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryLocationResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryLocationRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: location:update
+      x-record-scope: global
+      x-audit-event:
+        name: location.update
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: inventory
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
 components:
   securitySchemes:
     bearerAuth:
@@ -24618,6 +24720,63 @@ components:
           type:
             - string
             - "null"
+        requestId:
+          type: string
+      additionalProperties: false
+    InventoryLocationRequest:
+      type: object
+      required:
+        - name
+        - address
+        - validated
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        address:
+          type: string
+          minLength: 5
+          maxLength: 500
+        validated:
+          type: boolean
+          description: "true: the Super Admin confirms the name and address are the real farm / pickup location. Opening stock cannot be posted until this is true."
+        expectedVersion:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    InventoryLocationResource:
+      type: object
+      required:
+        - locationCode
+        - validated
+        - version
+      properties:
+        locationCode:
+          type: string
+          const: CENTRAL
+        name:
+          type: string
+        address:
+          type: string
+        validated:
+          type: boolean
+        validatedAt:
+          type: string
+          format: date-time
+        validatedBy:
+          $ref: "#/components/schemas/ActorResource"
+        version:
+          type: integer
+      additionalProperties: false
+    InventoryLocationResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/InventoryLocationResource"
         requestId:
           type: string
       additionalProperties: false

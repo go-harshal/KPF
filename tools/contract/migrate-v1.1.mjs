@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.19
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.20
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.19';
+d.info.version = '1.1.0-draft.20';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1761,6 +1761,74 @@ add({
 note(
   'N12 draft.19: the catalogue list operations answer a page and take customerType, addressId and categoryId; ApprovalRequest and CustomerResource carry the account pricing class; two operations keep the default class for a customer type in a PIN code (D-0114)',
 );
+// ---------------------------------------------------------------- draft.20: the central stock location master (D-0115)
+// The owner's rule: Super Admin validates the physical farm/location master before any opening stock is posted. The v1.1 contract had no
+// way to do that, so two operations are added.
+defs({
+  InventoryLocationRequest: {
+    type: 'object',
+    required: ['name', 'address', 'validated'],
+    properties: {
+      name: str(150, 1),
+      address: str(500, 5),
+      validated: {
+        type: 'boolean',
+        description:
+          'true: the Super Admin confirms the name and address are the real farm / pickup location. Opening stock cannot be posted until this is true.',
+      },
+      expectedVersion: { type: 'integer', minimum: 1 },
+    },
+    additionalProperties: false,
+  },
+  InventoryLocationResource: {
+    type: 'object',
+    required: ['locationCode', 'validated', 'version'],
+    properties: {
+      locationCode: { type: 'string', const: 'CENTRAL' },
+      name: { type: 'string' },
+      address: { type: 'string' },
+      validated: { type: 'boolean' },
+      validatedAt: { type: 'string', format: 'date-time' },
+      validatedBy: ref('ActorResource'),
+      version: { type: 'integer' },
+    },
+    additionalProperties: false,
+  },
+});
+S.InventoryLocationResourceEnvelope = {
+  type: 'object',
+  required: ['data', 'requestId'],
+  properties: { data: ref('InventoryLocationResource'), requestId: { type: 'string' } },
+  additionalProperties: false,
+};
+add({
+  method: 'get',
+  path: '/admin/inventory/location',
+  id: 'get_admin_inventory_location',
+  tag: 'Inventory',
+  summary: 'The central stock location',
+  desc: 'The one stock and pickup location of Release 1 (code CENTRAL). Until the Super Admin has validated it the record exists with no name or address and validated:false. Super Admin, General Manager and Assistant Manager read.',
+  sec: 'admin',
+  res: 'InventoryLocationResource',
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'],
+});
+add({
+  method: 'put',
+  path: '/admin/inventory/location',
+  id: 'put_admin_inventory_location',
+  tag: 'Inventory',
+  summary: 'Enter and validate the central stock location',
+  desc: 'Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. Changing the name or address of a validated location clears the validation, so it must be confirmed again. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.',
+  sec: 'admin',
+  req: 'InventoryLocationRequest',
+  res: 'InventoryLocationResource',
+  roles: ['SUPER_ADMIN'],
+});
+d.paths['/admin/inventory/opening-balance'].post.description +=
+  ' Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_ALREADY_POSTED for a product or variant that already has stock records. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.';
+d.paths['/admin/inventory/adjustments'].post.description +=
+  ' Creates the adjustment waiting for approval (PENDING_APPROVAL). The contract has no submit or reject operation, so DRAFT and REJECTED are not reachable (D-0115); the status parameter, if sent, must be PENDING_APPROVAL. The approver can never be the creator.';
+note('N13 draft.20: GET and PUT /admin/inventory/location keep and validate the central stock location before opening stock (D-0115)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2235,7 +2303,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.19:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.20:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

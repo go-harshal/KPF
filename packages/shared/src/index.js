@@ -19,3 +19,4 @@ export * as catalogueRules from './catalogue/catalogue-rules.js';
 export * as productRules from './catalogue/product-rules.js';
 export * as priceRuleRules from './catalogue/price-rule-rules.js';
 export * as priceResolver from './catalogue/price-resolver.js';
+export * as inventoryRules from './inventory/inventory-rules.js';
