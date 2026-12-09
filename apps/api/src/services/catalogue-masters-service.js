@@ -1,0 +1,397 @@
+// Units of measure, pricing classes and categories for staff (D-0111). Structure only: there is no price and no tax code here.
+//
+//  - Super Admin and General Manager write, Assistant Manager reads (the engine decides before any of this runs).
+//  - Every change is compare-and-set on `version` (If-Match, or the version in the request body for the archive operations).
+//  - A code never changes after it is created. A unit's conversion never changes either: a changed conversion would silently
+//    change what every product using the unit means. Status moves only through publish and archive.
+//  - Nothing is deleted; "archive" and "inactive" keep the row.
+import { Decimal128, ObjectId } from 'mongodb';
+import { ApiError, catalogueRules as rules } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { CATEGORIES, PRICING_CLASSES, UNITS } from '../db/catalogue.js';
+import { runInTransaction } from '../db/transaction.js';
+import { updateVersioned } from '../db/version.js';
+import { decodeCursor, encodeCursor } from './onboarding-service.js';
+import { parseLimit } from './session-service.js';
+
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+const validation = (errors) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', { meta: { errors } });
+const conflict = (code, detail) => new ApiError(409, code, 'Not allowed', detail);
+const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
+const iso = (d) => d.toISOString();
+
+export const toUnitResource = (u) => ({
+  id: String(u._id),
+  code: u.code,
+  name: u.name,
+  ...(u.baseUnitCode ? { baseUnitCode: u.baseUnitCode, conversionFactor: u.conversionFactor.toString() } : {}),
+  precision: u.precision,
+  isActive: u.isActive,
+});
+export const toPricingClassResource = (c) => ({
+  id: String(c._id),
+  code: c.code,
+  name: c.name,
+  ...(c.description ? { description: c.description } : {}),
+  status: c.status,
+  version: c.version,
+});
+export const toCategoryResource = (c) => ({
+  id: String(c._id),
+  code: c.code,
+  name: c.name,
+  ...(c.description ? { description: c.description } : {}),
+  ...(c.parentId ? { parentId: String(c.parentId) } : {}),
+  sortOrder: c.sortOrder,
+  status: c.status,
+  ...(c.publishedAt ? { publishedAt: iso(c.publishedAt) } : {}),
+  version: c.version,
+});
+
+export function createCatalogueMastersService({ client, db, clock = () => new Date() }) {
+  const units = db.collection(UNITS);
+  const classes = db.collection(PRICING_CLASSES);
+  const categories = db.collection(CATEGORIES);
+
+  const audit = (action, targetType, id, before, after, actor, reason, { ip, requestId }, session) =>
+    appendAuditEvent(
+      db,
+      {
+        actorUserId: String(actor.id),
+        actorRole: actor.role,
+        actorName: actor.fullName,
+        action,
+        module: 'catalogue',
+        targetType,
+        targetId: String(id),
+        before,
+        after,
+        ip: ip ?? null,
+        requestId,
+        reason: reason ?? null,
+      },
+      { session, clock },
+    );
+  const checked = (c) => {
+    if (!c.ok) throw validation([{ path: c.field, message: c.reason }]);
+    return c.value;
+  };
+  const sameVersion = (body, expected) => {
+    if (body.expectedVersion !== undefined && body.expectedVersion !== expected)
+      throw validation([{ path: 'expectedVersion', message: 'DIFFERS_FROM_IF_MATCH' }]);
+  };
+  const duplicate = (err) => {
+    if (err?.code === 11000) throw conflict('CODE_IN_USE', 'That code is already used.');
+    throw err;
+  };
+
+  async function page(collection, filter, query, map) {
+    const limit = parseLimit(query.limit);
+    if (query.cursor !== undefined) {
+      const c = decodeCursor(query.cursor);
+      filter.$and = [{ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] }];
+    }
+    const rows = await collection
+      .find(filter)
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(limit + 1)
+      .toArray();
+    const more = rows.length > limit;
+    const shown = more ? rows.slice(0, limit) : rows;
+    return { items: shown.map(map), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
+  }
+  const one = async (collection, id, session) => {
+    const _id = oidOf(id);
+    const row = _id ? await collection.findOne({ _id }, { session }) : null;
+    if (!row) throw notFound();
+    return row;
+  };
+
+  return Object.freeze({
+    // ---- units ---------------------------------------------------------------------------------------------------------------
+    async listUnits({ query = {} }) {
+      const filter = {};
+      if (query.status !== undefined) {
+        if (!['ACTIVE', 'INACTIVE'].includes(query.status)) throw validation([{ path: 'status', message: 'STATUS_NOT_VALID' }]);
+        filter.isActive = query.status === 'ACTIVE';
+      }
+      return page(units, filter, query, toUnitResource);
+    },
+
+    async createUnit({ body, actor, ip, requestId }) {
+      const v = checked(rules.checkUnit(body));
+      return runInTransaction(client, async (session) => {
+        if (v.baseUnitCode) {
+          const base = await units.findOne({ code: v.baseUnitCode }, { session });
+          if (!base || !base.isActive) throw validation([{ path: 'baseUnitCode', message: 'BASE_UNIT_NOT_FOUND' }]);
+          if (base.baseUnitCode) throw validation([{ path: 'baseUnitCode', message: 'BASE_MUST_BE_A_BASE_UNIT' }]);
+        }
+        const at = clock();
+        const doc = {
+          code: v.code,
+          name: v.name,
+          baseUnitCode: v.baseUnitCode,
+          conversionFactor: v.conversionFactor === null ? null : Decimal128.fromString(v.conversionFactor),
+          precision: v.precision,
+          isActive: v.isActive ?? true,
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        };
+        try {
+          doc._id = (await units.insertOne(doc, { session })).insertedId;
+        } catch (err) {
+          duplicate(err);
+        }
+        await audit(
+          'catalogue.unit.create',
+          'unit',
+          doc._id,
+          null,
+          { code: doc.code, isActive: doc.isActive },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toUnitResource(doc), version: 1 };
+      });
+    },
+
+    async updateUnit({ id, body, expected, actor, ip, requestId }) {
+      const v = checked(rules.checkUnit(body));
+      return runInTransaction(client, async (session) => {
+        const stored = await one(units, id, session);
+        const storedView = { ...stored, conversionFactor: stored.conversionFactor?.toString() ?? null };
+        const problem = rules.unitEditProblem(storedView, v);
+        if (problem) throw validation([{ path: 'code', message: problem }]);
+        const set = { name: v.name, precision: v.precision };
+        if (v.isActive !== undefined) set.isActive = v.isActive;
+        const updated = await updateVersioned(units, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
+        await audit(
+          'catalogue.unit.update',
+          'unit',
+          stored._id,
+          { precision: stored.precision, isActive: stored.isActive },
+          { precision: updated.precision, isActive: updated.isActive },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toUnitResource(updated), version: updated.version };
+      });
+    },
+
+    // ---- pricing classes -----------------------------------------------------------------------------------------------------
+    async listPricingClasses({ query = {} }) {
+      return page(classes, {}, query, toPricingClassResource);
+    },
+
+    async createPricingClass({ body, actor, ip, requestId }) {
+      const v = checked(rules.checkPricingClass(body));
+      const at = clock();
+      return runInTransaction(client, async (session) => {
+        const doc = { ...v, version: 1, createdAt: at, updatedAt: at };
+        try {
+          doc._id = (await classes.insertOne(doc, { session })).insertedId;
+        } catch (err) {
+          duplicate(err);
+        }
+        await audit(
+          'catalogue.pricingClass.create',
+          'pricingClass',
+          doc._id,
+          null,
+          { code: doc.code, status: doc.status },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toPricingClassResource(doc), version: 1 };
+      });
+    },
+
+    async updatePricingClass({ id, body, expected, actor, ip, requestId }) {
+      const v = checked(rules.checkPricingClass(body));
+      sameVersion(body, expected);
+      return runInTransaction(client, async (session) => {
+        const stored = await one(classes, id, session);
+        if (stored.code !== v.code) throw validation([{ path: 'code', message: 'CODE_IS_FIXED' }]);
+        const set = { name: v.name, status: v.status, description: v.description ?? null };
+        const updated = await updateVersioned(classes, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
+        await audit(
+          'catalogue.pricingClass.update',
+          'pricingClass',
+          stored._id,
+          { status: stored.status },
+          { status: updated.status },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toPricingClassResource(updated), version: updated.version };
+      });
+    },
+
+    // ---- categories ----------------------------------------------------------------------------------------------------------
+    async listCategories({ query = {} }) {
+      const filter = {};
+      if (query.status !== undefined) {
+        if (typeof query.status !== 'string' || !['DRAFT', 'PUBLISHED', 'INACTIVE'].includes(query.status))
+          throw validation([{ path: 'status', message: 'STATUS_NOT_VALID' }]);
+        filter.status = query.status;
+      }
+      return page(categories, filter, query, toCategoryResource);
+    },
+
+    async getCategory({ id }) {
+      const c = await one(categories, id);
+      return { status: 200, data: toCategoryResource(c), version: c.version };
+    },
+
+    async createCategory({ body, actor, ip, requestId }) {
+      const v = checked(rules.checkCategory(body));
+      if (v.isActive === false) throw validation([{ path: 'isActive', message: 'USE_PUBLISH_OR_ARCHIVE' }]);
+      return runInTransaction(client, async (session) => {
+        await parentProblem(v.parentId, null, session);
+        const at = clock();
+        const doc = {
+          code: v.code,
+          name: v.name,
+          description: v.description ?? null,
+          parentId: v.parentId ? new ObjectId(v.parentId) : null,
+          sortOrder: v.sortOrder,
+          status: 'DRAFT',
+          publishedAt: null,
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        };
+        try {
+          doc._id = (await categories.insertOne(doc, { session })).insertedId;
+        } catch (err) {
+          duplicate(err);
+        }
+        await audit(
+          'catalogue.category.create',
+          'category',
+          doc._id,
+          null,
+          { code: doc.code, status: 'DRAFT' },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 201, data: toCategoryResource(doc), version: 1 };
+      });
+    },
+
+    async updateCategory({ id, body, expected, actor, ip, requestId }) {
+      const v = checked(rules.checkCategory(body));
+      sameVersion(body, expected);
+      return runInTransaction(client, async (session) => {
+        const stored = await one(categories, id, session);
+        if (stored.code !== v.code) throw validation([{ path: 'code', message: 'CODE_IS_FIXED' }]);
+        const activity = rules.categoryActivityProblem(stored.status, v.isActive);
+        if (activity) throw validation([{ path: 'isActive', message: activity }]);
+        const newParent = v.parentId ? new ObjectId(v.parentId) : null;
+        if (String(newParent ?? '') !== String(stored.parentId ?? '')) await parentProblem(v.parentId, stored, session);
+        const set = { name: v.name, description: v.description ?? null, parentId: newParent, sortOrder: v.sortOrder };
+        const updated = await updateVersioned(categories, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
+        await audit(
+          'catalogue.category.update',
+          'category',
+          stored._id,
+          { sortOrder: stored.sortOrder, parentId: stored.parentId ? String(stored.parentId) : null },
+          { sortOrder: updated.sortOrder, parentId: updated.parentId ? String(updated.parentId) : null },
+          actor,
+          null,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toCategoryResource(updated), version: updated.version };
+      });
+    },
+
+    async publishCategory({ id, body, expected, actor, ip, requestId }) {
+      checked(rules.checkPublish(body));
+      sameVersion(body, expected);
+      return runInTransaction(client, async (session) => {
+        const stored = await one(categories, id, session);
+        if (stored.status === 'PUBLISHED') throw conflict('ALREADY_PUBLISHED', 'This category is already published.');
+        if (stored.parentId) {
+          const parent = await categories.findOne({ _id: stored.parentId }, { session });
+          if (!parent || parent.status !== 'PUBLISHED') throw conflict('PARENT_NOT_PUBLISHED', 'Publish the parent category first.');
+        }
+        const at = clock();
+        const updated = await updateVersioned(
+          categories,
+          { _id: stored._id },
+          expected,
+          { $set: { status: 'PUBLISHED', publishedAt: at } },
+          { session, now: clock },
+        );
+        await audit(
+          'catalogue.category.publish',
+          'category',
+          stored._id,
+          { status: stored.status },
+          { status: 'PUBLISHED' },
+          actor,
+          body.reason,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toCategoryResource(updated), version: updated.version };
+      });
+    },
+
+    async archiveCategory({ id, body, actor, ip, requestId, guard }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await one(categories, id, session);
+        if (stored.status === 'INACTIVE') throw conflict('ALREADY_INACTIVE', 'This category is already inactive.');
+        const kids = await categories.countDocuments({ parentId: stored._id, status: { $ne: 'INACTIVE' } }, { session });
+        if (kids > 0) throw conflict('HAS_ACTIVE_CHILDREN', 'Archive or move the sub-categories first.');
+        if (guard) await guard(stored._id, session);
+        const updated = await updateVersioned(
+          categories,
+          { _id: stored._id },
+          body.expectedVersion,
+          { $set: { status: 'INACTIVE' } },
+          { session, now: clock },
+        );
+        await audit(
+          'catalogue.category.archive',
+          'category',
+          stored._id,
+          { status: stored.status },
+          { status: 'INACTIVE' },
+          actor,
+          body.reason,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: toCategoryResource(updated), version: updated.version };
+      });
+    },
+  });
+
+  // The parent must exist, be a top-level category, not be inactive, and not be the category itself or one of its children.
+  async function parentProblem(parentId, self, session) {
+    if (!parentId) return;
+    const pid = oidOf(parentId);
+    const parent = pid ? await categories.findOne({ _id: pid }, { session }) : null;
+    if (!parent || parent.status === 'INACTIVE') throw validation([{ path: 'parentId', message: 'PARENT_NOT_FOUND' }]);
+    if (parent.parentId) throw validation([{ path: 'parentId', message: rules.depthProblem(2) }]);
+    if (self) {
+      if (String(parent._id) === String(self._id)) throw validation([{ path: 'parentId', message: 'NOT_ITSELF' }]);
+      const kids = await categories.countDocuments({ parentId: self._id }, { session });
+      if (kids > 0) throw validation([{ path: 'parentId', message: 'HAS_CHILDREN' }]);
+    }
+  }
+}

@@ -1,0 +1,73 @@
+// The catalogue masters (Blueprint 5.3.6, 5.3.7; D-0111): units of measure, pricing classes and categories. Products and
+// variants are added to this file by the product slice. No prices and no tax codes are stored here: those are the owner's to enter.
+const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
+const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
+const bilingual = () => ({
+  bsonType: 'object',
+  required: ['en', 'hi'],
+  properties: { en: bson('string', { minLength: 1, maxLength: 5000 }), hi: bson('string', { minLength: 1, maxLength: 5000 }) },
+});
+const spec = (name, required, properties, indexes) =>
+  Object.freeze({ name, validator: { $jsonSchema: { bsonType: 'object', required, properties } }, indexes });
+
+export const UNITS = 'unitsOfMeasure';
+export const PRICING_CLASSES = 'pricingClasses';
+export const CATEGORIES = 'categories';
+export const CATEGORY_STATUSES = Object.freeze(['DRAFT', 'PUBLISHED', 'INACTIVE']);
+
+export const unitsSpec = spec(
+  UNITS,
+  ['code', 'name', 'precision', 'isActive', 'version', 'createdAt', 'updatedAt'],
+  {
+    code: bson('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
+    name: bilingual(),
+    // A unit is either a base unit (no base) or is defined once against a base unit that is itself a base unit.
+    baseUnitCode: nullable('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
+    // Exact decimal text, kept as Decimal128 so no binary floating point ever touches a conversion.
+    conversionFactor: nullable('decimal'),
+    precision: bson('int', { minimum: 0, maximum: 6 }),
+    isActive: bson('bool'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [{ key: { code: 1 }, options: { name: 'uniq_code', unique: true } }],
+);
+
+export const pricingClassesSpec = spec(
+  PRICING_CLASSES,
+  ['code', 'name', 'status', 'version', 'createdAt', 'updatedAt'],
+  {
+    code: bson('string', { pattern: '^[A-Z0-9_-]{2,40}$' }),
+    name: bilingual(),
+    description: { oneOf: [{ bsonType: 'null' }, bilingual()] },
+    status: { enum: ['ACTIVE', 'INACTIVE'] },
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [{ key: { code: 1 }, options: { name: 'uniq_code', unique: true } }],
+);
+
+export const categoriesSpec = spec(
+  CATEGORIES,
+  ['code', 'name', 'status', 'sortOrder', 'version', 'createdAt', 'updatedAt'],
+  {
+    code: bson('string', { pattern: '^[A-Z0-9_-]{2,40}$' }),
+    name: bilingual(),
+    description: { oneOf: [{ bsonType: 'null' }, bilingual()] },
+    parentId: nullable('objectId'),
+    sortOrder: bson('int'),
+    status: { enum: [...CATEGORY_STATUSES] },
+    publishedAt: nullable('date'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    { key: { code: 1 }, options: { name: 'uniq_code', unique: true } },
+    { key: { parentId: 1, status: 1, sortOrder: 1 }, options: { name: 'by_parent_status' } },
+  ],
+);
+
+export const CATALOGUE_SPECS = Object.freeze([unitsSpec, pricingClassesSpec, categoriesSpec]);

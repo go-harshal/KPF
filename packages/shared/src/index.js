@@ -15,3 +15,4 @@ export * as pinAssignmentRules from './pin-assignments/pin-assignment-rules.js';
 export * as handoffRules from './handoff/handoff-rules.js';
 export * as addressRules from './addresses/address-rules.js';
 export * as userAdminRules from './user-admin/user-admin-rules.js';
+export * as catalogueRules from './catalogue/catalogue-rules.js';

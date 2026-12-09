@@ -1,0 +1,379 @@
+// Catalogue units, pricing classes and categories (D-0111) over real HTTP against the composed app and a real MongoDB replica set.
+// Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
+import { hashPassword } from '../src/security/passwords.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+
+const MANAGER_PASSWORD = 'general manager pass 4455';
+
+describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let env;
+  let ipCounter = 10;
+  const conformance = createConformanceMiddleware();
+  const staff = {};
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-catalogue' });
+    await ensureCollections(ctx.db);
+    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) staff[role] = await signedInManager(role);
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const newIp = () => `10.4.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, path, { body, token, headers = {} } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'X-Forwarded-For': newIp(),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${path}:\n${logLines.slice(-6).join('\n')}`);
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const users = () => ctx.db.collection('users');
+  const audit = (action, targetId) => ctx.db.collection('auditEvents').find({ action, targetId }).toArray();
+
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await users().insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), email, token };
+  }
+
+  const etag = (r) => r.headers.get('etag');
+  const bi = (en, hi = 'हिंदी') => ({ en, hi });
+  const hdr = (r) => ({ 'If-Match': etag(r) });
+  const as = (role) => staff[role].token;
+
+  describe('units', () => {
+    test('create a base unit and a derived one; the list shows both; the conversion is exact text', async () => {
+      const kg = await call('POST', '/admin/catalogue/units', {
+        token: as('SUPER_ADMIN'),
+        body: { code: 'KG', name: bi('Kilogram'), precision: 3 },
+      });
+      assert.equal(kg.status, 200, JSON.stringify(kg.json));
+      assert.equal(kg.json.data.isActive, true);
+      assert.equal(kg.json.data.baseUnitCode, undefined);
+      const g = await call('POST', '/admin/catalogue/units', {
+        token: as('GENERAL_MANAGER'),
+        body: { code: 'G', name: bi('Gram'), precision: 0, baseUnitCode: 'KG', conversionFactor: '0.001' },
+      });
+      assert.equal(g.status, 200, JSON.stringify(g.json));
+      assert.equal(g.json.data.conversionFactor, '0.001');
+      const list = await call('GET', '/admin/catalogue/units', { token: as('ASSISTANT_MANAGER') });
+      assert.deepEqual(
+        list.json.items.map((u) => u.code),
+        ['KG', 'G'],
+      );
+      assert.equal((await audit('catalogue.unit.create', kg.json.data.id)).length, 1);
+    });
+
+    test('refused: duplicate code, bad code, one half of a conversion, a missing or derived base, zero factor, wrong role', async () => {
+      const t = as('SUPER_ADMIN');
+      const post = (body, token = t) => call('POST', '/admin/catalogue/units', { token, body });
+      assert.equal((await post({ code: 'KG', name: bi('Again'), precision: 1 })).status, 409);
+      for (const bad of [
+        { code: 'kg', name: bi('x'), precision: 1 },
+        { code: 'ABC', name: bi('x'), precision: 7 },
+        { code: 'ABC', name: { en: 'only english', hi: ' ' }, precision: 1 },
+        { code: 'ABC', name: bi('x'), precision: 1, baseUnitCode: 'KG' },
+        { code: 'ABC', name: bi('x'), precision: 1, baseUnitCode: 'NOPE', conversionFactor: '2' },
+        { code: 'ABC', name: bi('x'), precision: 1, baseUnitCode: 'G', conversionFactor: '2' },
+        { code: 'ABC', name: bi('x'), precision: 1, baseUnitCode: 'KG', conversionFactor: '0' },
+        { code: 'ABC', name: bi('x'), precision: 1, baseUnitCode: 'ABC', conversionFactor: '2' },
+      ])
+        assert.equal((await post(bad)).status, 422, JSON.stringify(bad));
+      assert.equal((await post({ code: 'XYZ', name: bi('x'), precision: 1 }, as('ASSISTANT_MANAGER'))).status, 403);
+      assert.equal((await post({ code: 'XYZ', name: bi('x'), precision: 1 }, as('MARKETING'))).status, 403);
+      assert.equal((await call('POST', '/admin/catalogue/units', { body: { code: 'XYZ', name: bi('x'), precision: 1 } })).status, 401);
+    });
+
+    test('edit: name, precision and activity change; the code and the conversion never do; If-Match is required and checked', async () => {
+      const list = await call('GET', '/admin/catalogue/units', { token: as('SUPER_ADMIN') });
+      const g = list.json.items.find((u) => u.code === 'G');
+      const url = `/admin/catalogue/units/${g.id}`;
+      const body = { code: 'G', name: bi('Gram (g)'), precision: 1, baseUnitCode: 'KG', conversionFactor: '0.001', isActive: true };
+      const probe = await call('PATCH', url, { token: as('SUPER_ADMIN'), body, headers: { 'If-Match': '"1"' } });
+      assert.equal(probe.status, 200, JSON.stringify(probe.json));
+      assert.equal(probe.json.data.precision, 1);
+      assert.equal((await call('PATCH', url, { token: as('SUPER_ADMIN'), body })).status, 428);
+      assert.equal(
+        (await call('PATCH', url, { token: as('SUPER_ADMIN'), body, headers: { 'If-Match': '"1"' } })).status,
+        412,
+        'version 1 is stale now',
+      );
+      for (const bad of [
+        { ...body, code: 'GM' },
+        { ...body, conversionFactor: '0.002' },
+        { ...body, baseUnitCode: undefined, conversionFactor: undefined },
+      ])
+        assert.equal((await call('PATCH', url, { token: as('SUPER_ADMIN'), body: bad, headers: hdr(probe) })).status, 422);
+      assert.equal((await call('PATCH', url, { token: as('ASSISTANT_MANAGER'), body, headers: hdr(probe) })).status, 403);
+      assert.equal(
+        (
+          await call('PATCH', `/admin/catalogue/units/${'f'.repeat(24)}`, {
+            token: as('SUPER_ADMIN'),
+            body,
+            headers: { 'If-Match': '"1"' },
+          })
+        ).status,
+        404,
+      );
+      const off = await call('PATCH', url, { token: as('GENERAL_MANAGER'), body: { ...body, isActive: false }, headers: hdr(probe) });
+      assert.equal(off.json.data.isActive, false);
+      const inactive = await call('GET', '/admin/catalogue/units?status=INACTIVE', { token: as('SUPER_ADMIN') });
+      assert.deepEqual(
+        inactive.json.items.map((u) => u.code),
+        ['G'],
+      );
+      assert.equal((await call('GET', '/admin/catalogue/units?status=WHAT', { token: as('SUPER_ADMIN') })).status, 422);
+    });
+  });
+
+  describe('pricing classes', () => {
+    test('create, list, edit with a version; the code is fixed; duplicates and bad codes are refused', async () => {
+      const t = as('GENERAL_MANAGER');
+      const made = await call('POST', '/admin/pricing/classes', {
+        token: t,
+        body: { code: 'WHOLESALE', name: bi('Wholesale'), status: 'ACTIVE' },
+      });
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      assert.equal(made.json.data.version, 1);
+      assert.equal(
+        (await call('POST', '/admin/pricing/classes', { token: t, body: { code: 'WHOLESALE', name: bi('Again'), status: 'ACTIVE' } }))
+          .status,
+        409,
+      );
+      assert.equal(
+        (await call('POST', '/admin/pricing/classes', { token: t, body: { code: 'w', name: bi('x'), status: 'ACTIVE' } })).status,
+        422,
+      );
+      const url = `/admin/pricing/classes/${made.json.data.id}`;
+      const edited = await call('PATCH', url, {
+        token: t,
+        body: { code: 'WHOLESALE', name: bi('Wholesale rate'), status: 'INACTIVE', description: bi('Large buyers') },
+        headers: hdr(made),
+      });
+      assert.equal(edited.status, 200, JSON.stringify(edited.json));
+      assert.equal(edited.json.data.status, 'INACTIVE');
+      assert.equal(edited.json.data.version, 2);
+      assert.equal(
+        (await call('PATCH', url, { token: t, body: { code: 'OTHER', name: bi('x'), status: 'ACTIVE' }, headers: hdr(edited) })).status,
+        422,
+      );
+      assert.equal(
+        (
+          await call('PATCH', url, {
+            token: t,
+            body: { code: 'WHOLESALE', name: bi('x'), status: 'ACTIVE', expectedVersion: 9 },
+            headers: hdr(edited),
+          })
+        ).status,
+        422,
+      );
+      assert.equal(
+        (await call('PATCH', url, { token: t, body: { code: 'WHOLESALE', name: bi('x'), status: 'ACTIVE' }, headers: hdr(made) })).status,
+        412,
+      );
+      const seen = await call('GET', '/admin/pricing/classes', { token: as('ASSISTANT_MANAGER') });
+      assert.equal(seen.json.items.length, 1);
+      assert.equal((await call('GET', '/admin/pricing/classes', { token: as('MARKETING') })).status, 403);
+    });
+  });
+
+  describe('categories', () => {
+    let root;
+    let child;
+    test('create a draft root and a sub-category; a sub-category of a sub-category and a missing parent are refused', async () => {
+      const t = as('SUPER_ADMIN');
+      root = await call('POST', '/admin/catalogue/categories', {
+        token: t,
+        body: { code: 'LIVE-BIRDS', name: bi('Live birds'), sortOrder: 10 },
+      });
+      assert.equal(root.status, 201, JSON.stringify(root.json));
+      assert.equal(root.json.data.status, 'DRAFT');
+      child = await call('POST', '/admin/catalogue/categories', {
+        token: t,
+        body: { code: 'BROILER', name: bi('Broiler'), parentId: root.json.data.id },
+      });
+      assert.equal(child.status, 201, JSON.stringify(child.json));
+      assert.equal(child.json.data.parentId, root.json.data.id);
+      const deeper = await call('POST', '/admin/catalogue/categories', {
+        token: t,
+        body: { code: 'DEEP', name: bi('Deep'), parentId: child.json.data.id },
+      });
+      assert.equal(deeper.status, 422);
+      assert.equal(
+        (
+          await call('POST', '/admin/catalogue/categories', {
+            token: t,
+            body: { code: 'LOST', name: bi('Lost'), parentId: 'f'.repeat(24) },
+          })
+        ).status,
+        422,
+      );
+      assert.equal(
+        (await call('POST', '/admin/catalogue/categories', { token: t, body: { code: 'LIVE-BIRDS', name: bi('Dup') } })).status,
+        409,
+      );
+      assert.equal(
+        (await call('POST', '/admin/catalogue/categories', { token: t, body: { code: 'OFF', name: bi('Off'), isActive: false } })).status,
+        422,
+      );
+      assert.equal(
+        (await call('POST', '/admin/catalogue/categories', { token: as('ASSISTANT_MANAGER'), body: { code: 'NOPE', name: bi('No') } }))
+          .status,
+        403,
+      );
+    });
+
+    test('publish needs a published parent and "publish now"; scheduling is refused; a second publish is 409', async () => {
+      const t = as('SUPER_ADMIN');
+      const childUrl = `/admin/catalogue/categories/${child.json.data.id}/publish`;
+      assert.equal(
+        (await call('POST', childUrl, { token: t, body: { publishNow: true }, headers: hdr(child) })).status,
+        409,
+        'parent is not published',
+      );
+      const rootUrl = `/admin/catalogue/categories/${root.json.data.id}/publish`;
+      assert.equal((await call('POST', rootUrl, { token: t, body: {}, headers: hdr(root) })).status, 422);
+      assert.equal(
+        (await call('POST', rootUrl, { token: t, body: { publishAt: '2030-01-01T00:00:00Z' }, headers: hdr(root) })).status,
+        422,
+      );
+      assert.equal((await call('POST', rootUrl, { token: t, body: { publishNow: true } })).status, 428);
+      const pub = await call('POST', rootUrl, { token: t, body: { publishNow: true, reason: 'ready' }, headers: hdr(root) });
+      assert.equal(pub.status, 200, JSON.stringify(pub.json));
+      assert.equal(pub.json.data.status, 'PUBLISHED');
+      assert.ok(pub.json.data.publishedAt);
+      assert.equal((await call('POST', rootUrl, { token: t, body: { publishNow: true }, headers: hdr(pub) })).status, 409);
+      const kid = await call('POST', childUrl, { token: t, body: { publishNow: true }, headers: hdr(child) });
+      assert.equal(kid.status, 200, JSON.stringify(kid.json));
+      root.json.data = pub.json.data;
+      root.headers = pub.headers;
+      child.headers = kid.headers;
+    });
+
+    test('edit: the code is fixed, status moves only by publish and archive, a stale version is 412', async () => {
+      const t = as('GENERAL_MANAGER');
+      const url = `/admin/catalogue/categories/${root.json.data.id}`;
+      const body = { code: 'LIVE-BIRDS', name: bi('Live birds (all)'), sortOrder: 5 };
+      assert.equal((await call('PATCH', url, { token: t, body: { ...body, code: 'X-BIRDS' }, headers: hdr(root) })).status, 422);
+      assert.equal((await call('PATCH', url, { token: t, body: { ...body, isActive: false }, headers: hdr(root) })).status, 422);
+      assert.equal(
+        (await call('PATCH', url, { token: t, body: { ...body, parentId: child.json.data.id }, headers: hdr(root) })).status,
+        422,
+        'a category with sub-categories cannot move under another',
+      );
+      const ok = await call('PATCH', url, { token: t, body: { ...body, isActive: true }, headers: hdr(root) });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.sortOrder, 5);
+      assert.equal(ok.json.data.status, 'PUBLISHED');
+      assert.equal((await call('PATCH', url, { token: t, body, headers: hdr(root) })).status, 412);
+      const read = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(read.json.data.name.en, 'Live birds (all)');
+      assert.equal(etag(read), `"${read.json.data.version}"`);
+      root.headers = read.headers;
+      root.json.data = read.json.data;
+    });
+
+    test('archive: a category with active sub-categories stays; archiving the sub-category first lets the parent go; the list filters by status', async () => {
+      const t = as('SUPER_ADMIN');
+      const rootUrl = `/admin/catalogue/categories/${root.json.data.id}/archive`;
+      const childUrl = `/admin/catalogue/categories/${child.json.data.id}/archive`;
+      assert.equal((await call('POST', rootUrl, { token: t, body: { expectedVersion: root.json.data.version } })).status, 409);
+      assert.equal((await call('POST', childUrl, { token: t, body: { expectedVersion: 99 } })).status, 412);
+      assert.equal((await call('POST', childUrl, { token: as('MARKETING'), body: { expectedVersion: 2 } })).status, 403);
+      const kid = await call('GET', `/admin/catalogue/categories/${child.json.data.id}`, { token: t });
+      const off = await call('POST', childUrl, { token: t, body: { expectedVersion: kid.json.data.version, reason: 'discontinued' } });
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+      assert.equal(off.json.data.status, 'INACTIVE');
+      assert.equal(
+        (await call('POST', childUrl, { token: t, body: { expectedVersion: off.json.data.version } })).status,
+        409,
+        'already inactive',
+      );
+      const rootNow = await call('GET', `/admin/catalogue/categories/${root.json.data.id}`, { token: t });
+      const gone = await call('POST', rootUrl, { token: t, body: { expectedVersion: rootNow.json.data.version } });
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      const inactive = await call('GET', '/admin/catalogue/categories?status=INACTIVE', { token: t });
+      assert.equal(inactive.json.items.length, 2);
+      assert.equal((await call('GET', '/admin/catalogue/categories?status=NOPE', { token: t })).status, 422);
+      assert.equal((await audit('catalogue.category.archive', child.json.data.id)).length, 1);
+    });
+  });
+
+  test('every response this suite provoked matches the contract', () => {
+    assert.ok(conformance.stats.checked > 40, `only ${conformance.stats.checked} responses were checked`);
+    const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);
+    assert.deepEqual(lines, []);
+  });
+});
