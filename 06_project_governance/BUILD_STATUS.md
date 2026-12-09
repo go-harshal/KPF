@@ -309,3 +309,8 @@ Create/identify the actual application Git repository and bring the remediated g
 - Built 9 operations: `get_me`; admin customers list, read, edit; admin users list, read, edit, deactivate, reactivate. 63 handlers now, 174 of 237 operations without one. NOT built: `post_admin_users` and `post_admin_users_id_delete` (D-0110 e: the contract has no first-password or MFA-enrolment step for a new management user, and no erasure rule).
 - Local `npm run ci` exit 0, 367 tests (evidence/M25/ci-local.txt). **GitHub Actions run 48255991232 on commit da7e3bc: `verify`, `mobile`, `api-db` all succeeded** (api-db 327 tests, 0 failed, none skipped). TEST_MATRIX 221 rows: 145 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file. No mutation run was done for the address or user code.
 - Next: Slice C structure (units, pricing classes, categories, products), no prices or tax codes.
+
+## Update 2026-12-09 (Slice C, part 1): catalogue masters, structure only
+- Built 12 operations: units (3), pricing classes (3), categories (6: list, read, create, edit, publish, archive). 75 handlers now, 162 of 237 without one. No unit, class, price or tax value was invented; the lists start empty.
+- Local `npm run ci` exit 0, 373 tests (evidence/M26/ci-local.txt). **GitHub Actions run 48257028336 on commit 6614dfb: `verify`, `mobile`, `api-db` all succeeded** (api-db 336 tests, 0 failed, none skipped). TEST_MATRIX 223 rows: 147 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
+- D-0111 lists seven proposals for the owner. Next: products and variants (create, edit, variants, publish, unpublish, archive), blocking publication when mandatory data is missing.
