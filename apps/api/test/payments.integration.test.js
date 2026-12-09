@@ -467,6 +467,63 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.ok(read.json.data.capturedAt);
     });
 
+    test('an order that holds a coupon is paid at the discounted total, and its coupon use becomes final', async () => {
+      await stockUp();
+      const code = `P${rand(5).toUpperCase()}`;
+      const made = await call('POST', '/admin/coupons', {
+        token: T(),
+        body: {
+          name: { en: 'Offer', hi: 'ऑफर' },
+          code,
+          discountType: 'PERCENTAGE',
+          discountValue: 1000,
+          targeting: { customerTypes: ['TRADER'] },
+          validFrom: new Date(Date.now() - 86400000).toISOString(),
+          validUntil: new Date(Date.now() + 30 * 86400000).toISOString(),
+          usageLimit: 10,
+          perCustomerLimit: 5,
+          maxDiscountPaise: 5000,
+          stackingPolicy: 'STACKABLE',
+        },
+      });
+      assert.equal(made.status, 201, JSON.stringify(made.json));
+      const pub = await call('POST', `/admin/coupons/${made.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(made),
+      });
+      assert.equal(pub.status, 200, JSON.stringify(pub.json));
+      const quote = await getQuote(cust, { couponCodes: [code] });
+      assert.equal(quote.totalPaise, 63500);
+      const placed = await place(cust, quote);
+      assert.equal(placed.status, 201, JSON.stringify(placed.json));
+      const ap = await approve(T(), placed.json.data);
+      assert.equal(ap.json.data.status, 'PAYMENT_PENDING');
+      const r = await pay(cust, ap.json.data.id, quote.quoteHash);
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      assert.equal(r.json.data.amountPaise, 63500, 'the customer pays the discounted total');
+      const redemptions = () =>
+        ctx.db
+          .collection('couponRedemptions')
+          .find({ orderId: new ObjectId(ap.json.data.id) })
+          .toArray();
+      assert.equal((await redemptions())[0].status, 'HELD');
+      const payId = `pay_${rand(7)}`;
+      know(payId, r.json.data.providerOrderId, 63500);
+      assert.equal((await hook(evt('payment.captured', payId, r.json.data.providerOrderId))).status, 202);
+      const rows = await redemptions();
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].status, 'CONSUMED');
+      // A paid order cannot be cancelled here, so its use is not given back.
+      const cancel = await call('POST', `/admin/orders/${ap.json.data.id}/cancel`, {
+        token: T(),
+        body: { reason: 'staff cancel', customerConsentConfirmed: true, expectedVersion: (await orderNow(ap.json.data.id)).version },
+        headers: idem(),
+      });
+      assert.equal(cancel.status, 409);
+      assert.equal((await ctx.db.collection('coupons').findOne({ _id: new ObjectId(made.json.data.id) })).redeemedCount, 1);
+    });
+
     test('a capture the provider does not confirm (wrong amount, not captured, other order) changes nothing', async () => {
       await stockUp();
       const { order, payment } = await started();
