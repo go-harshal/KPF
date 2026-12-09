@@ -1,1 +1,1 @@
-Privacy requests (P1-232 to P1-238): written, awaiting the first GitHub Actions run.
+Privacy requests (P1-232 to P1-238). Run 48350157571 on 3ea6e0a: verify, mobile and api-db all succeeded; 'privacy requests on a real replica set' ok (first run, no failures).
