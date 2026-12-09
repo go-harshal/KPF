@@ -460,7 +460,10 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       const marketing = await call('GET', '/admin/orders', { token: as('MARKETING') });
       assert.equal(marketing.status, 200);
       assert.deepEqual(marketing.json.items, [], 'no assigned PIN and no onboarded customer');
-      assert.equal((await call('GET', `/admin/orders/${id}`, { token: as('MARKETING') })).status, 404);
+      // The engine answers 403 for a record outside the Marketing scope, and a missing order is judged as one nobody is in scope for.
+      assert.equal((await call('GET', `/admin/orders/${id}`, { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', `/admin/orders/${'f'.repeat(24)}`, { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', `/admin/orders/${'f'.repeat(24)}`, { token: as('SUPER_ADMIN') })).status, 404);
       assert.equal((await call('GET', '/admin/orders', { token: cust.token })).status, 403);
       assert.equal((await call('GET', '/admin/orders')).status, 401);
     });
