@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.20
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.21
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.20';
+d.info.version = '1.1.0-draft.21';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1818,17 +1818,57 @@ add({
   id: 'put_admin_inventory_location',
   tag: 'Inventory',
   summary: 'Enter and validate the central stock location',
-  desc: 'Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. Changing the name or address of a validated location clears the validation, so it must be confirmed again. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.',
+  desc: 'Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. validated:false clears the validation; a name or address saved with validated:true is the Super Admin confirming the new values. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.',
   sec: 'admin',
   req: 'InventoryLocationRequest',
   res: 'InventoryLocationResource',
   roles: ['SUPER_ADMIN'],
 });
 d.paths['/admin/inventory/opening-balance'].post.description +=
-  ' Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_ALREADY_POSTED for a product or variant that already has stock records. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.';
+  ' Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_BALANCE_ALREADY_POSTED for a product or variant that already has opening stock. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.';
 d.paths['/admin/inventory/adjustments'].post.description +=
   ' Creates the adjustment waiting for approval (PENDING_APPROVAL). The contract has no submit or reject operation, so DRAFT and REJECTED are not reachable (D-0115); the status parameter, if sent, must be PENDING_APPROVAL. The approver can never be the creator.';
 note('N13 draft.20: GET and PUT /admin/inventory/location keep and validate the central stock location before opening stock (D-0115)');
+
+// ---------------------------------------------------------------- draft.21: cart, quote, place order, approve, reject, cancel (D-0116)
+// OrderResource had no place to show the amount a customer must accept after management re-prices an order (PRD 10.5, 12.2) and no reason
+// for a rejection or cancellation, so two optional properties are added.
+S.OrderResource.properties.statusReason = {
+  type: 'string',
+  description: 'The reason given when the order was rejected or cancelled. Absent otherwise.',
+};
+S.OrderResource.properties.pendingPrice = {
+  type: 'object',
+  description:
+    'Present while the order is CONFIRMED and waiting for the customer to accept a changed total (PRD 10.5). The customer sends quoteId and quoteHash to POST /orders/{id}/price-acceptance. Payment stays blocked until then.',
+  required: ['quoteId', 'quoteHash', 'previousTotalPaise', 'totalPaise', 'lines'],
+  properties: {
+    quoteId: { type: 'string' },
+    quoteHash: { type: 'string' },
+    previousTotalPaise: { type: 'integer' },
+    totalPaise: { type: 'integer' },
+    lines: { type: 'array', items: ref('OrderLineResource') },
+  },
+  additionalProperties: false,
+};
+d.paths['/cart'].put.description +=
+  ' The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes must be empty until coupons are built (422 COUPONS_NOT_AVAILABLE). expectedVersion, when sent, must match the saved cart (412).';
+d.paths['/cart'].get.description +=
+  ' 404 CART_NOT_FOUND until the customer has saved a cart. A line with no current price is returned without a price; availability compares the stock on hand with the quantity.';
+d.paths['/orders/quote'].post.description +=
+  ' Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes must be empty (422 COUPONS_NOT_AVAILABLE). priceChanged and requiresAcceptance are false on a first quote.';
+d.paths['/orders'].post.description +=
+  ' Needs a quote that is yours, unused and unexpired, with the matching hash. The lines are priced again; if any price differs from the quote the answer is 409 QUOTE_STALE and nothing is created. Creates the order as PENDING_APPROVAL (it is never auto-approved) and empties the cart. No stock is reserved or deducted. acceptedTermsVersion is stored as sent.';
+d.paths['/admin/orders/{id}/approve'].post.description +=
+  ' Super Admin or General Manager, PENDING_APPROVAL only. Prices are re-read at approval (PRD 10.5): when they are unchanged the order becomes PAYMENT_PENDING; when they changed it becomes CONFIRMED with pendingPrice and payment stays blocked until the customer accepts. No stock check and no stock movement happens here.';
+d.paths['/admin/orders/{id}/reject'].post.description += ' PENDING_APPROVAL only. The reason is stored and shown to the customer.';
+d.paths['/orders/{id}/cancel'].post.description +=
+  ' The customer may cancel before payment: PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING with no captured payment. Later changes need management (PRD 12.1).';
+d.paths['/orders/{id}/price-acceptance'].post.description +=
+  ' Accepts the amounts in pendingPrice exactly as shown: the order takes those lines and total and becomes PAYMENT_PENDING. 409 when there is nothing to accept.';
+note(
+  'N14 draft.21: OrderResource gains statusReason and pendingPrice; cart, quote, place, approve, reject, cancel and price-acceptance descriptions state the decided behaviour (D-0116)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2303,7 +2343,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.20:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.21:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

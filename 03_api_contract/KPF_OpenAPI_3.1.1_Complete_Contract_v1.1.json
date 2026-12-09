@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.20",
+    "version": "1.1.0-draft.21",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.20:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.21:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -8646,7 +8646,7 @@
         ],
         "operationId": "post_admin_inventory_opening_balance",
         "summary": "Opening stock import/post",
-        "description": "Opening stock import/post. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_ALREADY_POSTED for a product or variant that already has stock records. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.",
+        "description": "Opening stock import/post. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Refused with 409 LOCATION_NOT_VALIDATED until the Super Admin has validated the central location (PUT /admin/inventory/location), and with 409 OPENING_BALANCE_ALREADY_POSTED for a product or variant that already has opening stock. Stock is tracked per variant when the product has variants (variantId then required), otherwise variantId must be left out.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -9951,7 +9951,7 @@
         ],
         "operationId": "get_cart",
         "summary": "Current cart and live server quotes",
-        "description": "Current cart and live server quotes. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Current cart and live server quotes. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. 404 CART_NOT_FOUND until the customer has saved a cart. A line with no current price is returned without a price; availability compares the stock on hand with the quantity.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10028,7 +10028,7 @@
         ],
         "operationId": "put_cart",
         "summary": "Replace cart items/address/type",
-        "description": "Replace cart items/address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Replace cart items/address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The cart keeps what the customer wants (address, type, lines); prices are always worked out fresh on read (PRD 10.5). Every line must be eligible for the address and approved type, in the product unit and within its decimal precision; at most 50 lines, one per product and variant. couponCodes must be empty until coupons are built (422 COUPONS_NOT_AVAILABLE). expectedVersion, when sent, must match the saved cart (412).",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10231,7 +10231,7 @@
         ],
         "operationId": "post_orders_quote",
         "summary": "Server-side quote with current price, tax and discount",
-        "description": "Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes must be empty (422 COUPONS_NOT_AVAILABLE). priceChanged and requiresAcceptance are false on a first quote.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10330,7 +10330,7 @@
         ],
         "operationId": "post_orders",
         "summary": "Place order; state = Placed/Pending Approval",
-        "description": "Place order; state = Placed/Pending Approval. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock.",
+        "description": "Place order; state = Placed/Pending Approval. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. No stock reservation is created. Verify stock again atomically when the approved order is paid; never create negative stock. Needs a quote that is yours, unused and unexpired, with the matching hash. The lines are priced again; if any price differs from the quote the answer is 409 QUOTE_STALE and nothing is created. Creates the order as PENDING_APPROVAL (it is never auto-approved) and empties the cart. No stock is reserved or deducted. acceptedTermsVersion is stored as sent.",
         "responses": {
           "201": {
             "description": "Created.",
@@ -10765,7 +10765,7 @@
         ],
         "operationId": "post_orders_id_cancel",
         "summary": "Cancel before payment; apply allowed state transition",
-        "description": "Cancel before payment; apply allowed state transition. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Cancel before payment; apply allowed state transition. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The customer may cancel before payment: PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING with no captured payment. Later changes need management (PRD 12.1).",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -10880,7 +10880,7 @@
         ],
         "operationId": "post_admin_orders_id_approve",
         "summary": "Approve order",
-        "description": "Approve order. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation.",
+        "description": "Approve order. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Order acceptance is manual and only Super Admin or General Manager may approve. Payment is created only after confirmation. Super Admin or General Manager, PENDING_APPROVAL only. Prices are re-read at approval (PRD 10.5): when they are unchanged the order becomes PAYMENT_PENDING; when they changed it becomes CONFIRMED with pendingPrice and payment stays blocked until the customer accepts. No stock check and no stock movement happens here.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -11019,7 +11019,7 @@
         ],
         "operationId": "post_admin_orders_id_reject",
         "summary": "Reject order with reason",
-        "description": "Reject order with reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Reject order with reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. PENDING_APPROVAL only. The reason is stored and shown to the customer.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -11290,7 +11290,7 @@
         ],
         "operationId": "post_orders_id_price_acceptance",
         "summary": "Customer accepts new order total",
-        "description": "Customer accepts new order total. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Customer accepts new order total. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Accepts the amounts in pendingPrice exactly as shown: the order takes those lines and total and becomes PAYMENT_PENDING. 409 when there is nothing to accept.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -27962,7 +27962,7 @@
         ],
         "operationId": "put_admin_inventory_location",
         "summary": "Enter and validate the central stock location",
-        "description": "Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. Changing the name or address of a validated location clears the validation, so it must be confirmed again. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.",
+        "description": "Super Admin only, recent critical re-authentication. Saves the name and address; validated:true records who confirmed them and when. validated:false clears the validation; a name or address saved with validated:true is the Super Admin confirming the new values. 412 VERSION_MISMATCH when expectedVersion is given and out of date. Audited. POST /admin/inventory/opening-balance is refused with 409 LOCATION_NOT_VALIDATED until validated is true.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -31771,6 +31771,42 @@
           },
           "version": {
             "type": "integer"
+          },
+          "statusReason": {
+            "type": "string",
+            "description": "The reason given when the order was rejected or cancelled. Absent otherwise."
+          },
+          "pendingPrice": {
+            "type": "object",
+            "description": "Present while the order is CONFIRMED and waiting for the customer to accept a changed total (PRD 10.5). The customer sends quoteId and quoteHash to POST /orders/{id}/price-acceptance. Payment stays blocked until then.",
+            "required": [
+              "quoteId",
+              "quoteHash",
+              "previousTotalPaise",
+              "totalPaise",
+              "lines"
+            ],
+            "properties": {
+              "quoteId": {
+                "type": "string"
+              },
+              "quoteHash": {
+                "type": "string"
+              },
+              "previousTotalPaise": {
+                "type": "integer"
+              },
+              "totalPaise": {
+                "type": "integer"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OrderLineResource"
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

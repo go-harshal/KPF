@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 241);
-  assert.equal(v11.info.version, '1.1.0-draft.20');
+  assert.equal(v11.info.version, '1.1.0-draft.21');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -172,4 +172,10 @@ test('draft.20: the central stock location can be read and validated before open
   assert.deepEqual(S.InventoryLocationRequest.required, ['name', 'address', 'validated']);
   assert.equal(S.InventoryLocationResource.properties.locationCode.const, 'CENTRAL');
   assert.match(byId.post_admin_inventory_opening_balance.op.description, /validat/i);
+});
+
+test('draft.21: an order can carry a reason and the amount a customer must accept (D-0116)', () => {
+  assert.ok(S.OrderResource.properties.statusReason);
+  assert.deepEqual(S.OrderResource.properties.pendingPrice.required, ['quoteId', 'quoteHash', 'previousTotalPaise', 'totalPaise', 'lines']);
+  assert.match(byId.post_orders.op.description, /PENDING_APPROVAL/);
 });

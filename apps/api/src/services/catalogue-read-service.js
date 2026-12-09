@@ -8,7 +8,7 @@
 //  - the price is the published rule that applies now (shared price-resolver). No rule, no price: 409 PRICE_NOT_AVAILABLE
 //    ("Contact Us"). Nothing is defaulted or guessed.
 import { ObjectId } from 'mongodb';
-import { ApiError, priceResolver as resolver } from '@kpf/shared';
+import { ApiError, orderRules, priceResolver as resolver } from '@kpf/shared';
 import { CATEGORIES, PRICE_CLASS_DEFAULTS, PRICE_RULES, PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
@@ -88,7 +88,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
         address = await addresses.findOne({ customerUserId: user._id, isActive: true }, { sort: { isDefault: -1, createdAt: 1, _id: 1 } });
         if (!address) throw invalid('addressId', 'ADDRESS_REQUIRED');
       }
-      return { customer: true, type, pinCodeId: address.pinCodeId, accountClassId: profile?.pricingClassId ?? null };
+      return { customer: true, type, address, pinCodeId: address.pinCodeId, accountClassId: profile?.pricingClassId ?? null };
     }
     for (const f of ['customerType', 'addressId']) if (query[f] !== undefined) throw invalid(f, 'NOT_FOR_MANAGEMENT', 400);
     if (!needsPreview) return { customer: false };
@@ -110,7 +110,91 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
     return filter;
   };
 
+  // The pricing class in force: the account's own when active, else the default for this type and PIN code when active, else none.
+  async function classFor(sel) {
+    for (const candidate of [
+      sel.accountClassId,
+      (await defaults.findOne({ pinCodeId: sel.pinCodeId, customerType: sel.type }))?.pricingClassId ?? null,
+    ]) {
+      if (!candidate) continue;
+      const c = await classes.findOne({ _id: candidate }, { projection: { status: 1 } });
+      if (c?.status === 'ACTIVE') return candidate;
+    }
+    return null;
+  }
+
+  /**
+   * Price a basket of lines for a customer (cart, quote, order). Returns { sel, items } with one item per line, in order. An item is
+   * either priced ({ ok: true, productId, productName, variantId, variantName, quantity, quantityMicro, unitCode, unitPricePaise,
+   * lineTotalPaise, gstRateBps, gstIncludedPaise, priceRuleId, priceRuleVersion }) or failed ({ ok: false, kind: 'invalid' | 'noprice',
+   * reason }). 'invalid' means the line cannot be sold to this customer at all (not served, wrong unit, bad quantity); 'noprice' means
+   * it is sold but has no price now. Eligibility is decided here, on the server, from the account and the address.
+   */
+  async function priceLines({ user, addressId, customerType, lines }) {
+    const sel = await selection({ user, query: { addressId, customerType }, needsPreview: false });
+    if (!sel.customer) throw new TypeError('priceLines is for customers');
+    const now = clock();
+    const ids = [...new Set(lines.map((l) => l.productId))].map((x) => new ObjectId(x));
+    const filter = await visibleFilter(sel);
+    const prods = new Map((await products.find({ ...filter, _id: { $in: ids } }).toArray()).map((p) => [String(p._id), p]));
+    const unitDocs = new Map();
+    for (const p of prods.values())
+      if (!unitDocs.has(String(p.unitId)))
+        unitDocs.set(String(p.unitId), await units.findOne({ _id: p.unitId }, { projection: { precision: 1 } }));
+    const classId = await classFor(sel);
+    const stored = ids.length
+      ? await rulesCol.find({ productId: { $in: ids }, state: 'PUBLISHED', customerType: sel.type, pinCodeId: sel.pinCodeId }).toArray()
+      : [];
+    const items = lines.map((l) => {
+      const fail = (kind, reason) => ({ ok: false, kind, reason, productId: l.productId });
+      const p = prods.get(l.productId);
+      if (!p) return fail('invalid', 'PRODUCT_NOT_AVAILABLE');
+      if (l.unitCode !== p.unitCode) return fail('invalid', 'UNIT_DIFFERS_FROM_PRODUCT');
+      const active = p.variants.filter((v) => v.isActive);
+      let variant = null;
+      if (l.variantId !== null) {
+        variant = active.find((v) => String(v._id) === l.variantId);
+        if (!variant) return fail('invalid', 'VARIANT_NOT_FOUND_OR_INACTIVE');
+      } else if (active.length > 0) return fail('invalid', 'VARIANT_REQUIRED');
+      const q = resolver.quantityMicro(l.quantity, unitDocs.get(String(p.unitId))?.precision ?? 0);
+      if (!q.ok) return fail('invalid', q.reason);
+      const hit = resolver.resolvePrice({
+        rules: stored.filter((r) => String(r.productId) === l.productId),
+        variantId: variant ? variant._id : null,
+        classId,
+        qty: q.micro,
+        now,
+      });
+      const base = {
+        productId: l.productId,
+        productName: p.name,
+        variantId: variant ? String(variant._id) : null,
+        variantName: variant ? variant.name : null,
+        quantity: l.quantity,
+        quantityMicro: q.micro,
+        unitCode: p.unitCode,
+      };
+      if (!hit) return { ...base, ok: false, kind: 'noprice', reason: 'PRICE_NOT_AVAILABLE' };
+      const total = resolver.lineTotalPaise(hit.unitPricePaise, q.micro);
+      if (total === null) return fail('invalid', 'QUANTITY_TOO_LARGE');
+      const gstRateBps = p.gstRateBps ?? null;
+      return {
+        ...base,
+        ok: true,
+        unitPricePaise: hit.unitPricePaise,
+        lineTotalPaise: total,
+        gstRateBps,
+        // A rule cannot be published without a GST rate, so a priced line has one; the guard keeps a bad record from crashing a cart.
+        gstIncludedPaise: gstRateBps === null ? 0 : orderRules.gstIncludedPaise(total, gstRateBps),
+        priceRuleId: String(hit.rule._id),
+        priceRuleVersion: hit.rule.version,
+      };
+    });
+    return { sel, items };
+  }
+
   return Object.freeze({
+    priceLines,
     async listCategories({ query = {} }) {
       const limit = parseLimit(query.limit);
       const filter = { status: 'PUBLISHED' };

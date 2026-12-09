@@ -1,0 +1,781 @@
+// Cart, quote, place order, order reads, cancel, approve, reject and price acceptance (D-0116; PRD 10.5, 12.1, 12.2).
+//  - The cart holds what the customer wants; prices are always worked out fresh. A quote prices it and is good for 15 minutes.
+//  - Placing an order needs an unused, unexpired quote with the right hash and the same prices now; the order is PENDING_APPROVAL and is
+//    never auto-approved. No stock is reserved or deducted here: stock is deducted once, after approval and verified payment.
+//  - Super Admin or General Manager approve or reject. At approval prices are re-read; unchanged -> PAYMENT_PENDING, changed -> CONFIRMED
+//    with pendingPrice that the customer must accept first (PRD 10.5).
+//  - Every change writes the order, its status history, the audit event and the stored idempotent answer in one transaction.
+import crypto from 'node:crypto';
+import { Long, ObjectId } from 'mongodb';
+import { ApiError, orderRules as rules } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { CUSTOMER_PROFILES } from '../db/customers.js';
+import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
+import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
+import { CARTS, COUNTERS, ORDER_NUMBER_PREFIX, ORDER_QUOTES, ORDERS } from '../db/orders.js';
+import { decodeCursor } from './onboarding-service.js';
+import { parseLimit } from './session-service.js';
+
+export const QUOTE_TTL_MS = 15 * 60 * 1000;
+const QUOTE_KEEP_MS = 24 * 60 * 60 * 1000;
+const NOT_PAID = [null, undefined, 'CREATED', 'PENDING', 'FAILED', 'CANCELLED'];
+
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+const validation = (errors) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', { meta: { errors } });
+const conflict = (code, detail, meta) => new ApiError(409, code, 'Not allowed', detail, meta ? { meta } : undefined);
+const stale = () =>
+  new ApiError(412, 'VERSION_MISMATCH', 'Record changed', 'This order was changed by someone else. Reload and try again.');
+const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
+const L = (n) => Long.fromBigInt(BigInt(n));
+const big = (v) => (typeof v === 'bigint' ? v : BigInt(Long.isLong(v) ? v.toString() : v));
+const iso = (d) => (d ? new Date(d).toISOString() : undefined);
+const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const actorDoc = (a) => ({ id: String(a.id), role: a.role, fullName: a.fullName });
+const actorRes = (a) => (a ? { id: String(a.id), displayName: a.fullName } : undefined);
+
+const microText = (m) => {
+  const v = big(m);
+  const whole = v / 1_000_000n;
+  const frac = String(v % 1_000_000n)
+    .padStart(6, '0')
+    .replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : String(whole);
+};
+
+export function toOrderLineResource(l) {
+  return {
+    productId: String(l.productId),
+    ...(l.productName ? { productName: l.productName } : {}),
+    ...(l.variantId ? { variantId: String(l.variantId) } : {}),
+    quantity: microText(l.quantityMicro),
+    unitCode: l.unitCode,
+    unitPricePaise: Number(l.unitPricePaise),
+    discountPaise: 0,
+    ...(l.gstRateBps !== null && l.gstRateBps !== undefined ? { gstRateBps: l.gstRateBps } : {}),
+    lineTotalPaise: Number(l.lineTotalPaise),
+    priceSnapshotId: `${l.priceRuleId}:${l.priceRuleVersion}`,
+  };
+}
+export function toOrderResource(o) {
+  return {
+    id: String(o._id),
+    orderNumber: o.orderNumber,
+    status: o.status,
+    customerId: String(o.customerUserId),
+    addressId: String(o.addressId),
+    pinCode: o.pinCode,
+    selectedCustomerType: o.selectedCustomerType,
+    lines: o.lines.map(toOrderLineResource),
+    subtotalPaise: Number(o.subtotalPaise),
+    discountPaise: Number(o.discountPaise),
+    gstIncludedPaise: Number(o.gstIncludedPaise),
+    totalPaise: Number(o.totalPaise),
+    currency: 'INR',
+    ...(o.paymentStatus ? { paymentStatus: o.paymentStatus } : {}),
+    ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
+    ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
+    ...(o.statusReason ? { statusReason: o.statusReason } : {}),
+    ...(o.pendingPrice
+      ? {
+          pendingPrice: {
+            quoteId: o.pendingPrice.quoteId,
+            quoteHash: o.pendingPrice.quoteHash,
+            previousTotalPaise: o.pendingPrice.previousTotalPaise,
+            totalPaise: o.pendingPrice.totalPaise,
+            lines: o.pendingPrice.lines.map(toOrderLineResource),
+          },
+        }
+      : {}),
+    createdAt: iso(o.createdAt),
+    updatedAt: iso(o.updatedAt),
+    version: o.version,
+  };
+}
+
+const storedLine = (i) => ({
+  productId: new ObjectId(i.productId),
+  productName: i.productName,
+  variantId: i.variantId ? new ObjectId(i.variantId) : null,
+  variantName: i.variantName ?? null,
+  quantity: i.quantity,
+  quantityMicro: L(i.quantityMicro),
+  unitCode: i.unitCode,
+  unitPricePaise: i.unitPricePaise,
+  lineTotalPaise: i.lineTotalPaise,
+  gstRateBps: i.gstRateBps,
+  gstIncludedPaise: i.gstIncludedPaise,
+  priceRuleId: i.priceRuleId,
+  priceRuleVersion: i.priceRuleVersion,
+});
+// The same line, in the shape the pure comparison wants (bigint micro-units, string ids).
+const comparable = (l) => ({
+  productId: String(l.productId),
+  variantId: l.variantId ? String(l.variantId) : null,
+  quantityMicro: big(l.quantityMicro),
+  unitPricePaise: Number(l.unitPricePaise),
+  lineTotalPaise: Number(l.lineTotalPaise),
+});
+const hashOf = ({ customerId, addressId, type, items }) =>
+  sha256(
+    JSON.stringify({
+      customerId,
+      addressId,
+      type,
+      lines: items.map((i) => [i.productId, i.variantId, String(i.quantityMicro), i.unitPricePaise, i.lineTotalPaise]),
+    }),
+  );
+
+export function createOrderService({ client, db, clock = () => new Date(), catalogueRead }) {
+  const carts = db.collection(CARTS);
+  const quotes = db.collection(ORDER_QUOTES);
+  const orders = db.collection(ORDERS);
+  const counters = db.collection(COUNTERS);
+  const profiles = db.collection(CUSTOMER_PROFILES);
+  const balances = db.collection(INVENTORY_BALANCES);
+
+  const audit = (action, order, before, after, actor, { ip, requestId }, session, reason = null) =>
+    appendAuditEvent(
+      db,
+      {
+        actorUserId: String(actor.id),
+        actorRole: actor.role,
+        actorName: actor.fullName,
+        action,
+        module: 'orders',
+        targetType: 'order',
+        targetId: String(order._id),
+        before,
+        after,
+        ip: ip ?? null,
+        requestId,
+        reason,
+      },
+      { session, clock },
+    );
+
+  // Structural problems (not served, wrong unit, bad quantity) are 422 with the line named; a missing price is 409.
+  function refuseUnsellable(items, { allowNoPrice }) {
+    const invalid = items.flatMap((i, n) => (i.ok || i.kind !== 'invalid' ? [] : [{ path: `lines[${n}]`, message: i.reason }]));
+    if (invalid.length > 0) throw validation(invalid);
+    if (allowNoPrice) return;
+    const noPrice = items.flatMap((i, n) => (i.ok ? [] : [{ path: `lines[${n}]`, message: i.reason }]));
+    if (noPrice.length > 0)
+      throw conflict('PRICE_NOT_AVAILABLE', 'One or more items have no price right now. Remove them or contact us.', { errors: noPrice });
+  }
+  const checkedBasket = (body, opts) => {
+    const r = rules.checkBasket(body, opts);
+    if (!r.ok) throw validation([{ path: r.field, message: r.reason }]);
+    return r.value;
+  };
+
+  // ------------------------------------------------------------------ cart
+  async function availabilityOf(items) {
+    const out = [];
+    for (const i of items) {
+      if (!i.ok) {
+        out.push(undefined);
+        continue;
+      }
+      const b = await balances.findOne(
+        { locationCode: LOCATION_CODE, productId: new ObjectId(i.productId), variantId: i.variantId ? new ObjectId(i.variantId) : null },
+        { projection: { onHandMicro: 1 } },
+      );
+      out.push(b && big(b.onHandMicro) >= i.quantityMicro ? 'AVAILABLE' : 'UNAVAILABLE');
+    }
+    return out;
+  }
+  async function toCartResource(cart, user) {
+    const base = {
+      id: String(cart._id),
+      addressId: String(cart.addressId),
+      selectedCustomerType: cart.selectedCustomerType,
+      currency: 'INR',
+      priceVersion: cart.version,
+      updatedAt: iso(cart.updatedAt),
+    };
+    const input = cart.lines.map((l) => ({
+      productId: String(l.productId),
+      variantId: l.variantId ? String(l.variantId) : null,
+      quantity: l.quantity,
+      unitCode: l.unitCode,
+    }));
+    let items = null;
+    if (input.length > 0) {
+      try {
+        items = (await catalogueRead.priceLines({ user, addressId: base.addressId, customerType: base.selectedCustomerType, lines: input }))
+          .items;
+      } catch (err) {
+        // The saved address was removed or the type is no longer approved: show the cart without prices rather than fail.
+        if (!(err instanceof ApiError) || err.status !== 422) throw err;
+      }
+    }
+    const avail = items ? await availabilityOf(items) : [];
+    const lines = input.map((l, n) => {
+      const i = items?.[n];
+      return {
+        productId: l.productId,
+        ...(i?.productName ? { productName: i.productName } : {}),
+        ...(l.variantId ? { variantId: l.variantId } : {}),
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+        ...(avail[n] ? { availability: avail[n] } : {}),
+        ...(i?.ok ? { unitPricePaise: i.unitPricePaise, lineTotalPaise: i.lineTotalPaise } : {}),
+      };
+    });
+    const priced = (items ?? []).filter((i) => i.ok);
+    const totals = rules.totalsOf(priced);
+    return { ...base, lines, couponCodes: [], ...totals };
+  }
+
+  // ------------------------------------------------------------------ order creation helpers
+  async function nextOrderNumber(session) {
+    const c = await counters.findOneAndUpdate(
+      { _id: 'orderNumber' },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after', session },
+    );
+    return `${ORDER_NUMBER_PREFIX}${String(c.seq).padStart(8, '0')}`;
+  }
+  const history = (status, at, by, note = null) => ({ status, at, by: by ? actorDoc(by) : null, note });
+
+  // Newest first. The cursor carries createdAt and the id.
+  async function pageOf(filter, query) {
+    const limit = parseLimit(query.limit);
+    const f = { ...filter };
+    if (query.cursor !== undefined) {
+      const c = decodeCursor(query.cursor);
+      f.$and = [{ $or: [{ createdAt: { $lt: c.t } }, { createdAt: c.t, _id: { $lt: c.i } }] }];
+    }
+    const rows = await orders
+      .find(f)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .toArray();
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    return {
+      items: page.map(toOrderResource),
+      nextCursor:
+        rows.length > limit
+          ? Buffer.from(JSON.stringify({ t: last.createdAt.getTime(), i: String(last._id) })).toString('base64url')
+          : null,
+    };
+  }
+  // The Marketing record scope the engine returned: onboarded by me AND an assigned PIN code. null means everything.
+  function marketingQuery(scope) {
+    if (scope === null || scope === undefined) return {};
+    const filters = (Array.isArray(scope) ? scope : [[scope]]).flatMap((g) => (Array.isArray(g) ? g : [g]));
+    for (const f of filters) if (f?.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(f?.kind)}`);
+    if (filters.length === 0) return {};
+    if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');
+    const owner = oidOf(String(filters[0].onboardedBy));
+    const pins = (filters[0].pins ?? []).map((p) => oidOf(String(p))).filter(Boolean);
+    if (!owner || pins.length === 0) return { _id: { $in: [] } };
+    return { onboardedBy: owner, pinCodeId: { $in: pins } };
+  }
+
+  return Object.freeze({
+    async getCart({ user }) {
+      const cart = await carts.findOne({ customerUserId: user._id });
+      if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Not found', 'No cart has been saved yet.');
+      return { status: 200, data: await toCartResource(cart, user) };
+    },
+
+    async putCart({ user, body }) {
+      const v = checkedBasket(body, { allowEmpty: true });
+      if (body.expectedVersion !== undefined && (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1))
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      if (v.lines.length > 0) {
+        const { items } = await catalogueRead.priceLines({
+          user,
+          addressId: v.addressId,
+          customerType: v.selectedCustomerType,
+          lines: v.lines,
+        });
+        refuseUnsellable(items, { allowNoPrice: true });
+      } else {
+        // An empty cart still names a real address and an approved type.
+        await catalogueRead.priceLines({ user, addressId: v.addressId, customerType: v.selectedCustomerType, lines: [] });
+      }
+      const at = clock();
+      const stored = v.lines.map((l) => ({
+        productId: new ObjectId(l.productId),
+        variantId: l.variantId ? new ObjectId(l.variantId) : null,
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+      }));
+      const existing = await carts.findOne({ customerUserId: user._id });
+      let cart;
+      if (!existing) {
+        if (body.expectedVersion !== undefined) throw stale();
+        try {
+          const doc = {
+            customerUserId: user._id,
+            addressId: new ObjectId(v.addressId),
+            selectedCustomerType: v.selectedCustomerType,
+            lines: stored,
+            version: 1,
+            createdAt: at,
+            updatedAt: at,
+          };
+          const { insertedId } = await carts.insertOne(doc);
+          cart = { _id: insertedId, ...doc };
+        } catch (err) {
+          if (err?.code === 11000) throw stale();
+          throw err;
+        }
+      } else {
+        if (body.expectedVersion !== undefined && body.expectedVersion !== existing.version) throw stale();
+        cart = await carts.findOneAndUpdate(
+          { _id: existing._id, version: existing.version },
+          {
+            $set: { addressId: new ObjectId(v.addressId), selectedCustomerType: v.selectedCustomerType, lines: stored, updatedAt: at },
+            $inc: { version: 1 },
+          },
+          { returnDocument: 'after' },
+        );
+        if (!cart) throw stale();
+      }
+      return { status: 200, data: await toCartResource(cart, user) };
+    },
+
+    async quote({ user, body }) {
+      const v = checkedBasket(body, { allowEmpty: false });
+      const { items } = await catalogueRead.priceLines({
+        user,
+        addressId: v.addressId,
+        customerType: v.selectedCustomerType,
+        lines: v.lines,
+      });
+      refuseUnsellable(items, { allowNoPrice: false });
+      const totals = rules.totalsOf(items);
+      if (!Number.isSafeInteger(totals.totalPaise)) throw validation([{ path: 'lines', message: 'TOTAL_TOO_LARGE' }]);
+      const at = clock();
+      const hash = hashOf({ customerId: String(user._id), addressId: v.addressId, type: v.selectedCustomerType, items });
+      const doc = {
+        customerUserId: user._id,
+        hash,
+        addressId: new ObjectId(v.addressId),
+        selectedCustomerType: v.selectedCustomerType,
+        lines: items.map(storedLine),
+        totalPaise: totals.totalPaise,
+        expiresAt: new Date(at.getTime() + QUOTE_TTL_MS),
+        usedAt: null,
+        orderId: null,
+        createdAt: at,
+        purgeAt: new Date(at.getTime() + QUOTE_KEEP_MS),
+      };
+      const { insertedId } = await quotes.insertOne(doc);
+      return {
+        status: 200,
+        data: {
+          quoteId: String(insertedId),
+          quoteHash: hash,
+          expiresAt: iso(doc.expiresAt),
+          lines: doc.lines.map(toOrderLineResource),
+          ...totals,
+          currency: 'INR',
+          priceChanged: false,
+          requiresAcceptance: false,
+        },
+      };
+    },
+
+    async placeOrder({ user, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (
+        typeof body.acceptedTermsVersion !== 'string' ||
+        body.acceptedTermsVersion.trim().length < 1 ||
+        body.acceptedTermsVersion.length > 50
+      )
+        throw validation([{ path: 'acceptedTermsVersion', message: 'TERMS_VERSION_NOT_VALID' }]);
+      const quoteId = oidOf(body.quoteId);
+      if (!quoteId || typeof body.quoteHash !== 'string') throw validation([{ path: 'quoteId', message: 'ID_NOT_VALID' }]);
+      const result = await executeIdempotent(
+        { client, db },
+        { scope: `post_orders:${user._id}`, key: idem, requestHash: requestHash({ operationId: 'post_orders', body }) },
+        async (session) => {
+          const q = await quotes.findOne({ _id: quoteId, customerUserId: user._id }, { session });
+          if (!q) throw notFound();
+          if (q.hash !== body.quoteHash) throw conflict('QUOTE_HASH_MISMATCH', 'The quote does not match. Ask for a new quote.');
+          if (q.usedAt) throw conflict('QUOTE_ALREADY_USED', 'This quote has already been used to place an order.');
+          const at = clock();
+          if (q.expiresAt <= at) throw conflict('QUOTE_EXPIRED', 'This quote has expired. Ask for a new quote.');
+          // Price the same lines again: the order may only be placed at what the customer saw.
+          const { sel, items } = await catalogueRead.priceLines({
+            user,
+            addressId: String(q.addressId),
+            customerType: q.selectedCustomerType,
+            lines: q.lines.map((l) => ({
+              productId: String(l.productId),
+              variantId: l.variantId ? String(l.variantId) : null,
+              quantity: l.quantity,
+              unitCode: l.unitCode,
+            })),
+          });
+          if (items.some((i) => !i.ok) || !rules.samePricedLines(q.lines.map(comparable), items.map(comparable)))
+            throw conflict('QUOTE_STALE', 'Prices changed since this quote. Ask for a new quote.');
+          const profile = await profiles.findOne({ userId: user._id }, { session, projection: { createdByMarketingUserId: 1 } });
+          const totals = rules.totalsOf(items);
+          const doc = {
+            orderNumber: await nextOrderNumber(session),
+            customerUserId: user._id,
+            onboardedBy: profile?.createdByMarketingUserId ?? null,
+            addressId: q.addressId,
+            pinCodeId: sel.pinCodeId,
+            pinCode: sel.address.pinCode,
+            selectedCustomerType: q.selectedCustomerType,
+            lines: q.lines,
+            ...totals,
+            status: 'PENDING_APPROVAL',
+            paymentStatus: null,
+            acceptedTermsVersion: body.acceptedTermsVersion.trim(),
+            quoteId,
+            approvedBy: null,
+            approvedAt: null,
+            approvalNotes: null,
+            statusReason: null,
+            pendingPrice: null,
+            statusHistory: [history('PLACED', at, null), history('PENDING_APPROVAL', at, null)],
+            version: 1,
+            createdAt: at,
+            updatedAt: at,
+          };
+          const { insertedId } = await orders.insertOne(doc, { session });
+          await quotes.updateOne({ _id: quoteId }, { $set: { usedAt: at, orderId: insertedId } }, { session });
+          await carts.updateOne({ customerUserId: user._id }, { $set: { lines: [], updatedAt: at }, $inc: { version: 1 } }, { session });
+          const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+          await audit(
+            'ORDER_PLACED',
+            { _id: insertedId },
+            null,
+            { orderNumber: doc.orderNumber, totalPaise: totals.totalPaise, lines: doc.lines.length, status: doc.status },
+            actor,
+            { ip, requestId },
+            session,
+          );
+          return { status: 201, body: toOrderResource({ _id: insertedId, ...doc }) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    // ------------------------------------------------------------------ reads
+    async ownerOf(id) {
+      const _id = oidOf(id);
+      const o = _id ? await orders.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
+      return o ? { ownerId: String(o.customerUserId) } : null;
+    },
+    // What the engine needs to judge a Marketing caller (and the self-approval check): the onboarder and PIN code, and the creator.
+    async scopeRecordOf(id) {
+      const _id = oidOf(id);
+      const o = _id ? await orders.findOne({ _id }, { projection: { onboardedBy: 1, pinCodeId: 1, customerUserId: 1, status: 1 } }) : null;
+      if (!o) return null;
+      return {
+        scopeRecord: { onboardedBy: o.onboardedBy ? String(o.onboardedBy) : '', pins: [String(o.pinCodeId)] },
+        resource: { id: String(o._id), createdBy: String(o.customerUserId), status: o.status },
+      };
+    },
+    async listMine({ user, query = {} }) {
+      const filter = { customerUserId: user._id };
+      if (query.status !== undefined) {
+        if (!rules.ORDER_STATUSES.includes(query.status)) throw validation([{ path: 'status', message: 'STATUS_NOT_VALID' }]);
+        filter.status = query.status;
+      }
+      return pageOf(filter, query);
+    },
+    async getMine({ user, id }) {
+      const _id = oidOf(id);
+      const o = _id ? await orders.findOne({ _id, customerUserId: user._id }) : null;
+      if (!o) throw notFound();
+      return { status: 200, data: toOrderResource(o), version: o.version };
+    },
+    async listAdmin({ query = {}, scope = null }) {
+      const filter = marketingQuery(scope);
+      if (query.status !== undefined) {
+        if (!rules.ORDER_STATUSES.includes(query.status)) throw validation([{ path: 'status', message: 'STATUS_NOT_VALID' }]);
+        filter.status = query.status;
+      }
+      for (const [name, field] of [
+        ['pinCodeId', 'pinCodeId'],
+        ['customerId', 'customerUserId'],
+      ]) {
+        if (query[name] === undefined) continue;
+        const v = oidOf(query[name]);
+        if (!v) throw validation([{ path: name, message: 'ID_NOT_VALID' }]);
+        if (field === 'pinCodeId' && filter.pinCodeId) {
+          filter.pinCodeId = { $in: filter.pinCodeId.$in.filter((x) => String(x) === String(v)) };
+        } else filter[field] = field === 'pinCodeId' ? v : v;
+      }
+      const when = (name) => {
+        const raw = query[name];
+        const d = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(raw) ? new Date(raw) : null;
+        if (!d || Number.isNaN(d.getTime())) throw validation([{ path: name, message: 'DATE_TIME_NOT_VALID' }]);
+        return d;
+      };
+      const range = {};
+      if (query.from !== undefined) range.$gte = when('from');
+      if (query.to !== undefined) range.$lt = when('to');
+      if (Object.keys(range).length > 0) filter.createdAt = range;
+      return pageOf(filter, query);
+    },
+    async getAdmin({ id, scope = null }) {
+      const _id = oidOf(id);
+      const o = _id ? await orders.findOne({ ...marketingQuery(scope), _id }) : null;
+      if (!o) throw notFound();
+      return { status: 200, data: toOrderResource(o), version: o.version };
+    },
+
+    // ------------------------------------------------------------------ customer cancel and price acceptance
+    async cancel({ user, id, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 3 || reason.length > 500) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_orders_id_cancel:${user._id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_orders_id_cancel', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id, customerUserId: user._id }, { session });
+          if (!o) throw notFound();
+          if (o.version !== body.expectedVersion) throw stale();
+          if (!rules.CUSTOMER_CANCELLABLE.includes(o.status) || !NOT_PAID.includes(o.paymentStatus))
+            throw conflict(
+              'ORDER_NOT_CANCELLABLE',
+              'An order can be cancelled by the customer only before payment. Contact us for later changes.',
+            );
+          const at = clock();
+          const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version },
+            {
+              $set: { status: 'CANCELLED', statusReason: reason, pendingPrice: null, updatedAt: at },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('CANCELLED', at, actor, reason)], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_CANCELLED_BY_CUSTOMER',
+            o,
+            { status: o.status, version: o.version },
+            { status: 'CANCELLED', version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+            reason,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    async acceptPrice({ user, id, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (body.accepted !== true || typeof body.quoteId !== 'string' || typeof body.quoteHash !== 'string')
+        throw validation([{ path: 'accepted', message: 'MUST_BE_TRUE' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_orders_id_price_acceptance:${user._id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_orders_id_price_acceptance', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id, customerUserId: user._id }, { session });
+          if (!o) throw notFound();
+          if (o.status !== 'CONFIRMED' || !o.pendingPrice)
+            throw conflict('NOTHING_TO_ACCEPT', 'This order has no changed price waiting for your acceptance.');
+          if (o.pendingPrice.quoteId !== body.quoteId || o.pendingPrice.quoteHash !== body.quoteHash)
+            throw conflict('PRICE_QUOTE_MISMATCH', 'The price you accepted is not the current one. Reload the order.');
+          const at = clock();
+          const lines = o.pendingPrice.lines;
+          const totals = rules.totalsOf(lines);
+          const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version, status: 'CONFIRMED' },
+            {
+              $set: { lines, ...totals, status: 'PAYMENT_PENDING', pendingPrice: null, updatedAt: at },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('PAYMENT_PENDING', at, actor, 'price accepted')], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_PRICE_ACCEPTED',
+            o,
+            { totalPaise: Number(o.totalPaise), version: o.version },
+            { totalPaise: totals.totalPaise, version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    // ------------------------------------------------------------------ management decisions
+    async approve({ id, body, actor, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      if (body.notes !== undefined && (typeof body.notes !== 'string' || body.notes.length > 500))
+        throw validation([{ path: 'notes', message: 'NOTES_LENGTH' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const first = await orders.findOne({ _id });
+      if (!first) throw notFound();
+      // Prices are read again now (PRD 10.5), outside the transaction: they are reads, and the guarded write below decides.
+      let items;
+      try {
+        ({ items } = await catalogueRead.priceLines({
+          user: { _id: first.customerUserId, principalType: 'CUSTOMER' },
+          addressId: String(first.addressId),
+          customerType: first.selectedCustomerType,
+          lines: first.lines.map((l) => ({
+            productId: String(l.productId),
+            variantId: l.variantId ? String(l.variantId) : null,
+            quantity: l.quantity,
+            unitCode: l.unitCode,
+          })),
+        }));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 422)
+          throw conflict(
+            'ORDER_CANNOT_BE_REPRICED',
+            'The customer’s address or customer type can no longer be used for this order. Reject it or contact the customer.',
+          );
+        throw err;
+      }
+      if (items.some((i) => !i.ok))
+        throw conflict(
+          'ORDER_CANNOT_BE_REPRICED',
+          'An item in this order is no longer sold to this customer or has no price. Reject the order or contact the customer.',
+          {
+            errors: items.flatMap((i, n) => (i.ok ? [] : [{ path: `lines[${n}]`, message: i.reason }])),
+          },
+        );
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_admin_orders_id_approve:${actor.id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_admin_orders_id_approve', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id }, { session });
+          if (!o) throw notFound();
+          if (o.status !== 'PENDING_APPROVAL') throw conflict('ORDER_NOT_PENDING', 'Only an order waiting for approval can be approved.');
+          if (o.version !== body.expectedVersion) throw stale();
+          const at = clock();
+          const same = rules.samePricedLines(o.lines.map(comparable), items.map(comparable));
+          const entries = [history('CONFIRMED', at, actor, body.notes ?? null)];
+          const set = { approvedBy: actorDoc(actor), approvedAt: at, approvalNotes: body.notes ?? null, updatedAt: at };
+          if (same) {
+            set.status = 'PAYMENT_PENDING';
+            entries.push(history('PAYMENT_PENDING', at, null, 'prices unchanged'));
+          } else {
+            const pendingId = String(new ObjectId());
+            const totals = rules.totalsOf(items);
+            set.status = 'CONFIRMED';
+            set.pendingPrice = {
+              quoteId: pendingId,
+              quoteHash: sha256(
+                `${pendingId}:${hashOf({ customerId: String(o.customerUserId), addressId: String(o.addressId), type: o.selectedCustomerType, items })}`,
+              ),
+              previousTotalPaise: Number(o.totalPaise),
+              totalPaise: totals.totalPaise,
+              lines: items.map(storedLine),
+              createdAt: at,
+            };
+          }
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version, status: 'PENDING_APPROVAL' },
+            { $set: set, $inc: { version: 1 }, $push: { statusHistory: { $each: entries, $slice: -60 } } },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_APPROVED',
+            o,
+            { status: o.status, version: o.version },
+            { status: done.status, version: done.version, repriced: !same },
+            actor,
+            { ip, requestId },
+            session,
+            body.notes ?? null,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    async reject({ id, body, actor, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 5 || reason.length > 1000) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_admin_orders_id_reject:${actor.id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_admin_orders_id_reject', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id }, { session });
+          if (!o) throw notFound();
+          if (o.status !== 'PENDING_APPROVAL') throw conflict('ORDER_NOT_PENDING', 'Only an order waiting for approval can be rejected.');
+          if (o.version !== body.expectedVersion) throw stale();
+          const at = clock();
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version, status: 'PENDING_APPROVAL' },
+            {
+              $set: { status: 'REJECTED', statusReason: reason, updatedAt: at },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('REJECTED', at, actor, reason)], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_REJECTED',
+            o,
+            { status: o.status, version: o.version },
+            { status: 'REJECTED', version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+            reason,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+  });
+}
