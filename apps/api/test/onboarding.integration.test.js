@@ -845,6 +845,224 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('who am I, the staff view of customers, and management users (D-0110)', () => {
+    const etag = (r) => r.headers.get('etag');
+    let cust;
+    let mk;
+    let am2;
+    before(async () => {
+      cust = await newCustomer();
+      assert.equal(
+        (await decide('GENERAL_MANAGER', cust.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 })).status,
+        200,
+      );
+      mk = await signedInManager('MARKETING');
+      am2 = await signedInManager('ASSISTANT_MANAGER');
+    });
+
+    test('GET /me: a customer sees their approved types, a manager their role; nothing secret', async () => {
+      const c = await call('GET', '/me', { token: cust.token });
+      assert.equal(c.status, 200, JSON.stringify(c.json));
+      assert.deepEqual(c.json.data.customerTypes, ['TRADER']);
+      assert.equal(c.json.data.status, 'ACTIVE');
+      const m = await call('GET', '/me', { token: staff.GENERAL_MANAGER.token });
+      assert.equal(m.json.data.managementRole, 'GENERAL_MANAGER');
+      for (const r of [c, m])
+        for (const leak of ['passwordHash', 'argon2', 'authVersion']) assert.equal(JSON.stringify(r.json).includes(leak), false, leak);
+      assert.equal((await call('GET', '/me')).status, 401);
+    });
+
+    test('customers for staff: three roles read, Marketing sees only its own, edit needs If-Match and a version', async () => {
+      for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+        const r = await call('GET', '/admin/customers', { token: staff[role].token });
+        assert.equal(r.status, 200, `${role} ${JSON.stringify(r.json)}`);
+        assert.ok(
+          r.json.items.some((i) => i.id === cust.id),
+          role,
+        );
+      }
+      const mine = await call('GET', '/admin/customers', { token: staff.MARKETING.token });
+      assert.equal(mine.status, 200);
+      assert.equal(
+        mine.json.items.some((i) => i.id === cust.id),
+        false,
+        'a customer Marketing did not onboard',
+      );
+      assert.equal((await call('GET', `/admin/customers/${cust.id}`, { token: staff.MARKETING.token })).status, 403);
+      const one = await call('GET', `/admin/customers/${cust.id}`, { token: staff.GENERAL_MANAGER.token });
+      assert.equal(one.status, 200);
+      assert.equal(etag(one), `"${one.json.data.version}"`);
+      const url = `/admin/customers/${cust.id}`;
+      const body = { additionalInformation: 'Called the office, confirmed the shop name' };
+      assert.equal((await call('PATCH', url, { token: staff.GENERAL_MANAGER.token, body })).status, 428);
+      assert.equal((await call('PATCH', url, { token: staff.GENERAL_MANAGER.token, body, headers: { 'If-Match': '"99"' } })).status, 412);
+      for (const role of ['ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await call('PATCH', url, { token: staff[role].token, body, headers: { 'If-Match': etag(one) } })).status, 403, role);
+      assert.equal(
+        (
+          await call('PATCH', url, {
+            token: staff.GENERAL_MANAGER.token,
+            body: { email: 'x@example.test' },
+            headers: { 'If-Match': etag(one) },
+          })
+        ).status,
+        422,
+      );
+      const ok = await call('PATCH', url, { token: staff.GENERAL_MANAGER.token, body, headers: { 'If-Match': etag(one) } });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.version, one.json.data.version + 1);
+      assert.equal((await audit('customer.profile.update.staff', cust.id)).length, 1);
+      assert.equal(
+        (await call('PATCH', url, { token: staff.GENERAL_MANAGER.token, body, headers: { 'If-Match': etag(one) } })).status,
+        412,
+        'the old version is stale now',
+      );
+      assert.equal((await call('GET', '/admin/customers/not-an-id', { token: staff.SUPER_ADMIN.token })).status, 404);
+    });
+
+    test('management users: three roles read, Marketing and customers are refused, a customer id is a 404', async () => {
+      for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
+        const r = await call('GET', '/admin/users?role=MARKETING', { token: staff[role].token });
+        assert.equal(r.status, 200, `${role} ${JSON.stringify(r.json)}`);
+        assert.ok(r.json.items.length >= 1 && r.json.items.every((i) => i.managementRole === 'MARKETING'));
+      }
+      assert.equal((await call('GET', '/admin/users', { token: staff.MARKETING.token })).status, 403);
+      assert.equal((await call('GET', '/admin/users', { token: cust.token })).status, 403);
+      assert.equal((await call('GET', '/admin/users?role=OWNER', { token: staff.SUPER_ADMIN.token })).status, 422);
+      assert.equal((await call('GET', `/admin/users/${cust.id}`, { token: staff.SUPER_ADMIN.token })).status, 404);
+      const one = await call('GET', `/admin/users/${mk.id}`, { token: staff.ASSISTANT_MANAGER.token });
+      assert.equal(one.status, 200);
+      assert.equal(one.json.data.version, 1);
+      assert.equal(one.json.data.mobileMasked, undefined, 'the test account has no mobile');
+    });
+
+    test('edit a user: the General Manager works below its own role only; role, reporting line and mobile rules hold', async () => {
+      const gm = staff.GENERAL_MANAGER.token;
+      const url = `/admin/users/${mk.id}`;
+      const v1 = await call('GET', url, { token: gm });
+      const hdr = (r) => ({ 'If-Match': etag(r) });
+      assert.equal((await call('PATCH', url, { token: gm, body: { fullName: 'Ravi Marketing' } })).status, 428);
+      const named = await call('PATCH', url, { token: gm, body: { fullName: 'Ravi  Marketing' }, headers: hdr(v1) });
+      assert.equal(named.status, 200, JSON.stringify(named.json));
+      assert.equal(named.json.data.fullName, 'Ravi Marketing');
+      assert.equal(named.json.data.version, 2);
+      assert.equal((await call('PATCH', url, { token: gm, body: { fullName: 'Late' }, headers: hdr(v1) })).status, 412);
+      assert.equal(
+        (await call('PATCH', url, { token: staff.ASSISTANT_MANAGER.token, body: { fullName: 'No' }, headers: hdr(named) })).status,
+        403,
+      );
+      for (const bad of [
+        { email: 'a@example.test' },
+        { permissions: {} },
+        { assignedPinCodeIds: [] },
+        { fieldMaskingPolicy: {} },
+        { customerTypes: ['TRADER'] },
+        { mobile: '12345' },
+      ])
+        assert.equal((await call('PATCH', url, { token: gm, body: bad, headers: hdr(named) })).status, 422, JSON.stringify(bad));
+      // the General Manager cannot reach itself, a peer or the Super Admin
+      for (const target of [staff.GENERAL_MANAGER.id, staff.SUPER_ADMIN.id]) {
+        const t = await call('GET', `/admin/users/${target}`, { token: gm });
+        assert.equal(
+          (await call('PATCH', `/admin/users/${target}`, { token: gm, body: { fullName: 'Hijack' }, headers: hdr(t) })).status,
+          403,
+          target,
+        );
+      }
+      // roles: up to General Manager is above its line; Super Admin is fixed for everyone
+      const cur = await call('GET', url, { token: gm });
+      assert.equal((await call('PATCH', url, { token: gm, body: { role: 'GENERAL_MANAGER' }, headers: hdr(cur) })).status, 403);
+      assert.equal(
+        (await call('PATCH', url, { token: staff.SUPER_ADMIN.token, body: { role: 'SUPER_ADMIN' }, headers: hdr(cur) })).status,
+        403,
+      );
+      // reporting line: a Marketing user reports to a General or Assistant Manager, never to another Marketing user
+      assert.equal((await call('PATCH', url, { token: gm, body: { reportsToUserId: am2.id }, headers: hdr(cur) })).status, 200);
+      const cur2 = await call('GET', url, { token: gm });
+      assert.equal(cur2.json.data.reportsToUserId, am2.id);
+      const other = await signedInManager('MARKETING');
+      assert.equal((await call('PATCH', url, { token: gm, body: { reportsToUserId: other.id }, headers: hdr(cur2) })).status, 422);
+      assert.equal((await call('PATCH', url, { token: gm, body: { reportsToUserId: mk.id }, headers: hdr(cur2) })).status, 422);
+      // an Assistant Manager must report to a General Manager: promoting Marketing to Assistant Manager drops the line that no longer fits... it was an Assistant Manager, so it is cleared
+      const promoted = await call('PATCH', url, { token: gm, body: { role: 'ASSISTANT_MANAGER' }, headers: hdr(cur2) });
+      assert.equal(promoted.status, 200, JSON.stringify(promoted.json));
+      assert.equal(promoted.json.data.managementRole, 'ASSISTANT_MANAGER');
+      assert.equal(promoted.json.data.reportsToUserId, undefined);
+      assert.equal((await call('GET', '/me', { token: mk.token })).status, 401, 'the role change ended the old sessions');
+      // mobile: stored once, masked, and never shared by two accounts
+      const withMobile = await call('PATCH', url, { token: gm, body: { mobile: '9123456789' }, headers: hdr(promoted) });
+      assert.equal(withMobile.status, 200, JSON.stringify(withMobile.json));
+      assert.equal(withMobile.json.data.mobileMasked, '+91XXXXXX6789');
+      const clash = await call('PATCH', `/admin/users/${other.id}`, {
+        token: gm,
+        body: { mobile: '9123456789' },
+        headers: hdr(await call('GET', `/admin/users/${other.id}`, { token: gm })),
+      });
+      assert.equal(clash.status, 409);
+      assert.equal((await audit('user.update', mk.id)).length >= 3, true);
+    });
+
+    test('deactivate and reactivate: sessions end at once, the Super Admin and oneself are protected, reactivation needs a fresh sign-in', async () => {
+      const gm = staff.GENERAL_MANAGER.token;
+      const victim = await signedInManager('MARKETING');
+      const url = `/admin/users/${victim.id}`;
+      const v = await call('GET', url, { token: gm });
+      const body = { reason: 'Left the company', expectedVersion: v.json.data.version };
+      const hdr = { 'If-Match': etag(v) };
+      assert.equal((await call('POST', `${url}/deactivate`, { token: gm, body })).status, 428);
+      assert.equal((await call('POST', `${url}/deactivate`, { token: staff.ASSISTANT_MANAGER.token, body, headers: hdr })).status, 403);
+      assert.equal(
+        (await call('POST', `${url}/deactivate`, { token: gm, body: { ...body, expectedVersion: 9 }, headers: hdr })).status,
+        422,
+      );
+      const off = await call('POST', `${url}/deactivate`, { token: gm, body, headers: hdr });
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+      assert.equal(off.json.data.status, 'DEACTIVATED');
+      assert.equal((await call('GET', '/me', { token: victim.token })).status, 401, 'signed out at once');
+      const login = await call('POST', '/auth/admin/login', {
+        body: { email: victim.email, password: MANAGER_PASSWORD, deviceName: 'laptop' },
+      });
+      assert.notEqual(login.status, 200, 'a deactivated user cannot sign in');
+      assert.equal(
+        (
+          await call('POST', `${url}/deactivate`, {
+            token: gm,
+            body: { ...body, expectedVersion: off.json.data.version },
+            headers: { 'If-Match': etag(off) },
+          })
+        ).status,
+        409,
+      );
+      assert.equal((await audit('user.deactivate', victim.id)).length, 1);
+      const back = await call('POST', `${url}/reactivate`, {
+        token: gm,
+        body: { reason: 'Returned', expectedVersion: off.json.data.version },
+        headers: { 'If-Match': etag(off) },
+      });
+      assert.equal(back.status, 200, JSON.stringify(back.json));
+      assert.equal(back.json.data.status, 'ACTIVE');
+      // protected accounts
+      const sa = await call('GET', `/admin/users/${staff.SUPER_ADMIN.id}`, { token: staff.SUPER_ADMIN.token });
+      const self = await call('POST', `/admin/users/${staff.SUPER_ADMIN.id}/deactivate`, {
+        token: staff.SUPER_ADMIN.token,
+        body: { reason: 'test', expectedVersion: 1 },
+        headers: { 'If-Match': etag(sa) },
+      });
+      assert.equal(self.status, 409);
+      assert.equal(
+        (
+          await call('POST', `/admin/users/${staff.SUPER_ADMIN.id}/deactivate`, {
+            token: gm,
+            body: { reason: 'test', expectedVersion: 1 },
+            headers: { 'If-Match': etag(sa) },
+          })
+        ).status,
+        403,
+      );
+      assert.equal((await call('GET', '/me', { token: staff.SUPER_ADMIN.token })).status, 200, 'the Super Admin is still signed in');
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

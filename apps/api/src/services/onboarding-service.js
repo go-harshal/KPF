@@ -47,8 +47,8 @@ function objectIdOf(raw) {
   return new ObjectId(raw);
 }
 
-const encodeCursor = (doc) => Buffer.from(JSON.stringify({ t: doc.createdAt.getTime(), i: String(doc._id) })).toString('base64url');
-function decodeCursor(raw) {
+export const encodeCursor = (doc) => Buffer.from(JSON.stringify({ t: doc.createdAt.getTime(), i: String(doc._id) })).toString('base64url');
+export function decodeCursor(raw) {
   try {
     const c = JSON.parse(Buffer.from(String(raw), 'base64url').toString('utf8'));
     if (Number.isSafeInteger(c?.t) && typeof c?.i === 'string' && HEX24.test(c.i)) return { t: new Date(c.t), i: new ObjectId(c.i) };
@@ -226,6 +226,32 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     // the review queue above (its status filter has no DRAFT value), so a General Manager cannot approve one by mistake.
     async listDrafts({ query = {}, scope = null }) {
       return pageOf({ approval: 'DRAFT', query, scope });
+    },
+
+    // GET /admin/customers?limit=&cursor=   Every customer who has registered (any review state), never a draft. Same record scope as
+    // the queue: a Marketing caller sees only customers they onboarded in their assigned PIN codes. Returns CustomerResource items.
+    async listCustomers({ query = {}, scope = null }) {
+      const page = await pageOf({ approval: { $ne: 'DRAFT' }, query, scope });
+      return { items: page.items.map((r) => ({ ...r.customer, version: r.version })), nextCursor: page.nextCursor };
+    },
+
+    // GET /admin/customers/{id}. A draft, a missing record and a record outside the caller's scope are all the same 404.
+    async getCustomer({ id, scope = null }) {
+      const userId = objectIdOf(id);
+      if (!userId) throw notFound();
+      const profile = await profiles.findOne({ userId, 'approval.status': { $ne: 'DRAFT' }, ...scopeQuery(scope) });
+      if (!profile) throw notFound();
+      const [resource] = await resourcesFor([profile]);
+      if (!resource) throw notFound();
+      return { status: 200, data: { ...resource.customer, version: resource.version }, version: profile.version };
+    },
+
+    // The staff edit's result: the customer as the staff list shows it.
+    async customerAfterEdit(userId) {
+      const profile = await profiles.findOne({ userId });
+      const [resource] = profile ? await resourcesFor([profile]) : [];
+      if (!resource) throw notFound();
+      return { ...resource.customer, version: resource.version };
     },
 
     // GET /admin/onboarding/{id}. A Marketing caller outside their scope gets the same 404 as a record that does not exist.

@@ -1,7 +1,9 @@
 // The review queue and the three decisions (services/onboarding-service.js), and the customer's own profile
 // (services/customer-self-service.js). Authorisation is decided by the router before these run; the Marketing record scope
 // arrives as `decision.filter` and is applied by the service, never trusted from the request.
+import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
+import { etagFor, parseIfMatch } from '../db/version.js';
 
 const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
@@ -54,6 +56,45 @@ export function createOnboardingHandlers({ onboarding }) {
     post_admin_onboarding_id_approve: decide('post_admin_onboarding_id_approve'),
     post_admin_onboarding_id_reject: decide('post_admin_onboarding_id_reject'),
     post_admin_onboarding_id_override_approve: decide('post_admin_onboarding_id_override_approve'),
+  };
+}
+
+// Staff view of customers (GET list, GET one, PATCH). The edit needs the engine to see the record only to refuse Marketing, which
+// has no write grant at all, so nothing is loaded for it. The version comes from If-Match (required; the contract's 428).
+export function createAdminCustomerHandlers({ onboarding, customerSelf }) {
+  return {
+    get_admin_customers: {
+      handle: async ({ req, decision }) => ({
+        status: 200,
+        page: await onboarding.listCustomers({ query: req.query, scope: decision.filter ?? null }),
+      }),
+    },
+    get_admin_customers_id: {
+      load: async (req, principal) => {
+        if (principal.kind !== 'management' || principal.role !== 'MARKETING') return {};
+        const scopeRecord = (await onboarding.scopeRecordOf(req.params.id)) ?? { onboardedBy: '', pins: [] };
+        return { resource: { id: String(req.params.id) }, scopeRecord };
+      },
+      handle: async ({ req, decision }) => {
+        const { status, data, version } = await onboarding.getCustomer({ id: req.params.id, scope: decision.filter ?? null });
+        return { status, data, headers: { ETag: etagFor(version) } };
+      },
+    },
+    patch_admin_customers_id: {
+      handle: async ({ req, user, ip }) => {
+        const expectedVersion = parseIfMatch(req.get('If-Match'));
+        await customerSelf.patchAsStaff({
+          id: req.params.id,
+          body: req.body,
+          actor: actorOf(user),
+          expectedVersion,
+          ip,
+          requestId: req.id,
+        });
+        const data = await onboarding.customerAfterEdit(new ObjectId(req.params.id));
+        return { status: 200, data, headers: { ETag: etagFor(data.version) } };
+      },
+    },
   };
 }
 

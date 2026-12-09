@@ -45,6 +45,10 @@ export const usersSpec = Object.freeze({
         pendingRegistration: nullable('object'),
         createdAt: bson('date'),
         updatedAt: bson('date'),
+        // Management users only (D-0110). `version` is absent on older rows and read as 1; the first admin edit writes 2.
+        version: bson('int', { minimum: 1 }),
+        reportsToUserId: nullable('objectId'),
+        fullName: bson('string', { maxLength: 120 }),
         deactivatedAt: nullable('date'),
         deactivationReason: nullable('string'),
       },

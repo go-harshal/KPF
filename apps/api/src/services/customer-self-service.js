@@ -8,6 +8,7 @@
 //    are not in the contract's patch schema and cannot be sent; an unknown field is refused by the contract validator.
 //  - There is no If-Match on this operation in the contract, so two edits made at the same moment are both applied (last write
 //    wins on a field) and each one bumps the version. That is a known limit, not a lock.
+import { ObjectId } from 'mongodb';
 import { ApiError, uniquenessKeys } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
@@ -46,66 +47,97 @@ export function createCustomerSelfService({ client, db, clock = () => new Date()
       return { status: 200, data: toSelfResource(await read(user._id)) };
     },
 
+    // The customer's own edit (no If-Match in the contract).
     async patch({ user, body, ip, requestId }) {
-      const userId = user._id;
-      const changes = {};
-      if (body.fullName !== undefined) changes.fullName = body.fullName.trim();
-      if (body.alternateMobile !== undefined) {
-        const stored = uniquenessKeys.mobileStorage(body.alternateMobile);
-        if (stored === null) throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The alternate mobile number is not valid.');
-        changes.alternateMobile = stored;
-      }
-      if (body.gstin !== undefined) changes.gstin = body.gstin;
-      if (body.profileImageAssetId !== undefined) changes.profilePhotoAssetId = body.profileImageAssetId;
-      if (body.additionalInformation !== undefined) changes.additionalInfo = body.additionalInformation;
-      if (changes.fullName !== undefined && changes.fullName.length < 2) {
-        throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The full name must have at least 2 characters.', {
-          meta: { errors: [{ path: 'fullName', message: 'NAME_TOO_SHORT' }] },
-        });
-      }
-
-      const out = await runInTransaction(client, async (session) => {
-        const current = await read(userId, session);
-        const before = {};
-        const after = {};
-        for (const [key, value] of Object.entries(changes)) {
-          const was = key === 'fullName' ? current.profile.fullName : current.profile[key];
-          if (was !== value) {
-            before[key] = was ?? null;
-            after[key] = value;
-          }
-        }
-        if (Object.keys(after).length === 0) return current; // nothing differs: no write, no version, no audit event
-        const at = clock();
-        const profile = await profiles.findOneAndUpdate(
-          { userId },
-          { $set: { ...after, updatedAt: at }, $inc: { version: 1 } },
-          { session, returnDocument: 'after' },
-        );
-        if (after.fullName !== undefined) {
-          await users.updateOne({ _id: userId }, { $set: { fullName: after.fullName, updatedAt: at } }, { session });
-        }
-        await appendAuditEvent(
-          db,
-          {
-            actorUserId: String(userId),
-            actorRole: 'CUSTOMER',
-            actorName: current.user.fullName,
-            action: 'customer.profile.update',
-            module: 'customers',
-            targetType: 'customer',
-            targetId: String(userId),
-            before,
-            after,
-            ip: ip ?? null,
-            requestId,
-            reason: null,
-          },
-          { session, clock },
-        );
-        return { ...current, profile, user: { ...current.user, fullName: after.fullName ?? current.user.fullName } };
+      const out = await core({
+        userId: user._id,
+        body,
+        actor: { id: String(user._id), role: 'CUSTOMER' },
+        expectedVersion: null,
+        action: 'customer.profile.update',
+        ip,
+        requestId,
       });
       return { status: 200, data: toSelfResource(out) };
     },
+
+    // Staff edit of the same five fields (PATCH /admin/customers/{id}); a stale version is 412. Returns the updated records.
+    async patchAsStaff({ id, body, actor, expectedVersion, ip, requestId }) {
+      if (typeof id !== 'string' || !ObjectId.isValid(id)) throw notFound();
+      return core({
+        userId: new ObjectId(id),
+        body,
+        actor: { id: String(actor.id), role: actor.role, name: actor.fullName },
+        expectedVersion,
+        action: 'customer.profile.update.staff',
+        ip,
+        requestId,
+      });
+    },
   });
+
+  async function core({ userId, body, actor, expectedVersion, action, ip, requestId }) {
+    const changes = {};
+    if (body.fullName !== undefined) changes.fullName = body.fullName.trim();
+    if (body.alternateMobile !== undefined) {
+      const stored = uniquenessKeys.mobileStorage(body.alternateMobile);
+      if (stored === null) throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The alternate mobile number is not valid.');
+      changes.alternateMobile = stored;
+    }
+    if (body.gstin !== undefined) changes.gstin = body.gstin;
+    if (body.profileImageAssetId !== undefined) changes.profilePhotoAssetId = body.profileImageAssetId;
+    if (body.additionalInformation !== undefined) changes.additionalInfo = body.additionalInformation;
+    if (changes.fullName !== undefined && changes.fullName.length < 2) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The full name must have at least 2 characters.', {
+        meta: { errors: [{ path: 'fullName', message: 'NAME_TOO_SHORT' }] },
+      });
+    }
+
+    const out = await runInTransaction(client, async (session) => {
+      const current = await read(userId, session);
+      // A draft is not a customer yet; staff reach it through the drafts operations only.
+      if (expectedVersion !== null && current.profile.approval?.status === 'DRAFT') throw notFound();
+      if (expectedVersion !== null && current.profile.version !== expectedVersion)
+        throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
+      const before = {};
+      const after = {};
+      for (const [key, value] of Object.entries(changes)) {
+        const was = key === 'fullName' ? current.profile.fullName : current.profile[key];
+        if (was !== value) {
+          before[key] = was ?? null;
+          after[key] = value;
+        }
+      }
+      if (Object.keys(after).length === 0) return current; // nothing differs: no write, no version, no audit event
+      const at = clock();
+      const profile = await profiles.findOneAndUpdate(
+        { userId, version: current.profile.version },
+        { $set: { ...after, updatedAt: at }, $inc: { version: 1 } },
+        { session, returnDocument: 'after' },
+      );
+      if (after.fullName !== undefined) {
+        await users.updateOne({ _id: userId }, { $set: { fullName: after.fullName, updatedAt: at } }, { session });
+      }
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          actorName: actor.name ?? current.user.fullName,
+          action,
+          module: 'customers',
+          targetType: 'customer',
+          targetId: String(userId),
+          before,
+          after,
+          ip: ip ?? null,
+          requestId,
+          reason: null,
+        },
+        { session, clock },
+      );
+      return { ...current, profile, user: { ...current.user, fullName: after.fullName ?? current.user.fullName } };
+    });
+    return out;
+  }
 }

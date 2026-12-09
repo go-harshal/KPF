@@ -1,0 +1,41 @@
+// GET /me and the management-user operations (services/user-admin-service.js). For a General Manager the engine must see the
+// ROLE of the account the path names (it may act only below its own role), so that is loaded; a missing account is a 404.
+import { ApiError } from '@kpf/shared';
+import { etagFor, parseIfMatch } from '../db/version.js';
+
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
+
+export function createUserAdminHandlers({ userAdmin }) {
+  const targeted = {
+    load: async (req, principal) => {
+      if (principal.kind !== 'management') return {};
+      const resource = await userAdmin.roleOf(req.params.id);
+      if (!resource) throw notFound();
+      return { resource };
+    },
+  };
+  const withEtag = ({ status, data, version }) => ({ status, data, headers: { ETag: etagFor(version) } });
+  const change = (method) => ({
+    ...targeted,
+    handle: async ({ req, user, ip }) =>
+      withEtag(
+        await userAdmin[method]({
+          id: req.params.id,
+          body: req.body,
+          expected: parseIfMatch(req.get('If-Match')),
+          actor: actorOf(user),
+          ip,
+          requestId: req.id,
+        }),
+      ),
+  });
+  return {
+    get_me: { handle: async ({ user }) => userAdmin.me({ user }) },
+    get_admin_users: { handle: async ({ req }) => ({ status: 200, page: await userAdmin.list({ query: req.query }) }) },
+    get_admin_users_id: { ...targeted, handle: async ({ req }) => withEtag(await userAdmin.get({ id: req.params.id })) },
+    patch_admin_users_id: change('patch'),
+    post_admin_users_id_deactivate: change('deactivate'),
+    post_admin_users_id_reactivate: change('reactivate'),
+  };
+}
