@@ -734,8 +734,9 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         .id;
       pin = await geoPin('888881');
       otherPin = await geoPin('888882');
-      klass = (await call('POST', '/admin/pricing/classes', { token: T(), body: { code: 'PRICEX-A', name: bi('Wholesale') } })).json.data
-        .id;
+      klass = (
+        await call('POST', '/admin/pricing/classes', { token: T(), body: { code: 'PRICEX-A', name: bi('Wholesale'), status: 'ACTIVE' } })
+      ).json.data.id;
       inactiveClass = (
         await call('POST', '/admin/pricing/classes', { token: T(), body: { code: 'PRICEX-OLD', name: bi('Old'), status: 'INACTIVE' } })
       ).json.data.id;
