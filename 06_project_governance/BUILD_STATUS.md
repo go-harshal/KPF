@@ -389,4 +389,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract `1.1.0-draft.28` (PrivacyRequestResource gains reason). Built all 6 privacy request operations (handlers 165 of 241) and the empty-by-default `PRIVACY_REQUEST_DUE_DAYS` setting. GitHub Actions run 48350157571 on 3ea6e0a passed all three jobs (evidence/M43). Owner and counsel: supply the statutory period, the retention and erasure rules, and the notice wording.
 
 ## Update 2026-12-09 (contract defect, D-0129)
-- Fixed a defect in my contract migration script (a description spread to 21 unrelated fields). Local `npm run ci` exit 0. Pending the GitHub Actions run for this commit.
+- Fixed a defect in my contract migration script (a description spread to 21 unrelated fields). Local `npm run ci` exit 0; GitHub Actions run 48351648714 on b227a9e succeeded in all three jobs.
