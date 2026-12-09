@@ -474,7 +474,11 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
     const t = (await staffOpen('ASSISTANT_MANAGER')).json.data;
     await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id }, 'GENERAL_MANAGER');
     assert.equal((await act(t.id, 'escalate', { toLevel: 2, reason: 'x' }, 'ASSISTANT_MANAGER')).status, 422, 'reason too short');
-    assert.equal((await act(t.id, 'escalate', { toLevel: 1, reason: 'Not higher' }, 'ASSISTANT_MANAGER')).json.code, 'LEVEL_NOT_HIGHER');
+    assert.equal(
+      (await act(t.id, 'escalate', { toLevel: 1, reason: 'Not higher' }, 'ASSISTANT_MANAGER')).status,
+      422,
+      'the contract allows only levels 2 and 3',
+    );
     const esc = await act(t.id, 'escalate', { toLevel: 2, reason: 'Customer is a large trader' }, 'ASSISTANT_MANAGER');
     assert.equal(esc.status, 200, JSON.stringify(esc.json));
     assert.equal(esc.json.data.status, 'ESCALATED');
