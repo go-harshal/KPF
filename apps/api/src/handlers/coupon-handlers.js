@@ -45,7 +45,10 @@ export function createCouponHandlers({ couponService, onboarding }) {
     get_admin_coupons_id_assignments: {
       load: async (req, principal) =>
         principal.kind === 'management' && principal.role === 'MARKETING'
-          ? { scopeRecord: { onboardedBy: principal.id, pins: [...(principal.assignedPins ?? [])] } }
+          ? {
+              resource: { id: String(req.params.id) },
+              scopeRecord: { onboardedBy: principal.id, pins: [...(principal.assignedPins ?? [])] },
+            }
           : {},
       handle: async ({ req, principal, decision }) => ({
         status: 200,
