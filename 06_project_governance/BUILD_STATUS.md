@@ -296,3 +296,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Verified locally: 8 purge tests and the setting's env test, 10 of 10 purge mutants killed (evidence/M23/purge-local.txt). The database test (11th in `handoff.integration.test.js`) is NOT yet run.
 - For the owner (D-0108): the 30 days are counted from the day the draft was made, not from the last edit.
 - Measured: `npm run ci` exit 0 with 358 tests (evidence/M23/ci-local.txt); full mutation check 329 of 329 killed (evidence/M23/authz-mutation.txt).
+- **GitHub Actions run 48251254894 on commit 829595f: `verify`, `mobile` and `api-db` all succeeded** (`api-db` 313 tests, 0 failed, none skipped; the purge database test passes). TEST_MATRIX 217 rows: 141 PASS, 73 NOT RUN, 3 BLOCKED, counted from the file.
