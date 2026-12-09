@@ -173,3 +173,7 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - Condition `gmCreatedOffer` renamed `adminOffer` (offers created by Super Admin or General Manager, Q-15) in `x-authz-conditions`.
 - NOT changed, on purpose: `adminSession` stays on the six customer operations (revised Q-11, D-0062). Base-price create/edit stays Super Admin only because Q-02's "GM can create/edit" contradicts the PRD (D-0061).
 - Grant counts in `docs/AUTHZ_POLICY_REVIEW.md`: PRD 55, OWNER 22, PRD-INTERPRETED 6, INFERRED 6 (89).
+
+## draft.19 (D-0114, owner answers 2026-12-09 15:04 IST)
+- `get_catalogue_categories` and `get_catalogue_products` answered a single-item envelope although they are lists: they now answer `CategoryResourcePageEnvelope` / `ProductResourcePageEnvelope` and take `limit` and `cursor`. The products list and the product detail take optional `customerType` and `addressId`; the list also takes `categoryId`.
+- The pricing class has two sources (owner): `pricingClassId` on `ApprovalRequest` (set when the account is approved; shown on `CustomerResource`), and a default per customer type and PIN code through two new operations, `get_admin_pricing_class_defaults` and `put_admin_pricing_class_defaults` (239 operations). The account class wins over the default.

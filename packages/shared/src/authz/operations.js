@@ -327,6 +327,8 @@ export const OPERATIONS = Object.freeze({
     stepUp: 'critical',
   },
   get_admin_pricing_history: { m: 'GET', p: '/admin/pricing/history', kind: 'management', fn: 'basePrice', level: 'read' },
+  get_admin_pricing_class_defaults: { m: 'GET', p: '/admin/pricing/class-defaults', kind: 'management', fn: 'basePrice', level: 'read' },
+  put_admin_pricing_class_defaults: { m: 'PUT', p: '/admin/pricing/class-defaults', kind: 'management', fn: 'basePrice', level: 'write' },
   get_admin_inventory_balances: { m: 'GET', p: '/admin/inventory/balances', kind: 'management', fn: 'inventory', level: 'read' },
   post_admin_inventory_opening_balance: {
     m: 'POST',

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.18
+  version: 1.1.0-draft.19
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.18:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.19:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -2116,7 +2116,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a1
+      security: &a5
         - adminSession: []
       parameters:
         - name: id
@@ -3753,7 +3753,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CategoryResourceEnvelope"
+                $ref: "#/components/schemas/CategoryResourcePageEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3787,6 +3787,22 @@ paths:
       security:
         - bearerAuth: []
         - adminSession: []
+      parameters:
+        - &a1
+          name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - &a2
+          name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
       x-permission-action: self:categories:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -3810,14 +3826,14 @@ paths:
         - Catalogue
       operationId: get_catalogue_products
       summary: Published products filtered by address/type
-      description: "Published products filtered by address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts."
+      description: "Published products filtered by address/type. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Management sessions (adminSession) receive the customer view only: published content effective now, no drafts, no stock numbers and no customer-specific data. Allowed for roles that can read the catalogue (x-authz-management). Use /admin/catalogue/... to see or change drafts. Lists only products that are PUBLISHED and VISIBLE, serve the selected address’s PIN code for the selected customer type. A product that does not fit is not listed, and its detail is 404."
       responses:
         "200":
           description: Filtered, permission-scoped page of records. Sensitive fields are masked before serialization.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProductResourceEnvelope"
+                $ref: "#/components/schemas/ProductResourcePageEnvelope"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3851,6 +3867,30 @@ paths:
       security:
         - bearerAuth: []
         - adminSession: []
+      parameters:
+        - &a3
+          name: customerType
+          in: query
+          required: false
+          description: "The customer type the customer is shopping as. Must be one of the types the account is approved for. When left out: the one approved type, or 422 CUSTOMER_TYPE_REQUIRED when there are several. A management session must not send it (use previewCustomerType)."
+          schema:
+            $ref: "#/components/schemas/CustomerType"
+        - &a4
+          name: addressId
+          in: query
+          required: false
+          description: "One of the customer’s own active addresses. When left out: the default address. A management session must not send it (use previewPin)."
+          schema:
+            type: string
+            minLength: 1
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - *a1
+        - *a2
       x-permission-action: self:products:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -3922,6 +3962,8 @@ paths:
           schema:
             type: string
             minLength: 1
+        - *a3
+        - *a4
       x-permission-action: self:products:read
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -8167,7 +8209,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": &a2
+        "412": &a6
           description: Precondition failed; `If-Match` version does not match current record.
           content:
             application/problem+json:
@@ -8181,7 +8223,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -8961,7 +9003,7 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
-        "412": *a2
+        "412": *a6
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "415":
@@ -15387,7 +15429,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a8 []
+      security: &a10 []
       requestBody:
         required: true
         content:
@@ -15434,7 +15476,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a3
+      security: &a7
         - handoffSession: []
       x-record-scope: handoff-session-bound
       x-permission-action: self:draft:list
@@ -15466,7 +15508,7 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -15475,7 +15517,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a3
+      security: *a7
       requestBody:
         required: true
         content:
@@ -15519,7 +15561,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a3
+      security: *a7
       requestBody:
         required: true
         content:
@@ -15557,7 +15599,7 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -15566,7 +15608,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a3
+      security: *a7
       requestBody:
         required: true
         content:
@@ -15611,7 +15653,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -15682,24 +15724,11 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a4
+      security: &a8
         - bearerAuth: []
       parameters:
-        - &a5
-          name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - &a6
-          name: cursor
-          in: query
-          required: false
-          schema:
-            type: string
+        - *a1
+        - *a2
       x-record-scope: customer-owned
       x-permission-action: self:favourites:list
       x-authz-kind: customer
@@ -15736,7 +15765,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: productId
           in: path
@@ -15775,7 +15804,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: productId
           in: path
@@ -15819,10 +15848,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
       x-authz-kind: customer
@@ -15859,10 +15888,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
       x-authz-kind: customer
@@ -15899,7 +15928,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       requestBody:
         required: true
         content:
@@ -15942,7 +15971,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: deviceId
           in: path
@@ -15988,7 +16017,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: deviceId
           in: path
@@ -16033,7 +16062,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: id
           in: path
@@ -16078,7 +16107,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       requestBody:
         required: true
         content:
@@ -16123,10 +16152,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-record-scope: customer-owned
       x-permission-action: self:privacy_requests:list
       x-authz-kind: customer
@@ -16163,7 +16192,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: id
           in: path
@@ -16208,7 +16237,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: status
           in: query
@@ -16218,8 +16247,8 @@ paths:
             enum:
               - OPEN
               - RESOLVED
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -16263,7 +16292,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16308,7 +16337,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -16317,7 +16346,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16379,7 +16408,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -16388,7 +16417,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16449,7 +16478,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -16458,7 +16487,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16520,7 +16549,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -16529,7 +16558,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16593,7 +16622,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -16602,7 +16631,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16678,7 +16707,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16745,7 +16774,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16838,14 +16867,14 @@ paths:
         required: true
         description: The raw file. Only the media types the intent declared are accepted; JSON is not.
         content:
-          image/jpeg: &a7
+          image/jpeg: &a9
             schema:
               type: string
               format: binary
-          image/png: *a7
-          image/webp: *a7
-          application/pdf: *a7
-          text/csv: *a7
+          image/png: *a9
+          image/webp: *a9
+          application/pdf: *a9
+          text/csv: *a9
       x-permission-action: self:content:update
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -16906,7 +16935,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -16914,8 +16943,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -16961,7 +16990,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17034,7 +17063,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17104,15 +17133,15 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: status
           in: query
           required: false
           schema:
             type: string
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -17156,7 +17185,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17201,7 +17230,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17210,7 +17239,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17276,10 +17305,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -17323,7 +17352,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17368,7 +17397,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17377,7 +17406,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17436,7 +17465,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17445,7 +17474,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17506,7 +17535,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17515,7 +17544,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: id
           in: path
@@ -17580,10 +17609,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_templates:list
@@ -17617,7 +17646,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17626,7 +17655,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: key
           in: path
@@ -17695,7 +17724,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17704,7 +17733,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: key
           in: path
@@ -17779,7 +17808,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_routing:list
@@ -17812,7 +17841,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17821,7 +17850,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -17878,10 +17907,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
-        - *a5
-        - *a6
+        - *a1
+        - *a2
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_providers:list
@@ -17915,7 +17944,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17924,7 +17953,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a1
+      security: *a5
       parameters:
         - name: channel
           in: path
@@ -17983,7 +18012,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-        "412": *a2
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "428":
@@ -17992,7 +18021,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a4
+      security: *a8
       parameters:
         - name: id
           in: path
@@ -18045,7 +18074,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a10
       x-permission-action: public:health:list
       x-record-scope: public
       x-authz-kind: public
@@ -18054,6 +18083,122 @@ paths:
         - management
         - customer
         - handoff
+  /admin/pricing/class-defaults:
+    get:
+      tags:
+        - Pricing
+      operationId: get_admin_pricing_class_defaults
+      summary: Default pricing class for a customer type in a PIN code
+      description: Lists the defaults. A customer account’s own class (set at approval) wins over this default; with neither, only a rule with no class applies (D-0114). Readable by Super Admin, General Manager and Assistant Manager.
+      responses:
+        "200":
+          description: Filtered, permission-scoped page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceClassDefaultResourcePageEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: pinCodeId
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+        - name: customerType
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CustomerType"
+        - *a1
+        - *a2
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+      x-permission-action: class_defaults:list
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+    put:
+      tags:
+        - Pricing
+      operationId: put_admin_pricing_class_defaults
+      summary: Set or remove the default pricing class for a customer type in a PIN code
+      description: Sets the default for the pair, replacing an earlier one; leaving pricingClassId out removes it. The PIN code must be an active PIN_CODE place and the class ACTIVE. Super Admin and General Manager (base-price permission, no second person). Repeating the same request changes nothing. Audited.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceClassDefaultResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PriceClassDefaultRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: class_defaults:update
+      x-record-scope: role-policy
+      x-audit-event:
+        name: class_defaults.update
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: basePrice
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
 components:
   securitySchemes:
     bearerAuth:
@@ -18570,6 +18715,9 @@ components:
         remarks:
           type: string
           maxLength: 500
+        pricingClassId:
+          type: string
+          description: Optional. The pricing class of this customer account (an ACTIVE class). Only a Super Admin or General Manager may set it; 422 PRICING_CLASS_NOT_FOUND_OR_INACTIVE otherwise. It overrides the default for the customer type and PIN code (D-0114).
       additionalProperties: false
     RejectRequest:
       type: object
@@ -19263,7 +19411,7 @@ components:
           type: string
           maxLength: 500
       additionalProperties: false
-    CashCustomerConfirmationRequest: &a9
+    CashCustomerConfirmationRequest: &a11
       type: object
       required:
         - confirmed
@@ -19779,7 +19927,7 @@ components:
           minLength: 3
           maxLength: 1000
       additionalProperties: false
-    CashCollectionConfirmationRequest: *a9
+    CashCollectionConfirmationRequest: *a11
     AdminDeleteRequest:
       type: object
       required:
@@ -20018,16 +20166,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a15
+        challengeId: &a17
           type: string
-        methods: &a16
+        methods: &a18
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a17
+        expiresAt: &a19
           type: string
           format: date-time
       additionalProperties: false
@@ -20163,6 +20311,9 @@ components:
           $ref: "#/components/schemas/ActorResource"
         version:
           type: integer
+        pricingClassId:
+          type: string
+          description: The pricing class set on the account when it was approved. Shown only to roles that may read base prices.
         rejectionReason:
           type: string
           maxLength: 1000
@@ -21560,14 +21711,14 @@ components:
         createdAt:
           type: string
           format: date-time
-        complaintCopyIssuedAt: &a13
+        complaintCopyIssuedAt: &a15
           type: string
           format: date-time
         escalationLevel:
           type: integer
           minimum: 1
           maximum: 3
-        version: &a10
+        version: &a12
           type: integer
           minimum: 1
       additionalProperties: false
@@ -23205,8 +23356,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: &a11
+        expectedVersion: *a12
+        reason: &a13
           type: string
           minLength: 3
           maxLength: 500
@@ -23216,16 +23367,16 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: *a11
+        expectedVersion: *a12
+        reason: *a13
       additionalProperties: false
     InventoryAdjustmentApprovalRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        note: &a12
+        expectedVersion: *a12
+        note: &a14
           type: string
           maxLength: 500
       additionalProperties: false
@@ -23234,8 +23385,8 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        note: *a12
+        expectedVersion: *a12
+        note: *a14
       additionalProperties: false
     CustomerOrderCancelRequest:
       type: object
@@ -23243,16 +23394,16 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: *a11
+        expectedVersion: *a12
+        reason: *a13
       additionalProperties: false
     OrderApproveRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        notes: *a12
+        expectedVersion: *a12
+        notes: *a14
       additionalProperties: false
     OrderRepriceRequest:
       type: object
@@ -23260,17 +23411,17 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: *a11
-        notes: *a12
+        expectedVersion: *a12
+        reason: *a13
+        notes: *a14
       additionalProperties: false
     OrderTransitionRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        notes: *a12
+        expectedVersion: *a12
+        notes: *a14
       additionalProperties: false
     OrderHoldRequest:
       type: object
@@ -23278,24 +23429,24 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: *a11
+        expectedVersion: *a12
+        reason: *a13
       additionalProperties: false
     PaymentReconcileRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        note: *a12
+        expectedVersion: *a12
+        note: *a14
       additionalProperties: false
     AdLifecycleRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
-        reason: *a11
+        expectedVersion: *a12
+        reason: *a13
       additionalProperties: false
     CmsRestoreRequest:
       type: object
@@ -23303,11 +23454,11 @@ components:
         - versionId
         - expectedVersion
       properties:
-        expectedVersion: *a10
+        expectedVersion: *a12
         versionId:
           type: string
           minLength: 1
-        reason: *a11
+        reason: *a13
       additionalProperties: false
     CashApprovalMode:
       type: string
@@ -23349,8 +23500,8 @@ components:
           enum:
             - DRAFT
             - SUBMITTED
-        version: *a10
-        expiresAt: *a13
+        version: *a12
+        expiresAt: *a15
         emailVerified:
           type: boolean
         fullName:
@@ -23388,7 +23539,7 @@ components:
         sessionToken:
           type: string
           description: Returned once. Must not be logged.
-        expiresAt: *a13
+        expiresAt: *a15
         draft:
           $ref: "#/components/schemas/HandoffDraftResource"
       additionalProperties: false
@@ -23398,7 +23549,7 @@ components:
         - expectedVersion
       minProperties: 2
       properties:
-        expectedVersion: *a10
+        expectedVersion: *a12
         fullName:
           type: string
           minLength: 2
@@ -23461,7 +23612,7 @@ components:
           writeOnly: true
         consent:
           $ref: "#/components/schemas/ConsentInput"
-        expectedVersion: *a10
+        expectedVersion: *a12
       additionalProperties: false
     HandoffStateResource:
       type: object
@@ -23480,10 +23631,10 @@ components:
             - EXPIRED
             - REVOKED
             - SUBMITTED
-        issuedAt: *a13
-        expiresAt: *a13
-        redeemedAt: *a13
-        revokedAt: *a13
+        issuedAt: *a15
+        expiresAt: *a15
+        redeemedAt: *a15
+        revokedAt: *a15
       additionalProperties: false
       description: State only. The token is never returned after issue.
     HandoffRevokeRequest:
@@ -23491,7 +23642,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a11
+        reason: *a13
       additionalProperties: false
     HandoffDraftResourceEnvelope:
       type: object
@@ -23534,7 +23685,7 @@ components:
       properties:
         productId:
           type: string
-        addedAt: *a13
+        addedAt: *a15
       additionalProperties: false
     OfferResource:
       type: object
@@ -23553,8 +23704,8 @@ components:
           type: string
         assignedToMe:
           type: boolean
-        validFrom: *a13
-        validTo: *a13
+        validFrom: *a15
+        validTo: *a15
         eligibility:
           type: object
           required:
@@ -23621,8 +23772,8 @@ components:
             - IOS
         appVersion:
           type: string
-        registeredAt: *a13
-        lastRotatedAt: *a13
+        registeredAt: *a15
+        lastRotatedAt: *a15
       additionalProperties: false
     TicketThreadResource:
       type: object
@@ -23655,7 +23806,7 @@ components:
                 type: array
                 items:
                   type: string
-              createdAt: *a13
+              createdAt: *a15
             additionalProperties: false
       additionalProperties: false
     PrivacyRequestCreateRequest:
@@ -23702,9 +23853,9 @@ components:
             - PARTIALLY_FULFILLED
             - REJECTED
             - WITHDRAWN
-        receivedAt: *a13
-        dueAt: *a13
-        completedAt: *a13
+        receivedAt: *a15
+        dueAt: *a15
+        completedAt: *a15
         outcomeSummary:
           type: string
         legalHoldApplied:
@@ -23712,7 +23863,7 @@ components:
         customerId:
           type: string
           description: Present on admin responses only.
-        version: *a10
+        version: *a12
       additionalProperties: false
     PrivacyRequestProcessRequest:
       type: object
@@ -23728,14 +23879,14 @@ components:
             - FULFIL
             - PARTIALLY_FULFIL
             - REJECT
-        reason: *a11
+        reason: *a13
         legalHoldReason:
           type: string
           maxLength: 500
         outcomeSummary:
           type: string
           maxLength: 1000
-        expectedVersion: *a10
+        expectedVersion: *a12
       if:
         properties:
           action:
@@ -23885,9 +24036,9 @@ components:
             - BACKORDER
             - CANCEL_LINE
             - ADJUST_AND_FULFIL
-        createdAt: *a13
-        resolvedAt: *a13
-        version: *a10
+        createdAt: *a15
+        resolvedAt: *a15
+        version: *a12
       additionalProperties: false
     StockExceptionResolveRequest:
       type: object
@@ -23908,7 +24059,7 @@ components:
         note:
           type: string
           maxLength: 500
-        expectedVersion: *a10
+        expectedVersion: *a12
       if:
         properties:
           resolution:
@@ -23926,8 +24077,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
         lines:
           type: array
           minItems: 1
@@ -23953,8 +24104,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
         customerConsentConfirmed:
           type: boolean
       additionalProperties: false
@@ -23964,8 +24115,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
       additionalProperties: false
     CashReversalRequest:
       type: object
@@ -23973,8 +24124,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
       additionalProperties: false
     CashCorrectionRequest:
       type: object
@@ -23983,8 +24134,8 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
         amountPaise:
           type: integer
           minimum: 1
@@ -24017,7 +24168,7 @@ components:
           type: string
         assignedBy:
           $ref: "#/components/schemas/ActorResource"
-        assignedAt: *a13
+        assignedAt: *a15
         status:
           type: string
           enum:
@@ -24025,7 +24176,7 @@ components:
             - REVOKED
             - REDEEMED
             - EXPIRED
-        revokedAt: *a13
+        revokedAt: *a15
         revokedBy:
           $ref: "#/components/schemas/ActorResource"
         revokeReason:
@@ -24036,7 +24187,7 @@ components:
       required:
         - reason
       properties:
-        reason: *a11
+        reason: *a13
       additionalProperties: false
     TicketEscalateRequest:
       type: object
@@ -24048,7 +24199,7 @@ components:
           type: integer
           minimum: 2
           maximum: 3
-        reason: *a11
+        reason: *a13
       additionalProperties: false
     StockExceptionResourceEnvelope:
       type: object
@@ -24118,7 +24269,7 @@ components:
           maxLength: 64
           pattern: ^[A-Za-z0-9][A-Za-z0-9 ./_-]*$
           description: "Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number."
-        expectedVersion: *a10
+        expectedVersion: *a12
         reason:
           type: string
           minLength: 3
@@ -24141,7 +24292,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
+        expectedVersion: *a12
         note:
           type: string
           maxLength: 500
@@ -24156,7 +24307,7 @@ components:
           type: string
           minLength: 3
           maxLength: 2000
-        expectedVersion: *a10
+        expectedVersion: *a12
       additionalProperties: false
     GrievanceEscalateRequest:
       type: object
@@ -24164,8 +24315,8 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a11
-        expectedVersion: *a10
+        reason: *a13
+        expectedVersion: *a12
       additionalProperties: false
     NotificationTemplateResource:
       type: object
@@ -24203,8 +24354,8 @@ components:
           enum:
             - DRAFT
             - PUBLISHED
-        version: *a10
-        updatedAt: *a13
+        version: *a12
+        updatedAt: *a15
       additionalProperties: false
     NotificationTemplateUpsertRequest:
       type: object
@@ -24228,7 +24379,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
+        expectedVersion: *a12
       additionalProperties: false
     NotificationRoutingResource:
       type: object
@@ -24236,7 +24387,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a14
+        routes: &a16
           type: array
           items:
             type: object
@@ -24259,7 +24410,7 @@ components:
               enabled:
                 type: boolean
             additionalProperties: false
-        version: *a10
+        version: *a12
       additionalProperties: false
       description: In-app is the source of history; other channels are delivery channels.
     NotificationRoutingPutRequest:
@@ -24268,7 +24419,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a14
+        routes: *a16
         expectedVersion:
           type: integer
           minimum: 0
@@ -24292,7 +24443,7 @@ components:
           type: string
         healthy:
           type: boolean
-        version: *a10
+        version: *a12
       additionalProperties: false
       description: Non-secret settings only. Provider credentials live in the secret manager, never in this API.
     NotificationProviderPutRequest:
@@ -24382,7 +24533,7 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a10
+        expectedVersion: *a12
       additionalProperties: false
       description: Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).
     HealthResource:
@@ -24397,7 +24548,7 @@ components:
             - ok
         version:
           type: string
-        time: *a13
+        time: *a15
       additionalProperties: false
     HealthResourceEnvelope:
       type: object
@@ -24407,6 +24558,66 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/HealthResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    PriceClassDefaultRequest:
+      type: object
+      required:
+        - pinCodeId
+        - customerType
+      properties:
+        pinCodeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+        customerType:
+          $ref: "#/components/schemas/CustomerType"
+        pricingClassId:
+          type: string
+          description: An ACTIVE pricing class. Leave it out to remove the default for this type and PIN code.
+      additionalProperties: false
+    PriceClassDefaultResource:
+      type: object
+      required:
+        - pinCodeId
+        - customerType
+      properties:
+        pinCodeId:
+          type: string
+        customerType:
+          $ref: "#/components/schemas/CustomerType"
+        pricingClassId:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    PriceClassDefaultResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/PriceClassDefaultResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    PriceClassDefaultResourcePageEnvelope:
+      type: object
+      required:
+        - items
+        - requestId
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceClassDefaultResource"
+        nextCursor:
+          type:
+            - string
+            - "null"
         requestId:
           type: string
       additionalProperties: false
@@ -24441,9 +24652,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a15
-        methods: *a16
-        expiresAt: *a17
+        challengeId: *a17
+        methods: *a18
+        expiresAt: *a19
         provisioning:
           type: object
           required:
@@ -24467,9 +24678,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a15
-        methods: *a16
-        expiresAt: *a17
+        challengeId: *a17
+        methods: *a18
+        expiresAt: *a19
         recoveryCodes:
           type: array
           minItems: 10
@@ -24568,22 +24779,22 @@ components:
             $ref: "#/components/schemas/Problem"
     PayloadTooLarge:
       description: Payload exceeds configured secure upload/request size limit.
-      content: &a18
+      content: &a20
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     UnsupportedMediaType:
       description: Media type is not permitted.
-      content: *a18
+      content: *a20
     PreconditionRequired:
       description: If-Match must be supplied for a version-sensitive mutation.
-      content: *a18
+      content: *a20
     UpstreamError:
       description: An upstream provider failed; no provider secrets or internals are returned.
-      content: *a18
+      content: *a20
     ServiceUnavailable:
       description: Temporarily unavailable; retry only with idempotent semantics and the same Idempotency-Key.
-      content: *a18
+      content: *a20
     PublicLinkInvalid:
       description: The link is not valid or has expired. One answer for an unknown, expired, already used or orphaned token, so the answer reveals nothing about any account.
       content:

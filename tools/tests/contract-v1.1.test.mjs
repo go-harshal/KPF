@@ -12,8 +12,8 @@ const byId = Object.fromEntries(ops11.map((o) => [o.op.operationId, o]));
 test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
-  assert.equal(r.counts.operations, 237);
-  assert.equal(v11.info.version, '1.1.0-draft.18');
+  assert.equal(r.counts.operations, 239);
+  assert.equal(v11.info.version, '1.1.0-draft.19');
 });
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
@@ -150,4 +150,18 @@ test('draft.9: sign-in, token and MFA text describes what the server does', () =
   assert.match(bank.responses['412'].description, /expectedVersion/);
   assert.ok(!/If-Match/.test(bank.responses['412'].description));
   assert.match(byId.post_auth_customer_register.op.description, /PIN_NOT_SERVICEABLE/);
+});
+
+test('draft.19: the catalogue lists answer a page; the pricing class has two sources (D-0114)', () => {
+  for (const id of ['get_catalogue_categories', 'get_catalogue_products']) {
+    const ref = byId[id].op.responses['200'].content['application/json'].schema.$ref;
+    assert.match(ref, /PageEnvelope$/, id);
+    const names = byId[id].op.parameters.map((p) => p.name);
+    assert.ok(names.includes('limit') && names.includes('cursor'), id);
+  }
+  assert.ok(byId.get_catalogue_products.op.parameters.some((p) => p.name === 'addressId'));
+  assert.ok(S.ApprovalRequest.properties.pricingClassId);
+  assert.ok(S.CustomerResource.properties.pricingClassId);
+  assert.ok(byId.get_admin_pricing_class_defaults && byId.put_admin_pricing_class_defaults);
+  assert.equal(byId.put_admin_pricing_class_defaults.method, 'put');
 });

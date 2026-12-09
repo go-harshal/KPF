@@ -48,8 +48,8 @@ POST,/admin/geo/nodes,post_admin_geo_nodes,Geography administration,Create geo n
 PATCH,/admin/geo/nodes/{id},patch_admin_geo_nodes_id,Geography administration,Update/activate/deactivate node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/marketing-pin-assignments,post_admin_marketing_pin_assignments,Administration,Assign PIN code(s) to Marketing user,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/marketing-pin-assignments/{id},patch_admin_marketing_pin_assignments_id,Administration,Update assigned PINs,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
-GET,/catalogue/categories,get_catalogue_categories,Catalogue,Published bilingual category tree,,CategoryResourceEnvelope,Bearer token,
-GET,/catalogue/products,get_catalogue_products,Catalogue,Published products filtered by address/type,,ProductResourceEnvelope,Bearer token,
+GET,/catalogue/categories,get_catalogue_categories,Catalogue,Published bilingual category tree,,CategoryResourcePageEnvelope,Bearer token,
+GET,/catalogue/products,get_catalogue_products,Catalogue,Published products filtered by address/type,,ProductResourcePageEnvelope,Bearer token,
 GET,/catalogue/products/{id},get_catalogue_products_id,Catalogue,Published product detail,,ProductResourceEnvelope,Bearer token,
 GET,/catalogue/products/{id}/price,get_catalogue_products_id_price,Catalogue,Price quote for active customer address/type/qty,,PriceQuoteResourceEnvelope,Bearer token,
 GET,/admin/catalogue/products,get_admin_catalogue_products,Catalogue administration,Product list with drafts,,ProductResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
@@ -236,3 +236,5 @@ GET,/admin/notification-providers,get_admin_notification_providers,Settings,List
 PUT,/admin/notification-providers/{channel},put_admin_notification_providers_channel,Settings,Update provider settings,NotificationProviderPutRequest,NotificationProviderResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/orders/{id}/collected,post_orders_id_collected,Orders,Customer confirms collection of own order,CustomerOrderCollectedRequest,OrderResourceEnvelope,Bearer token,
 GET,/health,get_health,Platform,Liveness check,,HealthResourceEnvelope,Public / one-time token,
+GET,/admin/pricing/class-defaults,get_admin_pricing_class_defaults,Pricing,Default pricing class for a customer type in a PIN code,,PriceClassDefaultResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+PUT,/admin/pricing/class-defaults,put_admin_pricing_class_defaults,Pricing,Set or remove the default pricing class for a customer type in a PIN code,PriceClassDefaultRequest,PriceClassDefaultResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

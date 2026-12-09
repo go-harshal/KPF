@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.18
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.19
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.18';
+d.info.version = '1.1.0-draft.19';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1641,6 +1641,126 @@ add({
   sec: 'pub',
   res: 'HealthResource',
 });
+// ---------------------------------------------------------------- draft.19: pricing class sources, catalogue list shape and selection (D-0114)
+// 1. The two catalogue list operations answered a single-item envelope; they answer a page.
+{
+  const sel = [
+    {
+      name: 'customerType',
+      in: 'query',
+      required: false,
+      description:
+        'The customer type the customer is shopping as. Must be one of the types the account is approved for. When left out: the one approved type, or 422 CUSTOMER_TYPE_REQUIRED when there are several. A management session must not send it (use previewCustomerType).',
+      schema: ref('CustomerType'),
+    },
+    {
+      name: 'addressId',
+      in: 'query',
+      required: false,
+      description:
+        'One of the customer’s own active addresses. When left out: the default address. A management session must not send it (use previewPin).',
+      schema: { type: 'string', minLength: 1 },
+    },
+  ];
+  const cats = d.paths['/catalogue/categories'].get;
+  cats.responses['200'].content['application/json'].schema = ref('CategoryResourcePageEnvelope');
+  cats.parameters = [...(cats.parameters ?? []), ...page];
+  const prods = d.paths['/catalogue/products'].get;
+  prods.responses['200'].content['application/json'].schema = ref('ProductResourcePageEnvelope');
+  prods.parameters = [
+    ...(prods.parameters ?? []),
+    ...sel,
+    { name: 'categoryId', in: 'query', required: false, schema: { type: 'string', minLength: 1 } },
+    ...page,
+  ];
+  const one = d.paths['/catalogue/products/{id}'].get;
+  one.parameters = [...(one.parameters ?? []), ...sel];
+  prods.description +=
+    ' Lists only products that are PUBLISHED and VISIBLE, serve the selected address’s PIN code for the selected customer type. A product that does not fit is not listed, and its detail is 404.';
+}
+// 2. The pricing class of a customer comes from two places (owner 2026-12-09): the customer account, set when Super Admin or General Manager approves it, and a default for a customer type in a PIN code.
+S.ApprovalRequest.properties.pricingClassId = {
+  type: 'string',
+  description:
+    'Optional. The pricing class of this customer account (an ACTIVE class). Only a Super Admin or General Manager may set it; 422 PRICING_CLASS_NOT_FOUND_OR_INACTIVE otherwise. It overrides the default for the customer type and PIN code (D-0114).',
+};
+S.CustomerResource.properties.pricingClassId = {
+  type: 'string',
+  description: 'The pricing class set on the account when it was approved. Shown only to roles that may read base prices.',
+};
+defs({
+  PriceClassDefaultRequest: {
+    type: 'object',
+    required: ['pinCodeId', 'customerType'],
+    properties: {
+      pinCodeId: str(64, 1),
+      customerType: ref('CustomerType'),
+      pricingClassId: {
+        type: 'string',
+        description: 'An ACTIVE pricing class. Leave it out to remove the default for this type and PIN code.',
+      },
+    },
+    additionalProperties: false,
+  },
+  PriceClassDefaultResource: {
+    type: 'object',
+    required: ['pinCodeId', 'customerType'],
+    properties: {
+      pinCodeId: { type: 'string' },
+      customerType: ref('CustomerType'),
+      pricingClassId: { type: 'string' },
+      updatedAt: { type: 'string', format: 'date-time' },
+    },
+    additionalProperties: false,
+  },
+});
+S.PriceClassDefaultResourceEnvelope = {
+  type: 'object',
+  required: ['data', 'requestId'],
+  properties: { data: ref('PriceClassDefaultResource'), requestId: { type: 'string' } },
+  additionalProperties: false,
+};
+S.PriceClassDefaultResourcePageEnvelope = {
+  type: 'object',
+  required: ['items', 'requestId'],
+  properties: {
+    items: { type: 'array', items: ref('PriceClassDefaultResource') },
+    nextCursor: { type: ['string', 'null'] },
+    requestId: { type: 'string' },
+  },
+  additionalProperties: false,
+};
+add({
+  method: 'get',
+  path: '/admin/pricing/class-defaults',
+  id: 'get_admin_pricing_class_defaults',
+  tag: 'Pricing',
+  summary: 'Default pricing class for a customer type in a PIN code',
+  desc: 'Lists the defaults. A customer account’s own class (set at approval) wins over this default; with neither, only a rule with no class applies (D-0114). Readable by Super Admin, General Manager and Assistant Manager.',
+  sec: 'admin',
+  res: 'PriceClassDefaultResource',
+  list: true,
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'],
+  q: [
+    { name: 'pinCodeId', in: 'query', required: false, schema: { type: 'string', minLength: 1 } },
+    { name: 'customerType', in: 'query', required: false, schema: ref('CustomerType') },
+  ],
+});
+add({
+  method: 'put',
+  path: '/admin/pricing/class-defaults',
+  id: 'put_admin_pricing_class_defaults',
+  tag: 'Pricing',
+  summary: 'Set or remove the default pricing class for a customer type in a PIN code',
+  desc: 'Sets the default for the pair, replacing an earlier one; leaving pricingClassId out removes it. The PIN code must be an active PIN_CODE place and the class ACTIVE. Super Admin and General Manager (base-price permission, no second person). Repeating the same request changes nothing. Audited.',
+  sec: 'admin',
+  req: 'PriceClassDefaultRequest',
+  res: 'PriceClassDefaultResource',
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER'],
+});
+note(
+  'N12 draft.19: the catalogue list operations answer a page and take customerType, addressId and categoryId; ApprovalRequest and CustomerResource carry the account pricing class; two operations keep the default class for a customer type in a PIN code (D-0114)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2115,7 +2235,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.18:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.19:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
