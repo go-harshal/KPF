@@ -35,7 +35,8 @@ export async function ensureCollections(db, specs = COLLECTION_SPECS) {
     const options = { validator: spec.validator, validationLevel: 'strict', validationAction: 'error' };
     if (existing.has(spec.name)) await db.command({ collMod: spec.name, ...options });
     else await db.createCollection(spec.name, options);
-    await db.collection(spec.name).createIndexes(spec.indexes.map((i) => ({ key: i.key, ...i.options })));
+    // A collection that is only ever read and written by _id (a counter) has no secondary index; createIndexes refuses an empty list.
+    if (spec.indexes.length > 0) await db.collection(spec.name).createIndexes(spec.indexes.map((i) => ({ key: i.key, ...i.options })));
     done.push(spec.name);
   }
   return done;
