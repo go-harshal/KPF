@@ -201,3 +201,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.27 (D-0127: grievances)
 - `GrievanceResource` gains optional `category`, `priority`, `orderId` and `resolution` (a customer has to be able to read the answer they are owed); `status` is now the enum `OPEN`, `ACKNOWLEDGED`, `RESOLVED` (it was free text); `dueAt` says which deadline it is. The eight grievance operations describe the decided behaviour (D-0127), including the new errors `TOO_MANY_OPEN_GRIEVANCES`, `GRIEVANCE_NOT_OPEN`, `GRIEVANCE_NOT_ACKNOWLEDGED`, `GRIEVANCE_CLOSED` and `MAX_ESCALATION_LEVEL`.
+
+## draft.28 (D-0128: privacy requests)
+- `PrivacyRequestResource` gains optional `reason` (the person has to be told why a request was rejected or only partly met); `dueAt`, `status` and the six operations describe the decided behaviour, including `PRIVACY_REQUEST_ALREADY_OPEN`, `IDENTITY_NOT_VERIFIED` and `PRIVACY_REQUEST_STATE`.

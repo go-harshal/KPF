@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.27
+  version: 1.1.0-draft.28
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.28:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -16083,7 +16083,7 @@ paths:
         - Customers
       operationId: post_customers_me_privacy_requests
       summary: Submit a privacy / data-subject request
-      description: Covers access, correction, completion/update, erasure, consent withdrawal and nomination. Starts the statutory clock; dueAt is set from configuration. Requires Idempotency-Key.
+      description: Files a request of one of the six types. Allowed for Pending, Rejected and Suspended customers too. consentPurposeCodes is accepted only for CONSENT_WITHDRAWAL (1 to 10 distinct upper-case codes). One open request of each type at a time (409 PRIVACY_REQUEST_ALREADY_OPEN). The platform records and tracks the request; it does not export, correct or erase data by itself. Requires Idempotency-Key.
       responses:
         "201":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -16128,7 +16128,7 @@ paths:
         - Customers
       operationId: get_customers_me_privacy_requests
       summary: List my privacy requests
-      description: Status of requests I submitted.
+      description: Your own requests, newest first.
       responses:
         "200":
           description: Filtered, permission-scoped page.
@@ -16168,7 +16168,7 @@ paths:
         - Customers
       operationId: get_customers_me_privacy_requests_id
       summary: Check one privacy request
-      description: Status and outcome of one request.
+      description: Status and outcome of one of your own requests, including the reason when it was rejected or only partly met; anyone else is 404.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17109,7 +17109,7 @@ paths:
         - Administration
       operationId: get_admin_privacy_requests
       summary: List privacy requests
-      description: Queue sorted by dueAt asc.
+      description: The queue, due soonest first; requests with no due date follow, oldest first, and finished ones come last. Optional status filter. Super Admin, General Manager and Assistant Manager.
       responses:
         "200":
           description: Filtered, permission-scoped page.
@@ -17161,7 +17161,7 @@ paths:
         - Administration
       operationId: get_admin_privacy_requests_id
       summary: Read a privacy request
-      description: Detail including legal-hold flag.
+      description: Detail including the legal-hold flag and the customer id.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -17212,7 +17212,7 @@ paths:
         - Administration
       operationId: post_admin_privacy_requests_id_process
       summary: Advance a privacy request
-      description: Identity verification, start, fulfil, partial fulfil or reject. Legal retention is applied before erasure. Audited. Requires Idempotency-Key.
+      description: "Super Admin only. VERIFY_IDENTITY (RECEIVED to IDENTITY_VERIFICATION), START (only after verification: 409 IDENTITY_NOT_VERIFIED), FULFIL and PARTIALLY_FULFIL (from IN_PROGRESS), REJECT (from any open state). PARTIALLY_FULFIL and REJECT need a reason, which the customer can read; legalHoldReason (only with those two) sets legalHoldApplied; outcomeSummary only when finishing. Any other state is 409 PRIVACY_REQUEST_STATE; a stale expectedVersion is 412. Records that staff did the work; it does not carry it out. Requires Idempotency-Key. Audited."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -21879,6 +21879,7 @@ components:
         complaintCopyIssuedAt: &a15
           type: string
           format: date-time
+          description: Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed).
         escalationLevel:
           type: integer
           minimum: 1
@@ -24036,6 +24037,7 @@ components:
             - PARTIALLY_FULFILLED
             - REJECTED
             - WITHDRAWN
+          description: RECEIVED; IDENTITY_VERIFICATION means identity has been checked and the work has not started; IN_PROGRESS; then FULFILLED, PARTIALLY_FULFILLED or REJECTED. WITHDRAWN is not used yet (there is no operation to withdraw).
         receivedAt: *a15
         dueAt: *a15
         completedAt: *a15
@@ -24047,6 +24049,9 @@ components:
           type: string
           description: Present on admin responses only.
         version: *a12
+        reason:
+          type: string
+          maxLength: 500
       additionalProperties: false
     PrivacyRequestProcessRequest:
       type: object

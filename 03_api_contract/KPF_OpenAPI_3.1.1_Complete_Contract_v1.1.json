@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.27",
+    "version": "1.1.0-draft.28",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.28:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -24388,7 +24388,7 @@
         ],
         "operationId": "post_customers_me_privacy_requests",
         "summary": "Submit a privacy / data-subject request",
-        "description": "Covers access, correction, completion/update, erasure, consent withdrawal and nomination. Starts the statutory clock; dueAt is set from configuration. Requires Idempotency-Key.",
+        "description": "Files a request of one of the six types. Allowed for Pending, Rejected and Suspended customers too. consentPurposeCodes is accepted only for CONSENT_WITHDRAWAL (1 to 10 distinct upper-case codes). One open request of each type at a time (409 PRIVACY_REQUEST_ALREADY_OPEN). The platform records and tracks the request; it does not export, correct or erase data by itself. Requires Idempotency-Key.",
         "responses": {
           "201": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -24460,7 +24460,7 @@
         ],
         "operationId": "get_customers_me_privacy_requests",
         "summary": "List my privacy requests",
-        "description": "Status of requests I submitted.",
+        "description": "Your own requests, newest first.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page.",
@@ -24539,7 +24539,7 @@
         ],
         "operationId": "get_customers_me_privacy_requests_id",
         "summary": "Check one privacy request",
-        "description": "Status and outcome of one request.",
+        "description": "Status and outcome of one of your own requests, including the reason when it was rejected or only partly met; anyone else is 404.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26067,7 +26067,7 @@
         ],
         "operationId": "get_admin_privacy_requests",
         "summary": "List privacy requests",
-        "description": "Queue sorted by dueAt asc.",
+        "description": "The queue, due soonest first; requests with no due date follow, oldest first, and finished ones come last. Optional status filter. Super Admin, General Manager and Assistant Manager.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page.",
@@ -26162,7 +26162,7 @@
         ],
         "operationId": "get_admin_privacy_requests_id",
         "summary": "Read a privacy request",
-        "description": "Detail including legal-hold flag.",
+        "description": "Detail including the legal-hold flag and the customer id.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -26239,7 +26239,7 @@
         ],
         "operationId": "post_admin_privacy_requests_id_process",
         "summary": "Advance a privacy request",
-        "description": "Identity verification, start, fulfil, partial fulfil or reject. Legal retention is applied before erasure. Audited. Requires Idempotency-Key.",
+        "description": "Super Admin only. VERIFY_IDENTITY (RECEIVED to IDENTITY_VERIFICATION), START (only after verification: 409 IDENTITY_NOT_VERIFIED), FULFIL and PARTIALLY_FULFIL (from IN_PROGRESS), REJECT (from any open state). PARTIALLY_FULFIL and REJECT need a reason, which the customer can read; legalHoldReason (only with those two) sets legalHoldApplied; outcomeSummary only when finishing. Any other state is 409 PRIVACY_REQUEST_STATE; a stale expectedVersion is 412. Records that staff did the work; it does not carry it out. Requires Idempotency-Key. Audited.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -33017,7 +33017,8 @@
           },
           "complaintCopyIssuedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "escalationLevel": {
             "type": "integer",
@@ -35700,7 +35701,8 @@
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "emailVerified": {
             "type": "boolean"
@@ -35757,7 +35759,8 @@
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "draft": {
             "$ref": "#/components/schemas/HandoffDraftResource"
@@ -35888,19 +35891,23 @@
           },
           "issuedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "redeemedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "revokedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           }
         },
         "additionalProperties": false,
@@ -35980,7 +35987,8 @@
           },
           "addedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           }
         },
         "additionalProperties": false
@@ -36010,11 +36018,13 @@
           },
           "validFrom": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "validTo": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "eligibility": {
             "type": "object",
@@ -36114,11 +36124,13 @@
           },
           "registeredAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "lastRotatedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           }
         },
         "additionalProperties": false
@@ -36165,7 +36177,8 @@
                 },
                 "createdAt": {
                   "type": "string",
-                  "format": "date-time"
+                  "format": "date-time",
+                  "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
                 }
               },
               "additionalProperties": false
@@ -36229,19 +36242,23 @@
               "PARTIALLY_FULFILLED",
               "REJECTED",
               "WITHDRAWN"
-            ]
+            ],
+            "description": "RECEIVED; IDENTITY_VERIFICATION means identity has been checked and the work has not started; IN_PROGRESS; then FULFILLED, PARTIALLY_FULFILLED or REJECTED. WITHDRAWN is not used yet (there is no operation to withdraw)."
           },
           "receivedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "dueAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "completedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "outcomeSummary": {
             "type": "string"
@@ -36256,6 +36273,10 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "additionalProperties": false
@@ -36511,11 +36532,13 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "resolvedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "version": {
             "type": "integer",
@@ -36738,7 +36761,8 @@
           },
           "assignedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "status": {
             "type": "string",
@@ -36751,7 +36775,8 @@
           },
           "revokedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           },
           "revokedBy": {
             "$ref": "#/components/schemas/ActorResource"
@@ -37029,7 +37054,8 @@
           },
           "updatedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           }
         },
         "additionalProperties": false
@@ -37348,7 +37374,8 @@
           },
           "time": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
           }
         },
         "additionalProperties": false

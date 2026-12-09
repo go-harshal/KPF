@@ -143,6 +143,15 @@ export function loadEnv(source = process.env) {
   if (!Number.isInteger(grievanceResolveDays) || grievanceResolveDays < 1 || grievanceResolveDays > 365)
     errors.push('GRIEVANCE_RESOLVE_DAYS must be a whole number from 1 to 365');
   const grievance = Object.freeze({ ackHours: grievanceAckHours, resolveDays: grievanceResolveDays });
+  // Privacy-request clock (D-0128). No period is stated in the approved documents and none is assumed: with the setting empty a request
+  // has no due date. Counsel supplies the period; the value is whole days from receipt.
+  const privacyDueRaw = (source.PRIVACY_REQUEST_DUE_DAYS ?? '').trim();
+  const privacyRequestDueDays = privacyDueRaw === '' ? null : Number(privacyDueRaw);
+  if (
+    privacyRequestDueDays !== null &&
+    (!Number.isInteger(privacyRequestDueDays) || privacyRequestDueDays < 1 || privacyRequestDueDays > 365)
+  )
+    errors.push('PRIVACY_REQUEST_DUE_DAYS must be empty or a whole number from 1 to 365');
   // Uploads (D-0102). Where private files live, how long an upload address works, the size cap per purpose, and the malware scanner.
   // The size caps, the lifetime and the choice of scanner are my proposals; the owner has approved none of them yet.
   let apiOrigin = '';
@@ -203,6 +212,7 @@ export function loadEnv(source = process.env) {
     smtp,
     razorpay,
     grievance,
+    privacyRequestDueDays,
     trustProxyHops,
     assetStorageDir,
     uploadCaps,

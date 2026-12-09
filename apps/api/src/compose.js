@@ -43,10 +43,12 @@ import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
 import { createStockExceptionReadService } from './services/stock-exception-read-service.js';
 import { createDeviceHandlers } from './handlers/device-handlers.js';
+import { createPrivacyRequestHandlers } from './handlers/privacy-request-handlers.js';
 import { createGrievanceHandlers } from './handlers/grievance-handlers.js';
 import { createFavouriteHandlers } from './handlers/favourite-handlers.js';
 import { createOfferHandlers } from './handlers/offer-handlers.js';
 import { createDeviceService } from './services/device-service.js';
+import { createPrivacyRequestService } from './services/privacy-request-service.js';
 import { createGrievanceService } from './services/grievance-service.js';
 import { createFavouriteService } from './services/favourite-service.js';
 import { createOfferService } from './services/offer-service.js';
@@ -119,6 +121,7 @@ export function buildApp({
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
+  const privacy = createPrivacyRequestService({ client, db, config: env, clock });
   const grievances = createGrievanceService({ client, db, config: env, outbox, clock });
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
@@ -155,6 +158,7 @@ export function buildApp({
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),
     ...createGrievanceHandlers({ grievances }),
+    ...createPrivacyRequestHandlers({ privacy }),
     ...createStockExceptionHandlers({ stockExceptions }),
   };
   const authorizer = authz.createAuthorizer({

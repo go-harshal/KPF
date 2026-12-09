@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.27
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.28
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.27';
+d.info.version = '1.1.0-draft.28';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1982,6 +1982,24 @@ d.paths['/admin/grievances/{id}/escalate'].post.description =
 note(
   'N20 draft.27: grievance resource gains category, priority, orderId and resolution; status values defined; operations describe the decided behaviour (D-0127)',
 );
+// ---------------------------------------------------------------- draft.28: privacy requests (D-0128)
+// A rejected or partly met request has to tell the person why; the resource had no place for the reason.
+S.PrivacyRequestResource.properties.reason = { type: 'string', maxLength: 500 };
+S.PrivacyRequestResource.properties.dueAt.description =
+  'Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed).';
+S.PrivacyRequestResource.properties.status.description =
+  'RECEIVED; IDENTITY_VERIFICATION means identity has been checked and the work has not started; IN_PROGRESS; then FULFILLED, PARTIALLY_FULFILLED or REJECTED. WITHDRAWN is not used yet (there is no operation to withdraw).';
+d.paths['/customers/me/privacy-requests'].post.description =
+  'Files a request of one of the six types. Allowed for Pending, Rejected and Suspended customers too. consentPurposeCodes is accepted only for CONSENT_WITHDRAWAL (1 to 10 distinct upper-case codes). One open request of each type at a time (409 PRIVACY_REQUEST_ALREADY_OPEN). The platform records and tracks the request; it does not export, correct or erase data by itself. Requires Idempotency-Key.';
+d.paths['/customers/me/privacy-requests'].get.description = 'Your own requests, newest first.';
+d.paths['/customers/me/privacy-requests/{id}'].get.description =
+  'Status and outcome of one of your own requests, including the reason when it was rejected or only partly met; anyone else is 404.';
+d.paths['/admin/privacy-requests'].get.description =
+  'The queue, due soonest first; requests with no due date follow, oldest first, and finished ones come last. Optional status filter. Super Admin, General Manager and Assistant Manager.';
+d.paths['/admin/privacy-requests/{id}'].get.description = 'Detail including the legal-hold flag and the customer id.';
+d.paths['/admin/privacy-requests/{id}/process'].post.description =
+  'Super Admin only. VERIFY_IDENTITY (RECEIVED to IDENTITY_VERIFICATION), START (only after verification: 409 IDENTITY_NOT_VERIFIED), FULFIL and PARTIALLY_FULFIL (from IN_PROGRESS), REJECT (from any open state). PARTIALLY_FULFIL and REJECT need a reason, which the customer can read; legalHoldReason (only with those two) sets legalHoldApplied; outcomeSummary only when finishing. Any other state is 409 PRIVACY_REQUEST_STATE; a stale expectedVersion is 412. Records that staff did the work; it does not carry it out. Requires Idempotency-Key. Audited.';
+note('N21 draft.28: privacy request resource gains reason; operations describe the decided behaviour (D-0128)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2456,7 +2474,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.27:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.28:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
