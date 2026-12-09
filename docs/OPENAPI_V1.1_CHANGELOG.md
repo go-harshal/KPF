@@ -189,3 +189,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.23 (D-0122, coupons on cart, quote and order; offer lists; code validation)
 - `OfferResource` gains `code` (a customer has to see what to type). `stackingPolicy` on `CouponMutationRequest` and `CouponResource` is now an enum, `STACKABLE` or `EXCLUSIVE` (it was free text with no defined values).
 - Cart, quote and place-order descriptions: coupon codes (at most 5) are applied in the order sent; unusable codes are 422 with the code and reasons; place order re-checks them (409 `QUOTE_STALE`, 409 `COUPON_CAP_REACHED`). `post_cart_coupons_validate`, `get_offers` and `get_customers_me_offers` describe what they return and how a refusal is reported (the cart resource has no place for reasons, so a refusal is 422 with `codes[n]`).
+
+## draft.24 (D-0123, D-0124: stock counts; stock exception reads)
+- Descriptions only, no schema change: the four stock count operations state the decided behaviour (variance against the books at the count time, creator cannot reconcile, one COUNT_VARIANCE movement per line), and the stock exception list states that resolve is not available yet.

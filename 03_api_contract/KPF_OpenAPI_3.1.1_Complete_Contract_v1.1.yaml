@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.23
+  version: 1.1.0-draft.24
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.23:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.24:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -6245,7 +6245,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_stock_counts
       summary: Create stock-count session
-      description: Create stock-count session. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Records the quantities found on the shelf at countedAt (not in the future; 1 to 200 lines, one per product and variant; zero is allowed; the unit must be the product unit and within its decimals). Creates a DRAFT. Stock does not change until the count is reconciled. Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -6333,7 +6333,7 @@ paths:
         - Inventory
       operationId: get_admin_inventory_stock_counts
       summary: Get  admin inventory stock-counts
-      description: Get  admin inventory stock-counts. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Stock counts, newest first, optionally filtered by status (DRAFT, SUBMITTED, RECONCILED, CANCELLED). Super Admin, General Manager and Assistant Manager.
       responses:
         "200":
           description: Filtered, permission-scoped page. Sensitive fields are masked before serialization.
@@ -6412,7 +6412,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_stock_counts_id_submit
       summary: Submit counted quantity
-      description: Submit counted quantity. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: DRAFT to SUBMITTED, with expectedVersion (412 if it moved) and an optional note. The counted quantities cannot be edited; to correct a count, make another. Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -6502,7 +6502,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_stock_counts_id_reconcile
       summary: Post variance movements
-      description: Post variance movements. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: SUBMITTED to RECONCILED by someone other than the creator. For each line the expected quantity is the stock on hand now minus every movement posted after countedAt (the books at the count time); the difference is posted as one COUNT_VARIANCE movement per line with a nonzero difference, all in one transaction. A decrease that stock cannot cover is 409 INSUFFICIENT_STOCK and nothing is posted. The resource then shows expectedQuantity and varianceQuantity on each line. Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -16213,7 +16213,7 @@ paths:
         - Inventory
       operationId: get_admin_inventory_exceptions
       summary: List stock exceptions
-      description: "Open and resolved stock exceptions raised when approved-and-paid orders cannot be fully served. Stable order: createdAt desc, id desc."
+      description: "Open and resolved stock exceptions raised when approved-and-paid orders cannot be fully served. Stable order: createdAt desc, id desc. Read only in this release step: resolving an exception is not available yet (it needs the refund path). An exception closes when staff move the order back to PROCESSING after the stock is restored, with resolution ADJUST_AND_FULFIL."
       responses:
         "200":
           description: Filtered, permission-scoped page.

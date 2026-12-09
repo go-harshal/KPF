@@ -22,6 +22,7 @@ import { PRODUCTS, UNITS } from '../db/catalogue.js';
 import { updateVersioned } from '../db/version.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
+import { createStockCounts } from './stock-count-service.js';
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (errors) =>
@@ -499,7 +500,10 @@ export function createInventoryService({ client, db, clock = () => new Date() })
     return out;
   }
 
+  const stockCounts = createStockCounts({ client, db, clock, microToText, stockItem, ensureBalance, postMovement });
+
   return Object.freeze({
+    ...stockCounts,
     deductSale,
     async getLocation() {
       return { status: 200, data: toLocationResource(await locations.findOne({ code: LOCATION_CODE })) };

@@ -92,3 +92,42 @@ export function checkLocation(body) {
   if (typeof body.validated !== 'boolean') return bad('validated', 'VALIDATED_REQUIRED');
   return { ok: true, value: { name, address, validated: body.validated } };
 }
+
+export const MAX_COUNT_LINES = 200;
+
+/**
+ * A counted quantity in micro-units: like any stock quantity but zero is allowed (nothing was found on the shelf).
+ * Returns { ok, micro } or { ok: false, reason }.
+ */
+export function countedMicro(text, precision) {
+  if (typeof text === 'string' && /^0+(\.0*)?$/.test(text)) return { ok: true, micro: 0n };
+  const q = quantityMicro(text, precision);
+  return q.ok ? { ok: true, micro: q.micro } : q;
+}
+
+/**
+ * The shape of a stock count (D-0124): when it was counted (not in the future) and between 1 and 200 lines, each naming a product (and
+ * variant) once, with the counted quantity as text and the unit code. Product, variant, unit and precision are checked against the
+ * catalogue by the service. Returns { ok, value: { countedAt: Date, lines } } or { ok: false, field, reason }.
+ */
+export function checkStockCountShape(body, now) {
+  if (typeof body.countedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(body.countedAt)) return bad('countedAt', 'DATE_TIME_NOT_VALID');
+  const countedAt = new Date(body.countedAt);
+  if (Number.isNaN(countedAt.getTime())) return bad('countedAt', 'DATE_TIME_NOT_VALID');
+  if (countedAt > now) return bad('countedAt', 'COUNT_TIME_IN_FUTURE');
+  if (!Array.isArray(body.lines) || body.lines.length < 1) return bad('lines', 'LINES_REQUIRED');
+  if (body.lines.length > MAX_COUNT_LINES) return bad('lines', 'TOO_MANY_LINES');
+  const seen = new Set();
+  const lines = [];
+  for (const [i, l] of body.lines.entries()) {
+    const id = idsOf(l ?? {});
+    if (id) return bad(`lines[${i}].${id.field}`, id.reason);
+    if (typeof l.countedQuantity !== 'string') return bad(`lines[${i}].countedQuantity`, 'QUANTITY_NOT_VALID');
+    if (typeof l.unitCode !== 'string' || l.unitCode.length === 0) return bad(`lines[${i}].unitCode`, 'UNIT_REQUIRED');
+    const key = `${l.productId}:${l.variantId ?? ''}`;
+    if (seen.has(key)) return bad(`lines[${i}]`, 'DUPLICATE_LINE');
+    seen.add(key);
+    lines.push({ productId: l.productId, variantId: l.variantId ?? null, countedQuantity: l.countedQuantity, unitCode: l.unitCode });
+  }
+  return { ok: true, value: { countedAt, lines } };
+}

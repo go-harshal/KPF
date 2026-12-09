@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.23
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.24
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.23';
+d.info.version = '1.1.0-draft.24';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -1926,6 +1926,18 @@ d.paths['/orders'].post.description +=
 note(
   'N16 draft.23: OfferResource gains code; stackingPolicy has the values STACKABLE and EXCLUSIVE; coupons are applied on cart, quote and order; code validation and the two offer lists are described (D-0122)',
 );
+// ---------------------------------------------------------------- draft.24: stock counts; stock exception reads (D-0123, D-0124)
+d.paths['/admin/inventory/stock-counts'].post.description =
+  'Records the quantities found on the shelf at countedAt (not in the future; 1 to 200 lines, one per product and variant; zero is allowed; the unit must be the product unit and within its decimals). Creates a DRAFT. Stock does not change until the count is reconciled. Requires Idempotency-Key.';
+d.paths['/admin/inventory/stock-counts'].get.description =
+  'Stock counts, newest first, optionally filtered by status (DRAFT, SUBMITTED, RECONCILED, CANCELLED). Super Admin, General Manager and Assistant Manager.';
+d.paths['/admin/inventory/stock-counts/{id}/submit'].post.description =
+  'DRAFT to SUBMITTED, with expectedVersion (412 if it moved) and an optional note. The counted quantities cannot be edited; to correct a count, make another. Requires Idempotency-Key.';
+d.paths['/admin/inventory/stock-counts/{id}/reconcile'].post.description =
+  'SUBMITTED to RECONCILED by someone other than the creator. For each line the expected quantity is the stock on hand now minus every movement posted after countedAt (the books at the count time); the difference is posted as one COUNT_VARIANCE movement per line with a nonzero difference, all in one transaction. A decrease that stock cannot cover is 409 INSUFFICIENT_STOCK and nothing is posted. The resource then shows expectedQuantity and varianceQuantity on each line. Requires Idempotency-Key.';
+d.paths['/admin/inventory/exceptions'].get.description +=
+  ' Read only in this release step: resolving an exception is not available yet (it needs the refund path). An exception closes when staff move the order back to PROCESSING after the stock is restored, with resolution ADJUST_AND_FULFIL.';
+note('N17 draft.24: stock count operations and the stock exception list describe the decided behaviour (D-0123, D-0124)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2400,7 +2412,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.23:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.24:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -623,6 +623,198 @@ describe('inventory and stock on a real replica set', { skip: URI ? false : 'MON
     });
   });
 
+  describe('stock counts', () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const stocked = async (sku, quantity, unitCode = 'TRAY') => {
+      const p = await product(sku, unitCode);
+      const r = await receipt(as('SUPER_ADMIN'), {
+        productId: p.id,
+        quantity,
+        unitCode,
+        source: 'PRODUCTION_OUTPUT',
+        reason: 'Test stock',
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      return p;
+    };
+    const countBody = (p, quantity, countedAt = new Date().toISOString(), unitCode = 'TRAY') => ({
+      countedAt,
+      lines: [{ productId: p.id, countedQuantity: quantity, unitCode }],
+    });
+    const make = (token, body) => call('POST', '/admin/inventory/stock-counts', { token, body, headers: idem() });
+    const act = (token, id, op, body) => call('POST', `/admin/inventory/stock-counts/${id}/${op}`, { token, body, headers: idem() });
+    const onHand = async (p) => (await balanceOf(p.id))[0].onHandQuantity;
+    const variance = (p) =>
+      ctx.db
+        .collection('inventoryMovements')
+        .find({ productId: new ObjectId(p.id), movementType: 'COUNT_VARIANCE' })
+        .toArray();
+
+    test('creating a count: only Super Admin and General Manager; bad input is refused; zero is a valid count; nothing changes in stock', async () => {
+      const p = await stocked('CNT-A', '100');
+      const ok = await make(as('GENERAL_MANAGER'), countBody(p, '0'));
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'DRAFT');
+      assert.equal(ok.json.data.lines[0].countedQuantity, '0');
+      assert.equal(ok.json.data.version, 1);
+      assert.ok(ok.headers.get('etag'));
+      assert.equal(await onHand(p), '100', 'a count changes nothing by itself');
+      assert.equal((await make(as('ASSISTANT_MANAGER'), countBody(p, '5'))).status, 403);
+      assert.equal((await make(as('MARKETING'), countBody(p, '5'))).status, 403);
+      assert.equal((await call('POST', '/admin/inventory/stock-counts', { body: countBody(p, '5'), headers: idem() })).status, 401);
+      const bad = async (body) => (await make(as('SUPER_ADMIN'), body)).status;
+      assert.equal(await bad(countBody(p, '5', new Date(Date.now() + 86400000).toISOString())), 422, 'not in the future');
+      assert.equal(await bad(countBody(p, '5', 'yesterday')), 422);
+      assert.equal(await bad(countBody(p, '5.5')), 422, 'TRAY has no decimals');
+      assert.equal(await bad(countBody(p, '-1')), 422);
+      assert.equal(await bad(countBody(p, '5', undefined, 'KG')), 422, 'the unit must be the product unit');
+      assert.equal(await bad({ ...countBody(p, '5'), lines: [] }), 422);
+      assert.equal(
+        await bad({ ...countBody(p, '5'), lines: [countBody(p, '5').lines[0], countBody(p, '6').lines[0]] }),
+        422,
+        'one line per item',
+      );
+      assert.equal(
+        await bad({ ...countBody(p, '5'), lines: [{ productId: new ObjectId().toString(), countedQuantity: '1', unitCode: 'TRAY' }] }),
+        422,
+      );
+      const withVariants = await product('CNT-V', 'KG', ['WHOLE']);
+      assert.equal(await bad(countBody(withVariants, '1', undefined, 'KG')), 422, 'a product with variants needs the variant');
+      assert.equal((await audit('STOCK_COUNT_CREATED', ok.json.data.id)).length, 1);
+    });
+
+    test('count, submit, reconcile: the variance is measured against the books at the count time, not against today', async () => {
+      const p = await stocked('CNT-B', '100');
+      await sleep(30);
+      const countedAt = new Date().toISOString();
+      await sleep(30);
+      // After the count time the books change (a receipt of 10): that is not a variance.
+      assert.equal(
+        (
+          await receipt(as('SUPER_ADMIN'), {
+            productId: p.id,
+            quantity: '10',
+            unitCode: 'TRAY',
+            source: 'PRODUCTION_OUTPUT',
+            reason: 'Later receipt',
+          })
+        ).status,
+        200,
+      );
+      const made = await make(as('GENERAL_MANAGER'), countBody(p, '98', countedAt));
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      const id = made.json.data.id;
+      // Not yet submitted: cannot be reconciled.
+      assert.equal((await act(as('SUPER_ADMIN'), id, 'reconcile', { expectedVersion: 1 })).status, 409);
+      // Version guard and note length.
+      assert.equal((await act(as('GENERAL_MANAGER'), id, 'submit', { expectedVersion: 7 })).status, 412);
+      assert.equal((await act(as('GENERAL_MANAGER'), id, 'submit', { expectedVersion: 1, note: 'x'.repeat(501) })).status, 422);
+      assert.equal((await act(as('ASSISTANT_MANAGER'), id, 'submit', { expectedVersion: 1 })).status, 403);
+      const sub = await act(as('GENERAL_MANAGER'), id, 'submit', { expectedVersion: 1, note: 'shelf count done' });
+      assert.equal(sub.status, 200, JSON.stringify(sub.json));
+      assert.equal(sub.json.data.status, 'SUBMITTED');
+      assert.equal((await act(as('GENERAL_MANAGER'), id, 'submit', { expectedVersion: 2 })).status, 409, 'submitted once');
+      // The creator cannot reconcile; Assistant Manager and Marketing cannot either.
+      assert.equal((await act(as('GENERAL_MANAGER'), id, 'reconcile', { expectedVersion: 2 })).status, 403);
+      assert.equal((await act(as('ASSISTANT_MANAGER'), id, 'reconcile', { expectedVersion: 2 })).status, 403);
+      assert.equal((await act(as('MARKETING'), id, 'reconcile', { expectedVersion: 2 })).status, 403);
+      assert.equal(await onHand(p), '110');
+      assert.equal((await act(as('SUPER_ADMIN'), id, 'reconcile', { expectedVersion: 1 })).status, 412);
+      const key = `idem-${rand(10)}`;
+      const done = await call('POST', `/admin/inventory/stock-counts/${id}/reconcile`, {
+        token: as('SUPER_ADMIN'),
+        body: { expectedVersion: 2, note: 'two eggs trays broken' },
+        headers: { 'Idempotency-Key': key },
+      });
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal(done.json.data.status, 'RECONCILED');
+      assert.equal(done.json.data.lines[0].countedQuantity, '98');
+      assert.equal(done.json.data.lines[0].expectedQuantity, '100', 'what the books said at the count time');
+      assert.equal(done.json.data.lines[0].varianceQuantity, '-2');
+      assert.equal(done.json.data.approvedBy.id, staff.SUPER_ADMIN.id);
+      assert.ok(done.json.data.reconciledAt);
+      assert.equal(await onHand(p), '108', '110 now, less the 2 trays that were missing');
+      const moves = await variance(p);
+      assert.equal(moves.length, 1);
+      assert.equal(BigInt(moves[0].deltaMicro.toString()), -2_000_000n);
+      assert.equal(moves[0].referenceType, 'STOCK_COUNT');
+      assert.equal(moves[0].referenceId, id);
+      // A replay with the same key answers the same and posts nothing more; a new key finds nothing left to do.
+      const replay = await call('POST', `/admin/inventory/stock-counts/${id}/reconcile`, {
+        token: as('SUPER_ADMIN'),
+        body: { expectedVersion: 2, note: 'two eggs trays broken' },
+        headers: { 'Idempotency-Key': key },
+      });
+      assert.equal(replay.status, 200);
+      assert.equal((await variance(p)).length, 1);
+      assert.equal((await act(as('SUPER_ADMIN'), id, 'reconcile', { expectedVersion: 3 })).status, 409);
+      for (const a of ['STOCK_COUNT_CREATED', 'STOCK_COUNT_SUBMITTED', 'STOCK_COUNT_RECONCILED'])
+        assert.equal((await audit(a, id)).length, 1, a);
+      const read = await call('GET', '/admin/inventory/stock-counts?status=RECONCILED&limit=100', { token: as('ASSISTANT_MANAGER') });
+      assert.ok(read.json.items.some((c) => c.id === id && c.status === 'RECONCILED'));
+    });
+
+    test('a count that matches the books posts nothing; a count above the books adds stock', async () => {
+      const p = await stocked('CNT-C', '20');
+      await sleep(20);
+      const equal = await make(as('SUPER_ADMIN'), countBody(p, '20'));
+      await act(as('SUPER_ADMIN'), equal.json.data.id, 'submit', { expectedVersion: 1 });
+      const r1 = await act(as('GENERAL_MANAGER'), equal.json.data.id, 'reconcile', { expectedVersion: 2 });
+      assert.equal(r1.status, 200, JSON.stringify(r1.json));
+      assert.equal(r1.json.data.lines[0].varianceQuantity, '0');
+      assert.equal((await variance(p)).length, 0);
+      await sleep(20);
+      const more = await make(as('SUPER_ADMIN'), countBody(p, '25'));
+      await act(as('SUPER_ADMIN'), more.json.data.id, 'submit', { expectedVersion: 1 });
+      const r2 = await act(as('GENERAL_MANAGER'), more.json.data.id, 'reconcile', { expectedVersion: 2 });
+      assert.equal(r2.json.data.lines[0].varianceQuantity, '5');
+      assert.equal(await onHand(p), '25');
+    });
+
+    test('a decrease that stock cannot cover is refused and nothing is posted; the count stays submitted', async () => {
+      const p = await stocked('CNT-D', '100');
+      await sleep(30);
+      const countedAt = new Date().toISOString();
+      await sleep(30);
+      // 90 trays are sold after the count time, so 10 remain; the shelf had 0 at the count time, so the books were wrong by 100.
+      const { createInventoryService } = await import('../src/services/inventory-service.js');
+      const svc = createInventoryService({ client: ctx.client, db: ctx.db });
+      const { runInTransaction } = await import('../src/db/transaction.js');
+      await runInTransaction(ctx.client, (session) =>
+        svc.deductSale(session, {
+          lines: [{ productId: new ObjectId(p.id), variantId: null, quantityMicro: 90_000_000n }],
+          referenceType: 'ORDER',
+          referenceId: 'order-count-test',
+          requestId: 'req-test',
+          postedAt: new Date(),
+        }),
+      );
+      const made = await make(as('GENERAL_MANAGER'), countBody(p, '0', countedAt));
+      await act(as('GENERAL_MANAGER'), made.json.data.id, 'submit', { expectedVersion: 1 });
+      const r = await act(as('SUPER_ADMIN'), made.json.data.id, 'reconcile', { expectedVersion: 2 });
+      assert.equal(r.status, 409, JSON.stringify(r.json));
+      assert.equal(r.json.code, 'INSUFFICIENT_STOCK');
+      assert.equal(await onHand(p), '10');
+      assert.equal((await variance(p)).length, 0);
+      const after = await call('GET', '/admin/inventory/stock-counts?status=SUBMITTED&limit=100', { token: as('SUPER_ADMIN') });
+      assert.ok(after.json.items.some((c) => c.id === made.json.data.id));
+    });
+
+    test('lists filter by status and page; a bad status is refused; Marketing cannot read', async () => {
+      assert.equal((await call('GET', '/admin/inventory/stock-counts?status=NOPE', { token: as('SUPER_ADMIN') })).status, 422);
+      assert.equal((await call('GET', '/admin/inventory/stock-counts', { token: as('MARKETING') })).status, 403);
+      assert.equal((await call('GET', '/admin/inventory/stock-counts')).status, 401);
+      const first = await call('GET', '/admin/inventory/stock-counts?limit=1', { token: as('ASSISTANT_MANAGER') });
+      assert.equal(first.status, 200);
+      assert.equal(first.json.items.length, 1);
+      assert.ok(first.json.nextCursor);
+      const second = await call('GET', `/admin/inventory/stock-counts?limit=1&cursor=${first.json.nextCursor}`, {
+        token: as('ASSISTANT_MANAGER'),
+      });
+      assert.notEqual(second.json.items[0].id, first.json.items[0].id);
+    });
+  });
+
   test('movements are append-only: nothing in the API edits or deletes them, and the ledger of one item adds up', async () => {
     const rows = await ctx.db
       .collection('inventoryMovements')

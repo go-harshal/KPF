@@ -9,6 +9,7 @@ export const INVENTORY_LOCATIONS = 'inventoryLocations';
 export const INVENTORY_BALANCES = 'inventoryBalances';
 export const INVENTORY_MOVEMENTS = 'inventoryMovements';
 export const STOCK_ADJUSTMENTS = 'stockAdjustments';
+export const STOCK_COUNTS = 'stockCounts';
 export const LOCATION_CODE = 'CENTRAL';
 export const MOVEMENT_TYPES = Object.freeze([
   'OPENING_BALANCE',
@@ -132,4 +133,54 @@ export const stockAdjustmentsSpec = spec(
   ],
 );
 
-export const INVENTORY_SPECS = Object.freeze([inventoryLocationsSpec, inventoryBalancesSpec, inventoryMovementsSpec, stockAdjustmentsSpec]);
+export const STOCK_COUNT_STATUSES = Object.freeze(['DRAFT', 'SUBMITTED', 'RECONCILED', 'CANCELLED']);
+
+// A stock count (D-0124): the quantities found on the shelf at a stated time. Reconciling compares each with what the system expected at
+// that time and posts only the difference as COUNT_VARIANCE movements.
+export const stockCountsSpec = spec(
+  STOCK_COUNTS,
+  ['locationCode', 'status', 'countedAt', 'lines', 'createdBy', 'version', 'createdAt', 'updatedAt'],
+  {
+    locationCode: { enum: [LOCATION_CODE] },
+    status: { enum: [...STOCK_COUNT_STATUSES] },
+    countedAt: bson('date'),
+    lines: bson('array', {
+      minItems: 1,
+      maxItems: 200,
+      items: {
+        bsonType: 'object',
+        required: ['productId', 'variantId', 'unitCode', 'countedMicro'],
+        properties: {
+          productId: bson('objectId'),
+          variantId: nullable('objectId'),
+          unitCode: bson('string'),
+          countedMicro: bson('long', { minimum: 0 }),
+          expectedMicro: bson('long', { minimum: 0 }),
+          varianceMicro: bson('long'),
+        },
+      },
+    }),
+    createdBy: actor(),
+    submittedBy: { oneOf: [{ bsonType: 'null' }, actor()] },
+    submittedAt: nullable('date'),
+    submitNote: nullable('string'),
+    approvedBy: { oneOf: [{ bsonType: 'null' }, actor()] },
+    reconciledAt: nullable('date'),
+    reconcileNote: nullable('string'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    { key: { status: 1, createdAt: -1, _id: -1 }, options: { name: 'by_status_time' } },
+    { key: { createdAt: -1, _id: -1 }, options: { name: 'by_time' } },
+  ],
+);
+
+export const INVENTORY_SPECS = Object.freeze([
+  inventoryLocationsSpec,
+  inventoryBalancesSpec,
+  inventoryMovementsSpec,
+  stockAdjustmentsSpec,
+  stockCountsSpec,
+]);

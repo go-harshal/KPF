@@ -17,6 +17,15 @@ export function createInventoryHandlers({ inventory }) {
         requestId: req.id,
       }),
   });
+  const stockCountCommand = (method, { req, user, ip }) =>
+    inventory[method]({
+      id: req.params.id,
+      body: req.body,
+      actor: actorOf(user),
+      idempotencyKey: req.get('Idempotency-Key'),
+      ip,
+      requestId: req.id,
+    });
   return {
     get_admin_inventory_location: { handle: async () => inventory.getLocation() },
     put_admin_inventory_location: {
@@ -33,6 +42,34 @@ export function createInventoryHandlers({ inventory }) {
     },
     get_admin_inventory_movements: {
       handle: async ({ req }) => ({ status: 200, page: await inventory.listMovements({ query: req.query }) }),
+    },
+    get_admin_inventory_stock_counts: {
+      handle: async ({ req }) => ({ status: 200, page: await inventory.listStockCounts({ query: req.query }) }),
+    },
+    post_admin_inventory_stock_counts: {
+      handle: async (ctx) => {
+        const r = await command('createStockCount').handle(ctx);
+        return { status: r.status, data: r.data, headers: { ETag: etagFor(r.version) } };
+      },
+    },
+    post_admin_inventory_stock_counts_id_submit: {
+      handle: async (ctx) => {
+        const r = await stockCountCommand('submitStockCount', ctx);
+        return { status: r.status, data: r.data, headers: { ETag: etagFor(r.version) } };
+      },
+    },
+    post_admin_inventory_stock_counts_id_reconcile: {
+      // The engine refuses self-approval, so it needs the count's creator and state.
+      load: async (req, principal) => {
+        if (principal.kind !== 'management') return {};
+        const resource = await inventory.loadStockCount(req.params.id);
+        if (!resource) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+        return { resource };
+      },
+      handle: async (ctx) => {
+        const r = await stockCountCommand('reconcileStockCount', ctx);
+        return { status: r.status, data: r.data, headers: { ETag: etagFor(r.version) } };
+      },
     },
     post_admin_inventory_opening_balance: command('openingBalance'),
     post_admin_inventory_receipts: command('receipt'),

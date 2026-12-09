@@ -49,3 +49,31 @@ test('the location needs a name, an address and an explicit confirmation flag', 
   assert.equal(r.checkLocation({ name: 'Farm', address: 'x', validated: true }).reason, 'ADDRESS_LENGTH');
   assert.equal(r.checkLocation({ name: 'Farm', address: '12 Test Road' }).reason, 'VALIDATED_REQUIRED');
 });
+
+test('stock count: zero is a valid counted quantity, other quantities follow the unit precision', () => {
+  assert.equal(r.countedMicro('0', 0).micro, 0n);
+  assert.equal(r.countedMicro('0.000', 3).micro, 0n);
+  assert.equal(r.countedMicro('2.5', 3).micro, 2_500_000n);
+  assert.equal(r.countedMicro('2.5', 0).reason, 'QUANTITY_PRECISION');
+  assert.equal(r.countedMicro('-1', 0).ok, false);
+  assert.equal(r.countedMicro('abc', 0).ok, false);
+});
+
+test('stock count shape: time not in the future, 1 to 200 distinct lines, ids and text checked', () => {
+  const now = new Date('2026-12-09T12:00:00Z');
+  const ok = { countedAt: '2026-12-09T10:00:00Z', lines: [{ productId: id(7), countedQuantity: '5', unitCode: 'PCS' }] };
+  assert.equal(r.checkStockCountShape(ok, now).ok, true);
+  assert.equal(r.checkStockCountShape({ ...ok, countedAt: '2026-12-10T10:00:00Z' }, now).reason, 'COUNT_TIME_IN_FUTURE');
+  assert.equal(r.checkStockCountShape({ ...ok, countedAt: 'yesterday' }, now).reason, 'DATE_TIME_NOT_VALID');
+  assert.equal(r.checkStockCountShape({ ...ok, lines: [] }, now).reason, 'LINES_REQUIRED');
+  assert.equal(r.checkStockCountShape({ ...ok, lines: [ok.lines[0], ok.lines[0]] }, now).reason, 'DUPLICATE_LINE');
+  assert.equal(r.checkStockCountShape({ ...ok, lines: [{ ...ok.lines[0], productId: 'x' }] }, now).field, 'lines[0].productId');
+  assert.equal(r.checkStockCountShape({ ...ok, lines: [{ ...ok.lines[0], countedQuantity: 5 }] }, now).reason, 'QUANTITY_NOT_VALID');
+  assert.equal(r.checkStockCountShape({ ...ok, lines: [{ ...ok.lines[0], unitCode: '' }] }, now).reason, 'UNIT_REQUIRED');
+  const many = Array.from({ length: 201 }, (_v, n) => ({
+    productId: n.toString(16).padStart(24, '0'),
+    countedQuantity: '1',
+    unitCode: 'PCS',
+  }));
+  assert.equal(r.checkStockCountShape({ ...ok, lines: many }, now).reason, 'TOO_MANY_LINES');
+});
