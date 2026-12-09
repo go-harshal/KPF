@@ -665,6 +665,354 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
     });
   });
 
+  describe('price rules and history (D-0113)', () => {
+    let unit;
+    let otherUnit;
+    let pin;
+    let otherPin;
+    let klass;
+    let inactiveClass;
+    let withRate; // a product that carries a GST rate (a TEST FIXTURE value, not a real rate)
+    let noRate; // a product with no GST rate
+    let category;
+    const T = () => as('SUPER_ADMIN');
+    const t0 = Date.now();
+    const day = (n) => new Date(t0 + n * 86400000).toISOString();
+    const rule = (over = {}) => ({
+      productId: withRate,
+      customerType: 'TRADER',
+      pinCodeId: pin,
+      pricingClassId: klass,
+      unitCode: 'KGX',
+      taxInclusive: true,
+      unitPricePaise: 15000,
+      effectiveFrom: day(10),
+      ...over,
+    });
+    const geoPin = async (code) => {
+      const id = new ObjectId();
+      const now = new Date();
+      await ctx.db.collection('geoNodes').insertOne({
+        _id: id,
+        type: 'PIN_CODE',
+        code,
+        parentId: new ObjectId(),
+        nameEn: `PIN ${code}`,
+        nameHi: 'पिन',
+        active: true,
+        sortOrder: 0,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return String(id);
+    };
+    const productWith = async (sku, extra) => {
+      const r = await call('POST', '/admin/catalogue/products', {
+        token: T(),
+        body: {
+          sku,
+          name: bi(sku),
+          categoryId: category,
+          unitId: unit,
+          visibility: 'VISIBLE',
+          serviceability: { pinCodeIds: [pin], customerTypes: ['TRADER', 'RESTAURANT'] },
+          variantDefinitions: [{ code: 'BIG', name: bi('Big') }],
+          ...extra,
+        },
+      });
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      return r.json.data;
+    };
+    before(async () => {
+      unit = (await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'KGX', name: bi('Kg'), precision: 3 } })).json.data
+        .id;
+      otherUnit = (await call('POST', '/admin/catalogue/units', { token: T(), body: { code: 'NOSX', name: bi('Nos'), precision: 0 } })).json
+        .data.id;
+      assert.ok(otherUnit);
+      category = (await call('POST', '/admin/catalogue/categories', { token: T(), body: { code: 'PRICED', name: bi('Priced') } })).json.data
+        .id;
+      pin = await geoPin('888881');
+      otherPin = await geoPin('888882');
+      klass = (await call('POST', '/admin/pricing/classes', { token: T(), body: { code: 'PRICEX-A', name: bi('Wholesale') } })).json.data
+        .id;
+      inactiveClass = (
+        await call('POST', '/admin/pricing/classes', { token: T(), body: { code: 'PRICEX-OLD', name: bi('Old'), status: 'INACTIVE' } })
+      ).json.data.id;
+      const rated = await productWith('PRICED-RATED', { taxCode: '0207', gstRateBps: 500 });
+      withRate = rated.id;
+      noRate = (await productWith('PRICED-UNRATED', {})).id;
+    });
+
+    test('create a draft rule: links must fit, no per-gram or tax-exclusive price, roles, history and audit', async () => {
+      const made = await call('POST', '/admin/pricing/rules', { token: as('GENERAL_MANAGER'), body: rule() });
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      assert.equal(made.json.data.status, 'DRAFT');
+      assert.equal(made.json.data.unitPricePaise, 15000);
+      assert.equal(made.json.data.gstRateBps, 500, 'the rate comes from the product, not from the caller');
+      assert.equal(made.json.data.taxInclusive, true);
+      assert.ok(etag(made));
+      for (const [over, reason] of [
+        [{ unitCode: 'NOSX' }, 'UNIT_DIFFERS_FROM_PRODUCT'],
+        [{ pinCodeId: otherPin }, 'PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE'],
+        [{ customerType: 'CUSTOMER' }, 'PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE'],
+        [{ pricingClassId: String(new ObjectId()) }, 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE'],
+        [{ pricingClassId: inactiveClass }, 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE'],
+        [{ variantId: String(new ObjectId()) }, 'VARIANT_NOT_FOUND_OR_INACTIVE'],
+        [{ productId: String(new ObjectId()) }, 'PRODUCT_NOT_FOUND'],
+        [{ gstRateBps: 1200 }, 'GST_RATE_COMES_FROM_THE_PRODUCT'],
+        [{ perGramPricePaise: 5 }, 'PER_GRAM_PRICING_NOT_BUILT'],
+        [{ taxInclusive: false }, null],
+        [{ unitPricePaise: 0 }, 'PRICE_RANGE'],
+      ]) {
+        const r = await call('POST', '/admin/pricing/rules', { token: T(), body: rule(over) });
+        assert.equal(r.status, 422, JSON.stringify([over, r.json]));
+        if (reason) assert.ok(JSON.stringify(r.json).includes(reason), JSON.stringify([reason, r.json]));
+      }
+      for (const role of ['ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await call('POST', '/admin/pricing/rules', { token: as(role), body: rule() })).status, 403, role);
+      assert.equal((await audit('pricing.rule.create', made.json.data.id)).length, 1);
+      const hist = await ctx.db
+        .collection('priceHistory')
+        .find({ ruleId: new ObjectId(made.json.data.id) })
+        .toArray();
+      assert.deepEqual(
+        hist.map((h) => h.action),
+        ['CREATE'],
+      );
+    });
+
+    test('edit a draft with If-Match; stale and missing versions are refused; slabs are stored exactly', async () => {
+      const made = await call('POST', '/admin/pricing/rules', { token: T(), body: rule({ customerType: 'RESTAURANT' }) });
+      const id = made.json.data.id;
+      const slabs = [
+        { minimumQuantity: '1', maximumQuantity: '10', unitPricePaise: 15000 },
+        { minimumQuantity: '10', unitPricePaise: 14000 },
+      ];
+      const { unitPricePaise: _drop, ...noFlat } = rule({ customerType: 'RESTAURANT', quantitySlabs: slabs });
+      void _drop;
+      const edit = await call('PATCH', `/admin/pricing/rules/${id}`, { token: T(), body: noFlat, headers: hdr(made) });
+      assert.equal(edit.status, 200, JSON.stringify(edit.json));
+      assert.equal(edit.json.data.unitPricePaise, undefined);
+      assert.deepEqual(edit.json.data.quantitySlabs, slabs);
+      assert.equal(edit.json.data.version, 2);
+      assert.equal((await call('PATCH', `/admin/pricing/rules/${id}`, { token: T(), body: noFlat, headers: hdr(made) })).status, 412);
+      assert.equal((await call('PATCH', `/admin/pricing/rules/${id}`, { token: T(), body: noFlat })).status, 428);
+      assert.equal(
+        (await call('PATCH', `/admin/pricing/rules/${new ObjectId()}`, { token: T(), body: noFlat, headers: { 'If-Match': '"1"' } }))
+          .status,
+        404,
+      );
+      const gap = [
+        { minimumQuantity: '1', maximumQuantity: '10', unitPricePaise: 1 },
+        { minimumQuantity: '11', unitPricePaise: 1 },
+      ];
+      const bad = await call('PATCH', `/admin/pricing/rules/${id}`, {
+        token: T(),
+        body: { ...noFlat, quantitySlabs: gap },
+        headers: hdr(edit),
+      });
+      assert.equal(bad.status, 422);
+      assert.ok(JSON.stringify(bad.json).includes('SLABS_MUST_TOUCH'));
+    });
+
+    test('publish is blocked with every reason; an overlap is refused; touching windows are allowed; scheduling is refused', async () => {
+      const unrated = await call('POST', '/admin/pricing/rules', { token: T(), body: rule({ productId: noRate }) });
+      const blocked = await call('POST', `/admin/pricing/rules/${unrated.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(unrated),
+      });
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
+      assert.ok(JSON.stringify(blocked.json).includes('GST_RATE_MISSING'));
+      const past = await call('POST', '/admin/pricing/rules', { token: T(), body: rule({ effectiveFrom: day(-1) }) });
+      const pastTry = await call('POST', `/admin/pricing/rules/${past.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(past),
+      });
+      assert.equal(pastTry.status, 409);
+      assert.ok(JSON.stringify(pastTry.json).includes('EFFECTIVE_FROM_IN_PAST'));
+
+      const a = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: rule({
+          pinCodeId: pin,
+          customerType: 'TRADER',
+          pricingClassId: klass,
+          effectiveFrom: day(20),
+          effectiveTo: day(30),
+          unitPricePaise: 11100,
+        }),
+      });
+      const sched = await call('POST', `/admin/pricing/rules/${a.json.data.id}/publish`, {
+        token: T(),
+        body: { publishAt: day(5) },
+        headers: hdr(a),
+      });
+      assert.equal(sched.status, 422);
+      for (const role of ['ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal(
+          (
+            await call('POST', `/admin/pricing/rules/${a.json.data.id}/publish`, {
+              token: as(role),
+              body: { publishNow: true },
+              headers: hdr(a),
+            })
+          ).status,
+          403,
+          role,
+        );
+      const pub = await call('POST', `/admin/pricing/rules/${a.json.data.id}/publish`, {
+        token: as('GENERAL_MANAGER'),
+        body: { publishNow: true, reason: 'First price' },
+        headers: hdr(a),
+      });
+      assert.equal(pub.status, 200, JSON.stringify(pub.json));
+      assert.equal(pub.json.data.status, 'SCHEDULED', 'it starts in the future');
+      assert.equal((await audit('pricing.rule.publish', a.json.data.id)).length, 1);
+      assert.equal(
+        (
+          await call('POST', `/admin/pricing/rules/${a.json.data.id}/publish`, {
+            token: T(),
+            body: { publishNow: true },
+            headers: hdr(pub),
+          })
+        ).status,
+        409,
+        'already published',
+      );
+
+      const clash = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: rule({ effectiveFrom: day(25), effectiveTo: day(40) }),
+      });
+      const clashTry = await call('POST', `/admin/pricing/rules/${clash.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(clash),
+      });
+      assert.equal(clashTry.status, 409);
+      assert.ok(JSON.stringify(clashTry.json).includes(a.json.data.id));
+      const touching = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: rule({ effectiveFrom: day(30), effectiveTo: day(35), unitPricePaise: 12200 }),
+      });
+      const touchTry = await call('POST', `/admin/pricing/rules/${touching.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(touching),
+      });
+      assert.equal(touchTry.status, 200, JSON.stringify(touchTry.json));
+      const otherType = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: rule({ customerType: 'RESTAURANT', effectiveFrom: day(25), effectiveTo: day(40) }),
+      });
+      assert.equal(
+        (
+          await call('POST', `/admin/pricing/rules/${otherType.json.data.id}/publish`, {
+            token: T(),
+            body: { publishNow: true },
+            headers: hdr(otherType),
+          })
+        ).status,
+        200,
+        'another customer type is another price',
+      );
+    });
+
+    test('a published rule keeps its price and may only change its end; two parallel publishes cannot both win', async () => {
+      const r = await call('POST', '/admin/pricing/rules', {
+        token: T(),
+        body: rule({
+          pinCodeId: pin,
+          pricingClassId: klass,
+          customerType: 'TRADER',
+          effectiveFrom: day(100),
+          effectiveTo: day(110),
+          variantId: undefined,
+          unitPricePaise: 9900,
+        }),
+      });
+      const pub = await call('POST', `/admin/pricing/rules/${r.json.data.id}/publish`, {
+        token: T(),
+        body: { publishNow: true },
+        headers: hdr(r),
+      });
+      assert.equal(pub.status, 200, JSON.stringify(pub.json));
+      const dearer = await call('PATCH', `/admin/pricing/rules/${r.json.data.id}`, {
+        token: T(),
+        body: rule({ effectiveFrom: day(100), effectiveTo: day(110), unitPricePaise: 10000 }),
+        headers: hdr(pub),
+      });
+      assert.equal(dearer.status, 409);
+      assert.ok(JSON.stringify(dearer.json).includes('PRICE_CHANGE_NEEDS_NEW_RULE'));
+      const shorter = await call('PATCH', `/admin/pricing/rules/${r.json.data.id}`, {
+        token: T(),
+        body: rule({ effectiveFrom: day(100), effectiveTo: day(105), unitPricePaise: 9900 }),
+        headers: hdr(pub),
+      });
+      assert.equal(shorter.status, 200, JSON.stringify(shorter.json));
+      assert.equal(shorter.json.data.effectiveTo, day(105), 'the end moved');
+      const history = await ctx.db
+        .collection('priceHistory')
+        .find({ ruleId: new ObjectId(r.json.data.id) })
+        .sort({ changedAt: 1 })
+        .toArray();
+      assert.deepEqual(
+        history.map((h) => h.action),
+        ['CREATE', 'PUBLISH', 'END_DATE_CHANGE'],
+      );
+      assert.equal(history[2].before.effectiveTo.toISOString().slice(0, 10), day(110).slice(0, 10), 'the history keeps the old end');
+
+      const mk = (n) =>
+        call('POST', '/admin/pricing/rules', {
+          token: T(),
+          body: rule({
+            pinCodeId: pin,
+            customerType: 'RESTAURANT',
+            effectiveFrom: day(200 + n),
+            effectiveTo: day(260),
+            unitPricePaise: 7000 + n,
+          }),
+        });
+      const [x, y] = [await mk(0), await mk(1)];
+      const race = await Promise.all(
+        [x, y].map((d) =>
+          call('POST', `/admin/pricing/rules/${d.json.data.id}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(d) }),
+        ),
+      );
+      assert.deepEqual(race.map((q) => q.status).sort(), [200, 409], JSON.stringify(race.map((q) => q.json)));
+    });
+
+    test('the history lists newest first, filters by product and time, pages, and is read-only for Assistant Manager', async () => {
+      const all = await call('GET', `/admin/pricing/history?productId=${withRate}&limit=2`, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(all.status, 200, JSON.stringify(all.json));
+      assert.equal(all.json.items.length, 2);
+      assert.ok(all.json.nextCursor);
+      const next = await call(
+        'GET',
+        `/admin/pricing/history?productId=${withRate}&limit=2&cursor=${encodeURIComponent(all.json.nextCursor)}`,
+        { token: T() },
+      );
+      assert.equal(next.status, 200);
+      assert.ok(next.json.items.length >= 1);
+      assert.equal(
+        (await call('GET', `/admin/pricing/history?productId=${noRate}`, { token: T() })).json.items.length,
+        1,
+        'the unrated product has one rule; its refused publish left no history entry',
+      );
+      assert.equal((await call('GET', '/admin/pricing/history?productId=nope', { token: T() })).status, 422);
+      assert.equal((await call('GET', '/admin/pricing/history?from=nope', { token: T() })).status, 422);
+      assert.equal((await call('GET', `/admin/pricing/history?from=${encodeURIComponent(day(1))}`, { token: T() })).json.items.length, 0);
+      assert.equal((await call('GET', '/admin/pricing/history', { token: as('MARKETING') })).status, 403);
+      const list = await call('GET', `/admin/pricing/rules?productId=${withRate}&customerType=TRADER`, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(list.status, 200);
+      assert.ok(list.json.items.every((x) => x.customerType === 'TRADER' && x.productId === withRate));
+      assert.equal((await call('GET', '/admin/pricing/rules?customerType=VIP', { token: T() })).status, 422);
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 40, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

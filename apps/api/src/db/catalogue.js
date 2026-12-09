@@ -144,4 +144,97 @@ export const productsSpec = spec(
   ],
 );
 
-export const CATALOGUE_SPECS = Object.freeze([unitsSpec, pricingClassesSpec, categoriesSpec, productsSpec]);
+export const PRICE_RULES = 'priceRules';
+export const PRICE_HISTORY = 'priceHistory';
+const paise = () => bson(['int', 'long'], { minimum: 1, maximum: 100000000 });
+
+// A rule is stored DRAFT, PUBLISHED or CANCELLED; SCHEDULED, ACTIVE and EXPIRED are worked out from the clock (D-0113).
+// Prices are whole paise, GST included. Quantities are exact decimal text. No price is ever defaulted.
+export const priceRulesSpec = spec(
+  PRICE_RULES,
+  [
+    'productId',
+    'variantId',
+    'customerType',
+    'pinCodeId',
+    'pricingClassId',
+    'unitCode',
+    'unitPricePaise',
+    'quantitySlabs',
+    'taxInclusive',
+    'state',
+    'effectiveFrom',
+    'effectiveTo',
+    'version',
+    'createdBy',
+    'createdAt',
+    'updatedAt',
+  ],
+  {
+    productId: bson('objectId'),
+    variantId: nullable('objectId'),
+    customerType: { enum: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'] },
+    pinCodeId: bson('objectId'),
+    pricingClassId: bson('objectId'),
+    unitCode: bson('string', { pattern: '^[A-Z0-9_]{1,20}$' }),
+    unitPricePaise: nullable(['int', 'long'], { minimum: 1, maximum: 100000000 }),
+    quantitySlabs: bson('array', {
+      maxItems: 10,
+      items: {
+        bsonType: 'object',
+        required: ['minimumQuantity', 'maximumQuantity', 'unitPricePaise'],
+        properties: { minimumQuantity: bson('string'), maximumQuantity: nullable('string'), unitPricePaise: paise() },
+      },
+    }),
+    taxInclusive: { enum: [true] },
+    gstRateBps: nullable('int', { minimum: 0, maximum: 10000 }),
+    state: { enum: ['DRAFT', 'PUBLISHED', 'CANCELLED'] },
+    effectiveFrom: bson('date'),
+    effectiveTo: nullable('date'),
+    publishedAt: nullable('date'),
+    publishedBy: nullable('objectId'),
+    version: bson('int', { minimum: 1 }),
+    createdBy: bson('objectId'),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    {
+      key: { productId: 1, customerType: 1, pinCodeId: 1, pricingClassId: 1, state: 1, effectiveFrom: 1 },
+      options: { name: 'by_match_key' },
+    },
+    { key: { productId: 1, createdAt: 1, _id: 1 }, options: { name: 'by_product' } },
+    { key: { pricingClassId: 1 }, options: { name: 'by_pricing_class' } },
+  ],
+);
+
+// Append-only: this file and the price service only ever insert into it. `before` and `after` are full copies of the rule.
+export const priceHistorySpec = spec(
+  PRICE_HISTORY,
+  ['ruleId', 'productId', 'action', 'after', 'changedBy', 'changedAt', 'requestId'],
+  {
+    ruleId: bson('objectId'),
+    productId: bson('objectId'),
+    action: { enum: ['CREATE', 'UPDATE', 'END_DATE_CHANGE', 'PUBLISH'] },
+    before: { oneOf: [{ bsonType: 'null' }, bson('object')] },
+    after: bson('object'),
+    changedBy: bson('objectId'),
+    changedAt: bson('date'),
+    effectiveAt: nullable('date'),
+    reason: nullable('string', { maxLength: 500 }),
+    requestId: bson('string'),
+  },
+  [
+    { key: { productId: 1, changedAt: -1, _id: -1 }, options: { name: 'by_product_time' } },
+    { key: { ruleId: 1, changedAt: 1 }, options: { name: 'by_rule' } },
+  ],
+);
+
+export const CATALOGUE_SPECS = Object.freeze([
+  unitsSpec,
+  pricingClassesSpec,
+  categoriesSpec,
+  productsSpec,
+  priceRulesSpec,
+  priceHistorySpec,
+]);

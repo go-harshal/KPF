@@ -8,6 +8,7 @@ import { createAssetHandlers } from './handlers/asset-handlers.js';
 import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createCatalogueMastersHandlers } from './handlers/catalogue-masters-handlers.js';
+import { createPriceRuleHandlers } from './handlers/price-rule-handlers.js';
 import { createProductHandlers } from './handlers/product-handlers.js';
 import { createUserAdminHandlers } from './handlers/user-admin-handlers.js';
 import { createAddressHandlers } from './handlers/address-handlers.js';
@@ -30,6 +31,7 @@ import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
+import { createPriceRuleService } from './services/price-rule-service.js';
 import { createProductService } from './services/product-service.js';
 import { createUserAdminService } from './services/user-admin-service.js';
 import { createAddressService } from './services/address-service.js';
@@ -72,6 +74,7 @@ export function buildApp({
   const userAdmin = createUserAdminService({ client, db, clock });
   const catalogueMasters = createCatalogueMastersService({ client, db, clock });
   const productService = createProductService({ client, db, clock });
+  const priceRuleService = createPriceRuleService({ client, db, clock });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
@@ -94,6 +97,7 @@ export function buildApp({
     ...createUserAdminHandlers({ userAdmin }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),
     ...createProductHandlers({ productService }),
+    ...createPriceRuleHandlers({ priceRules: priceRuleService }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,
