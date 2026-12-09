@@ -20,6 +20,22 @@ const orNull = (v) => (v === undefined || v === '' ? null : v);
  *   at:        Date
  * }
  */
+// The consent record: what was accepted, in which language, and where it was given. `consent.acceptedAt` is when the person agreed.
+export function buildConsentRecord({ userId, consent, source, at }) {
+  const marketing = consent.marketingConsent === true;
+  return {
+    userId,
+    noticeVersion: consent.privacyNoticeVersion,
+    termsVersion: consent.termsVersion,
+    language: consent.language,
+    scopes: marketing ? ['ESSENTIAL', 'MARKETING'] : ['ESSENTIAL'],
+    marketingConsent: marketing,
+    acceptedAt: consent.acceptedAt,
+    source,
+    createdAt: at,
+  };
+}
+
 export function buildCustomerRecords({
   user,
   source,
@@ -85,18 +101,7 @@ export function buildCustomerRecords({
     updatedAt: at,
   };
   // A draft has no consent yet: the customer gives it themselves when they submit (PRD 7.3 step 3).
-  const marketing = consent?.marketingConsent === true;
-  const consentDoc = consent && {
-    userId: user._id,
-    noticeVersion: consent.privacyNoticeVersion,
-    termsVersion: consent.termsVersion,
-    language: consent.language,
-    scopes: marketing ? ['ESSENTIAL', 'MARKETING'] : ['ESSENTIAL'],
-    marketingConsent: marketing,
-    acceptedAt: consent.acceptedAt,
-    source,
-    createdAt: at,
-  };
+  const consentDoc = consent && buildConsentRecord({ userId: user._id, consent, source, at });
   return { profile: profileDoc, address: addressDoc, consent: consentDoc };
 }
 

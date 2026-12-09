@@ -1,0 +1,22 @@
+# Hand-off (D-0107) local evidence, 2026-12-09T06:43Z
+
+## node --test packages/shared/test/handoff-rules.test.js apps/api/test/handoff.test.js apps/api/test/email-templates.test.js
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# skipped 0
+
+## contract
+paths=201 operations=237 schemas=322 refs=303
+x- extension counts: x-permission-action=237/237 x-record-scope=237/237 x-field-policy=0/237 x-idempotency-required=54/237 x-audit-event=101/237
+PASS: structure ok; JSON mirror and CSV index byte-identical to YAML
+
+✖ 40 problems (0 errors, 40 warnings, 0 infos, 0 hints)
+docs/AUTHZ_POLICY_REVIEW.md is current
+
+## hand-off mutants (MUTANT_FILTER=hand-off)
+KILLED    hand-off resolver: a cookie can be a hand-off session
+
+30/30 mutants killed, 0 survived (filter: hand-off)
+unmutated sources: tests pass

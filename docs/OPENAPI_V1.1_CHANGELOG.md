@@ -1,8 +1,18 @@
-# OpenAPI v1.1.0-draft.16 changelog
+# OpenAPI v1.1.0-draft.17 changelog
 
 Source of truth for this change: `tools/contract/migrate-v1.1.mjs` (deterministic, re-runnable). The v1.0 files were edited only for stale rule text on 2026-12-08 (D-0081): a supersession banner, eight `x-data-scope` strings and one commercial rule; the migration output did not change.
 Result: 237 operations (187 existing + 50 new), 201 paths, 322 schemas. `npm run contract:check:v1.1` and `npm run contract:lint:v1.1` pass (0 errors).
 YAML was re-serialised by a different library than the one that wrote v1.0, so a textual diff is noisy. Review the change list below and the contract tests, not the raw diff.
+
+## draft.17 (2026-12-09, the Marketing hand-off; D-0107)
+Descriptions only; no schema or path changed. The eight hand-off operations (three staff, five customer) and `PATCH /admin/onboarding/drafts/{id}` now say how they behave:
+- **The link** is shown once at issue (256-bit single-use token, stored only as a hash, never returned again). The issue answer is therefore not replayed and `Idempotency-Key` is accepted but unused; a second request while a link waits or a session is open is `409 HANDOFF_ACTIVE`.
+- **Every unusable link answers one `410 HANDOFF_LINK_INVALID`** (unknown, used, expired, revoked, replaced), so the answer does not say which. The contract also lists 404 for redeem; it is not used.
+- **The session** is a bearer token for one draft and only for the four `/handoff` routes; 60 minutes (proposed). Ended, revoked or submitted sessions are `401 HANDOFF_SESSION_ENDED`.
+- **The lock:** while a link waits or a session is open staff cannot change the draft: `409 HANDOFF_ISSUED` on `PATCH /admin/onboarding/drafts/{id}`. Revoke unlocks.
+- **Email confirmation:** an email with a link is queued when the link is redeemed (if the address is not confirmed) and again when the customer changes the address; `410 HANDOFF_EMAIL_LINK_INVALID` for a wrong, used, expired or out-of-date token. The text is bilingual because the draft has no language.
+- **Submit:** the customer's own password, `409 EMAIL_NOT_VERIFIED`, `412`, consent source `MARKETING_HANDOFF`, account to `PENDING_APPROVAL`; a repeat is `401`.
+- **Still missing, not invented (D-0107):** no operation sends the confirmation email again (revoke and re-issue is the way); the draft has no `language`; the contract gives no default link lifetime (60 minutes proposed), no session lifetime (60 proposed), and no limits for the customer routes (proposed, per address per hour: redeem 20, read 120, change 60, confirm email 20, submit 10).
 
 ## draft.16 (2026-12-09, PIN assignments and Marketing drafts; D-0105, D-0106)
 Defects found while building Slice A part 2 (none was in the Blueprint's list of defects):

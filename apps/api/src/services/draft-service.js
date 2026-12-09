@@ -10,9 +10,10 @@
 // judges only the PIN code on the stored record, not the new one a change moves the draft to.
 import { ObjectId } from 'mongodb';
 import { isDeepStrictEqual } from 'node:util';
-import { ApiError, onboardingRules as rules } from '@kpf/shared';
+import { ApiError, handoffRules, onboardingRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
+import { ONBOARDING_HANDOFFS } from '../db/onboarding-handoffs.js';
 import { runInTransaction } from '../db/transaction.js';
 import { parseIfMatch, updateVersioned } from '../db/version.js';
 import { buildCustomerRecords, insertCustomerRecords } from './customer-records.js';
@@ -80,6 +81,7 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
   const users = db.collection('users');
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
+  const handoffs = db.collection(ONBOARDING_HANDOFFS);
 
   // Checks the body and the two Marketing rules. Returns the checked customer data.
   function check(body, actor, assignedPins) {
@@ -115,6 +117,97 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
     requestId,
     reason: null,
   });
+
+  // The one place a draft's data is changed. `locked` makes a waiting or open hand-off refuse the change (staff); `guard` adds the
+  // caller's own rule. A new email address clears the verification and the email link issued for the old one.
+  async function change({ userId, expected, body, data, auditActor, action, locked, guard, ip, requestId }) {
+    const placeCopies = await geography.resolveServiceableAddress(body.address);
+    if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
+    const at = clock();
+    try {
+      return await runInTransaction(client, async (session) => {
+        const profile = await profiles.findOne({ userId }, { session });
+        const user = profile ? await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session }) : null;
+        if (!profile || !user) throw notFound();
+        if (profile.approval.status !== 'DRAFT' || user.accountStatus !== 'DRAFT')
+          throw new ApiError(409, 'DRAFT_NOT_EDITABLE', 'Not a draft', 'Only a draft the customer has not submitted can be changed.');
+        await guard(profile, user, session);
+        if (locked) {
+          const handoff = await handoffs.findOne({ draftUserId: userId }, { session });
+          if (handoffRules.locksDraft(handoffRules.stateOf(handoff, at)))
+            throw new ApiError(
+              409,
+              'HANDOFF_ISSUED',
+              'Hand-off in progress',
+              'A hand-off link is waiting or open for this draft. Revoke it before changing the draft.',
+            );
+        }
+        if (profile.version !== expected)
+          throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
+        const clash = await users.findOne(
+          { _id: { $ne: userId }, $or: [{ emailKey: data.emailKey }, { mobileKey: data.mobileKey }] },
+          { projection: { _id: 1 }, session },
+        );
+        if (clash) throw inUse();
+        const address = await addresses.findOne({ customerUserId: userId, isDefault: true, isActive: true }, { session });
+        if (!address) throw new Error('a draft always has its address; this one does not'); // a defect, not a refusal
+
+        const next = buildCustomerRecords({
+          user: { _id: userId, fullName: data.fullName, mobile: `+91${data.mobileKey}` },
+          source: profile.source,
+          marketingUserId: profile.createdByMarketingUserId,
+          createdByUserId: profile.createdByUserId,
+          approvalStatus: 'DRAFT',
+          profile: data,
+          address: { ...body.address, ...placeCopies },
+          at,
+        });
+        const userSet = {
+          fullName: data.fullName,
+          email: data.email,
+          emailKey: data.emailKey,
+          mobile: `+91${data.mobileKey}`,
+          mobileKey: data.mobileKey,
+        };
+        const profileSet = pick(next.profile, PROFILE_KEYS);
+        const addressSet = pick(next.address, ADDRESS_KEYS);
+        const unchanged =
+          same(pick(user, USER_KEYS), userSet) &&
+          same(pick(profile, PROFILE_KEYS), profileSet) &&
+          same(pick(address, ADDRESS_KEYS), addressSet);
+        if (unchanged)
+          return { resource: await resourceOf({ profile, user, address }, session), version: profile.version, emailChanged: false };
+
+        const emailChanged = user.emailKey !== data.emailKey;
+        await users.updateOne(
+          { _id: userId },
+          { $set: { ...userSet, ...(emailChanged ? { emailVerifiedAt: null } : {}), updatedAt: at } },
+          { session },
+        );
+        if (emailChanged) await handoffs.updateOne({ draftUserId: userId }, { $set: { emailVerify: null } }, { session });
+        const updated = await updateVersioned(profiles, { userId }, expected, { $set: profileSet }, { session, now: clock });
+        await addresses.updateOne({ _id: address._id }, { $set: { ...addressSet, updatedAt: at }, $inc: { version: 1 } }, { session });
+        const newUser = { ...user, ...userSet };
+        const newAddress = { ...address, ...addressSet };
+        await appendAuditEvent(
+          db,
+          auditEvent(action, auditActor, userId, auditView(profile, user, address), auditView(updated, newUser, newAddress), {
+            ip,
+            requestId,
+          }),
+          { session, clock },
+        );
+        return {
+          resource: await resourceOf({ profile: updated, user: newUser, address: newAddress }, session),
+          version: updated.version,
+          emailChanged,
+        };
+      });
+    } catch (err) {
+      if (err?.code === 11000) throw inUse();
+      throw err;
+    }
+  }
 
   return Object.freeze({
     // For the router's load step (the engine judges a Marketing caller on the stored record). null when there is no such draft.
@@ -194,93 +287,48 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
       }
     },
 
-    // The body is the same as for create (one request schema). Allowed only while the draft is still a draft and the customer has
-    // not yet submitted. Sending the same data again changes nothing: no write, no new version, no audit event.
+    // Staff change. The body is the same as for create (one request schema). Allowed only while the draft is still a draft, the
+    // customer has not submitted and no hand-off is waiting or open (SEC-071: from then on only the customer changes it). Sending
+    // the same data again changes nothing: no write, no new version, no audit event.
     async update({ id, ifMatch, body, actor, assignedPins = [], ip, requestId }) {
       const userId = objectIdOf(id);
       if (!userId) throw notFound();
       const expected = parseIfMatch(ifMatch);
       const data = check(body, actor, assignedPins);
-      const placeCopies = await geography.resolveServiceableAddress(body.address);
-      if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
-      const at = clock();
-      try {
-        return await runInTransaction(client, async (session) => {
-          const profile = await profiles.findOne({ userId }, { session });
-          const user = profile ? await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session }) : null;
-          if (!profile || !user) throw notFound();
-          if (profile.approval.status !== 'DRAFT' || user.accountStatus !== 'DRAFT')
-            throw new ApiError(409, 'DRAFT_NOT_EDITABLE', 'Not a draft', 'Only a draft the customer has not submitted can be changed.');
+      return change({
+        userId,
+        expected,
+        body,
+        data,
+        auditActor: actor,
+        action: 'onboarding.draft.update',
+        locked: true,
+        guard: (profile) => {
           if (actor.role === 'MARKETING' && String(profile.createdByMarketingUserId) !== String(actor.id)) throw scopeDenied();
-          if (profile.version !== expected)
-            throw new ApiError(
-              412,
-              'VERSION_MISMATCH',
-              'Version mismatch',
-              'The record changed since you loaded it. Reload and try again.',
-            );
-          const clash = await users.findOne(
-            { _id: { $ne: userId }, $or: [{ emailKey: data.emailKey }, { mobileKey: data.mobileKey }] },
-            { projection: { _id: 1 }, session },
-          );
-          if (clash) throw inUse();
-          const address = await addresses.findOne({ customerUserId: userId, isDefault: true, isActive: true }, { session });
-          if (!address) throw new Error('a draft always has its address; this one does not'); // a defect, not a refusal
-
-          const next = buildCustomerRecords({
-            user: { _id: userId, fullName: data.fullName, mobile: `+91${data.mobileKey}` },
-            source: profile.source,
-            marketingUserId: profile.createdByMarketingUserId,
-            createdByUserId: profile.createdByUserId,
-            approvalStatus: 'DRAFT',
-            profile: data,
-            address: { ...body.address, ...placeCopies },
-            at,
-          });
-          const userSet = {
-            fullName: data.fullName,
-            email: data.email,
-            emailKey: data.emailKey,
-            mobile: `+91${data.mobileKey}`,
-            mobileKey: data.mobileKey,
-          };
-          const profileSet = pick(next.profile, PROFILE_KEYS);
-          const addressSet = pick(next.address, ADDRESS_KEYS);
-          const unchanged =
-            same(pick(user, USER_KEYS), userSet) &&
-            same(pick(profile, PROFILE_KEYS), profileSet) &&
-            same(pick(address, ADDRESS_KEYS), addressSet);
-          if (unchanged) return { resource: await resourceOf({ profile, user, address }, session), version: profile.version };
-
-          await users.updateOne({ _id: userId }, { $set: { ...userSet, updatedAt: at } }, { session });
-          const updated = await updateVersioned(profiles, { userId }, expected, { $set: profileSet }, { session, now: clock });
-          await addresses.updateOne({ _id: address._id }, { $set: { ...addressSet, updatedAt: at }, $inc: { version: 1 } }, { session });
-          const newUser = { ...user, ...userSet };
-          const newAddress = { ...address, ...addressSet };
-          await appendAuditEvent(
-            db,
-            auditEvent(
-              'onboarding.draft.update',
-              actor,
-              userId,
-              auditView(profile, user, address),
-              auditView(updated, newUser, newAddress),
-              {
-                ip,
-                requestId,
-              },
-            ),
-            { session, clock },
-          );
-          return {
-            resource: await resourceOf({ profile: updated, user: newUser, address: newAddress }, session),
-            version: updated.version,
-          };
-        });
-      } catch (err) {
-        if (err?.code === 11000) throw inUse();
-        throw err;
-      }
+        },
+        ip,
+        requestId,
+      });
     },
+
+    // The customer's own change through their hand-off session (services/handoff-service.js). The body has been merged and checked
+    // by the caller; there is no staff scope to apply, and the lock does not apply to the person it exists to protect.
+    changeAsCustomer: ({ userId, expected, body, auditActor, ip, requestId }) =>
+      change({
+        userId,
+        expected,
+        body,
+        data: (() => {
+          const d = rules.checkDraftData(body);
+          if (!d.ok) throw validation([{ path: d.field, message: d.reason }]);
+          return d.value;
+        })(),
+        auditActor,
+        action: 'onboarding.draft.customer_update',
+        locked: false,
+        guard: () => {},
+        ip,
+        requestId,
+      }),
   });
 }

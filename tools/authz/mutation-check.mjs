@@ -48,6 +48,12 @@ const ONB_TESTS = ['apps/api/test/onboarding.test.js'];
 const DRAFT_SERVICE_FILE = 'apps/api/src/services/draft-service.js';
 const DRAFT_HANDLERS_FILE = 'apps/api/src/handlers/draft-handlers.js';
 const DRAFT_TESTS = ['apps/api/test/drafts.test.js'];
+const HANDOFF_RULES_FILE = 'packages/shared/src/handoff/handoff-rules.js';
+const HANDOFF_RULES_TESTS = ['packages/shared/test/handoff-rules.test.js'];
+const HANDOFF_SERVICE_FILE = 'apps/api/src/services/handoff-service.js';
+const HANDOFF_HANDLERS_FILE = 'apps/api/src/handlers/handoff-handlers.js';
+const PRINCIPAL_FILE = 'apps/api/src/http/principal.js';
+const HANDOFF_TESTS = ['apps/api/test/handoff.test.js'];
 const PIN_RULES_FILE = 'packages/shared/src/pin-assignments/pin-assignment-rules.js';
 const PIN_RULES_TESTS = ['packages/shared/test/pin-assignment-rules.test.js'];
 const MUTANTS = [
@@ -934,8 +940,8 @@ const MUTANTS = [
   ['customer records: a registration starts approved', 'status: approvalStatus,', "status: 'APPROVED',", ONB_RECORDS_FILE, ONB_TESTS],
   [
     'customer records: marketing consent is assumed',
-    'const marketing = consent?.marketingConsent === true;',
-    'const marketing = consent?.marketingConsent !== false;',
+    'const marketing = consent.marketingConsent === true;',
+    'const marketing = consent.marketingConsent !== false;',
     ONB_RECORDS_FILE,
     ONB_TESTS,
   ],
@@ -1198,6 +1204,179 @@ const MUTANTS = [
     "'DRAFT'",
     DRAFT_SERVICE_FILE,
     DRAFT_TESTS,
+  ],
+  ['hand-off rules: a link of one minute is allowed', 'm < MIN_LINK_MINUTES', 'm < 1', HANDOFF_RULES_FILE, HANDOFF_RULES_TESTS],
+  ['hand-off rules: a link may last for ever', 'm > MAX_LINK_MINUTES', 'm > 100000', HANDOFF_RULES_FILE, HANDOFF_RULES_TESTS],
+  [
+    'hand-off rules: the default lifetime changes',
+    'DEFAULT_LINK_MINUTES = 60',
+    'DEFAULT_LINK_MINUTES = 120',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: a link works at its expiry instant',
+    'return now < doc.expiresAt ?',
+    'return now <= doc.expiresAt ?',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: a session works at its end instant',
+    'now < doc.sessionExpiresAt ?',
+    'now <= doc.sessionExpiresAt ?',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: revoked outranks submitted',
+    'if (doc.submittedAt) return STATES.SUBMITTED;\n  if (doc.revokedAt) return STATES.REVOKED;',
+    'if (doc.revokedAt) return STATES.REVOKED;\n  if (doc.submittedAt) return STATES.SUBMITTED;',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: an open session does not lock the draft',
+    'state === STATES.ACTIVE || state === STATES.REDEEMED',
+    'state === STATES.ACTIVE',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: an expired link cannot be replaced',
+    'state === STATES.NOT_ISSUED || state === STATES.EXPIRED || state === STATES.REVOKED',
+    'state === STATES.NOT_ISSUED || state === STATES.REVOKED',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: a revoked link cannot be replaced',
+    'state === STATES.EXPIRED || state === STATES.REVOKED;',
+    'state === STATES.EXPIRED;',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: the second PIN field keeps the stored value',
+    'marketingPinCodeId: next.address?.pinCodeId',
+    'marketingPinCodeId: current.address?.pinCodeId',
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off rules: the customer cannot change their email',
+    "  'email',\n  'businessName',",
+    "  'businessName',",
+    HANDOFF_RULES_FILE,
+    HANDOFF_RULES_TESTS,
+  ],
+  [
+    'hand-off service: the raw link token is stored',
+    'tokenHash: sha256Hex(token),\n            redeemedAt: null,',
+    'tokenHash: token,\n            redeemedAt: null,',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  ['hand-off service: a second link while one waits', 'if (!rules.canIssue(state))', 'if (false)', HANDOFF_SERVICE_FILE, HANDOFF_TESTS],
+  ['hand-off service: nothing-to-revoke is accepted', 'if (!rules.canRevoke(state))', 'if (false)', HANDOFF_SERVICE_FILE, HANDOFF_TESTS],
+  [
+    'hand-off service: a revoked session keeps its hash',
+    'revokeReason: reason, tokenHash: null, sessionHash: null,',
+    'revokeReason: reason, tokenHash: null,',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: a used link can be redeemed again',
+    'redeemedAt: null, revokedAt: null, submittedAt: null, expiresAt: { $gt: t } }',
+    'revokedAt: null, submittedAt: null, expiresAt: { $gt: t } }',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: an expired link can be redeemed',
+    'submittedAt: null, expiresAt: { $gt: t } },',
+    'submittedAt: null, expiresAt: { $lt: t } },',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: the link survives redemption',
+    'sessionExpiresAt, tokenHash: null } }',
+    'sessionExpiresAt } }',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: a confirmed address gets another email',
+    'if (!user.emailVerifiedAt) emailLink',
+    'if (user.emailVerifiedAt) emailLink',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: the session token is stored raw',
+    'sessionHash: sha256Hex(token),',
+    'sessionHash: token,',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: a revoked session is accepted',
+    'sessionHash: sha256Hex(token),\n        revokedAt: null,',
+    'sessionHash: sha256Hex(token),',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  ['hand-off service: a weak password is accepted', 'if (!pw.ok)', 'if (false)', HANDOFF_SERVICE_FILE, HANDOFF_TESTS],
+  [
+    'hand-off service: an unconfirmed email can submit',
+    "if (!user.emailVerifiedAt)\n          throw new ApiError(409, 'EMAIL_NOT_VERIFIED'",
+    "if (false)\n          throw new ApiError(409, 'EMAIL_NOT_VERIFIED'",
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: a stale version can submit',
+    'if (profile.version !== body.expectedVersion)',
+    'if (profile.version === body.expectedVersion)',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off service: the contact name is pinned',
+    'address.contactName !== profile.fullName ?',
+    'address.contactName === profile.fullName ?',
+    HANDOFF_SERVICE_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off handlers: submit needs no idempotency header',
+    "parseIdempotencyKey(req.get('Idempotency-Key'));",
+    '',
+    HANDOFF_HANDLERS_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off handlers: Assistant Manager may issue',
+    'load: loadDraft((p) => WRITERS.includes(p.role)),',
+    'load: loadDraft(() => true),',
+    HANDOFF_HANDLERS_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off handlers: a customer is handed a record',
+    "principal.kind !== 'management' || !allowed(principal)",
+    '!allowed(principal)',
+    HANDOFF_HANDLERS_FILE,
+    HANDOFF_TESTS,
+  ],
+  [
+    'hand-off resolver: a cookie can be a hand-off session',
+    'if (!found && bearer && handoff)',
+    'if (!found && handoff)',
+    PRINCIPAL_FILE,
+    HANDOFF_TESTS,
   ],
 ];
 

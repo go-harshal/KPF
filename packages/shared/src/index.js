@@ -12,3 +12,4 @@ export * as uploadPolicy from './security/upload-policy.js';
 export * as geographyRules from './geography/geo-rules.js';
 export * as onboardingRules from './onboarding/onboarding-rules.js';
 export * as pinAssignmentRules from './pin-assignments/pin-assignment-rules.js';
+export * as handoffRules from './handoff/handoff-rules.js';

@@ -1,6 +1,6 @@
 // Composition root: builds the database connection, services, handlers, authorisation and the HTTP app. Nothing else in the API
 // reads the environment or creates a service.
-import { authz, authRouteLimits, geographyRules, publicRoutes, uploadPolicy } from '@kpf/shared';
+import { authz, authRouteLimits, geographyRules, handoffRules, publicRoutes, uploadPolicy } from '@kpf/shared';
 import { createApp } from './app.js';
 import { connect } from './db/client.js';
 import { createOutbox } from './email/outbox.js';
@@ -9,7 +9,9 @@ import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createGeographyHandlers } from './handlers/geography-handlers.js';
 import { createDraftHandlers } from './handlers/draft-handlers.js';
+import { createHandoffHandlers } from './handlers/handoff-handlers.js';
 import { createDraftService } from './services/draft-service.js';
+import { createHandoffService } from './services/handoff-service.js';
 import { createPinAssignmentHandlers } from './handlers/pin-assignment-handlers.js';
 import { createPinAssignmentService } from './services/pin-assignment-service.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
@@ -54,6 +56,7 @@ export function buildApp({
   const geographyService = createGeographyService({ client, db, clock, areaGuard: NO_ORDERS_MODULE_YET_GUARD });
   const accounts = createPublicAccountService({ client, db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
   const drafts = createDraftService({ client, db, clock, geography: geography ?? geographyService });
+  const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts });
   const pinAssignments = createPinAssignmentService({ client, db, clock });
   const onboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
@@ -72,6 +75,7 @@ export function buildApp({
     ...createPinAssignmentHandlers({ pinAssignments, clock }),
     ...createOnboardingHandlers({ onboarding }),
     ...createDraftHandlers({ drafts, onboarding }),
+    ...createHandoffHandlers({ handoffs, drafts }),
     ...createCustomerSelfHandlers({ customerSelf }),
   };
   const authorizer = authz.createAuthorizer({
@@ -85,6 +89,7 @@ export function buildApp({
       ...authRouteLimits.AUTH_ATTEMPT_POLICY,
       ...uploadPolicy.UPLOAD_ATTEMPT_POLICY,
       ...geographyRules.GEO_LOOKUP_POLICY,
+      ...handoffRules.HANDOFF_ATTEMPT_POLICY,
     },
     secret: env.sessionHmacSecret,
   });
@@ -96,7 +101,7 @@ export function buildApp({
     operations: {
       handlers,
       authorizer,
-      resolvePrincipal: createPrincipalResolver({ auth, config: env }),
+      resolvePrincipal: createPrincipalResolver({ auth, config: env, handoff: handoffs }),
       validators: createBodyValidators(),
       limiter,
     },

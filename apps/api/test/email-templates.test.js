@@ -5,13 +5,16 @@ import { TEMPLATE_NAMES, humanDuration, render } from '../src/email/templates.js
 
 const DEVANAGARI = /[ऀ-ॿ]/;
 const LINK = 'https://web.dummy-host.net/verify?token=abc123';
-const WITH_LINK = ['verify_email', 'password_reset'];
+const WITH_LINK = ['verify_email', 'password_reset', 'handoff_verify_email'];
+// Written once in both languages, because the draft has no language yet (D-0107).
+const BILINGUAL = ['handoff_verify_email'];
 
 test('templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari', () => {
   assert.deepEqual([...TEMPLATE_NAMES].sort(), [
     'account_approved',
     'account_rejected',
     'details_in_use',
+    'handoff_verify_email',
     'mfa_reset_notice',
     'password_reset',
     'verify_email',
@@ -23,7 +26,8 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
       for (const bad of ['undefined', 'null', '[object', '${', 'NaN'])
         assert.ok(!m.subject.includes(bad) && !m.text.includes(bad), `${name} ${locale} ${bad}`);
       assert.ok(m.subject.includes('Kunal Poultry Farms'), 'brand in the subject');
-      assert.equal(DEVANAGARI.test(m.text), locale === 'hi', `${name} ${locale} script`);
+      if (BILINGUAL.includes(name)) assert.ok(DEVANAGARI.test(m.text) && /Please confirm/.test(m.text), `${name} ${locale} both languages`);
+      else assert.equal(DEVANAGARI.test(m.text), locale === 'hi', `${name} ${locale} script`);
       assert.ok(!m.text.includes('\t'));
       assert.equal(m.text.includes(LINK), WITH_LINK.includes(name), `${name} ${locale}: a link only where one is needed`);
     }

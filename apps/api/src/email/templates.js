@@ -21,6 +21,17 @@ const T = {
         `नमस्कार,\n\n${BRAND} में पंजीकरण पूरा करने के लिए कृपया अपना ईमेल पता सत्यापित करें।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है। इसे ${expiresText} के भीतर खोलें; उसके बाद यह काम नहीं करेगा। सत्यापन के बाद आपका खाता हमारी टीम को स्वीकृति के लिए भेजा जाएगा। स्वीकृति मिलने पर आपको सूचित किया जाएगा।\n\nयदि आपने पंजीकरण नहीं किया है, तो इस ईमेल को अनदेखा कर दें। कोई बदलाव नहीं होगा।\n`,
     },
   },
+  // Sent when a customer opens a Marketing hand-off link (and again if they correct their email address). The draft has no language
+  // yet (the customer chooses it when they submit), so ONE bilingual text is used for both locales. No time is quoted because the
+  // number would have to be written twice; the link says it expires and the app shows the state.
+  handoff_verify_email: (() => {
+    const both = {
+      subject: `${BRAND}: confirm your email address / अपना ईमेल पता सत्यापित करें`,
+      body: ({ link }) =>
+        `Hello,\n\nA member of our team started your registration with ${BRAND}. Please confirm that this is your email address by opening the link on the phone where you are completing your registration.\n\n${link}\n\nThis link works once and expires soon. If you did not expect this, ignore this message; nothing will happen.\n\n---\n\nनमस्कार,\n\nहमारी टीम के एक सदस्य ने ${BRAND} में आपका पंजीकरण शुरू किया है। कृपया उसी फ़ोन पर यह लिंक खोलकर पुष्टि करें कि यह आपका ईमेल पता है, जिस पर आप पंजीकरण पूरा कर रहे हैं।\n\n${link}\n\nइस लिंक का उपयोग केवल एक बार किया जा सकता है और यह जल्दी ही समाप्त हो जाता है। यदि आपको इसकी अपेक्षा नहीं थी, तो इस ईमेल को अनदेखा कर दें। कोई बदलाव नहीं होगा।\n`,
+    };
+    return { en: both, hi: both };
+  })(),
   details_in_use: {
     en: {
       subject: `${BRAND}: this email address or mobile number is already registered`,

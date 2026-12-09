@@ -5,13 +5,18 @@ import { readBearer, readCookie, csrfTokenFor, constantTimeEqual } from '../secu
 export const ADMIN_COOKIE = '__Host-kpf_admin';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-export function createPrincipalResolver({ auth, config }) {
+export function createPrincipalResolver({ auth, config, handoff = null }) {
   return async function resolvePrincipal(req) {
     const bearer = readBearer(req.headers.authorization);
     const cookie = bearer ? null : readCookie(req.headers.cookie, ADMIN_COOKIE);
     const token = bearer ?? cookie;
     if (!token) return { principal: { kind: 'anonymous' }, via: null };
     const found = await auth.resolveAccess(token);
+    // A hand-off session token (D-0107) is a bearer token too, but for ONE draft and only the customer-side hand-off operations.
+    if (!found && bearer && handoff) {
+      const h = await handoff.resolveSession(token);
+      if (h) return { principal: h.principal, session: h.session, user: null, via: 'bearer', csrfOk: true };
+    }
     if (!found) return { principal: { kind: 'anonymous' }, via: null, rejected: true };
     if (cookie && found.session.channel !== 'ADMIN_WEB') return { principal: { kind: 'anonymous' }, via: null, rejected: true };
     const via = bearer ? 'bearer' : 'cookie';

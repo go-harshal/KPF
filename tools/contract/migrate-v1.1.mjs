@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.16
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.17
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -17,7 +17,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.16';
+d.info.version = '1.1.0-draft.17';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2065,6 +2065,33 @@ note(
 note(
   'N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing draft) gets the limits self-registration already has (name 2 to 120, business name 2 to 150, mobile numbers as in registration, email at most 254, GSTIN 15 capitals or digits, additional information at most 1000), so the database never refuses a value the contract accepted; refusals, scope, versioning and the DRAFT rules described for POST/GET/PATCH /admin/onboarding/drafts and POST/PATCH /admin/marketing-pin-assignments',
 );
+// ---------------------------------------------------------------- draft.17: the Marketing hand-off (D-0107)
+// The five customer-side operations and the three staff ones described almost nothing of how they behave. This records what was built
+// (every figure marked "proposed" is mine, not the owner's) and the one gap the contract still has: a draft has no language.
+{
+  const D = (path, method) => d.paths[path][method];
+  D('/admin/onboarding/drafts/{id}', 'patch').description +=
+    ' While a hand-off link is waiting or a hand-off session is open the draft cannot be changed by staff: 409 HANDOFF_ISSUED (revoke the hand-off first). The customer changes their own data through PATCH /handoff/draft.';
+  D('/admin/onboarding/drafts/{id}/handoff', 'post').description +=
+    ' Super Admin, General Manager, or Marketing (only their own draft in a PIN code assigned to them: 403 SCOPE_DENIED). Only for a draft the customer has not submitted (409 DRAFT_NOT_EDITABLE). Answers 202 with a link and the same text for a QR code; the link carries a 256-bit single-use token that is shown ONCE, stored only as a hash, and never returned again, so this answer is not replayed and Idempotency-Key is accepted but unused: a second request while a link is waiting or a session is open is 409 HANDOFF_ACTIVE (revoke first). expiresInMinutes is 5 to 1440 (422 otherwise); proposed default 60. A link that expired or was revoked can be replaced. From now until the customer submits or the hand-off is revoked, staff cannot change the draft. The link points at the public web address of the platform (PUBLIC_WEB_BASE_URL) and is opened in the customer’s own installed app.';
+  D('/admin/onboarding/drafts/{id}/handoff', 'get').description +=
+    ' State only: NOT_ISSUED, ACTIVE (link waiting), REDEEMED (session open), EXPIRED, REVOKED or SUBMITTED. Super Admin, General Manager and Assistant Manager see any draft; Marketing only their own in a PIN code assigned to them. A draft that does not exist is 404 (403 SCOPE_DENIED for Marketing).';
+  D('/admin/onboarding/drafts/{id}/handoff/revoke', 'post').description +=
+    ' Same people as issuing. Ends a waiting link or an open session at once and clears its secrets; the reason is kept in the audit event. 409 HANDOFF_NOT_ACTIVE when nothing is waiting or open. The draft can be changed by staff again and a new link can be issued. The draft itself is not removed.';
+  D('/handoff/redeem', 'post').description +=
+    ' Every link that cannot be used (never issued, already used, expired, revoked, replaced, or the draft is no longer a draft) answers the same 410 HANDOFF_LINK_INVALID, so the answer does not say which; 404 is not used. The link is single use: two requests at the same moment cannot both succeed. The session token returned is a bearer token for ONE draft and only for the four /handoff routes below (any other route is 403); it lasts 60 minutes (proposed). When the draft’s email address is not yet confirmed, an email with a confirmation link is queued for it (written in English and Hindi together, because the draft has no language until the customer submits). Limit: 20 requests per hour per address (proposed).';
+  D('/handoff/draft', 'get').description +=
+    ' Only the customer’s own details; nothing staff-only (no owner, no approval data). 401 HANDOFF_SESSION_ENDED when the session has expired, was revoked or the hand-off was submitted.';
+  D('/handoff/draft', 'patch').description +=
+    ' Any of the listed fields; a field left out keeps its stored value (address is replaced as a whole). Same limits as the staff draft; the PIN code must be served (422 PIN_NOT_SERVICEABLE); a mobile number or email address that belongs to another account is 409 DRAFT_DETAILS_IN_USE. expectedVersion must be the current version (412 VERSION_MISMATCH). Changing the email address clears the confirmation and the old confirmation link, and queues a new link for the new address. Sending the same data again changes nothing.';
+  D('/handoff/email/verify', 'post').description +=
+    ' The token comes from the email queued by redeem or by a change of email address. A token that is wrong, used, expired, or for an address no longer on the draft is 410 HANDOFF_EMAIL_LINK_INVALID. There is no operation to send the email again; to get a new one the staff member revokes and issues a new link (a gap, D-0107).';
+  D('/handoff/submit', 'post').description +=
+    ' The customer’s own password (12 to 256 characters; 422 PASSWORD_REJECTED when too short, too common or built from their name, email or mobile number) is the first password the account has; staff never see or set one. 409 EMAIL_NOT_VERIFIED until the email address is confirmed; 412 VERSION_MISMATCH when the details changed. Records the consent (source MARKETING_HANDOFF), sets the account language from consent.language, and moves the account to PENDING_APPROVAL in one transaction. The session ends. Idempotency-Key is required; a repeat of a successful request is 401 HANDOFF_SESSION_ENDED (the account exists: the customer signs in). The staff member who prepared the draft cannot approve it. Limit: 10 requests per hour per address (proposed).';
+}
+note(
+  'N10 draft.17: the eight hand-off operations describe the single-use link (shown once, stored hashed), the 60-minute session, the uniform 410, the draft lock for staff (409 HANDOFF_ISSUED on PATCH /admin/onboarding/drafts/{id}), the email confirmation link (queued by redeem and by an email change; no resend operation), the submit rules and the proposed limits',
+);
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -2082,7 +2109,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.16:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.17:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
