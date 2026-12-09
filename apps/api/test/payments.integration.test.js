@@ -347,7 +347,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     await ctx.db
       .collection('inventoryBalances')
       .updateOne(
-        { locationCode: 'MAIN', productId: new ObjectId(productId), variantId: variantId ? new ObjectId(variantId) : null },
+        { locationCode: 'CENTRAL', productId: new ObjectId(productId), variantId: variantId ? new ObjectId(variantId) : null },
         { $set: { unitCode, onHandMicro: Long.fromNumber(units * 1_000_000), version: 1, updatedAt: new Date() } },
         { upsert: true },
       );
