@@ -572,7 +572,7 @@ describe('coupons applied on a real replica set', { skip: URI ? false : 'MONGODB
       const ids = async (who, path = '/offers') => {
         const r = await call('GET', `${path}?limit=100`, { token: who.token });
         assert.equal(r.status, 200, JSON.stringify(r.json));
-        return r.json.data;
+        return r.json.items;
       };
       const listA = await ids(a);
       const find = (list, c) => list.find((o) => o.couponId === c.id);
@@ -597,14 +597,14 @@ describe('coupons applied on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(find(await ids(b, '/customers/me/offers'), general), undefined);
       // Hindi on request.
       const hi = await call('GET', '/offers?limit=100', { token: a.token, headers: { 'Accept-Language': 'hi' } });
-      assert.equal(hi.json.data.find((o) => o.couponId === general.id).title, nameOk.hi);
+      assert.equal(hi.json.items.find((o) => o.couponId === general.id).title, nameOk.hi);
       // A used-up coupon is still listed, with the reason.
       await ctx.db.collection('coupons').updateOne({ _id: new ObjectId(general.id) }, { $set: { redeemedCount: 10 } });
       assert.deepEqual(find(await ids(a), general).eligibility, { eligible: false, reasons: ['TOTAL_CAP_REACHED'] });
       // Paging.
       const page1 = await call('GET', '/offers?limit=1', { token: a.token });
-      assert.equal(page1.json.data.length, 1);
-      assert.ok(page1.json.page?.nextCursor ?? page1.json.nextCursor ?? page1.json.meta?.nextCursor, JSON.stringify(page1.json));
+      assert.equal(page1.json.items.length, 1);
+      assert.ok(page1.json.nextCursor, JSON.stringify(page1.json));
       assert.equal((await call('GET', '/offers', { token: as('SUPER_ADMIN') })).status, 403);
       assert.equal((await call('GET', '/offers')).status, 401);
     });
