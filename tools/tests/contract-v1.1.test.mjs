@@ -15,6 +15,17 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   assert.equal(r.counts.operations, 241);
   assert.equal(v11.info.version, '1.1.0-draft.28');
 });
+test('a description written for one field is on that field only (the migration must not edit objects that several fields share)', () => {
+  const seen = new Map();
+  (function walk(node, path) {
+    if (node && typeof node === 'object') {
+      if (typeof node.description === 'string' && /PRIVACY_REQUEST_DUE_DAYS|next deadline not yet met/.test(node.description))
+        seen.set(node.description, [...(seen.get(node.description) ?? []), path]);
+      for (const [k, v] of Object.entries(node)) walk(v, `${path}/${k}`);
+    }
+  })(v11, '');
+  for (const [text, paths] of seen) assert.equal(paths.length, 1, `${text.slice(0, 40)} appears on ${paths.join(', ')}`);
+});
 test('no v1.0 operationId was dropped or re-pathed', () => {
   for (const o of ops10) {
     const n = byId[o.op.operationId];

@@ -8,7 +8,9 @@ import { uniquenessKeys } from '../../packages/shared/src/index.js';
 
 const SRC = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml';
 const OUT = '03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.yaml';
-const d = parse(fs.readFileSync(SRC, 'utf8'));
+// The v1.0 file shares some small objects between places (YAML aliases). Editing one of them would silently edit every place that
+// shares it, so the parsed document is copied through JSON first: every place then owns its own object.
+const d = JSON.parse(JSON.stringify(parse(fs.readFileSync(SRC, 'utf8'))));
 const S = d.components.schemas;
 const log = [];
 const note = (m) => log.push(m);
@@ -36,23 +38,23 @@ const reasonReq = { type: 'string', minLength: 3, maxLength: 500 };
 const mk = (req, extra = {}) => ({
   type: 'object',
   required: req,
-  properties: { expectedVersion: ev, ...extra },
+  properties: { expectedVersion: { ...ev }, ...extra },
   additionalProperties: false,
 });
 const notes = { type: 'string', maxLength: 500 };
 Object.assign(S, {
-  UserStatusChangeRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
-  CatalogueLifecycleRequest: mk(['expectedVersion'], { reason: reasonReq }),
-  InventoryAdjustmentApprovalRequest: mk(['expectedVersion'], { note: notes }),
-  StockCountReconcileRequest: mk(['expectedVersion'], { note: notes }),
-  CustomerOrderCancelRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
-  OrderApproveRequest: mk(['expectedVersion'], { notes }),
-  OrderRepriceRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq, notes }),
-  OrderTransitionRequest: mk(['expectedVersion'], { notes }),
-  OrderHoldRequest: mk(['reason', 'expectedVersion'], { reason: reasonReq }),
-  PaymentReconcileRequest: mk(['expectedVersion'], { note: notes }),
-  AdLifecycleRequest: mk(['expectedVersion'], { reason: reasonReq }),
-  CmsRestoreRequest: mk(['versionId', 'expectedVersion'], { versionId: { type: 'string', minLength: 1 }, reason: reasonReq }),
+  UserStatusChangeRequest: mk(['reason', 'expectedVersion'], { reason: { ...reasonReq } }),
+  CatalogueLifecycleRequest: mk(['expectedVersion'], { reason: { ...reasonReq } }),
+  InventoryAdjustmentApprovalRequest: mk(['expectedVersion'], { note: { ...notes } }),
+  StockCountReconcileRequest: mk(['expectedVersion'], { note: { ...notes } }),
+  CustomerOrderCancelRequest: mk(['reason', 'expectedVersion'], { reason: { ...reasonReq } }),
+  OrderApproveRequest: mk(['expectedVersion'], { notes: { ...notes } }),
+  OrderRepriceRequest: mk(['reason', 'expectedVersion'], { reason: { ...reasonReq }, notes: { ...notes } }),
+  OrderTransitionRequest: mk(['expectedVersion'], { notes: { ...notes } }),
+  OrderHoldRequest: mk(['reason', 'expectedVersion'], { reason: { ...reasonReq } }),
+  PaymentReconcileRequest: mk(['expectedVersion'], { note: { ...notes } }),
+  AdLifecycleRequest: mk(['expectedVersion'], { reason: { ...reasonReq } }),
+  CmsRestoreRequest: mk(['versionId', 'expectedVersion'], { versionId: { type: 'string', minLength: 1 }, reason: { ...reasonReq } }),
 });
 const actionMap = {
   post_admin_users_id_deactivate: 'UserStatusChangeRequest',
@@ -297,7 +299,7 @@ d.paths['/assets/{id}/complete'].post.description += mgmtText.complete;
       required: false,
       description:
         'Quantity as a decimal string in unitCode. Required for a customer session; optional for a management preview (needed only when a quantity slab applies).',
-      schema: dec,
+      schema: { ...dec },
     },
     {
       name: 'unitCode',
@@ -463,8 +465,8 @@ defs({
     properties: {
       id: { type: 'string' },
       status: { type: 'string', enum: ['DRAFT', 'SUBMITTED'] },
-      version: ev,
-      expiresAt: dt,
+      version: { ...ev },
+      expiresAt: { ...dt },
       emailVerified: { type: 'boolean' },
       fullName: { type: 'string' },
       mobile: { type: 'string' },
@@ -484,7 +486,7 @@ defs({
     required: ['sessionToken', 'expiresAt', 'draft'],
     properties: {
       sessionToken: { type: 'string', description: 'Returned once. Must not be logged.' },
-      expiresAt: dt,
+      expiresAt: { ...dt },
       draft: ref('HandoffDraftResource'),
     },
     additionalProperties: false,
@@ -494,7 +496,7 @@ defs({
     required: ['expectedVersion'],
     minProperties: 2,
     properties: {
-      expectedVersion: ev,
+      expectedVersion: { ...ev },
       fullName: str(120, 2),
       mobile: { ...mainPhone },
       alternateMobile: { ...altPhone },
@@ -520,7 +522,7 @@ defs({
     properties: {
       password: { type: 'string', minLength: 12, maxLength: 256, writeOnly: true },
       consent: ref('ConsentInput'),
-      expectedVersion: ev,
+      expectedVersion: { ...ev },
     },
     additionalProperties: false,
   },
@@ -530,15 +532,15 @@ defs({
     properties: {
       draftId: { type: 'string' },
       state: { type: 'string', enum: ['NOT_ISSUED', 'ACTIVE', 'REDEEMED', 'EXPIRED', 'REVOKED', 'SUBMITTED'] },
-      issuedAt: dt,
-      expiresAt: dt,
-      redeemedAt: dt,
-      revokedAt: dt,
+      issuedAt: { ...dt },
+      expiresAt: { ...dt },
+      redeemedAt: { ...dt },
+      revokedAt: { ...dt },
     },
     additionalProperties: false,
     description: 'State only. The token is never returned after issue.',
   },
-  HandoffRevokeRequest: { type: 'object', required: ['reason'], properties: { reason: reasonReq }, additionalProperties: false },
+  HandoffRevokeRequest: { type: 'object', required: ['reason'], properties: { reason: { ...reasonReq } }, additionalProperties: false },
 });
 for (const n of ['HandoffDraftResource', 'HandoffSessionResource', 'HandoffStateResource']) envelope(n);
 envelope('OnboardingResource');
@@ -636,7 +638,7 @@ defs({
   FavouriteResource: {
     type: 'object',
     required: ['productId', 'addedAt'],
-    properties: { productId: { type: 'string' }, addedAt: dt },
+    properties: { productId: { type: 'string' }, addedAt: { ...dt } },
     additionalProperties: false,
   },
   OfferResource: {
@@ -648,8 +650,8 @@ defs({
       description: { type: 'string' },
       discountSummary: { type: 'string' },
       assignedToMe: { type: 'boolean' },
-      validFrom: dt,
-      validTo: dt,
+      validFrom: { ...dt },
+      validTo: { ...dt },
       eligibility: {
         type: 'object',
         required: ['eligible'],
@@ -684,8 +686,8 @@ defs({
       id: { type: 'string' },
       platform: { type: 'string', enum: ['ANDROID', 'IOS'] },
       appVersion: { type: 'string' },
-      registeredAt: dt,
-      lastRotatedAt: dt,
+      registeredAt: { ...dt },
+      lastRotatedAt: { ...dt },
     },
     additionalProperties: false,
   },
@@ -704,7 +706,7 @@ defs({
             authorType: { type: 'string', enum: ['CUSTOMER', 'STAFF'] },
             body: { type: 'string' },
             attachmentAssetIds: { type: 'array', items: { type: 'string' } },
-            createdAt: dt,
+            createdAt: { ...dt },
           },
           additionalProperties: false,
         },
@@ -732,13 +734,13 @@ defs({
         type: 'string',
         enum: ['RECEIVED', 'IDENTITY_VERIFICATION', 'IN_PROGRESS', 'FULFILLED', 'PARTIALLY_FULFILLED', 'REJECTED', 'WITHDRAWN'],
       },
-      receivedAt: dt,
-      dueAt: dt,
-      completedAt: dt,
+      receivedAt: { ...dt },
+      dueAt: { ...dt },
+      completedAt: { ...dt },
       outcomeSummary: { type: 'string' },
       legalHoldApplied: { type: 'boolean' },
       customerId: { type: 'string', description: 'Present on admin responses only.' },
-      version: ev,
+      version: { ...ev },
     },
     additionalProperties: false,
   },
@@ -747,10 +749,10 @@ defs({
     required: ['action', 'expectedVersion'],
     properties: {
       action: { type: 'string', enum: ['VERIFY_IDENTITY', 'START', 'FULFIL', 'PARTIALLY_FULFIL', 'REJECT'] },
-      reason: reasonReq,
+      reason: { ...reasonReq },
       legalHoldReason: str(500),
       outcomeSummary: str(1000),
-      expectedVersion: ev,
+      expectedVersion: { ...ev },
     },
     if: { properties: { action: { enum: ['REJECT', 'PARTIALLY_FULFIL'] } }, required: ['action'] },
     then: { required: ['reason'] },
@@ -925,9 +927,9 @@ defs({
       unitCode: { type: 'string' },
       status: { type: 'string', enum: ['OPEN', 'RESOLVED'] },
       resolution: { type: 'string', enum: ['FULFIL_PARTIAL', 'BACKORDER', 'CANCEL_LINE', 'ADJUST_AND_FULFIL'] },
-      createdAt: dt,
-      resolvedAt: dt,
-      version: ev,
+      createdAt: { ...dt },
+      resolvedAt: { ...dt },
+      version: { ...ev },
     },
     additionalProperties: false,
   },
@@ -938,7 +940,7 @@ defs({
       resolution: { type: 'string', enum: ['FULFIL_PARTIAL', 'BACKORDER', 'CANCEL_LINE', 'ADJUST_AND_FULFIL'] },
       fulfilQuantity: { type: 'string', pattern: '^\\d+(\\.\\d+)?$' },
       note: str(500),
-      expectedVersion: ev,
+      expectedVersion: { ...ev },
     },
     if: { properties: { resolution: { const: 'FULFIL_PARTIAL' } }, required: ['resolution'] },
     then: { required: ['fulfilQuantity'] },
@@ -949,8 +951,8 @@ defs({
     required: ['reason', 'expectedVersion'],
     minProperties: 3,
     properties: {
-      reason: reasonReq,
-      expectedVersion: ev,
+      reason: { ...reasonReq },
+      expectedVersion: { ...ev },
       lines: {
         type: 'array',
         minItems: 1,
@@ -968,19 +970,19 @@ defs({
   AdminOrderCancelRequest: {
     type: 'object',
     required: ['reason', 'expectedVersion'],
-    properties: { reason: reasonReq, expectedVersion: ev, customerConsentConfirmed: { type: 'boolean' } },
+    properties: { reason: { ...reasonReq }, expectedVersion: { ...ev }, customerConsentConfirmed: { type: 'boolean' } },
     additionalProperties: false,
   },
   CashDisputeRequest: {
     type: 'object',
     required: ['reason', 'expectedVersion'],
-    properties: { reason: reasonReq, expectedVersion: ev },
+    properties: { reason: { ...reasonReq }, expectedVersion: { ...ev } },
     additionalProperties: false,
   },
   CashReversalRequest: {
     type: 'object',
     required: ['reason', 'expectedVersion'],
-    properties: { reason: reasonReq, expectedVersion: ev },
+    properties: { reason: { ...reasonReq }, expectedVersion: { ...ev } },
     additionalProperties: false,
   },
   CashCorrectionRequest: {
@@ -988,8 +990,8 @@ defs({
     required: ['reason', 'expectedVersion'],
     minProperties: 3,
     properties: {
-      reason: reasonReq,
-      expectedVersion: ev,
+      reason: { ...reasonReq },
+      expectedVersion: { ...ev },
       amountPaise: { type: 'integer', minimum: 1 },
       receiptReference: str(100),
       note: str(500),
@@ -1006,19 +1008,24 @@ defs({
       couponId: { type: 'string' },
       customerId: { type: 'string' },
       assignedBy: ref('ActorResource'),
-      assignedAt: dt,
+      assignedAt: { ...dt },
       status: { type: 'string', enum: ['ACTIVE', 'REVOKED', 'REDEEMED', 'EXPIRED'] },
-      revokedAt: dt,
+      revokedAt: { ...dt },
       revokedBy: ref('ActorResource'),
       revokeReason: { type: 'string' },
     },
     additionalProperties: false,
   },
-  CouponAssignmentRevokeRequest: { type: 'object', required: ['reason'], properties: { reason: reasonReq }, additionalProperties: false },
+  CouponAssignmentRevokeRequest: {
+    type: 'object',
+    required: ['reason'],
+    properties: { reason: { ...reasonReq } },
+    additionalProperties: false,
+  },
   TicketEscalateRequest: {
     type: 'object',
     required: ['toLevel', 'reason'],
-    properties: { toLevel: { type: 'integer', minimum: 2, maximum: 3 }, reason: reasonReq },
+    properties: { toLevel: { type: 'integer', minimum: 2, maximum: 3 }, reason: { ...reasonReq } },
     additionalProperties: false,
   },
 });
@@ -1152,7 +1159,7 @@ defs({
         description:
           'Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number.',
       },
-      expectedVersion: ev,
+      expectedVersion: { ...ev },
       reason: {
         ...reasonReq,
         description: 'Required by the server when an existing number is being replaced; the old and new number are both audited.',
@@ -1314,27 +1321,27 @@ add({
 
 // grievance admin (statutory)
 Object.assign(S.GrievanceResource.properties, {
-  complaintCopyIssuedAt: dt,
+  complaintCopyIssuedAt: { ...dt },
   escalationLevel: { type: 'integer', minimum: 1, maximum: 3 },
-  version: ev,
+  version: { ...ev },
 });
 defs({
   GrievanceAcknowledgeRequest: {
     type: 'object',
     required: ['expectedVersion'],
-    properties: { expectedVersion: ev, note: str(500) },
+    properties: { expectedVersion: { ...ev }, note: str(500) },
     additionalProperties: false,
   },
   GrievanceResolveRequest: {
     type: 'object',
     required: ['resolution', 'expectedVersion'],
-    properties: { resolution: str(2000, 3), expectedVersion: ev },
+    properties: { resolution: str(2000, 3), expectedVersion: { ...ev } },
     additionalProperties: false,
   },
   GrievanceEscalateRequest: {
     type: 'object',
     required: ['reason', 'expectedVersion'],
-    properties: { reason: reasonReq, expectedVersion: ev },
+    properties: { reason: { ...reasonReq }, expectedVersion: { ...ev } },
     additionalProperties: false,
   },
 });
@@ -1420,8 +1427,8 @@ defs({
       body: { type: 'string' },
       placeholders: { type: 'array', items: { type: 'string' } },
       status: { type: 'string', enum: ['DRAFT', 'PUBLISHED'] },
-      version: ev,
-      updatedAt: dt,
+      version: { ...ev },
+      updatedAt: { ...dt },
     },
     additionalProperties: false,
   },
@@ -1434,7 +1441,7 @@ defs({
   NotificationTemplatePublishRequest: {
     type: 'object',
     required: ['expectedVersion'],
-    properties: { expectedVersion: ev },
+    properties: { expectedVersion: { ...ev } },
     additionalProperties: false,
   },
   NotificationRoutingResource: {
@@ -1454,7 +1461,7 @@ defs({
           additionalProperties: false,
         },
       },
-      version: ev,
+      version: { ...ev },
     },
     additionalProperties: false,
     description: 'In-app is the source of history; other channels are delivery channels.',
@@ -1474,7 +1481,7 @@ defs({
       enabled: { type: 'boolean' },
       senderIdRef: { type: 'string' },
       healthy: { type: 'boolean' },
-      version: ev,
+      version: { ...ev },
     },
     additionalProperties: false,
     description: 'Non-secret settings only. Provider credentials live in the secret manager, never in this API.',
@@ -1587,7 +1594,7 @@ defs({
   CustomerOrderCollectedRequest: {
     type: 'object',
     required: ['expectedVersion'],
-    properties: { expectedVersion: ev },
+    properties: { expectedVersion: { ...ev } },
     additionalProperties: false,
     description: 'Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).',
   },
@@ -1626,7 +1633,7 @@ defs({
   HealthResource: {
     type: 'object',
     required: ['status', 'time'],
-    properties: { status: { type: 'string', enum: ['ok'] }, version: { type: 'string' }, time: dt },
+    properties: { status: { type: 'string', enum: ['ok'] }, version: { type: 'string' }, time: { ...dt } },
     additionalProperties: false,
   },
 });

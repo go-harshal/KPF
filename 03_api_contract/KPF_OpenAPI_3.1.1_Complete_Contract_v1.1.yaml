@@ -19513,7 +19513,7 @@ components:
           type: string
           maxLength: 500
       additionalProperties: false
-    CashCustomerConfirmationRequest: &a11
+    CashCustomerConfirmationRequest:
       type: object
       required:
         - confirmed
@@ -20042,7 +20042,21 @@ components:
           minLength: 3
           maxLength: 1000
       additionalProperties: false
-    CashCollectionConfirmationRequest: *a11
+    CashCollectionConfirmationRequest:
+      type: object
+      required:
+        - confirmed
+        - amountPaise
+      properties:
+        confirmed:
+          type: boolean
+        amountPaise:
+          type: integer
+          minimum: 1
+        comment:
+          type: string
+          maxLength: 300
+      additionalProperties: false
     AdminDeleteRequest:
       type: object
       required:
@@ -20281,16 +20295,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a17
+        challengeId: &a12
           type: string
-        methods: &a18
+        methods: &a13
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a19
+        expiresAt: &a14
           type: string
           format: date-time
       additionalProperties: false
@@ -21876,15 +21890,14 @@ components:
         createdAt:
           type: string
           format: date-time
-        complaintCopyIssuedAt: &a15
+        complaintCopyIssuedAt:
           type: string
           format: date-time
-          description: Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed).
         escalationLevel:
           type: integer
           minimum: 1
           maximum: 3
-        version: &a12
+        version:
           type: integer
           minimum: 1
         category:
@@ -23537,8 +23550,10 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: &a13
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
           type: string
           minLength: 3
           maxLength: 500
@@ -23548,16 +23563,23 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     InventoryAdjustmentApprovalRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: &a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        note:
           type: string
           maxLength: 500
       additionalProperties: false
@@ -23566,8 +23588,12 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: *a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          maxLength: 500
       additionalProperties: false
     CustomerOrderCancelRequest:
       type: object
@@ -23575,16 +23601,25 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     OrderApproveRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        notes: *a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        notes:
+          type: string
+          maxLength: 500
       additionalProperties: false
     OrderRepriceRequest:
       type: object
@@ -23592,17 +23627,28 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
-        notes: *a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        notes:
+          type: string
+          maxLength: 500
       additionalProperties: false
     OrderTransitionRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        notes: *a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        notes:
+          type: string
+          maxLength: 500
       additionalProperties: false
     OrderHoldRequest:
       type: object
@@ -23610,24 +23656,38 @@ components:
         - reason
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     PaymentReconcileRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        note: *a14
+        expectedVersion:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          maxLength: 500
       additionalProperties: false
     AdLifecycleRequest:
       type: object
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
-        reason: *a13
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     CmsRestoreRequest:
       type: object
@@ -23635,11 +23695,16 @@ components:
         - versionId
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
         versionId:
           type: string
           minLength: 1
-        reason: *a13
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     CashApprovalMode:
       type: string
@@ -23681,8 +23746,12 @@ components:
           enum:
             - DRAFT
             - SUBMITTED
-        version: *a12
-        expiresAt: *a15
+        version:
+          type: integer
+          minimum: 1
+        expiresAt:
+          type: string
+          format: date-time
         emailVerified:
           type: boolean
         fullName:
@@ -23720,7 +23789,9 @@ components:
         sessionToken:
           type: string
           description: Returned once. Must not be logged.
-        expiresAt: *a15
+        expiresAt:
+          type: string
+          format: date-time
         draft:
           $ref: "#/components/schemas/HandoffDraftResource"
       additionalProperties: false
@@ -23730,7 +23801,9 @@ components:
         - expectedVersion
       minProperties: 2
       properties:
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
         fullName:
           type: string
           minLength: 2
@@ -23793,7 +23866,9 @@ components:
           writeOnly: true
         consent:
           $ref: "#/components/schemas/ConsentInput"
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     HandoffStateResource:
       type: object
@@ -23812,10 +23887,18 @@ components:
             - EXPIRED
             - REVOKED
             - SUBMITTED
-        issuedAt: *a15
-        expiresAt: *a15
-        redeemedAt: *a15
-        revokedAt: *a15
+        issuedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        redeemedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
       additionalProperties: false
       description: State only. The token is never returned after issue.
     HandoffRevokeRequest:
@@ -23823,7 +23906,10 @@ components:
       required:
         - reason
       properties:
-        reason: *a13
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     HandoffDraftResourceEnvelope:
       type: object
@@ -23866,7 +23952,9 @@ components:
       properties:
         productId:
           type: string
-        addedAt: *a15
+        addedAt:
+          type: string
+          format: date-time
       additionalProperties: false
     OfferResource:
       type: object
@@ -23885,8 +23973,12 @@ components:
           type: string
         assignedToMe:
           type: boolean
-        validFrom: *a15
-        validTo: *a15
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type: string
+          format: date-time
         eligibility:
           type: object
           required:
@@ -23956,8 +24048,12 @@ components:
             - IOS
         appVersion:
           type: string
-        registeredAt: *a15
-        lastRotatedAt: *a15
+        registeredAt:
+          type: string
+          format: date-time
+        lastRotatedAt:
+          type: string
+          format: date-time
       additionalProperties: false
     TicketThreadResource:
       type: object
@@ -23990,7 +24086,9 @@ components:
                 type: array
                 items:
                   type: string
-              createdAt: *a15
+              createdAt:
+                type: string
+                format: date-time
             additionalProperties: false
       additionalProperties: false
     PrivacyRequestCreateRequest:
@@ -24038,9 +24136,16 @@ components:
             - REJECTED
             - WITHDRAWN
           description: RECEIVED; IDENTITY_VERIFICATION means identity has been checked and the work has not started; IN_PROGRESS; then FULFILLED, PARTIALLY_FULFILLED or REJECTED. WITHDRAWN is not used yet (there is no operation to withdraw).
-        receivedAt: *a15
-        dueAt: *a15
-        completedAt: *a15
+        receivedAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+          description: Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed).
+        completedAt:
+          type: string
+          format: date-time
         outcomeSummary:
           type: string
         legalHoldApplied:
@@ -24048,7 +24153,9 @@ components:
         customerId:
           type: string
           description: Present on admin responses only.
-        version: *a12
+        version:
+          type: integer
+          minimum: 1
         reason:
           type: string
           maxLength: 500
@@ -24067,14 +24174,19 @@ components:
             - FULFIL
             - PARTIALLY_FULFIL
             - REJECT
-        reason: *a13
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
         legalHoldReason:
           type: string
           maxLength: 500
         outcomeSummary:
           type: string
           maxLength: 1000
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       if:
         properties:
           action:
@@ -24224,9 +24336,15 @@ components:
             - BACKORDER
             - CANCEL_LINE
             - ADJUST_AND_FULFIL
-        createdAt: *a15
-        resolvedAt: *a15
-        version: *a12
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
       additionalProperties: false
     StockExceptionResolveRequest:
       type: object
@@ -24247,7 +24365,9 @@ components:
         note:
           type: string
           maxLength: 500
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       if:
         properties:
           resolution:
@@ -24265,8 +24385,13 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
         lines:
           type: array
           minItems: 1
@@ -24292,8 +24417,13 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
         customerConsentConfirmed:
           type: boolean
       additionalProperties: false
@@ -24303,8 +24433,13 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     CashReversalRequest:
       type: object
@@ -24312,8 +24447,13 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     CashCorrectionRequest:
       type: object
@@ -24322,8 +24462,13 @@ components:
         - expectedVersion
       minProperties: 3
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
         amountPaise:
           type: integer
           minimum: 1
@@ -24356,7 +24501,9 @@ components:
           type: string
         assignedBy:
           $ref: "#/components/schemas/ActorResource"
-        assignedAt: *a15
+        assignedAt:
+          type: string
+          format: date-time
         status:
           type: string
           enum:
@@ -24364,7 +24511,9 @@ components:
             - REVOKED
             - REDEEMED
             - EXPIRED
-        revokedAt: *a15
+        revokedAt:
+          type: string
+          format: date-time
         revokedBy:
           $ref: "#/components/schemas/ActorResource"
         revokeReason:
@@ -24375,7 +24524,10 @@ components:
       required:
         - reason
       properties:
-        reason: *a13
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     TicketEscalateRequest:
       type: object
@@ -24387,7 +24539,10 @@ components:
           type: integer
           minimum: 2
           maximum: 3
-        reason: *a13
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     StockExceptionResourceEnvelope:
       type: object
@@ -24457,7 +24612,9 @@ components:
           maxLength: 64
           pattern: ^[A-Za-z0-9][A-Za-z0-9 ./_-]*$
           description: "Typed by hand from the bank record: 4 to 64 characters from letters, digits, space, dot, slash, underscore and hyphen, with at least 4 letters or digits (my proposal, accepted by the owner 2026-12-08, D-0082). Two numbers that differ only in case, spaces or separators are the same number."
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
         reason:
           type: string
           minLength: 3
@@ -24480,7 +24637,9 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
         note:
           type: string
           maxLength: 500
@@ -24495,7 +24654,9 @@ components:
           type: string
           minLength: 3
           maxLength: 2000
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     GrievanceEscalateRequest:
       type: object
@@ -24503,8 +24664,13 @@ components:
         - reason
         - expectedVersion
       properties:
-        reason: *a13
-        expectedVersion: *a12
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     NotificationTemplateResource:
       type: object
@@ -24542,8 +24708,12 @@ components:
           enum:
             - DRAFT
             - PUBLISHED
-        version: *a12
-        updatedAt: *a15
+        version:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
       additionalProperties: false
     NotificationTemplateUpsertRequest:
       type: object
@@ -24567,7 +24737,9 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
     NotificationRoutingResource:
       type: object
@@ -24575,7 +24747,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a16
+        routes: &a11
           type: array
           items:
             type: object
@@ -24598,7 +24770,9 @@ components:
               enabled:
                 type: boolean
             additionalProperties: false
-        version: *a12
+        version:
+          type: integer
+          minimum: 1
       additionalProperties: false
       description: In-app is the source of history; other channels are delivery channels.
     NotificationRoutingPutRequest:
@@ -24607,7 +24781,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a16
+        routes: *a11
         expectedVersion:
           type: integer
           minimum: 0
@@ -24631,7 +24805,9 @@ components:
           type: string
         healthy:
           type: boolean
-        version: *a12
+        version:
+          type: integer
+          minimum: 1
       additionalProperties: false
       description: Non-secret settings only. Provider credentials live in the secret manager, never in this API.
     NotificationProviderPutRequest:
@@ -24721,7 +24897,9 @@ components:
       required:
         - expectedVersion
       properties:
-        expectedVersion: *a12
+        expectedVersion:
+          type: integer
+          minimum: 1
       additionalProperties: false
       description: Allowed only while the order is READY_FOR_PICKUP and owned by the caller. No proof of pickup is required (PRD 10).
     HealthResource:
@@ -24736,7 +24914,9 @@ components:
             - ok
         version:
           type: string
-        time: *a15
+        time:
+          type: string
+          format: date-time
       additionalProperties: false
     HealthResourceEnvelope:
       type: object
@@ -24897,9 +25077,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a17
-        methods: *a18
-        expiresAt: *a19
+        challengeId: *a12
+        methods: *a13
+        expiresAt: *a14
         provisioning:
           type: object
           required:
@@ -24923,9 +25103,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a17
-        methods: *a18
-        expiresAt: *a19
+        challengeId: *a12
+        methods: *a13
+        expiresAt: *a14
         recoveryCodes:
           type: array
           minItems: 10
@@ -25024,22 +25204,34 @@ components:
             $ref: "#/components/schemas/Problem"
     PayloadTooLarge:
       description: Payload exceeds configured secure upload/request size limit.
-      content: &a20
+      content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
     UnsupportedMediaType:
       description: Media type is not permitted.
-      content: *a20
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     PreconditionRequired:
       description: If-Match must be supplied for a version-sensitive mutation.
-      content: *a20
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     UpstreamError:
       description: An upstream provider failed; no provider secrets or internals are returned.
-      content: *a20
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     ServiceUnavailable:
       description: Temporarily unavailable; retry only with idempotent semantics and the same Idempotency-Key.
-      content: *a20
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     PublicLinkInvalid:
       description: The link is not valid or has expired. One answer for an unknown, expired, already used or orphaned token, so the answer reveals nothing about any account.
       content:

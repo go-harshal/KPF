@@ -33017,8 +33017,7 @@
           },
           "complaintCopyIssuedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "escalationLevel": {
             "type": "integer",
@@ -35701,8 +35700,7 @@
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "emailVerified": {
             "type": "boolean"
@@ -35759,8 +35757,7 @@
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "draft": {
             "$ref": "#/components/schemas/HandoffDraftResource"
@@ -35891,23 +35888,19 @@
           },
           "issuedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "expiresAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "redeemedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "revokedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           }
         },
         "additionalProperties": false,
@@ -35987,8 +35980,7 @@
           },
           "addedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -36018,13 +36010,11 @@
           },
           "validFrom": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "validTo": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "eligibility": {
             "type": "object",
@@ -36124,13 +36114,11 @@
           },
           "registeredAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "lastRotatedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -36177,8 +36165,7 @@
                 },
                 "createdAt": {
                   "type": "string",
-                  "format": "date-time",
-                  "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+                  "format": "date-time"
                 }
               },
               "additionalProperties": false
@@ -36247,8 +36234,7 @@
           },
           "receivedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "dueAt": {
             "type": "string",
@@ -36257,8 +36243,7 @@
           },
           "completedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "outcomeSummary": {
             "type": "string"
@@ -36532,13 +36517,11 @@
           },
           "createdAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "resolvedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "version": {
             "type": "integer",
@@ -36761,8 +36744,7 @@
           },
           "assignedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "status": {
             "type": "string",
@@ -36775,8 +36757,7 @@
           },
           "revokedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           },
           "revokedBy": {
             "$ref": "#/components/schemas/ActorResource"
@@ -37054,8 +37035,7 @@
           },
           "updatedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -37374,8 +37354,7 @@
           },
           "time": {
             "type": "string",
-            "format": "date-time",
-            "description": "Set from the PRIVACY_REQUEST_DUE_DAYS setting; absent when no period has been configured (none is assumed)."
+            "format": "date-time"
           }
         },
         "additionalProperties": false

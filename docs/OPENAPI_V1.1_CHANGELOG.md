@@ -204,3 +204,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.28 (D-0128: privacy requests)
 - `PrivacyRequestResource` gains optional `reason` (the person has to be told why a request was rejected or only partly met); `dueAt`, `status` and the six operations describe the decided behaviour, including `PRIVACY_REQUEST_ALREADY_OPEN`, `IDENTITY_NOT_VERIFIED` and `PRIVACY_REQUEST_STATE`.
+
+## draft.28 correction (shared-object defect in the migration script)
+- The migration script reused small schema objects (`dt` for a date-time, `ev`, `reasonReq`, `notes`, `dec`) in many places, so a description written for one field was also written on every other field that used the same object: the privacy request `dueAt` text had spread to 21 unrelated date-time fields (for example the ticket message `createdAt`, the coupon assignment `assignedAt` and the health `time`). The script now gives every use its own copy and the v1.0 document is copied before editing; the 21 stray descriptions are gone and a contract test fails if a description of this kind appears on more than one field. No other part of the contract changed (the before and after files were compared field by field: only those 21 descriptions differ). The earlier draft.27 grievance text was not affected.
