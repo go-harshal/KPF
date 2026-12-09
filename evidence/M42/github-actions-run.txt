@@ -1,1 +1,4 @@
-Grievances (P1-225 to P1-231): written, awaiting the first GitHub Actions run.
+Grievances (P1-225 to P1-231).
+Run 48346541649 on 68da5ad: api-db failed, 4 of 7 tests: reading one's own grievance had no owner loader (403), and my test's stub orders lacked an order number.
+Run 48347602629 on f21cd0c: one test still failed (stub orders lacked a quote id, a unique index). All three were test or loader mistakes of mine, not rule errors.
+Run 48348430210 on 5203eb3: verify, mobile and api-db all succeeded; 'grievances on a real replica set' ok.
