@@ -57,6 +57,7 @@ export const UPLOAD_ATTEMPT_POLICY = Object.freeze({
   post_admin_assets_upload_intents: perUser(60),
   put_assets_id_content: perUser(120),
   post_assets_id_complete: perUser(120),
+  get_assets_id_content: perUser(600),
 });
 
 // Reads the cap for each purpose from the environment. Returns { caps, errors } so the caller can report every problem at once.

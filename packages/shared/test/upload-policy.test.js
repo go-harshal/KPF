@@ -88,8 +88,9 @@ test('size caps come from the environment, are whole numbers, and never pass the
   assert.equal(messages.size, 1, 'the message is the same whatever was submitted, so the value is never echoed');
 });
 
-test('the attempt policy covers exactly the three upload routes and the admin intent', () => {
+test('the attempt policy covers exactly the upload routes, the admin intent and the picture read', () => {
   assert.deepEqual(Object.keys(u.UPLOAD_ATTEMPT_POLICY).sort(), [
+    'get_assets_id_content',
     'post_admin_assets_upload_intents',
     'post_assets_id_complete',
     'post_assets_upload_intents',
