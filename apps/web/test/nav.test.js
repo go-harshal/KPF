@@ -30,11 +30,11 @@ test('Super Admin sees every entry; Marketing sees far fewer and no money or set
   for (const hidden of ['prices', 'refunds', 'settings', 'audit', 'users', 'dataCentre']) assert.ok(!m.includes(hidden), hidden);
 });
 
-test('an unknown role sees nothing; only the dashboard is marked built', () => {
+test('an unknown role sees nothing; only the screens that exist are marked built', () => {
   assert.deepEqual(navFor('NOBODY'), []);
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard'],
+    ['dashboard', 'users'],
   );
 });

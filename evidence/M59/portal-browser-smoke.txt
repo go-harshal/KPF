@@ -1,0 +1,35 @@
+Portal browser smoke test, run locally 2026-12-10 with tools/browser-smoke (real Chrome via Playwright; stand-in API with made-up data; NOT the real API; not in CI).
+axe-core rules: WCAG 2.0/2.1/2.2 A and AA. Output of the final run on the final code:
+portal signed out redirects to => http://localhost:3100/login
+login light => axe violations: 0
+wrong password message => The email address or password is not correct.
+     focus is on the message: True
+mfa step focus => code
+wrong code message => That code is not correct or has expired.
+after mfa url => http://localhost:3100/portal
+cookies => {'__Host-kpf_admin': {'httpOnly': True, 'secure': True, 'sameSite': 'Strict'}, '__Host-kpf_csrf': {'httpOnly': False, 'secure': True, 'sameSite': 'Strict'}}
+js can read session cookie? => False
+js can read csrf cookie? => True
+menu => ['Dashboard', 'Customer approvals Not built yet', 'Customers Not built yet', 'Staff users', 'Areas and PIN codes Not built yet', 'Products Not built yet']
+portal home light => axe violations: 0
+users rows first page => 25
+users rows after load more => 30
+load more still shown? => 0
+users light => axe violations: 0
+rows for Marketing filter => 7
+users dark => axe violations: 0
+hindi heading => स्टाफ उपयोगकर्ता
+users dark hindi => axe violations: 0
+mobile horizontal page scroll? => False
+mobile menu collapsed (links visible)? => 0
+mobile menu open: aria-expanded / visible links => ('true', 17)
+menu closes after choosing => closed
+users mobile => axe violations: 0
+desktop: toggle hidden, menu visible => (False, True)
+after sign out => http://localhost:3100/login
+portal after sign out => http://localhost:3100/login
+console errors => ['Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3100/favicon.ico', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/login', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/mfa']
+
+Findings fixed during this work: horizontal page scroll on a 390 px screen (grid column grew to the table width); focus did not move to the error message or the code box; 22 menu links pushed content down on phones (now behind a Menu button); header showed the raw role name instead of the translated label.
+Known and left: no favicon (404; no approved logo); the 401 console lines come from the deliberate wrong-password and wrong-code steps; dates in Hindi show am/pm in Latin letters; the round badge seen in screenshots is Next.js dev-mode tooling.
+NOT checked: keyboard-only walk-through, screen reader, Safari and Edge, real data, the real API, print.

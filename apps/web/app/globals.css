@@ -175,7 +175,7 @@ a {
 /* Portal shell: header across the top, menu on the left from 56rem, stacked above that. */
 .shell {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* minmax(0, ...) lets a wide table scroll inside its box instead of widening the page */
   grid-template-areas: 'bar' 'side' 'main';
   min-height: 100vh;
 }
@@ -203,13 +203,14 @@ a {
 }
 .shell__main {
   grid-area: main;
+  min-width: 0;
   max-width: none;
   margin: 0;
   padding: 1.5rem 1rem;
 }
 @media (min-width: 56rem) {
   .shell {
-    grid-template-columns: var(--kpf-sidebar) 1fr;
+    grid-template-columns: var(--kpf-sidebar) minmax(0, 1fr);
     grid-template-areas: 'bar bar' 'side main';
     grid-template-rows: auto 1fr;
   }
@@ -250,4 +251,73 @@ a {
 }
 .nav__link--off {
   color: var(--kpf-muted);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0;
+}
+.filters label {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+.filters select {
+  min-height: var(--kpf-control-height);
+  min-width: 12rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--kpf-control-border);
+  border-radius: var(--kpf-radius);
+  background: var(--kpf-surface);
+  color: var(--kpf-ink);
+  font: inherit;
+}
+.table-note {
+  min-height: 1.5rem;
+}
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+  background: var(--kpf-surface);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.table th,
+.table td {
+  padding: 0.65rem 0.75rem;
+  text-align: start;
+  border-bottom: 1px solid var(--kpf-line);
+  vertical-align: top;
+}
+.table thead th {
+  background: var(--kpf-surface-2);
+  color: var(--kpf-ink);
+  white-space: nowrap;
+}
+.table tbody th {
+  font-weight: 600;
+}
+
+/* Narrow screens: the menu is behind a button. Wide screens: always shown, no button. */
+.menu-toggle {
+  margin: 0;
+}
+.menu-body[data-open='false'] {
+  display: none;
+}
+@media (min-width: 56rem) {
+  .menu-toggle {
+    display: none;
+  }
+  .menu-body[data-open='false'] {
+    display: block;
+  }
 }

@@ -1,7 +1,7 @@
 'use client';
 // Sign-in for management users: email and password, then the two-step code when the account has one. Talks only to /bff/auth/*;
 // the page never receives a token (the BFF keeps it in an HttpOnly cookie).
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { errorKey, messages } from '../lib/i18n.js';
 
@@ -28,11 +28,18 @@ export default function SignInForm({ lang }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const errorRef = useRef(null);
+  const codeRef = useRef(null);
+
+  // Move focus to the message when one appears, and to the code box when that step opens, so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (step === 'code') codeRef.current?.focus();
+  }, [step]);
 
   const fail = (res) => {
     setError(t[errorKey(res.status, res.data?.code)]);
-    // The message is announced by role="alert"; move focus there too for keyboard and screen-reader users.
-    setTimeout(() => errorRef.current?.focus(), 0);
   };
 
   function done(result) {
@@ -99,7 +106,7 @@ export default function SignInForm({ lang }) {
           required
           maxLength={12}
           aria-describedby="mfa-help"
-          autoFocus
+          ref={codeRef}
         />
         <button type="submit" disabled={busy} aria-disabled={busy}>
           {busy ? t.verifying : t.verify}

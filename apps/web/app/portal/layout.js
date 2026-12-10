@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import NavLinks from '../../components/NavLinks.js';
+import SideMenu from '../../components/SideMenu.js';
 import Preferences from '../../components/Preferences.js';
 import SignOutButton from '../../components/SignOutButton.js';
 import { bff } from '../../lib/bff-instance.js';
@@ -26,12 +26,13 @@ export default async function PortalLayout({ children }) {
         <strong className="shell__brand">{t.appName}</strong>
         <Preferences lang={lang} />
         <span className="shell__who">
-          {user.fullName || user.email} <span className="status status--info">{user.managementRole}</span>
+          {user.fullName || user.email}{' '}
+          <span className="status status--info">{t[`role_${user.managementRole}`] ?? user.managementRole}</span>
         </span>
         <SignOutButton lang={lang} />
       </header>
       <aside className="shell__side">
-        <NavLinks groups={groups} labels={t} />
+        <SideMenu groups={groups} labels={t} />
       </aside>
       <main id="main" className="shell__main">
         {children}

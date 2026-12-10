@@ -448,3 +448,7 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-10 (portal shell and menu, D-0144)
 - Portal layout (header, language and theme, user and role, sign-out, menu) and a menu built from the authorisation policy; 22 entries, only the dashboard exists. Found that screen A07 has no read operation in the contract (proposal in D-0144). Local: nav tests 5 of 5; CI: GitHub Actions run 48534801923 passed (all three jobs).
 - NOT done: any real screen, a look in a browser, keyboard and screen-reader testing.
+
+## Update 2026-12-10 (staff users list and browser check, D-0145)
+- Built the read-only staff users list (A03), a collapsible menu for phones, and a manual real-browser check (`tools/browser-smoke`, evidence/M59). The browser check found and fixed four defects; axe-core reports 0 violations on 6 page states. Everything was checked against a stand-in API, not the real one.
+- NOT done: user create, edit and deactivate screens; keyboard-only and screen-reader testing; Safari and Edge; a favicon; running the real API behind the portal.

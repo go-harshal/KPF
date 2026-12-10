@@ -1,0 +1,83 @@
+import http from 'node:http';
+const send = (res, status, body, headers = {}) => {
+  res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  res.end(JSON.stringify(body));
+};
+const ROLES = ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'];
+const STATUS = ['ACTIVE', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'];
+const USERS = Array.from({ length: 30 }, (_, i) => ({
+  id: 'u' + i,
+  fullName: i % 7 === 0 ? 'प्रिया शर्मा ' + i : 'Staff Person ' + i,
+  email: `staff${i}@example.test`,
+  mobileMasked: '+91 ******' + String(1000 + i),
+  managementRole: ROLES[i % 4],
+  status: STATUS[i % 4],
+  createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 28), 5, 30)).toISOString(),
+}));
+const session = (role) => ({ user: { id: 'u1' }, accessToken: 'SECRETTOKEN_ROLE_' + role, expiresInSeconds: 3600 });
+http
+  .createServer((req, res) => {
+    let b = '';
+    req.on('data', (d) => (b += d));
+    req.on('end', () => {
+      const url = new URL(req.url, 'http://x');
+      console.log(req.method, req.url);
+      const role = req.headers.cookie?.match(/ROLE_(\w+)/)?.[1];
+      if (url.pathname === '/api/v1/auth/admin/login') {
+        const { password } = JSON.parse(b);
+        if (password === 'bad') return send(res, 401, { code: 'INVALID_CREDENTIALS', status: 401 });
+        if (password === 'mfa')
+          return send(res, 200, {
+            data: { resultType: 'MFA_CHALLENGE', challenge: { challengeId: 'c1', methods: ['TOTP'], expiresAt: 'x' } },
+          });
+        if (password === 'setup')
+          return send(
+            res,
+            200,
+            { data: { resultType: 'AUTHENTICATED', session: { ...session('SUPER_ADMIN'), activationOnly: true } } },
+            { 'x-csrf-token': 'csrf-value-0123456789' },
+          );
+        return send(
+          res,
+          200,
+          { data: { resultType: 'AUTHENTICATED', session: session('SUPER_ADMIN') } },
+          { 'x-csrf-token': 'csrf-value-0123456789' },
+        );
+      }
+      if (url.pathname === '/api/v1/auth/admin/mfa/challenge') {
+        const { code } = JSON.parse(b);
+        return code === '123456'
+          ? send(
+              res,
+              200,
+              { data: { resultType: 'AUTHENTICATED', session: session('GENERAL_MANAGER') } },
+              { 'x-csrf-token': 'csrf-value-0123456789' },
+            )
+          : send(res, 401, { code: 'MFA_CODE_INVALID', status: 401 });
+      }
+      if (url.pathname === '/api/v1/me')
+        return role
+          ? send(res, 200, { data: { id: 'u1', fullName: 'Asha Verma', email: 'a@b.test', managementRole: role } })
+          : send(res, 401, {});
+      if (url.pathname === '/api/v1/admin/users') {
+        if (!role) return send(res, 401, {});
+        if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });
+        const list = USERS.filter(
+          (u) =>
+            (!url.searchParams.get('role') || u.managementRole === url.searchParams.get('role')) &&
+            (!url.searchParams.get('status') || u.status === url.searchParams.get('status')),
+        );
+        const limit = Number(url.searchParams.get('limit') ?? 25);
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const items = list.slice(start, start + limit);
+        const nextCursor = start + limit < list.length ? String(start + limit) : null;
+        return send(res, 200, { data: null, items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname === '/api/v1/auth/logout') {
+        res.writeHead(204);
+        return res.end();
+      }
+      send(res, 404, {});
+    });
+  })
+  .listen(3999, '127.0.0.1');
