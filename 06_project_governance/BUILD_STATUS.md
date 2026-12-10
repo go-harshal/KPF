@@ -412,3 +412,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (customer collected, D-0136)
 - No contract change (243 operations); handlers 193 of 243. Owner answered No on idempotency for ticket replies. Inventory exception resolve is still blocked on the owner (D-0123). Built the customer collected operation. Local `npm run ci` exit 0; the DB tests skip locally; GitHub Actions run 48511294005 on 1de582b passed all three jobs, 497 of 497 api-db tests (evidence/M50).
+
+## Update 2026-12-10 (dashboard, KPI list and sales reports, D-0137)
+- Contract `1.1.0-draft.35`, 243 operations; handlers 198 of 243 (dashboard, preferences, KPI list, monthly and yearly sales reports). Owner answered Yes on customer collected. Local `npm run ci` exit 0 (423 tests including the new date-range unit tests); the DB tests skip locally and await the GitHub Actions run (evidence/M51). Owner to confirm the card list, definitions and basis; invoiced and collected values and Excel export wait for invoices, cash and exports.

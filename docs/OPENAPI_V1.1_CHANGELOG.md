@@ -226,3 +226,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.34 (D-0135: staff reply to a ticket)
 - New operation `post_admin_tickets_id_messages` (POST `/admin/tickets/{id}/messages`, 243 operations): staff add a message to a ticket thread. Same level rule as resolve (Assistant Manager level 1, General Manager up to 2, Super Admin any; Marketing refused). Closes the gap recorded in D-0130 (owner approved 2026-12-10).
+
+## draft.35 (D-0137: dashboard, KPI list, sales reports)
+- `get_admin_dashboard` loses `limit` and `cursor` (it returns one dashboard, not a page) and gains `range`, `from`, `to`; `dateRange` is typed. `get_admin_reports_kpi_catalogue` returned a sales-report page by mistake; it now returns a page of the new `KpiDefinitionResource`, and loses `role`, `limit`, `cursor`. The sales reports lose `limit` and `cursor` (one report, not a page); `year`, `month`, `financialYear` and `customerType` are constrained; `SalesReportResource` gains `basis` and a typed `breakdown`, and its required list now names the fields the server always sends.

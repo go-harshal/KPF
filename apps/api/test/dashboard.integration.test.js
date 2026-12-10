@@ -1,0 +1,422 @@
+// Dashboard, KPI list and sales reports (D-0137) over real HTTP against a real MongoDB replica set.
+// Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { ObjectId } from 'mongodb';
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
+import { hashPassword } from '../src/security/passwords.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+
+const MANAGER_PASSWORD = 'general manager pass 4455';
+
+describe('dashboard and sales reports on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let env;
+  let ipCounter = 10;
+  const conformance = createConformanceMiddleware();
+  const staff = {};
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-dashboard' });
+    await ensureCollections(ctx.db);
+    env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) staff[role] = await signedInManager(role);
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const newIp = () => `10.4.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, path, { body, token, headers = {} } = {}) {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'X-Forwarded-For': newIp(),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${path}:\n${logLines.slice(-6).join('\n')}`);
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const users = () => ctx.db.collection('users');
+
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await users().insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), email, token };
+  }
+
+  const as = (role) => staff[role].token;
+  const T = () => as('SUPER_ADMIN');
+  let pinA;
+  let pinAcode;
+  const geoPin = async (code) => {
+    const id = new ObjectId();
+    const now = new Date();
+    await ctx.db.collection('geoNodes').insertOne({
+      _id: id,
+      type: 'PIN_CODE',
+      code,
+      parentId: new ObjectId(),
+      nameEn: `PIN ${code}`,
+      nameHi: 'पिन',
+      active: true,
+      sortOrder: 0,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return id;
+  };
+  async function customer({ types, classId = null, pin = pinA, address = true }) {
+    const email = `cust-${rand(4)}@example.test`;
+    const now = new Date();
+    const userId = new ObjectId();
+    await users().insertOne({
+      _id: userId,
+      principalType: 'CUSTOMER',
+      fullName: 'Cust',
+      email,
+      emailKey: email,
+      emailVerifiedAt: now,
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.collection('customerProfiles').insertOne({
+      userId,
+      fullName: 'Cust',
+      businessName: 'Biz',
+      requestedCustomerTypes: types,
+      customerTypes: types,
+      source: 'SELF_REGISTRATION',
+      pricingClassId: classId ? new ObjectId(classId) : null,
+      approval: { status: 'APPROVED', history: [] },
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    let addressId = null;
+    if (address) {
+      addressId = new ObjectId();
+      await ctx.db.collection('customerAddresses').insertOne({
+        _id: addressId,
+        customerUserId: userId,
+        label: 'Shop',
+        contactName: 'Cust',
+        addressLine1: '1 Test Road',
+        stateId: new ObjectId(),
+        districtId: new ObjectId(),
+        talukaId: new ObjectId(),
+        villageCityId: new ObjectId(),
+        pinCodeId: pin,
+        pinCode: pin.equals(pinA) ? pinAcode : '777002',
+        isDefault: true,
+        isActive: true,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const login = await call('POST', '/auth/login', { body: { identifier: email, password: MANAGER_PASSWORD, deviceName: 'phone' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    return { token: login.json.data.accessToken, addressId: addressId ? String(addressId) : null, id: String(userId) };
+  }
+  before(async () => {
+    pinA = await geoPin('888001');
+    pinAcode = '888001';
+  });
+  const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
+  const orders = () => ctx.db.collection('orders');
+  const kpi = (r, id) => r.json.data.widgets.find((w) => w.id === id)?.value;
+  const daysAgo = (n) => new Date(Date.now() - n * 86400000);
+  // Orders are written straight to the collection (validation bypassed) so the figures can be set exactly.
+  async function seed(over = {}) {
+    const doc = {
+      orderNumber: `KPF-ORD-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`,
+      customerUserId: new ObjectId(),
+      onboardedBy: null,
+      pinCodeId: pinA,
+      pinCode: pinAcode,
+      selectedCustomerType: 'TRADER',
+      status: 'PENDING_APPROVAL',
+      subtotalPaise: 100000,
+      discountPaise: 10000,
+      totalPaise: 90000,
+      approvedAt: null,
+      quoteId: new ObjectId(),
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...over,
+    };
+    await orders().insertOne(doc, { bypassDocumentValidation: true });
+    return doc;
+  }
+  const dash = (role, qs = '') => call('GET', `/admin/dashboard${qs}`, { token: as(role) });
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+
+  test('the KPI list is fixed and depends on the role; customers and anonymous callers are refused', async () => {
+    const counts = {};
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) {
+      const r = await call('GET', '/admin/reports/kpi-catalogue', { token: as(role) });
+      assert.equal(r.status, 200, role);
+      counts[role] = r.json.items.length;
+      assert.equal(r.json.nextCursor, null);
+      assert.ok(r.json.items.every((k) => k.roles.includes(role)));
+    }
+    assert.deepEqual(counts, { SUPER_ADMIN: 16, GENERAL_MANAGER: 16, ASSISTANT_MANAGER: 16, MARKETING: 10 });
+    const who = await customer({ types: ['TRADER'], address: false });
+    assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
+    assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
+    assert.equal((await call('GET', '/admin/dashboard', { token: who.token })).status, 403);
+  });
+
+  test('dashboard figures: orders counted by order date, cancelled and rejected left out of money, a custom range and bad input', async () => {
+    await orders().deleteMany({});
+    await seed();
+    await seed({ status: 'COMPLETED', approvedAt: new Date(), subtotalPaise: 200000, discountPaise: 0, totalPaise: 200000 });
+    await seed({ status: 'CANCELLED' });
+    await seed({ status: 'REJECTED' });
+    await seed({ createdAt: daysAgo(100), subtotalPaise: 999999, discountPaise: 0, totalPaise: 999999 });
+    const r = await dash('SUPER_ADMIN', `?range=CUSTOM&from=${today}&to=${today}`);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.data.role, 'SUPER_ADMIN');
+    assert.deepEqual(r.json.data.dateRange, { range: 'CUSTOM', from: today, to: today, timeZone: 'Asia/Kolkata' });
+    const want = {
+      orders_placed: 4,
+      orders_pending_approval: 1,
+      orders_approved: 1,
+      orders_rejected: 1,
+      orders_cancelled: 1,
+      orders_completed: 1,
+      gross_order_value: 300000,
+      discount_given: 10000,
+      net_order_value: 290000,
+      average_order_value: 145000,
+    };
+    for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
+    assert.equal(r.json.data.widgets.length, 16);
+    const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
+    assert.equal(wide.status, 200);
+    assert.equal(r.headers.get('etag'), null, 'no saved choice yet');
+    for (const qs of ['?range=SOMEDAY', '?range=CUSTOM', `?range=CUSTOM&from=${today}&to=2000-01-01`, `?from=${today}`, '?limit=5'])
+      assert.equal((await dash('SUPER_ADMIN', qs)).status, 422, qs);
+  });
+
+  test('manager figures: registrations, approvals and tickets; Marketing gets no such cards', async () => {
+    const before = await dash('ASSISTANT_MANAGER', '?range=TODAY');
+    const t0 = kpi(before, 'tickets_open');
+    const c = await customer({ types: ['TRADER'], address: false });
+    await call('POST', '/tickets', {
+      token: c.token,
+      body: { title: 'Need help', description: 'Please help me.', category: 'ORDER', priority: 'NORMAL' },
+      headers: idem(),
+    });
+    const after = await dash('ASSISTANT_MANAGER', '?range=TODAY');
+    assert.equal(kpi(after, 'tickets_open'), t0 + 1);
+    assert.equal(kpi(after, 'tickets_opened') >= 1, true);
+    assert.equal(kpi(after, 'new_registrations') >= 1, true);
+    const m = await dash('MARKETING');
+    assert.equal(m.status, 200);
+    assert.equal(
+      m.json.data.widgets.some((w) => /^(new_|pending_|tickets_)/.test(w.id)),
+      false,
+    );
+  });
+
+  test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {
+    await orders().deleteMany({});
+    await seed({ onboardedBy: new ObjectId(staff.MARKETING.id) });
+    await seed();
+    const none = await dash('MARKETING', '?range=TODAY');
+    assert.equal(kpi(none, 'orders_placed'), 0, 'no assigned PIN code yet');
+    await ctx.db.collection('marketingPinAssignments').insertOne({
+      marketingUserId: new ObjectId(staff.MARKETING.id),
+      pinCodeIds: [pinA],
+      effectiveFrom: new Date(Date.now() - 86400000),
+      effectiveTo: null,
+      assignedBy: new ObjectId(staff.SUPER_ADMIN.id),
+      active: true,
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const mine = await dash('MARKETING', '?range=TODAY');
+    assert.equal(kpi(mine, 'orders_placed'), 1);
+    assert.equal(kpi(mine, 'net_order_value'), 90000);
+    assert.equal(kpi(await dash('SUPER_ADMIN', '?range=TODAY'), 'orders_placed'), 2);
+    const saved = await call('PUT', '/admin/dashboard/preferences', {
+      token: as('MARKETING'),
+      body: { selectedKpiIds: ['orders_placed'] },
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    assert.equal(kpi(saved, 'orders_placed'), 1, 'the answer to a save is scoped too');
+  });
+
+  test('preferences: choose and order cards; only permitted cards; the version rules; each person has their own', async () => {
+    const put = (role, body, headers = {}) => call('PUT', '/admin/dashboard/preferences', { token: as(role), body, headers });
+    assert.equal((await put('MARKETING', { selectedKpiIds: ['tickets_open'] })).status, 422, 'not a Marketing card');
+    assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: ['nonsense'] })).status, 422);
+    assert.equal(
+      (await put('SUPER_ADMIN', { selectedKpiIds: ['orders_placed', 'orders_placed'] })).status,
+      422,
+      'a unique list is required by the contract',
+    );
+    assert.equal(
+      (await put('SUPER_ADMIN', { selectedKpiIds: ['orders_placed'], layout: [{ kpiId: 'tickets_open', position: 0 }] })).status,
+      422,
+    );
+    const first = await put('SUPER_ADMIN', {
+      selectedKpiIds: ['orders_placed', 'tickets_open', 'net_order_value'],
+      layout: [
+        { kpiId: 'net_order_value', position: 0 },
+        { kpiId: 'orders_placed', position: 1 },
+      ],
+    });
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.deepEqual(
+      first.json.data.widgets.map((w) => w.id),
+      ['net_order_value', 'orders_placed', 'tickets_open'],
+    );
+    assert.equal(first.headers.get('etag'), '"1"');
+    assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: ['orders_placed'] })).status, 428, 'a change needs the version');
+    assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: ['orders_placed'] }, { 'If-Match': '"7"' })).status, 412);
+    const second = await put('SUPER_ADMIN', { selectedKpiIds: ['orders_placed'] }, { 'If-Match': '"1"' });
+    assert.equal(second.status, 200, JSON.stringify(second.json));
+    assert.equal(second.headers.get('etag'), '"2"');
+    const read = await dash('SUPER_ADMIN');
+    assert.deepEqual(
+      read.json.data.widgets.map((w) => w.id),
+      ['orders_placed'],
+    );
+    assert.equal(read.headers.get('etag'), '"2"');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 16, 'another user keeps the defaults');
+    assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
+  });
+
+  test('monthly and yearly sales reports: totals and breakdown, other months left out, bad input refused, Marketing and customers refused, every view audited', async () => {
+    await orders().deleteMany({});
+    const may = new Date('2026-05-10T06:00:00Z');
+    await seed({ createdAt: may });
+    await seed({ createdAt: may, selectedCustomerType: 'RESTAURANT', subtotalPaise: 50000, discountPaise: 0, totalPaise: 50000 });
+    await seed({ createdAt: may, status: 'CANCELLED' });
+    await seed({ createdAt: new Date('2026-04-30T18:29:00Z') }); // 30 April 23:59 in India
+    await seed({ createdAt: new Date('2026-06-10T06:00:00Z') });
+    const m = await call('GET', '/admin/reports/sales/monthly?year=2026&month=5', { token: as('GENERAL_MANAGER') });
+    assert.equal(m.status, 200, JSON.stringify(m.json));
+    const d = m.json.data;
+    assert.deepEqual(
+      [d.period, d.basis, d.totalOrders, d.grossSalesPaise, d.discountPaise, d.refundPaise, d.netSalesPaise, d.currency],
+      ['2026-05', 'ORDER_DATE', 2, 150000, 10000, 0, 140000, 'INR'],
+    );
+    assert.deepEqual(
+      d.breakdown.filter((b) => b.dimension === 'CUSTOMER_TYPE').map((b) => [b.key, b.orders, b.netSalesPaise]),
+      [
+        ['RESTAURANT', 1, 50000],
+        ['TRADER', 1, 90000],
+      ],
+    );
+    assert.deepEqual(
+      d.breakdown.filter((b) => b.dimension === 'PIN_CODE').map((b) => [b.key, b.orders]),
+      [[pinAcode, 2]],
+    );
+    const only = await call('GET', '/admin/reports/sales/monthly?year=2026&month=5&customerType=RESTAURANT', { token: T() });
+    assert.equal(only.json.data.totalOrders, 1);
+    const y = await call('GET', '/admin/reports/sales/yearly?financialYear=2026-27', { token: T() });
+    assert.equal(y.status, 200, JSON.stringify(y.json));
+    assert.equal(y.json.data.totalOrders, 4, 'April 2026 to June 2026 orders, with the 30 April late order');
+    const prior = await call('GET', '/admin/reports/sales/yearly?financialYear=2025-26', { token: T() });
+    assert.equal(prior.json.data.totalOrders, 0);
+    const byPin = await call('GET', `/admin/reports/sales/monthly?year=2026&month=5&pinCodeId=${new ObjectId()}`, { token: T() });
+    assert.equal(byPin.json.data.totalOrders, 0);
+    for (const qs of [
+      '?year=2026',
+      '?year=2026&month=13',
+      '?year=abc&month=5',
+      '?year=2026&month=5&customerType=KING',
+      '?year=2026&month=5&pinCodeId=zz',
+      '?year=2026&month=5&limit=3',
+    ])
+      assert.equal((await call('GET', `/admin/reports/sales/monthly${qs}`, { token: T() })).status, 422, qs);
+    for (const qs of ['', '?financialYear=2026', '?financialYear=2026-28'])
+      assert.equal((await call('GET', `/admin/reports/sales/yearly${qs}`, { token: T() })).status, 422, qs);
+    assert.equal((await call('GET', '/admin/reports/sales/monthly?year=2026&month=5', { token: as('MARKETING') })).status, 403);
+    assert.equal((await call('GET', '/admin/reports/sales/monthly?year=2026&month=5')).status, 401);
+    const who = await customer({ types: ['TRADER'], address: false });
+    assert.equal((await call('GET', '/admin/reports/sales/yearly?financialYear=2026-27', { token: who.token })).status, 403);
+    const events = await ctx.db.collection('auditEvents').find({ action: 'REPORT_VIEWED' }).toArray();
+    assert.equal(events.length, 5, 'one per successful view');
+    assert.equal(
+      events.every((e) => e.module === 'reports'),
+      true,
+    );
+  });
+});

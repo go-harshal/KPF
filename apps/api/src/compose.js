@@ -43,6 +43,8 @@ import { createAuditReadService } from './services/audit-read-service.js';
 import { createAdService } from './services/ad-service.js';
 import { createAssetReadService } from './services/asset-read-service.js';
 import { CMS_READ_POLICY, createCmsService } from './services/cms-service.js';
+import { createDashboardService } from './services/dashboard-service.js';
+import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
@@ -127,6 +129,7 @@ export function buildApp({
   const couponService = createCouponService({ client, db, clock });
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
+  const dashboardService = createDashboardService({ db, clock });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
@@ -167,6 +170,7 @@ export function buildApp({
     ...createCouponHandlers({ couponService, onboarding }),
     ...createAdHandlers({ adService }),
     ...createCmsHandlers({ cms: cmsService }),
+    ...createDashboardHandlers({ dashboard: dashboardService }),
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),

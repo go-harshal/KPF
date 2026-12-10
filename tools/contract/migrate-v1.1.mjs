@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.34
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.35
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.34';
+d.info.version = '1.1.0-draft.35';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,14 +2044,14 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
-// ---------------------------------------------------------------- draft.34: order edits (D-0131)
+// ---------------------------------------------------------------- draft.35: order edits (D-0131)
 d.paths['/orders/{id}'].patch.parameters = d.paths['/orders/{id}'].patch.parameters.filter((p) => p.name !== 'status');
 d.paths['/orders/{id}'].patch.description =
   'The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key.';
 d.paths['/admin/orders/{id}'].patch.description =
   'Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.';
-note('N23 draft.34: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
-// ---------------------------------------------------------------- draft.34: advertisements (D-0132)
+note('N23 draft.35: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
+// ---------------------------------------------------------------- draft.35: advertisements (D-0132)
 for (const [path, m] of [
   ['/admin/ads', 'post'],
   ['/admin/ads/{id}', 'patch'],
@@ -2075,9 +2075,9 @@ d.paths['/admin/ads/{id}/pause'].post.description =
 d.paths['/admin/ads/{id}/archive'].post.description =
   'The delete: the banner is kept but never shown or edited again (409 AD_ALREADY_ARCHIVED). Super Admin only (PRD 9.4).';
 note(
-  'N24 draft.34: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
+  'N24 draft.35: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
 );
-// ---------------------------------------------------------------- draft.34: CMS content (D-0133)
+// ---------------------------------------------------------------- draft.35: CMS content (D-0133)
 S.CmsContent = {
   type: 'object',
   required: ['en', 'hi'],
@@ -2108,9 +2108,9 @@ d.paths['/admin/cms/{key}/versions'].get.description =
 d.paths['/admin/cms/{key}/restore'].post.description =
   'Copies an old version into a new live version; history is never changed. 422 VERSION_NOT_FOUND for a version of another key, 409 NOTHING_TO_CHANGE if it is already live. Any draft is kept.';
 note(
-  'N25 draft.34: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)',
+  'N25 draft.35: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)',
 );
-// ---------------------------------------------------------------- draft.34: serving stored pictures (D-0134)
+// ---------------------------------------------------------------- draft.35: serving stored pictures (D-0134)
 {
   const put = d.paths['/assets/{id}/content'].put;
   const image = { schema: { type: 'string', format: 'binary' } };
@@ -2142,8 +2142,8 @@ note(
   };
   added.push('get_assets_id_content');
 }
-note('N26 draft.34: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)');
-// ---------------------------------------------------------------- draft.34: staff reply to a ticket (D-0135)
+note('N26 draft.35: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)');
+// ---------------------------------------------------------------- draft.35: staff reply to a ticket (D-0135)
 {
   const op = structuredClone(d.paths['/tickets/{id}/messages'].post);
   for (const k of Object.keys(op)) if (k.startsWith('x-')) delete op[k];
@@ -2155,7 +2155,113 @@ note('N26 draft.34: new operation get_assets_id_content serves stored pictures (
   d.paths['/admin/tickets/{id}/messages'] = { post: op };
   added.push('post_admin_tickets_id_messages');
 }
-note('N27 draft.34: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)');
+note('N27 draft.35: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)');
+// ---------------------------------------------------------------- draft.35: dashboard, KPI list and sales reports (D-0137)
+{
+  const query = (name, schema, description) => ({ name, in: 'query', required: false, schema, ...(description ? { description } : {}) });
+  S.KpiDefinitionResource = {
+    type: 'object',
+    required: ['id', 'label', 'format', 'permissionKey', 'roles'],
+    properties: {
+      id: { type: 'string' },
+      label: ref('BilingualText'),
+      format: { type: 'string', enum: ['NUMBER', 'CURRENCY', 'PERCENT', 'DURATION'] },
+      permissionKey: { type: 'string' },
+      description: { type: 'string' },
+      roles: { type: 'array', items: ref('ManagementRole') },
+    },
+    additionalProperties: false,
+    description:
+      'One selectable KPI card. The list is fixed in the server (the settings operations that would let Super Admin edit it are not built yet).',
+  };
+  pageEnvelope('KpiDefinitionResource');
+  S.KpiResource.properties.value.description = 'CURRENCY values are whole paise; NUMBER values are counts.';
+  S.DashboardResource.properties.dateRange = {
+    type: 'object',
+    required: ['range', 'from', 'to', 'timeZone'],
+    properties: {
+      range: { type: 'string', enum: ['TODAY', 'YESTERDAY', 'WEEK', 'MONTH', 'QUARTER', 'FINANCIAL_YEAR', 'CUSTOM'] },
+      from: { type: 'string', format: 'date', description: 'First day included, in India time.' },
+      to: { type: 'string', format: 'date', description: 'Last day included, in India time.' },
+      timeZone: { type: 'string', const: 'Asia/Kolkata' },
+    },
+    additionalProperties: false,
+  };
+  const dash = d.paths['/admin/dashboard'].get;
+  dash.parameters = [
+    query('range', {
+      type: 'string',
+      enum: ['TODAY', 'YESTERDAY', 'WEEK', 'MONTH', 'QUARTER', 'FINANCIAL_YEAR', 'CUSTOM'],
+      default: 'MONTH',
+    }),
+    query('from', { type: 'string', format: 'date' }, 'First day (YYYY-MM-DD, included). Only with range=CUSTOM.'),
+    query(
+      'to',
+      { type: 'string', format: 'date' },
+      'Last day (YYYY-MM-DD, included). Only with range=CUSTOM; at most 400 days after from.',
+    ),
+  ];
+  dash.description =
+    'The cards the caller chose (or every card the role may see, until they choose), with their values for the date range. Days are India time; the week starts on Monday; the quarter and year follow the April to March financial year. Order figures count orders by the day they were placed. Marketing sees only orders in its own scope. The ETag is the version of the saved choice (absent until a choice is saved).';
+  const put = d.paths['/admin/dashboard/preferences'].put;
+  put.description =
+    "Saves the caller's chosen cards and their order, only from the cards their role may see (422 KPI_NOT_PERMITTED or KPI_UNKNOWN). The first save needs no If-Match; later saves need the current version (428 without, 412 if stale). Answers with the dashboard for the current month.";
+  const cat = d.paths['/admin/reports/kpi-catalogue'].get;
+  cat.parameters = [];
+  cat.description = 'The KPI cards the caller may select. The list is fixed in the server and not paged.';
+  cat.responses['200'].content['application/json'].schema = ref('KpiDefinitionResourcePageEnvelope');
+  S.SalesReportResource.properties.basis = {
+    type: 'string',
+    const: 'ORDER_DATE',
+    description: 'Orders are counted by the day they were placed (PRD 16.3). Cancelled and rejected orders are left out.',
+  };
+  S.SalesReportResource.properties.breakdown = {
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['dimension', 'key', 'orders', 'grossSalesPaise', 'discountPaise', 'netSalesPaise'],
+      properties: {
+        dimension: { type: 'string', enum: ['CUSTOMER_TYPE', 'PIN_CODE'] },
+        key: { type: 'string' },
+        orders: { type: 'integer' },
+        grossSalesPaise: { type: 'integer' },
+        discountPaise: { type: 'integer' },
+        netSalesPaise: { type: 'integer' },
+      },
+      additionalProperties: false,
+    },
+  };
+  S.SalesReportResource.required = [
+    'period',
+    'basis',
+    'totalOrders',
+    'grossSalesPaise',
+    'discountPaise',
+    'refundPaise',
+    'netSalesPaise',
+    'currency',
+  ];
+  S.SalesReportResource.properties.grossSalesPaise.description = 'Sum of order subtotals before discounts.';
+  S.SalesReportResource.properties.refundPaise.description = 'Always 0 until refunds are built.';
+  S.SalesReportResource.properties.netSalesPaise.description = 'Sum of order totals after discounts (GST included).';
+  const stripPaging = (op) => (op.parameters = op.parameters.filter((x) => !['limit', 'cursor'].includes(x.name)));
+  const monthly = d.paths['/admin/reports/sales/monthly'].get;
+  stripPaging(monthly);
+  monthly.parameters.find((x) => x.name === 'year').schema = { type: 'integer', minimum: 2000, maximum: 2100 };
+  monthly.parameters.find((x) => x.name === 'month').schema = { type: 'integer', minimum: 1, maximum: 12 };
+  monthly.parameters.find((x) => x.name === 'customerType').schema = ref('CustomerType');
+  monthly.description =
+    'Sales for one calendar month (India time): orders placed in it, cancelled and rejected orders left out. Totals plus a breakdown by customer type and by PIN code (the 200 largest). Invoiced and collected values are not included yet (invoices and payments are not part of the report). Viewing is audited.';
+  const yearly = d.paths['/admin/reports/sales/yearly'].get;
+  stripPaging(yearly);
+  yearly.parameters.find((x) => x.name === 'financialYear').schema = { type: 'string', pattern: '^\\d{4}-\\d{2}$', example: '2026-27' };
+  yearly.parameters.find((x) => x.name === 'customerType').schema = ref('CustomerType');
+  yearly.description =
+    'Sales for one financial year (1 April to 31 March, India time, for example 2026-27). Same figures and breakdown as the monthly report. Viewing is audited.';
+}
+note(
+  'N28 draft.35: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2630,7 +2736,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.34:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.35:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

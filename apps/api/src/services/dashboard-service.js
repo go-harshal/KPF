@@ -1,0 +1,314 @@
+// Dashboard, KPI list and sales reports (D-0137; PRD 16). Numbers are computed from the orders, customer and ticket records when asked;
+// nothing is stored except each user's chosen cards. Marketing sees order numbers inside its own scope only. Viewing a report is audited.
+import { ObjectId } from 'mongodb';
+import { ApiError } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { CUSTOMER_PROFILES } from '../db/customers.js';
+import { DASHBOARD_PREFERENCES, MAX_SELECTED_KPIS } from '../db/dashboard.js';
+import { ORDERS } from '../db/orders.js';
+import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
+import { parseIfMatch } from '../db/version.js';
+import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
+import { KPI_LIBRARY, kpisFor } from '../reports/kpis.js';
+
+const TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
+const NOT_SALES = ['CANCELLED', 'REJECTED'];
+const validation = (path, message) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
+    meta: { errors: [{ path, message }] },
+  });
+const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
+const num = (v) => (v === null || v === undefined ? 0 : Number(v));
+const periodGuard = (fn) => {
+  try {
+    return fn();
+  } catch (err) {
+    if (err instanceof PeriodError) throw validation(err.path, err.message);
+    throw err;
+  }
+};
+
+export function createDashboardService({ db, clock = () => new Date() }) {
+  const orders = db.collection(ORDERS);
+  const profiles = db.collection(CUSTOMER_PROFILES);
+  const tickets = db.collection(TICKETS);
+  const prefs = db.collection(DASHBOARD_PREFERENCES);
+
+  // Marketing's record scope as the engine returns it: onboarded by me AND an assigned PIN code. null means everything.
+  function orderScope(scope) {
+    if (scope === null || scope === undefined) return {};
+    const filters = (Array.isArray(scope) ? scope : [[scope]]).flatMap((g) => (Array.isArray(g) ? g : [g]));
+    for (const f of filters) if (f?.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(f?.kind)}`);
+    if (filters.length === 0) return {};
+    if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');
+    const owner = oidOf(String(filters[0].onboardedBy));
+    const pins = (filters[0].pins ?? []).map((p) => oidOf(String(p))).filter(Boolean);
+    if (!owner || pins.length === 0) return { _id: { $in: [] } };
+    return { onboardedBy: owner, pinCodeId: { $in: pins } };
+  }
+
+  const money = (rows) => rows[0] ?? { orders: 0, gross: 0, discount: 0, net: 0 };
+  async function orderFigures(base, range) {
+    const inRange = { ...base, createdAt: { $gte: range.from, $lt: range.to } };
+    const [counts, sales] = await Promise.all([
+      orders
+        .aggregate([
+          { $match: inRange },
+          {
+            $group: {
+              _id: '$status',
+              n: { $sum: 1 },
+              approved: { $sum: { $cond: [{ $ne: [{ $ifNull: ['$approvedAt', null] }, null] }, 1, 0] } },
+            },
+          },
+        ])
+        .toArray(),
+      orders
+        .aggregate([
+          { $match: { ...inRange, status: { $nin: NOT_SALES } } },
+          {
+            $group: {
+              _id: null,
+              orders: { $sum: 1 },
+              gross: { $sum: '$subtotalPaise' },
+              discount: { $sum: '$discountPaise' },
+              net: { $sum: '$totalPaise' },
+            },
+          },
+        ])
+        .toArray(),
+    ]);
+    const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
+    const s = money(sales);
+    return {
+      orders_placed: counts.reduce((a, c) => a + c.n, 0),
+      orders_pending_approval: by.PENDING_APPROVAL ?? 0,
+      orders_approved: counts.reduce((a, c) => a + c.approved, 0),
+      orders_rejected: by.REJECTED ?? 0,
+      orders_cancelled: by.CANCELLED ?? 0,
+      orders_completed: by.COMPLETED ?? 0,
+      gross_order_value: num(s.gross),
+      discount_given: num(s.discount),
+      net_order_value: num(s.net),
+      average_order_value: s.orders > 0 ? Math.floor(num(s.net) / s.orders) : 0,
+    };
+  }
+  async function managerFigures(range) {
+    const created = { $gte: range.from, $lt: range.to };
+    const [registrations, pending, open, escalated, opened, resolved] = await Promise.all([
+      profiles.countDocuments({ 'approval.status': { $ne: 'DRAFT' }, createdAt: created }),
+      profiles.countDocuments({ 'approval.status': 'PENDING' }),
+      tickets.countDocuments({ status: { $in: OPEN_TICKET_STATUSES } }),
+      tickets.countDocuments({ status: 'ESCALATED' }),
+      tickets.countDocuments({ createdAt: created }),
+      tickets.countDocuments({ resolvedAt: created }),
+    ]);
+    return {
+      new_registrations: registrations,
+      pending_customer_approvals: pending,
+      tickets_open: open,
+      tickets_escalated: escalated,
+      tickets_opened: opened,
+      tickets_resolved: resolved,
+    };
+  }
+
+  const toDefinition = (k) => ({
+    id: k.id,
+    label: k.label,
+    format: k.format,
+    permissionKey: k.permissionKey,
+    description: k.description,
+    roles: [...k.roles],
+  });
+  const sortedWidgets = (permitted, row) => {
+    if (!row) return permitted;
+    const chosen = row.selectedKpiIds.map((id) => permitted.find((k) => k.id === id)).filter(Boolean);
+    const pos = new Map(row.layout.map((l) => [l.kpiId, l.position]));
+    return chosen
+      .map((k, i) => ({ k, i }))
+      .sort((a, b) => (pos.get(a.k.id) ?? 1000 + a.i) - (pos.get(b.k.id) ?? 1000 + b.i))
+      .map((x) => x.k);
+  };
+
+  async function buildDashboard({ user, role, scope, rangeName, from, to }) {
+    const now = clock();
+    const range = periodGuard(() => dashboardRange(rangeName, now, { from, to }));
+    const row = await prefs.findOne({ userId: user._id });
+    const widgets = sortedWidgets(kpisFor(role), row);
+    const figures = {
+      ...(widgets.some((k) => k.id.startsWith('orders_') || /_value$|_given$/.test(k.id))
+        ? await orderFigures(orderScope(scope), range)
+        : {}),
+      ...(role !== 'MARKETING' && widgets.some((k) => /^(new_|pending_|tickets_)/.test(k.id)) ? await managerFigures(range) : {}),
+    };
+    return {
+      data: {
+        role,
+        widgets: widgets.map((k) => ({
+          id: k.id,
+          label: k.label,
+          value: figures[k.id] ?? 0,
+          format: k.format,
+          permissionKey: k.permissionKey,
+        })),
+        generatedAt: now.toISOString(),
+        dateRange: { range: rangeName, ...describeRange(range) },
+      },
+      version: row?.version ?? null,
+    };
+  }
+
+  return Object.freeze({
+    async dashboard({ user, role, scope, query }) {
+      const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to'].includes(k));
+      if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
+      const r = await buildDashboard({ user, role, scope, rangeName: query.range ?? 'MONTH', from: query.from, to: query.to });
+      return { status: 200, data: r.data, version: r.version };
+    },
+
+    async catalogue({ role }) {
+      return { items: kpisFor(role).map(toDefinition), nextCursor: null };
+    },
+
+    // Replace the user's chosen cards. The first save needs no version; after that If-Match must carry the current one.
+    async savePreferences({ user, role, scope, body, ifMatch }) {
+      const permitted = new Set(kpisFor(role).map((k) => k.id));
+      const ids = body.selectedKpiIds;
+      if (!Array.isArray(ids) || ids.length > MAX_SELECTED_KPIS) throw validation('selectedKpiIds', 'LIST_TOO_LONG');
+      for (const id of ids) {
+        if (!KPI_LIBRARY.some((k) => k.id === id)) throw validation('selectedKpiIds', 'KPI_UNKNOWN');
+        if (!permitted.has(id)) throw validation('selectedKpiIds', 'KPI_NOT_PERMITTED');
+      }
+      if (new Set(ids).size !== ids.length) throw validation('selectedKpiIds', 'DUPLICATE_KPI');
+      const layout = body.layout ?? [];
+      if (!Array.isArray(layout) || layout.length > MAX_SELECTED_KPIS) throw validation('layout', 'LIST_TOO_LONG');
+      const seen = new Set();
+      for (const l of layout) {
+        if (!ids.includes(l.kpiId)) throw validation('layout', 'KPI_NOT_SELECTED');
+        if (seen.has(l.kpiId)) throw validation('layout', 'DUPLICATE_KPI');
+        if (!Number.isInteger(l.position) || l.position < 0 || l.position > 999) throw validation('layout', 'POSITION_NOT_VALID');
+        seen.add(l.kpiId);
+      }
+      const at = clock();
+      const existing = await prefs.findOne({ userId: user._id });
+      const set = { selectedKpiIds: ids, layout: layout.map((l) => ({ kpiId: l.kpiId, position: l.position })), updatedAt: at };
+      if (!existing) {
+        try {
+          await prefs.insertOne({ userId: user._id, ...set, version: 1, createdAt: at });
+        } catch (err) {
+          if (err?.code !== 11000) throw err;
+          throw new ApiError(
+            412,
+            'VERSION_MISMATCH',
+            'Record changed',
+            'Your dashboard settings were changed elsewhere. Reload and try again.',
+          );
+        }
+      } else {
+        const expected = parseIfMatch(ifMatch);
+        const done = await prefs.findOneAndUpdate({ userId: user._id, version: expected }, { $set: set, $inc: { version: 1 } });
+        if (!done)
+          throw new ApiError(
+            412,
+            'VERSION_MISMATCH',
+            'Record changed',
+            'Your dashboard settings were changed elsewhere. Reload and try again.',
+          );
+      }
+      const r = await buildDashboard({ user, role, scope, rangeName: 'MONTH' });
+      return { status: 200, data: r.data, version: r.version };
+    },
+
+    // One report: totals and a breakdown by customer type and by PIN code, for orders placed in the period (order date).
+    async salesReport({ kind, query, scope, actor, ip, requestId }) {
+      const allowed = kind === 'MONTHLY' ? ['year', 'month', 'pinCodeId', 'customerType'] : ['financialYear', 'pinCodeId', 'customerType'];
+      const unknown = Object.keys(query).filter((k) => !allowed.includes(k));
+      if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
+      let range;
+      let period;
+      if (kind === 'MONTHLY') {
+        const year = /^\d{4}$/.test(String(query.year)) ? Number(query.year) : NaN;
+        const month = /^\d{1,2}$/.test(String(query.month)) ? Number(query.month) : NaN;
+        if (!(year >= 2000 && year <= 2100)) throw validation('year', 'YEAR_NOT_VALID');
+        if (!(month >= 1 && month <= 12)) throw validation('month', 'MONTH_NOT_VALID');
+        range = monthRange(year, month);
+        period = `${year}-${String(month).padStart(2, '0')}`;
+      } else {
+        range = periodGuard(() => financialYearRange(query.financialYear));
+        period = query.financialYear;
+      }
+      const filter = { ...orderScope(scope), createdAt: { $gte: range.from, $lt: range.to }, status: { $nin: NOT_SALES } };
+      if (query.pinCodeId !== undefined) {
+        const pin = oidOf(query.pinCodeId);
+        if (!pin) throw validation('pinCodeId', 'ID_NOT_VALID');
+        filter.pinCodeId = filter.pinCodeId ? { $in: filter.pinCodeId.$in.filter((x) => String(x) === String(pin)) } : pin;
+      }
+      if (query.customerType !== undefined) {
+        if (!TYPES.includes(query.customerType)) throw validation('customerType', 'CUSTOMER_TYPE_NOT_VALID');
+        filter.selectedCustomerType = query.customerType;
+      }
+      const sums = {
+        orders: { $sum: 1 },
+        gross: { $sum: '$subtotalPaise' },
+        discount: { $sum: '$discountPaise' },
+        net: { $sum: '$totalPaise' },
+      };
+      const [facet] = await orders
+        .aggregate([
+          { $match: filter },
+          {
+            $facet: {
+              total: [{ $group: { _id: null, ...sums } }],
+              byType: [{ $group: { _id: '$selectedCustomerType', ...sums } }, { $sort: { _id: 1 } }],
+              byPin: [{ $group: { _id: '$pinCode', ...sums } }, { $sort: { net: -1, _id: 1 } }, { $limit: 200 }],
+            },
+          },
+        ])
+        .toArray();
+      const t = money(facet.total);
+      const row = (dimension) => (r) => ({
+        dimension,
+        key: r._id,
+        orders: r.orders,
+        grossSalesPaise: num(r.gross),
+        discountPaise: num(r.discount),
+        netSalesPaise: num(r.net),
+      });
+      const now = clock();
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(actor.id),
+          actorRole: actor.role,
+          actorName: actor.fullName,
+          action: 'REPORT_VIEWED',
+          module: 'reports',
+          targetType: 'salesReport',
+          targetId: `${kind}:${period}`,
+          before: null,
+          after: { kind, period, pinCodeId: query.pinCodeId ?? null, customerType: query.customerType ?? null },
+          ip: ip ?? null,
+          requestId,
+          reason: null,
+        },
+        { clock },
+      );
+      return {
+        status: 200,
+        data: {
+          period,
+          basis: 'ORDER_DATE',
+          totalOrders: t.orders,
+          grossSalesPaise: num(t.gross),
+          discountPaise: num(t.discount),
+          refundPaise: 0,
+          netSalesPaise: num(t.net),
+          currency: 'INR',
+          breakdown: [...facet.byType.map(row('CUSTOMER_TYPE')), ...facet.byPin.map(row('PIN_CODE'))],
+          generatedAt: now.toISOString(),
+        },
+      };
+    },
+  });
+}

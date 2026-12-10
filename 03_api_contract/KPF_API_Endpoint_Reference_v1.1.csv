@@ -123,7 +123,7 @@ GET,/invoices/{id},get_invoices_id,Invoices,Get invoice metadata,,InvoiceResourc
 GET,/invoices/{id}/download,get_invoices_id_download,Invoices,Generate/download PDF invoice,,,Bearer token,
 GET,/admin/reports/sales/monthly,get_admin_reports_sales_monthly,Reports,Monthly sales report,,SalesReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 GET,/admin/reports/sales/yearly,get_admin_reports_sales_yearly,Reports,Yearly sales report,,SalesReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
-GET,/admin/reports/kpi-catalogue,get_admin_reports_kpi_catalogue,Reports,List selectable KPI cards,,SalesReportResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+GET,/admin/reports/kpi-catalogue,get_admin_reports_kpi_catalogue,Reports,List selectable KPI cards,,KpiDefinitionResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/dashboard,get_admin_dashboard,Dashboard,Aggregated dashboard data for current role,,DashboardResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 PUT,/admin/dashboard/preferences,put_admin_dashboard_preferences,Dashboard,Save selected KPI widgets,DashboardPreferencesRequest,DashboardResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/admin/exports,post_admin_exports,Exports,Queue a permitted XLSX export,ExportRequest,ExportJobResourceEnvelope,Admin session cookie,SUPER_ADMIN
