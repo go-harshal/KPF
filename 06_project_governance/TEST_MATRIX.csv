@@ -342,3 +342,9 @@ P1-290,D-0141,Rate limit wiring,The real composed application starts with every 
 P1-291,D-0142,Design system,Every allowed colour pair in the light palette reaches WCAG 2.2 AA (4.5 text; 3 controls and focus),passed in GitHub Actions run 48531805096,unit,PASS,evidence/M56/design-tokens.txt
 P1-292,D-0142,Design system,Every allowed colour pair in the dark palette reaches WCAG 2.2 AA and both palettes define the same keys,passed in GitHub Actions run 48531805096,unit,PASS,evidence/M56/design-tokens.txt
 P1-293,D-0142,Design system,Generated web CSS and mobile theme match the token source (verify gate),passed in GitHub Actions run 48531805096,policy,PASS,evidence/M56/design-tokens.txt
+P1-294,D-0143,Portal session layer,Login sets HttpOnly Secure session cookie and readable CSRF cookie; token never in the body; client address forwarded,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt
+P1-295,D-0143,Portal session layer,MFA challenge sets no cookie; completing it does; re-auth needs the session cookie and forwards the CSRF header,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt
+P1-296,D-0143,Portal session layer,Cross-site; non-JSON; bad JSON and oversize bodies are refused before the API is called,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt
+P1-297,D-0143,Portal session layer,Proxy path rules block traversal; odd characters and the auth routes; only named headers pass; API cannot set cookies,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt
+P1-298,D-0143,Portal session layer,Logout always clears cookies even when the API is down; a 401 clears cookies; downloads stream with safe headers,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt
+P1-299,D-0143,Portal session layer,Missing or invalid API origin gives 503; https required in production,awaiting the CI run,unit,NOT RUN,evidence/M57/bff-smoke.txt

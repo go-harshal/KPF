@@ -1,0 +1,13 @@
+Manual smoke test of the management portal's BFF, run locally on 2026-12-10 (not part of CI).
+Setup: `next dev -p 3100` with KPF_API_ORIGIN=http://127.0.0.1:3999, pointing at a 25-line stand-in API (not the real KPF API; no MongoDB was available). Driven with curl. All processes were started by me and stopped afterwards.
+Observed:
+- production mode with an http API origin: every BFF route answered 503 BFF_NOT_CONFIGURED (the https-only rule works).
+- bad password: 401 problem passed through; both cookies cleared.
+- good login: 200; Set-Cookie __Host-kpf_admin (HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=600) and __Host-kpf_csrf (same, not HttpOnly); the response body did not contain the token.
+- cross-site login (Origin evil.test): 403, the API was not called.
+- /portal without a cookie: 307 to /login; with the cookie: page showed the name and role returned by /me.
+- /bff/api/auth/admin/login through the proxy: 404; /bff/api/admin/orders with no cookie: 401 (API not called).
+- logout: 204 and both cookies cleared; the API received POST /auth/logout with the cookie and the CSRF value.
+- /login in Hindi (cookie kpf_lang=hi): title and heading rendered in Devanagari text.
+NOT checked: how any page looks in a browser, keyboard use, screen readers, real Hindi glyph rendering, or the real API.
+Unit tests: apps/web/test/bff.test.js, 15 of 15 pass locally. `npm run ci` exit 0, 449 tests.

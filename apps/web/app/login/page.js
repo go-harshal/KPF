@@ -1,23 +1,20 @@
-export const metadata = { title: 'Sign in | KPF Management Portal' };
+import Preferences from '../../components/Preferences.js';
+import SignInForm from '../../components/SignInForm.js';
+import { messages } from '../../lib/i18n.js';
+import { currentLanguage } from '../../lib/server-lang.js';
 
-// Layout only. Not connected to the API: sessions will be server-managed HttpOnly cookies behind a BFF,
-// with TOTP MFA for Super Admin and General Manager. No credentials are handled here.
-export default function LoginPage() {
+export const metadata = { title: 'Sign in | KPF Management Portal' };
+export const dynamic = 'force-dynamic';
+
+export default async function LoginPage() {
+  const lang = await currentLanguage();
+  const t = messages[lang];
   return (
-    <main id="main">
-      <h1>Sign in</h1>
-      <form>
-        <label htmlFor="identifier">Username, email or mobile number</label>
-        <input id="identifier" name="identifier" autoComplete="username" required />
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required />
-        <button type="submit" disabled aria-disabled="true">
-          Sign in
-        </button>
-      </form>
-      <p className="notice" role="status">
-        Sign-in is not connected to the API yet.
-      </p>
+    <main id="main" lang={lang}>
+      <Preferences lang={lang} />
+      <h1>{t.appName}</h1>
+      <h2 className="form-title">{t.signInTitle}</h2>
+      <SignInForm lang={lang} />
     </main>
   );
 }

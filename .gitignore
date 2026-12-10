@@ -11,3 +11,4 @@ local.properties
 
 # Reports written by the location-master import tool (apps/api/scripts/import-geography.js)
 data/geography/reports/
+apps/web/AGENTS.md

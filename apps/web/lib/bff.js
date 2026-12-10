@@ -1,0 +1,302 @@
+// Backend-for-frontend for the management portal (D-0143). The browser never holds the API token:
+//   - sign-in goes through /bff/auth/login and /bff/auth/mfa, which set the session as an HttpOnly "__Host-" cookie;
+//   - every other call goes through /bff/api/..., which adds the cookie to the API call and strips tokens from answers;
+//   - a second, readable cookie carries the API's CSRF token (double submit) and is sent back by the page as X-CSRF-Token.
+// Pure functions plus createBff({ apiOrigin, fetchImpl }) so everything is testable with a fake fetch. No secrets are kept here.
+
+export const ADMIN_COOKIE = '__Host-kpf_admin';
+export const CSRF_COOKIE = '__Host-kpf_csrf';
+export const MAX_BODY_BYTES = 1024 * 1024;
+const UPSTREAM_TIMEOUT_MS = 30_000;
+const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+// Everything under auth/ has its own BFF route, except these two, which only need the session.
+const AUTH_PATHS_VIA_PROXY = new Set(['auth/admin/mfa/enrol', 'auth/admin/mfa/confirm']);
+const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'idempotency-key', 'if-match', 'x-request-id'];
+const RETURN_RESPONSE_HEADERS = ['content-type', 'etag', 'retry-after', 'content-disposition', 'x-request-id', 'content-language'];
+const TOKEN_KEYS = new Set(['accessToken', 'refreshToken']);
+
+export function parseApiOrigin(value, { production = false } = {}) {
+  if (!value) return null;
+  let u;
+  try {
+    u = new URL(value);
+  } catch {
+    return null;
+  }
+  if (!['http:', 'https:'].includes(u.protocol) || u.pathname !== '/' || u.search || u.hash || u.username || u.password) return null;
+  if (production && u.protocol !== 'https:') return null;
+  return u.origin;
+}
+
+export function parseCookies(header) {
+  const out = {};
+  for (const part of String(header ?? '').split(';')) {
+    const i = part.indexOf('=');
+    if (i < 1) continue;
+    const name = part.slice(0, i).trim();
+    if (name && !(name in out)) out[name] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+/** Set-Cookie lines for a new session. "__Host-" cookies must be Secure, Path=/ and have no Domain. */
+export function sessionCookies({ accessToken, csrfToken, maxAgeSeconds }) {
+  const age = Math.max(1, Math.floor(maxAgeSeconds));
+  const base = `Path=/; Secure; SameSite=Strict; Max-Age=${age}`;
+  return [`${ADMIN_COOKIE}=${accessToken}; HttpOnly; ${base}`, `${CSRF_COOKIE}=${csrfToken}; ${base}`];
+}
+
+export function clearedCookies() {
+  const base = 'Path=/; Secure; SameSite=Strict; Max-Age=0';
+  return [`${ADMIN_COOKIE}=; HttpOnly; ${base}`, `${CSRF_COOKIE}=; ${base}`];
+}
+
+/** Removes accessToken and refreshToken at any depth, so a token can never reach the page's JavaScript. */
+export function stripTokens(value) {
+  if (Array.isArray(value)) return value.map(stripTokens);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !TOKEN_KEYS.has(k))
+        .map(([k, v]) => [k, stripTokens(v)]),
+    );
+  return value;
+}
+
+/** Turns /bff/api/<segments> into an API path, or null when anything about it is unsafe. */
+export function upstreamPath(segments) {
+  if (!Array.isArray(segments) || segments.length === 0 || segments.length > 12) return null;
+  for (const s of segments) {
+    if (typeof s !== 'string' || s === '' || s === '.' || s === '..' || !/^[A-Za-z0-9._~-]+$/.test(s)) return null;
+  }
+  const joined = segments.join('/');
+  if (joined.startsWith('auth/') && !AUTH_PATHS_VIA_PROXY.has(joined)) return null;
+  return `/api/v1/${joined}`;
+}
+
+const NO_STORE = { 'cache-control': 'no-store' };
+
+export function problemResponse(status, code, title, detail, extraHeaders = {}) {
+  return new Response(JSON.stringify({ type: `about:blank#${code}`, title, status, code, detail }), {
+    status,
+    headers: { 'content-type': 'application/problem+json', ...NO_STORE, ...extraHeaders },
+  });
+}
+
+function withCookies(response, cookies) {
+  for (const c of cookies) response.headers.append('set-cookie', c);
+  return response;
+}
+
+/** A browser sends Origin on cross-site and on same-site POSTs; if it is there it must be this site. */
+export function sameOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (origin === null) return true;
+  try {
+    return new URL(origin).host === request.headers.get('host');
+  } catch {
+    return false;
+  }
+}
+
+async function readBody(request) {
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (declared > MAX_BODY_BYTES) return { tooLarge: true };
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  return { bytes: buf };
+}
+
+export function createBff({ apiOrigin, fetchImpl = fetch }) {
+  const notConfigured = () =>
+    problemResponse(503, 'BFF_NOT_CONFIGURED', 'Not available', 'The portal is not connected to the service yet.');
+  const unreachable = () =>
+    problemResponse(502, 'API_UNREACHABLE', 'Service unavailable', 'The service did not answer. Try again shortly.');
+
+  function upstream(path, { method, headers = {}, body, token, csrf, request }) {
+    const h = new Headers();
+    for (const name of FORWARD_REQUEST_HEADERS) {
+      const v = request?.headers.get(name);
+      if (v) h.set(name, v);
+    }
+    for (const [k, v] of Object.entries(headers)) h.set(k, v);
+    if (token) h.set('cookie', `${ADMIN_COOKIE}=${token}`);
+    if (csrf) h.set('x-csrf-token', csrf);
+    // The client address, for the API's own rate limits. The portal must run behind the load balancer that sets this header.
+    const xff = request?.headers.get('x-forwarded-for');
+    if (xff) h.set('x-forwarded-for', xff);
+    return fetchImpl(apiOrigin + path, { method, headers: h, body, redirect: 'manual', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+  }
+
+  async function jsonBody(request) {
+    if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return { error: 415 };
+    const b = await readBody(request);
+    if (b.tooLarge) return { error: 413 };
+    try {
+      return { value: JSON.parse(new TextDecoder().decode(b.bytes)), bytes: b.bytes };
+    } catch {
+      return { error: 400 };
+    }
+  }
+  const bodyProblem = (code) =>
+    code === 415
+      ? problemResponse(415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported content', 'Send JSON.')
+      : code === 413
+        ? problemResponse(413, 'BODY_TOO_LARGE', 'Request too large', 'The request is too large.')
+        : problemResponse(400, 'BAD_JSON', 'Bad request', 'The request body is not valid JSON.');
+
+  /** Passes an API answer to the browser: tokens removed from JSON, only safe headers, never cached. */
+  async function relay(res, extraCookies = []) {
+    const out = new Headers(NO_STORE);
+    for (const name of RETURN_RESPONSE_HEADERS) {
+      const v = res.headers.get(name);
+      if (v) out.set(name, v);
+    }
+    const type = (res.headers.get('content-type') ?? '').toLowerCase();
+    let response;
+    if (res.status === 204 || res.status === 304) response = new Response(null, { status: res.status, headers: out });
+    else if (type.includes('json')) {
+      let parsed;
+      try {
+        parsed = await res.json();
+      } catch {
+        return unreachable();
+      }
+      response = new Response(JSON.stringify(stripTokens(parsed)), { status: res.status, headers: out });
+    } else {
+      out.set('x-content-type-options', 'nosniff');
+      response = new Response(res.body, { status: res.status, headers: out });
+    }
+    // A refused session means it ended or was revoked: drop the cookies so the page sends the person to sign in.
+    return withCookies(response, res.status === 401 ? [...clearedCookies(), ...extraCookies] : extraCookies);
+  }
+
+  /** Sets the cookies when an API answer holds a new session; the body goes on without tokens. */
+  async function relayWithSession(res) {
+    if (res.status !== 200 || !(res.headers.get('content-type') ?? '').includes('json')) return relay(res);
+    let parsed;
+    try {
+      parsed = await res.clone().json();
+    } catch {
+      return unreachable();
+    }
+    const session = parsed?.data?.session;
+    const csrfToken = res.headers.get('x-csrf-token');
+    if (parsed?.data?.resultType === 'AUTHENTICATED' && typeof session?.accessToken === 'string' && csrfToken) {
+      return relay(res, sessionCookies({ accessToken: session.accessToken, csrfToken, maxAgeSeconds: session.expiresInSeconds }));
+    }
+    return relay(res);
+  }
+
+  const guard = (request) => {
+    if (!apiOrigin) return notConfigured();
+    if (!sameOrigin(request)) return problemResponse(403, 'CROSS_SITE', 'Refused', 'This request did not come from the portal.');
+    return null;
+  };
+
+  return {
+    async login(request) {
+      const g = guard(request);
+      if (g) return g;
+      const b = await jsonBody(request);
+      if (b.error) return bodyProblem(b.error);
+      try {
+        const res = await upstream('/api/v1/auth/admin/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: b.bytes,
+          request,
+        });
+        return await relayWithSession(res);
+      } catch {
+        return unreachable();
+      }
+    },
+
+    // Finishes a sign-in with the one-time challenge, or (challengeId "reauth") confirms identity again for a sensitive action.
+    async mfa(request) {
+      const g = guard(request);
+      if (g) return g;
+      const b = await jsonBody(request);
+      if (b.error) return bodyProblem(b.error);
+      const cookies = parseCookies(request.headers.get('cookie'));
+      const reauth = b.value?.challengeId === 'reauth';
+      if (reauth && !cookies[ADMIN_COOKIE]) return problemResponse(401, 'UNAUTHENTICATED', 'Sign in required', 'Sign in again.');
+      try {
+        const res = await upstream('/api/v1/auth/admin/mfa/challenge', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: b.bytes,
+          token: reauth ? cookies[ADMIN_COOKIE] : undefined,
+          csrf: reauth ? request.headers.get('x-csrf-token') : undefined,
+          request,
+        });
+        return await relayWithSession(res);
+      } catch {
+        return unreachable();
+      }
+    },
+
+    // Ends the session at the API (best effort) and always clears the cookies.
+    async logout(request) {
+      const g = guard(request);
+      if (g) return g;
+      const cookies = parseCookies(request.headers.get('cookie'));
+      const token = cookies[ADMIN_COOKIE];
+      if (token) {
+        try {
+          await upstream('/api/v1/auth/logout', {
+            method: 'POST',
+            token,
+            csrf: request.headers.get('x-csrf-token') ?? cookies[CSRF_COOKIE],
+            request,
+          });
+        } catch {
+          // The cookies are cleared anyway; the session also expires on its own.
+        }
+      }
+      return withCookies(new Response(null, { status: 204, headers: NO_STORE }), clearedCookies());
+    },
+
+    // Everything else the portal asks of the API.
+    async proxy(request, segments) {
+      if (!apiOrigin) return notConfigured();
+      const method = request.method.toUpperCase();
+      if (!ALLOWED_METHODS.has(method)) return problemResponse(405, 'METHOD_NOT_ALLOWED', 'Not allowed', 'This method is not available.');
+      if (method !== 'GET' && !sameOrigin(request))
+        return problemResponse(403, 'CROSS_SITE', 'Refused', 'This request did not come from the portal.');
+      const path = upstreamPath(segments);
+      if (!path) return problemResponse(404, 'NOT_FOUND', 'Not found', 'There is nothing here.');
+      const search = new URL(request.url).search;
+      if (search.length > 2000) return problemResponse(414, 'URL_TOO_LONG', 'Request too long', 'The address is too long.');
+      const token = parseCookies(request.headers.get('cookie'))[ADMIN_COOKIE];
+      if (!token) return problemResponse(401, 'UNAUTHENTICATED', 'Sign in required', 'Sign in to continue.');
+      let body;
+      if (METHODS_WITH_BODY.has(method)) {
+        const b = await readBody(request);
+        if (b.tooLarge) return bodyProblem(413);
+        if (b.bytes.byteLength) body = b.bytes;
+      }
+      try {
+        const res = await upstream(path + search, { method, body, token, csrf: request.headers.get('x-csrf-token'), request });
+        return await relay(res);
+      } catch {
+        return unreachable();
+      }
+    },
+
+    // For the portal's own server pages: who is signed in? Returns { status, user } and never throws.
+    async me(token) {
+      if (!apiOrigin || !token) return { status: 401, user: null };
+      try {
+        const res = await upstream('/api/v1/me', { method: 'GET', token, headers: { accept: 'application/json' } });
+        if (res.status !== 200) return { status: res.status, user: null };
+        const parsed = await res.json();
+        return { status: 200, user: stripTokens(parsed?.data ?? null) };
+      } catch {
+        return { status: 502, user: null };
+      }
+    },
+  };
+}

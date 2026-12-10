@@ -1,0 +1,133 @@
+'use client';
+// Sign-in for management users: email and password, then the two-step code when the account has one. Talks only to /bff/auth/*;
+// the page never receives a token (the BFF keeps it in an HttpOnly cookie).
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { errorKey, messages } from '../lib/i18n.js';
+
+async function post(path, body) {
+  try {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      credentials: 'same-origin',
+    });
+    const data = await res.json().catch(() => null);
+    return { status: res.status, data };
+  } catch {
+    return { status: 503, data: null };
+  }
+}
+
+export default function SignInForm({ lang }) {
+  const t = messages[lang];
+  const router = useRouter();
+  const [step, setStep] = useState('password'); // password | code | setup
+  const [challenge, setChallenge] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const errorRef = useRef(null);
+
+  const fail = (res) => {
+    setError(t[errorKey(res.status, res.data?.code)]);
+    // The message is announced by role="alert"; move focus there too for keyboard and screen-reader users.
+    setTimeout(() => errorRef.current?.focus(), 0);
+  };
+
+  function done(result) {
+    if (result?.resultType === 'MFA_CHALLENGE') {
+      setChallenge(result.challenge.challengeId);
+      setStep('code');
+      return;
+    }
+    if (result?.session?.activationOnly) {
+      setStep('setup');
+      return;
+    }
+    router.replace('/portal');
+    router.refresh();
+  }
+
+  async function submitPassword(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    const res = await post('/bff/auth/login', { email: String(form.get('email')).trim(), password: String(form.get('password')) });
+    setBusy(false);
+    if (res.status === 200) done(res.data?.data);
+    else fail(res);
+  }
+
+  async function submitCode(e) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    const res = await post('/bff/auth/mfa', { challengeId: challenge, code: String(form.get('code')).trim() });
+    setBusy(false);
+    if (res.status === 200) done(res.data?.data);
+    else fail(res);
+  }
+
+  const errorBox = (
+    <p ref={errorRef} tabIndex={-1} role="alert" className="form-error" hidden={!error}>
+      {error}
+    </p>
+  );
+
+  if (step === 'setup')
+    return (
+      <p className="notice" role="status">
+        {t.setupRequired}
+      </p>
+    );
+
+  if (step === 'code')
+    return (
+      <form onSubmit={submitCode} noValidate={false}>
+        <h2 className="form-title">{t.mfaTitle}</h2>
+        <p id="mfa-help">{t.mfaHelp}</p>
+        {errorBox}
+        <label htmlFor="code">{t.mfaCode}</label>
+        <input
+          id="code"
+          name="code"
+          inputMode="text"
+          autoComplete="one-time-code"
+          required
+          maxLength={12}
+          aria-describedby="mfa-help"
+          autoFocus
+        />
+        <button type="submit" disabled={busy} aria-disabled={busy}>
+          {busy ? t.verifying : t.verify}
+        </button>
+        <button
+          type="button"
+          className="button--quiet"
+          onClick={() => {
+            setStep('password');
+            setChallenge(null);
+            setError('');
+          }}
+        >
+          {t.back}
+        </button>
+      </form>
+    );
+
+  return (
+    <form onSubmit={submitPassword}>
+      {errorBox}
+      <label htmlFor="email">{t.email}</label>
+      <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} />
+      <label htmlFor="password">{t.password}</label>
+      <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={256} />
+      <button type="submit" disabled={busy} aria-disabled={busy}>
+        {busy ? t.signingIn : t.signIn}
+      </button>
+    </form>
+  );
+}
