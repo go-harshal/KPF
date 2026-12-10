@@ -3,6 +3,7 @@
 // rejecting, editing and recording payment come later, with their own screens. Marketing sees only the orders its scope allows:
 // the server decides, this screen only shows what comes back.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { dayStart, formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
@@ -138,7 +139,9 @@ export default function OrdersList({ lang }) {
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id}>
-                  <th scope="row">{o.orderNumber}</th>
+                  <th scope="row">
+                    <Link href={`/portal/orders/${encodeURIComponent(o.id)}`}>{o.orderNumber}</Link>
+                  </th>
                   <td>
                     {o.customerName ? (o.customerBusinessName ? `${o.customerName} (${o.customerBusinessName})` : o.customerName) : '-'}
                   </td>

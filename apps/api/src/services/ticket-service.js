@@ -88,6 +88,17 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
     }
     return f;
   }
+  // Staff views also carry the customer's name and business name (D-0152), read from the customer profile in one query.
+  async function withCustomerNames(resources) {
+    const ids = [...new Set(resources.map((r) => r.customerId))].filter((id) => id && ObjectId.isValid(id)).map((id) => new ObjectId(id));
+    if (ids.length === 0) return resources;
+    const found = await profiles.find({ userId: { $in: ids } }, { projection: { userId: 1, fullName: 1, businessName: 1 } }).toArray();
+    const by = new Map(found.map((p) => [String(p.userId), p]));
+    return resources.map((r) => {
+      const p = by.get(r.customerId);
+      return p ? { ...r, customerName: p.fullName, customerBusinessName: p.businessName } : r;
+    });
+  }
   async function page(filter, query, staff) {
     const limit = parseLimit(query.limit);
     const f = { ...filter };
@@ -102,7 +113,11 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
       .toArray();
     const more = rows.length > limit;
     const shown = more ? rows.slice(0, limit) : rows;
-    return { items: shown.map((t) => toTicketResource(t, { staff })), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
+    const resources = shown.map((t) => toTicketResource(t, { staff }));
+    return {
+      items: staff ? await withCustomerNames(resources) : resources,
+      nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null,
+    };
   }
   async function messagesOf(ticketId) {
     const rows = await messages.find({ ticketId }).sort({ createdAt: 1, _id: 1 }).limit(MAX_TICKET_MESSAGES).toArray();
@@ -313,7 +328,8 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
       const _id = oidOf(id);
       const t = _id ? await tickets.findOne({ _id }) : null;
       if (!t) throw notFound();
-      return { status: 200, data: { ticket: toTicketResource(t, { staff: true }), messages: await messagesOf(t._id) } };
+      const [ticket] = await withCustomerNames([toTicketResource(t, { staff: true })]);
+      return { status: 200, data: { ticket, messages: await messagesOf(t._id) } };
     },
 
     async addMessage({ user, id, body, ip, requestId }) {

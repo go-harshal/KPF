@@ -16,7 +16,11 @@ export default function NavLinks({ groups, labels }) {
             {g.items.map((i) => (
               <li key={i.id}>
                 {i.built ? (
-                  <Link href={i.href} aria-current={pathname === i.href ? 'page' : undefined} className="nav__link">
+                  <Link
+                    href={i.href}
+                    aria-current={pathname === i.href || (i.href !== '/portal' && pathname.startsWith(`${i.href}/`)) ? 'page' : undefined}
+                    className="nav__link"
+                  >
                     {labels[`nav_${i.id}`]}
                   </Link>
                 ) : (

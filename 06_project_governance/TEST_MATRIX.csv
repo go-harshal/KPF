@@ -367,3 +367,5 @@ P1-315,D-0149,Orders list,Staff order list and detail carry customer name and bu
 P1-316,D-0149,Web save helper,Save helper sends CSRF value and version and reports the new version,passed in GitHub Actions run 48579769110,unit,PASS,apps/web/test/api-client.test.js
 P1-317,D-0149,Settings screen,Browser run: bad value message and focus; first and second save; queue lines; customer column; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M63/settings-queue-orders-browser.txt
 P1-318,D-0151,Tickets list,Browser run: 25 then 30 rows with Load more; priority filter; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M64/tickets-list-browser.txt
+P1-319,D-0152,Tickets,Staff ticket list and detail carry customer name and business name; customer views do not,awaiting the CI run,integration,NOT RUN,apps/api/test/tickets.integration.test.js
+P1-320,D-0152,Order detail,Browser run: order detail lines and totals; ticket customer column; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M65/order-detail-browser.txt

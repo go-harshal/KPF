@@ -115,6 +115,7 @@ export default function TicketsList({ lang }) {
             <thead>
               <tr>
                 <th scope="col">{t.tk_subject}</th>
+                <th scope="col">{t.ordl_customer}</th>
                 <th scope="col">{t.ord_status}</th>
                 <th scope="col">{t.tk_priority}</th>
                 <th scope="col">{t.tk_category}</th>
@@ -127,6 +128,9 @@ export default function TicketsList({ lang }) {
               {rows.map((k) => (
                 <tr key={k.id}>
                   <th scope="row">{k.title}</th>
+                  <td>
+                    {k.customerName ? (k.customerBusinessName ? `${k.customerName} (${k.customerBusinessName})` : k.customerName) : '-'}
+                  </td>
                   <td>{t[`tstatus_${k.status}`] ?? k.status}</td>
                   <td>{t[`tprio_${k.priority}`] ?? k.priority}</td>
                   <td>{k.category ?? '-'}</td>

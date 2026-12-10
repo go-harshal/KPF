@@ -1,4 +1,5 @@
 // Recent orders (A02): the newest orders from the orders list, as far as the person's role may see them.
+import Link from 'next/link';
 import { formatWhen } from '../lib/api-client.js';
 import { formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
@@ -25,7 +26,9 @@ export default function RecentOrders({ orders, lang }) {
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <th scope="row">{o.orderNumber}</th>
+                  <th scope="row">
+                    <Link href={`/portal/orders/${encodeURIComponent(o.id)}`}>{o.orderNumber}</Link>
+                  </th>
                   <td>{t[`ostatus_${o.status}`] ?? o.status}</td>
                   <td>{o.pinCode ?? '-'}</td>
                   <td>{formatPaise(o.totalPaise, lang)}</td>

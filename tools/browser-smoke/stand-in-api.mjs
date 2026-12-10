@@ -92,6 +92,8 @@ http
           id: `t${i}`,
           title: `Ticket about order ${i}`,
           category: 'ORDER',
+          customerName: 'Ravi Patel',
+          customerBusinessName: 'Patel Chicken',
           status: statuses[i % 4],
           priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'][i % 4],
           ...(i % 2 ? { assignee: { id: 'u1', displayName: 'Asha Verma' } } : {}),
@@ -140,6 +142,58 @@ http
               { id: 'LOW_STOCK_ITEMS', count: 5 },
             ],
             generatedAt: new Date().toISOString(),
+          },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/orders/')) {
+        if (!role) return send(res, 401, {});
+        const id = url.pathname.split('/').pop();
+        if (id === 'o404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        return send(res, 200, {
+          data: {
+            id,
+            orderNumber: 'KPF-ORD-000000000004',
+            status: 'CONFIRMED',
+            customerId: 'c1',
+            customerName: 'Ravi Patel',
+            customerBusinessName: 'Patel Chicken',
+            pinCode: '455001',
+            selectedCustomerType: 'TRADER',
+            paymentStatus: 'PENDING',
+            lines: [
+              {
+                productId: 'p1',
+                productName: { en: 'Broiler chicken', hi: 'ब्रॉयलर चिकन' },
+                quantity: '12.5',
+                unitCode: 'KG',
+                unitPricePaise: 15000,
+                discountPaise: 5000,
+                gstRateBps: 500,
+                lineTotalPaise: 182500,
+              },
+              {
+                productId: 'p2',
+                productName: { en: 'Eggs tray', hi: 'अंडे की ट्रे' },
+                quantity: '3',
+                unitCode: 'TRAY',
+                unitPricePaise: 21000,
+                discountPaise: 0,
+                gstRateBps: 0,
+                lineTotalPaise: 63000,
+              },
+            ],
+            subtotalPaise: 250500,
+            discountPaise: 5000,
+            gstIncludedPaise: 8690,
+            totalPaise: 245500,
+            currency: 'INR',
+            couponCodes: ['WELCOME5'],
+            approvedAt: '2026-12-10T11:30:00.000Z',
+            approvedBy: { id: 'u1', displayName: 'Asha Verma' },
+            createdAt: '2026-12-10T10:30:00.000Z',
+            updatedAt: '2026-12-10T11:30:00.000Z',
+            version: 3,
           },
           requestId: 'r',
         });

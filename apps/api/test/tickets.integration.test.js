@@ -416,6 +416,13 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(d.status, 200, role);
       assert.equal(d.json.data.ticket.customerId, who.id);
       assert.deepEqual(
+        [d.json.data.ticket.customerName, d.json.data.ticket.customerBusinessName],
+        ['Cust', 'Biz'],
+        'staff detail carries the name',
+      );
+      const listed = (await call('GET', '/admin/tickets?limit=100', { token: as(role) })).json.items.find((x) => x.id === c.id);
+      assert.deepEqual([listed.customerName, listed.customerBusinessName], ['Cust', 'Biz'], 'staff list carries the name');
+      assert.deepEqual(
         d.json.data.messages.map((x) => x.body),
         ['First message'],
       );
