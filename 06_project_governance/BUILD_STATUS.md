@@ -459,3 +459,4 @@ CI run 48538371848 on 376fef9: verify, mobile, api-db passed (api-db after a re-
 
 ## Update 2026-12-10 (dashboard extras, D-0147)
 Owner approved new API operations. Added trend and action queue (contract 246 operations) and the chart, queue and recent orders on the dashboard. Low stock and payments needing review NOT built (no threshold setting, no payment review): owner input needed. Backend integration test awaits CI. Browser run on stand-in API passed (evidence/M61).
+CI run 48570096585 on 7cc90aa: verify, mobile, api-db passed (first run b3f0c00 failed on my removed role field; fixed).
