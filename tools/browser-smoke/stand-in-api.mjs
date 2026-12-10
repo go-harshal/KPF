@@ -140,6 +140,36 @@ const AUDIT = Array.from({ length: 40 }, (_, i) => ({
   occurredAt: new Date(Date.UTC(2026, 11, 10, 10, 0) - i * 3600 * 1000 * 5).toISOString(), // newest first, five hours apart
   requestId: 'req-' + i,
 }));
+const ticketBoxes = new Map(); // one little state per ticket id, so the actions change what the next read shows
+const tBox = (id) => {
+  if (!ticketBoxes.has(id))
+    ticketBoxes.set(id, {
+      status: 'ASSIGNED',
+      level: 1,
+      assignee: { id: 'u1', displayName: 'Asha Verma' },
+      messages: [
+        { id: 'm1', authorType: 'CUSTOMER', body: 'Any update?', createdAt: '2026-12-10T10:40:00.000Z' },
+        { id: 'm2', authorType: 'STAFF', body: 'We are checking the weighing record.', createdAt: '2026-12-10T11:00:00.000Z' },
+      ],
+    });
+  return ticketBoxes.get(id);
+};
+const ticketOf = (id, box) => ({
+  id,
+  title: 'Ticket about order 1',
+  description: 'My order was short by two kilograms.\nPlease check <b>this</b>.',
+  category: 'ORDER',
+  status: box.status,
+  priority: 'HIGH',
+  customerId: 'c1',
+  customerName: 'Ravi Patel',
+  customerBusinessName: 'Patel Chicken',
+  orderId: 'o4',
+  ...(box.assignee ? { assignee: box.assignee } : {}),
+  escalationLevel: box.level,
+  createdAt: '2026-12-10T10:30:00.000Z',
+  updatedAt: '2026-12-10T10:30:00.000Z',
+});
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -213,33 +243,56 @@ http
       }
       if (url.pathname.startsWith('/api/v1/admin/tickets/')) {
         if (!role) return send(res, 401, {});
-        const id = url.pathname.split('/').pop();
+        const parts = url.pathname.split('/');
+        const action = ['messages', 'resolve', 'reopen', 'escalate', 'assign'].includes(parts[parts.length - 1])
+          ? parts[parts.length - 1]
+          : null;
+        const id = action ? parts[parts.length - 2] : parts[parts.length - 1];
         if (id === 't404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
-        return send(res, 200, {
-          data: {
-            ticket: {
-              id,
-              title: 'Ticket about order 1',
-              description: 'My order was short by two kilograms.\nPlease check <b>this</b>.',
-              category: 'ORDER',
-              status: 'ASSIGNED',
-              priority: 'HIGH',
-              customerId: 'c1',
-              customerName: 'Ravi Patel',
-              customerBusinessName: 'Patel Chicken',
-              orderId: 'o4',
-              assignee: { id: 'u1', displayName: 'Asha Verma' },
-              escalationLevel: 1,
-              createdAt: '2026-12-10T10:30:00.000Z',
-              updatedAt: '2026-12-10T10:30:00.000Z',
-            },
-            messages: [
-              { id: 'm1', authorType: 'CUSTOMER', body: 'Any update?', createdAt: '2026-12-10T10:40:00.000Z' },
-              { id: 'm2', authorType: 'STAFF', body: 'We are checking the weighing record.', createdAt: '2026-12-10T11:00:00.000Z' },
-            ],
-          },
-          requestId: 'r',
-        });
+        const box = tBox(id);
+        if (!action) return send(res, 200, { data: { ticket: ticketOf(id, box), messages: box.messages }, requestId: 'r' });
+        const sent = JSON.parse(b || '{}');
+        console.log(
+          'TACT',
+          action,
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          'idem=' + (req.headers['idempotency-key'] ? 'yes' : 'no'),
+          b,
+        );
+        const conflict = (code) => send(res, 409, { code, status: 409 });
+        const say = (authorType, body) =>
+          box.messages.push({ id: 'm' + (box.messages.length + 1), authorType, body, createdAt: new Date().toISOString() });
+        if (id === 'tc409') return conflict('TICKET_RESOLVED'); // a stand-in race: someone else resolved it a moment ago
+        if (action === 'messages') {
+          if (box.status === 'RESOLVED') return conflict('TICKET_RESOLVED');
+          if (typeof sent.message !== 'string' || sent.message.trim().length < 1)
+            return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          say('STAFF', sent.message);
+        } else if (action === 'resolve') {
+          if (box.status === 'RESOLVED') return conflict('TICKET_RESOLVED');
+          if (typeof sent.resolution !== 'string' || sent.resolution.trim().length < 3)
+            return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          box.status = 'RESOLVED';
+          say('STAFF', sent.resolution);
+        } else if (action === 'reopen') {
+          if (box.status !== 'RESOLVED') return conflict('TICKET_NOT_RESOLVED');
+          if (typeof sent.reason !== 'string' || sent.reason.trim().length < 3)
+            return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          box.status = 'REOPENED';
+        } else if (action === 'escalate') {
+          if (box.status === 'RESOLVED') return conflict('TICKET_RESOLVED');
+          if (sent.toLevel <= box.level) return conflict('LEVEL_NOT_HIGHER');
+          box.level = sent.toLevel;
+          box.status = 'ESCALATED';
+          box.assignee = null;
+        } else {
+          if (box.status === 'RESOLVED') return conflict('TICKET_RESOLVED');
+          const who = USERS.find((u) => u.id === sent.assigneeUserId);
+          if (!who) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          box.assignee = { id: who.id, displayName: who.fullName };
+          box.status = 'ASSIGNED';
+        }
+        return send(res, 200, { data: ticketOf(id, box), requestId: 'r' });
       }
       if (url.pathname === '/api/v1/admin/tickets') {
         if (!role) return send(res, 401, {});

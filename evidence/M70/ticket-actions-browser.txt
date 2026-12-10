@@ -1,0 +1,30 @@
+Browser run of the ticket actions (A21: reply, escalate, assign, resolve, reopen) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as Super Admin; axe-core on each page state.
+
+ticket detail light => axe violations: 0
+ticket actions offered (assigned, level 1, Super Admin) => ['Sign out', 'Send reply', 'Resolve ticket', 'Escalate ticket', 'Assign ticket', '']
+empty reply => Write a reply of 1 to 5,000 characters.
+after reply: message / thread size / box cleared => ('Your reply was added.', 3, '')
+escalate panel: focus / levels => ('Escalate this ticket?', ['Level 2 (General Manager)', 'Level 3 (Super Admin)'])
+ticket escalate panel light => axe violations: 0
+escalate without reason => The reason needs 3 to 500 characters.
+after escalate: facts => ['Status = Escalated', 'Assigned to = Not assigned', 'Level = 2']
+after escalate: message => The ticket was escalated.
+assign choices (level 2: GM and SA only) => ['Choose a person', 'Staff Person 1', 'Staff Person 5', 'Staff Person 9', 'Staff Person 13', 'Staff Person 17']
+assign with nobody chosen => Choose the person to assign the ticket to.
+ticket assign panel light => axe violations: 0
+after assign: facts => ['Status = Assigned', 'Assigned to = Staff Person 1', 'Level = 2']
+resolve with a 2 character text => The resolution needs 3 to 1,000 characters.
+after resolve: thread size / reply form left? / buttons => (4, 0, ['Sign out', 'Reopen ticket', ''])
+ticket resolved light => axe violations: 0
+after reopen: message / reply form back? => ('The ticket was reopened.', 1)
+reply refused (someone resolved it first) => This ticket is already resolved. Reopen it first. Reload the page to see its current state.
+missing ticket => This ticket was not found, or you may not see it.
+
+Requests the stand-in API saw (csrf header present on every change; no idempotency key sent, as the contract has none for these):
+TACT messages csrf=yes idem=no {"message":"We will send the missing 2 kg tomorrow."}
+TACT escalate csrf=yes idem=no {"toLevel":2,"reason":"Needs a manager decision on the credit."}
+TACT assign csrf=yes idem=no {"assigneeUserId":"u1"}
+TACT resolve csrf=yes idem=no {"resolution":"Short weight confirmed; 2 kg credited by cash refund."}
+TACT reopen csrf=yes idem=no {"reason":"Customer says the credit did not arrive."}
+TACT messages csrf=yes idem=no {"message":"Race test"}

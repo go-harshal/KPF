@@ -492,3 +492,8 @@ CI for the customer approval queue commit: GitHub Actions run 48591319647, all t
 
 ## Update 2026-12-10 (audit log, D-0156)
 Screen A23: audit event list (module, action, date filters; Load more) and event detail with fingerprints only. Read only; no export. Browser run on the STAND-IN API passed (evidence/M69), axe 0 violations. The nav test (P1-326) awaits the CI run. Open: contract text for the audit operations still says Super Admin only (policy lets General and Assistant Manager read).
+
+CI for the audit log commit: GitHub Actions run 48592396869, all jobs passed. P1-326 is PASS.
+
+## Update 2026-12-10 (ticket actions, D-0157)
+Ticket page now has reply, resolve, escalate, assign and reopen, shown by role and ticket level (rules read from the policy table; unit-tested against the real engine). Browser run on the STAND-IN API passed (evidence/M70), axe 0 violations on every panel. Unit rows P1-328 and P1-329 await the CI run. Open: SEC-103 (no idempotency key on replies), attachments and staff-created tickets not built.
