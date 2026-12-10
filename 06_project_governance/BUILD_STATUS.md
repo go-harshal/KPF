@@ -421,3 +421,8 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (Excel exports, D-0139)
 - Contract `1.1.0-draft.36`, 244 operations; handlers 203 of 244 (create, read, download). Worker gains the export job and the expiry sweep. New dependency fflate (no advisories). Local `npm run ci` exit 0; the DB tests skip locally; GitHub Actions run 48524966621 on a28e00e passed all three jobs (evidence/M53). Owner to approve the 15 minute life, the 5-job limit and the watermark wording; the file has not been opened in real Excel.
+
+## Update 2026-12-10 (hardening: mutation check)
+- Full authz mutation check run against the current 244-operation tree: 329 of 329 mutants killed, 0 survived, unmutated sources pass, exit 0 (evidence/M54/authz-mutation.txt). No new mutation targets were added for the operations built since the last count (storage, dashboard, notification inbox, export); the map is unchanged, so those handlers' authorisation is covered by the engine-level mutants and the integration tests, not by mutants of their own.
+- Process note: the first foreground run was killed by the shell timeout mid-mutant and left one mutated line in `onboarding-service.js`; it was restored from HEAD (no work lost) before the clean background run. Run this check in the background only.
+- Still to do under the approved hardening: stock-race load-test scripts and a security review pass.

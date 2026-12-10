@@ -1,0 +1,333 @@
+KILLED    self-approval check removed
+KILLED    Marketing intersection becomes union
+KILLED    customer ownership check removed
+KILLED    step-up window ignored
+KILLED    step-up accepts timestamps from the future
+KILLED    mandatory MFA ignored
+KILLED    non-grantable rule ignored
+KILLED    explicit deny ignored
+KILLED    customer status gate removed
+KILLED    inactive management account allowed
+KILLED    deprecated operation allowed
+KILLED    conditions not evaluated
+KILLED    hand-off draft binding removed
+KILLED    OWN_CREATED scope always true
+KILLED    customer upload purposes unchecked
+KILLED    canGrant allows escalation beyond own rights
+KILLED    canGrant allows granting to self
+KILLED    level algebra accepts any level
+KILLED    principal kind not checked
+KILLED    Marketing list filter drops the PIN predicate
+KILLED    offer condition accepts any creator (Q-15)
+KILLED    offer condition drops Super Admin offers (Q-15)
+KILLED    rights gate opened to Deactivated customers (Q-07)
+KILLED    rights gate removed from Pending customers (Q-07)
+KILLED    critical tier uses the standard window
+KILLED    permission changes (ctx.sensitive) no longer critical
+KILLED    critical operations skip step-up
+KILLED    standard step-up operations skip step-up
+KILLED    counter-cash approval waiver given to every role
+KILLED    management preview filter dropped
+KILLED    base-price preview returns more than base prices
+KILLED    upload completion not limited to the uploader
+KILLED    upload completion ignores the role upload right
+KILLED    management calls to a customer operation without a definition allowed
+KILLED    Draft accounts given customer access (OPEN-8)
+KILLED    Pending-email accounts given customer access (OPEN-8)
+KILLED    approval ops no longer need the record
+KILLED    General Manager given the right to enter the bank transaction number
+KILLED    bank transaction number rule removed from the non-grantable list
+KILLED    General Manager given the right to reset a management user MFA
+KILLED    MFA reset rule removed from the non-grantable list
+KILLED    MFA reset needs no critical re-authentication
+KILLED    bank transaction number needs no re-authentication
+KILLED    verify route may answer 404
+KILLED    success answer carries the account state
+KILLED    email budget ignored by the limiter
+KILLED    cooldown ignored by the limiter
+KILLED    refused attempts are counted
+KILLED    purge default changed from the owner number
+KILLED    bank number key is case sensitive
+KILLED    bank number key keeps separators
+KILLED    bank number key accepts fewer than 4 letters or digits
+KILLED    mobile key keeps the +91 prefix
+KILLED    mobile key accepts spaces
+KILLED    sign-in lookup does not trim
+KILLED    sign-in lookup reads an email as a mobile number
+KILLED    sign-in lookup sends a mobile number to the email index
+KILLED    mobile key accepts a bare 91 prefix
+KILLED    mobile key accepts other lengths
+KILLED    mobile pattern accepts other lengths
+KILLED    lockout never locks
+KILLED    lockout threshold raised
+KILLED    lockout does not double
+KILLED    lockout has no cap
+KILLED    TOTP code can be used twice
+KILLED    TOTP accepts an older step than the last used
+KILLED    TOTP window widened
+KILLED    TOTP accepts any code
+KILLED    password minimum lowered
+KILLED    Super Admin password minimum lowered
+KILLED    common-password list ignored
+KILLED    password may contain the email name
+KILLED    CSRF check skipped
+KILLED    denied request still reaches the handler
+KILLED    body not validated
+KILLED    rate limit not applied
+KILLED    log keeps the value of a secret-named field
+KILLED    log keeps email addresses
+KILLED    log keeps mobile numbers
+KILLED    log keeps token-shaped strings
+KILLED    caller can forge the time, level or service of a log line
+KILLED    database error message is logged
+KILLED    refusals are not tagged as security events
+KILLED    management upload owner check removed
+KILLED    upload bytes operation loses the upload-owner rule for management users
+KILLED    storage accepts any key text
+KILLED    body is not stopped at the byte cap
+KILLED    a stored file can be overwritten
+KILLED    quarantined file is readable by other accounts
+KILLED    picture is stored as received instead of re-encoded
+KILLED    animated picture accepted
+KILLED    PDF with a script accepted
+KILLED    PDF name escapes not decoded before the script check
+KILLED    truncated PDF accepted
+KILLED    CSV with control characters accepted
+KILLED    CSV that is not UTF-8 accepted
+KILLED    CSV that is really another known file type accepted
+KILLED    unknown file type accepted
+KILLED    malware answer treated as clean
+KILLED    unknown scanner answer treated as clean
+KILLED    scanner outage publishes the file
+KILLED    infected file published
+KILLED    upload token not checked for the bytes
+KILLED    upload token not checked for complete
+KILLED    any upload token accepted
+KILLED    declared Content-Type of the bytes not compared
+KILLED    too-large Content-Length read anyway
+KILLED    Content-Length that differs from the declared size accepted
+KILLED    received size that differs from the declared size accepted
+KILLED    byte cap not passed to storage
+KILLED    bytes can be sent again after they were received
+KILLED    expired upload address still accepts bytes
+KILLED    checksum not compared
+KILLED    two complete calls can both claim the same upload
+KILLED    rejected upload keeps its bytes
+KILLED    file name extension may disagree with the file type
+KILLED    file type allow-list ignored
+KILLED    declared size not checked against the cap
+KILLED    path characters kept in file names
+KILLED    control and direction characters kept in file names
+KILLED    leading dots kept in file names
+KILLED    size cap setting may exceed the ceiling
+KILLED    picture pixel limit removed
+KILLED    abandoned uploads are not closed
+KILLED    clean-up leaves bytes of closed uploads
+KILLED    wrong body media type accepted
+KILLED    geo: PIN code may start with 0
+KILLED    geo: PIN code may be seven digits
+KILLED    geo: code may start with a dash
+KILLED    geo: code may be 21 characters
+KILLED    geo: code is not upper-cased
+KILLED    geo: name is not Unicode-normalised
+KILLED    geo: name white space is not collapsed
+KILLED    geo: name edges are not trimmed
+KILLED    geo: empty name accepted
+KILLED    geo: name may be 151 characters
+KILLED    geo: name length counted in UTF-16 units
+KILLED    geo: hidden characters in names accepted
+KILLED    geo: control characters in names accepted
+KILLED    geo: private-use characters in names accepted
+KILLED    geo: unassigned code points in names accepted
+KILLED    geo: lone surrogates in names accepted
+KILLED    geo: zero-width space in names accepted
+KILLED    geo: left-to-right mark in names accepted
+KILLED    geo: right-to-left mark in names accepted
+KILLED    geo: bidirectional overrides in names accepted
+KILLED    geo: word joiner and isolates in names accepted
+KILLED    geo: Arabic letter mark in names accepted
+KILLED    geo: zero-width joiner refused (Hindi needs it)
+KILLED    geo: unknown level accepted
+KILLED    geo: unknown status accepted
+KILLED    geo: fractional sort order accepted
+KILLED    geo: negative sort order accepted
+KILLED    geo: sort order may exceed the maximum
+KILLED    geo: every node is active
+KILLED    geo: nested names ignored
+KILLED    csv: byte order mark kept
+KILLED    csv: leading = not neutralised
+KILLED    csv: leading - not neutralised
+KILLED    csv: leading @ not neutralised
+KILLED    csv: cells with commas or quotes not quoted
+KILLED    csv: quotes not doubled
+KILLED    csv: unknown column accepted
+KILLED    csv: repeated column accepted
+KILLED    csv: missing column accepted
+KILLED    csv: row limit off by one
+KILLED    csv: wrong cell count accepted
+KILLED    plan: a state may have a parent
+KILLED    plan: a child may have no parent
+KILLED    plan: parent code not checked
+KILLED    plan: repeated rows both kept
+KILLED    plan: parents not created first
+KILLED    plan: rows under a refused row accepted
+KILLED    plan: a place may move
+KILLED    plan: a Hindi name without Devanagari not warned (new place)
+KILLED    plan: reason echo not shortened
+KILLED    plan: unchanged places not counted
+KILLED    plan: status difference not reported
+KILLED    plan: sort order change ignored
+KILLED    plan: name change ignored
+KILLED    reject file: columns in the wrong order
+KILLED    geo: lookup limit changed
+KILLED    geo: lookup limit keyed by user
+KILLED    geo service: missing address ids accepted
+KILLED    geo service: the same place twice accepted
+KILLED    geo service: unknown places accepted
+KILLED    geo service: wrong level accepted
+KILLED    geo service: inactive place accepted
+KILLED    geo service: broken chain accepted
+KILLED    geo service: the resolved PIN code is taken from the state
+KILLED    geo service: the resolved district name is the state name
+KILLED    geo service: the resolved village name is the taluka name
+KILLED    geo service: every address is called serviceable
+KILLED    geo service: public resource shows the version
+KILLED    geo service: a state shows a parent
+KILLED    geo handlers: public picker not limited per address
+KILLED    geo handlers: ETag not sent
+KILLED    geo handlers: If-Match not passed on
+KILLED    geo handlers: wrong parent query for talukas
+KILLED    geo db: a PIN code may start with 0 in the database
+KILLED    geo db: level and code not unique
+KILLED    geo db: a state may have a parent in the database
+KILLED    geo cli: a flag without a value is taken for the default
+KILLED    geo cli: oversize file accepted
+KILLED    geo cli: file in an old code page accepted
+KILLED    onboarding: two scope filters are accepted
+KILLED    onboarding: an unknown scope filter is ignored
+KILLED    onboarding: the decision record names no requester
+KILLED    onboarding: the decision record ignores the Marketing creator
+KILLED    onboarding: the decision record ignores who prepared the draft
+KILLED    onboarding: a Marketing owner outranks the maker
+KILLED    onboarding handlers: any role triggers the record read for a decision
+KILLED    onboarding handlers: a missing record is not a 404 for a decider
+KILLED    onboarding handlers: Marketing gets no record to be judged on
+KILLED    onboarding handlers: a missing record is allowed through to Marketing
+KILLED    onboarding rules: approve is allowed from REJECTED
+KILLED    onboarding rules: override is allowed from PENDING_APPROVAL
+KILLED    onboarding rules: a rejection activates the account
+KILLED    onboarding rules: a reason of one character is enough
+KILLED    onboarding rules: a reason may be 1001 characters
+KILLED    onboarding rules: text is not trimmed
+KILLED    onboarding rules: a type that was not requested can be approved
+KILLED    onboarding rules: an override takes the types from the request
+KILLED    onboarding rules: a repeated type is accepted
+KILLED    onboarding rules: remarks may be 501 characters
+KILLED    onboarding rules: the mask shows the first digits
+KILLED    onboarding rules: the mask accepts a short number
+KILLED    onboarding: the queue defaults to approved accounts
+KILLED    onboarding: ACTIVE in the queue means still pending
+KILLED    onboarding: Marketing sees records they did not onboard
+KILLED    onboarding: Marketing with no assigned PIN code sees everything
+KILLED    onboarding: a PIN code filter widens a Marketing scope
+KILLED    onboarding: the cursor goes backwards
+KILLED    onboarding: a malformed id reaches the database
+KILLED    onboarding: the single read ignores the record scope
+KILLED    onboarding: the address shows the full contact number
+KILLED    onboarding: the resource shows the rejection reason to nobody
+KILLED    onboarding: approved types shown before approval
+KILLED    customer self: the approver is shown to the customer
+KILLED    customer records: types are approved at registration
+KILLED    customer records: a registration starts approved
+KILLED    customer records: marketing consent is assumed
+KILLED    customer records: the address is not the default
+KILLED    onboarding handlers: the queue ignores the record scope
+KILLED    onboarding handlers: the single read ignores the record scope
+KILLED    onboarding handlers: every caller costs a record read
+KILLED    onboarding handlers: the actor comes from the request body
+KILLED    onboarding handlers: the idempotency key comes from the body
+KILLED    onboarding handlers: the customer view takes the id from the query
+KILLED    pin rules: an empty PIN list accepted
+KILLED    pin rules: 501 PINs accepted
+KILLED    pin rules: a non-id PIN accepted
+KILLED    pin rules: duplicate PINs accepted
+KILLED    pin rules: ids not lower-cased
+KILLED    pin rules: end may equal start
+KILLED    pin rules: end may be before start
+KILLED    pin rules: start does not default to now
+KILLED    pin rules: an update resets an omitted start to now
+KILLED    pin rules: an update drops an omitted end
+KILLED    pin rules: a deactivated assignment is not ENDED
+KILLED    pin rules: scope starts early
+KILLED    pin rules: scope outlives its end
+KILLED    pin rules: scope outlives its end (never ends)
+KILLED    pin rules: a SCHEDULED assignment gives scope
+KILLED    pin rules: no assignment gives scope
+KILLED    draft rules: a one-letter name accepted
+KILLED    draft rules: a 121-letter name accepted
+KILLED    draft rules: a one-letter business name accepted
+KILLED    draft rules: a 151-letter business name accepted
+KILLED    draft rules: a lower-case GSTIN accepted
+KILLED    draft rules: a 14-character GSTIN accepted
+KILLED    draft rules: a 65-character asset id accepted
+KILLED    draft rules: an empty asset id accepted
+KILLED    draft rules: 1001 characters of information accepted
+KILLED    draft rules: the customer types are not checked
+KILLED    draft rules: the mobile number is not checked
+KILLED    draft rules: the email is not checked
+KILLED    draft rules: the alternate mobile is not checked
+KILLED    draft handlers: the owner comes from the body
+KILLED    draft handlers: the PIN code comes from marketingPinCodeId
+KILLED    draft handlers: any value counts as a PIN code
+KILLED    draft handlers: Marketing create is not scoped
+KILLED    draft handlers: a record is read for everyone
+KILLED    draft handlers: Assistant Manager may write
+KILLED    draft handlers: a missing draft is open to Marketing
+KILLED    draft service: the two PIN codes may differ
+KILLED    draft service: an unassigned PIN code accepted
+KILLED    draft service: If-Match not required
+KILLED    draft service: a bad id is not a 404
+KILLED    draft service: a submitted record reads as a draft
+KILLED    hand-off rules: a link of one minute is allowed
+KILLED    hand-off rules: a link may last for ever
+KILLED    hand-off rules: the default lifetime changes
+KILLED    hand-off rules: a link works at its expiry instant
+KILLED    hand-off rules: a session works at its end instant
+KILLED    hand-off rules: revoked outranks submitted
+KILLED    hand-off rules: an open session does not lock the draft
+KILLED    hand-off rules: an expired link cannot be replaced
+KILLED    hand-off rules: a revoked link cannot be replaced
+KILLED    hand-off rules: the second PIN field keeps the stored value
+KILLED    hand-off rules: the customer cannot change their email
+KILLED    hand-off service: the raw link token is stored
+KILLED    hand-off service: a second link while one waits
+KILLED    hand-off service: nothing-to-revoke is accepted
+KILLED    hand-off service: a revoked session keeps its hash
+KILLED    hand-off service: a used link can be redeemed again
+KILLED    hand-off service: an expired link can be redeemed
+KILLED    hand-off service: the link survives redemption
+KILLED    hand-off service: a confirmed address gets another email
+KILLED    hand-off service: the session token is stored raw
+KILLED    hand-off service: a revoked session is accepted
+KILLED    hand-off service: a weak password is accepted
+KILLED    hand-off service: an unconfirmed email can submit
+KILLED    hand-off service: a stale version can submit
+KILLED    hand-off service: the contact name is pinned
+KILLED    hand-off handlers: submit needs no idempotency header
+KILLED    hand-off handlers: Assistant Manager may issue
+KILLED    hand-off handlers: a customer is handed a record
+KILLED    hand-off resolver: a cookie can be a hand-off session
+KILLED    draft purge: a young draft is deleted
+KILLED    draft purge: a submitted customer is deleted
+KILLED    draft purge: a waiting link does not protect the draft
+KILLED    draft purge: an open session does not protect the draft
+KILLED    draft purge: a revoked link still protects the draft
+KILLED    draft purge: any account is deleted
+KILLED    draft purge: the address is kept
+KILLED    draft purge: the hand-off record is kept
+KILLED    draft purge: the profile is deleted before the account
+KILLED    draft purge: the audit event is not written
+
+329/329 mutants killed, 0 survived
+unmutated sources: tests pass
+exit=0
