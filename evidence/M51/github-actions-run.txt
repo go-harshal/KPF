@@ -1,1 +1,1 @@
-Dashboard and reports (D-0137): awaiting the CI run; evidence is written after the run is read.
+Dashboard, KPI list and sales reports (D-0137): GitHub Actions run 48519228920 on 3edb1de succeeded in all three jobs; api-db ran the new suite "dashboard and sales reports on a real replica set" and passed. Earlier run 48518524038 failed one of my test assertions (Express adds its own weak ETag); fixed.
