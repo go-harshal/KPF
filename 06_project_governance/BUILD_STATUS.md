@@ -482,3 +482,5 @@ Read-only ticket detail with thread. No actions yet. Browser run on stand-in API
 
 ## Update 2026-12-10 (order approve and reject, D-0154)
 Approve and reject on the order detail page with confirmation, reason, version and one-time key. Checked in a browser against a STAND-IN decision rule only; the real approval logic (price re-read, stock) is tested by the API integration tests, not by this screen test. Role-gate unit test awaits CI. Browser run passed (evidence/M67).
+
+CI for the ticket detail and the order approve/reject commits: GitHub Actions runs 48588824775 and 48589579814, all three jobs (verify, mobile, api-db) passed. P1-322 is PASS.
