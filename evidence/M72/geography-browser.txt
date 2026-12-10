@@ -1,0 +1,33 @@
+Browser run of the areas and PIN codes screens (A06) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright. First as General Manager (the stand-in code sign-in), who sees no Add or Edit buttons; then as Super Admin, who does. axe-core on each page state.
+
+geo states => ['Madhya Pradesh | मध्य प्रदेश | MP | Active | 0 |  Open', 'Maharashtra | महाराष्ट्र | MH | Active | 0 |  Open']
+geo as General Manager: add and edit buttons => (0, 0, 2)
+geography states light (General Manager) => axe violations: 0
+geo add button / trail => (1, 'States')
+geography states light => axe violations: 0
+geo add panel focus => Add a place: State
+geo add with nothing filled => Fill in the code and both names.
+geography add panel light => axe violations: 0
+geo after add: rows => 3
+geo add duplicate code => A place with this code already exists at this level.
+geo districts / trail => (['Dewas | देवास | DEWAS | Active | 0 |  Open Edit', 'Indore | इंदौर | INDORE | Active | 1 |  Open Edit'], 'States\nMadhya Pradesh')
+geo edit: code read-only? => True
+geo edit: off help shown => Turning a place off hides every place below it from customers, and is refused wh
+geography edit panel light => axe violations: 0
+geo after edit: Indore row => ['Indore | इंदौर | INDORE | Inactive | 1 |  Open Edit']
+geo switch off with pending orders => This place cannot be turned off while orders for it are pending.
+geo pin level: open buttons => 0
+geo bad pin: message / reasons => ('The details were not accepted:', ['A PIN code is six digits and does not start with 0.'])
+geography bad pin light => axe violations: 0
+geo pins after add => ['455001', '455002']
+geo inactive filter at state level => No places here yet.
+geography empty light => axe violations: 0
+
+Changes the stand-in API received (csrf header on each; If-Match carries the version read with the list):
+GACT POST if-match=undefined csrf=yes {"level":"STATE","code":"rj","name":{"en":"Rajasthan","hi":"राजस्थान"},"parentId":null,"status":"ACTIVE"}
+GACT POST if-match=undefined csrf=yes {"level":"STATE","code":"MP","name":{"en":"Again","hi":"फिर"},"parentId":null,"status":"ACTIVE"}
+GACT PATCH if-match="1" csrf=yes {"level":"DISTRICT","code":"INDORE","name":{"en":"Indore","hi":"इंदौर"},"parentId":"g1","status":"INACTIVE","sortOrder":1}
+GACT PATCH if-match="1" csrf=yes {"level":"VILLAGE_CITY","code":"DEWAS-C","name":{"en":"Dewas city","hi":"देवास शहर"},"parentId":"g5","status":"INACTIVE","sortOrder":0}
+GACT POST if-match=undefined csrf=yes {"level":"PIN_CODE","code":"012345","name":{"en":"012345","hi":"०१२३४५"},"parentId":"g6","status":"ACTIVE"}
+GACT POST if-match=undefined csrf=yes {"level":"PIN_CODE","code":"455002","name":{"en":"012345","hi":"०१२३४५"},"parentId":"g6","status":"ACTIVE"}

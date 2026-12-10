@@ -1,5 +1,5 @@
 Browser run of the products screens (A08: list, detail, publish, unpublish) against the STAND-IN API with made-up data. Not the real API.
-Date: 2026-12-10. Real Chrome via Playwright, signed in as Super Admin; axe-core on each page state.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as General Manager (the stand-in sign-in with a code gives that role); axe-core on each page state.
 
 products rows first page => 25
 products first row => Broiler chicken 0	SKU-0000	KG	Published	Visible	0	9 Dec 2026, 2:30 pm

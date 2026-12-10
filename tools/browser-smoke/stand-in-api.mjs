@@ -205,6 +205,68 @@ const prodBody = (id) => {
     version: box.version,
   };
 };
+const GEO = [
+  { id: 'g1', level: 'STATE', code: 'MP', name: { en: 'Madhya Pradesh', hi: 'मध्य प्रदेश' }, status: 'ACTIVE', sortOrder: 0, version: 1 },
+  { id: 'g2', level: 'STATE', code: 'MH', name: { en: 'Maharashtra', hi: 'महाराष्ट्र' }, status: 'ACTIVE', sortOrder: 0, version: 1 },
+  {
+    id: 'g3',
+    level: 'DISTRICT',
+    parentId: 'g1',
+    code: 'DEWAS',
+    name: { en: 'Dewas', hi: 'देवास' },
+    status: 'ACTIVE',
+    sortOrder: 0,
+    version: 1,
+  },
+  {
+    id: 'g4',
+    level: 'DISTRICT',
+    parentId: 'g1',
+    code: 'INDORE',
+    name: { en: 'Indore', hi: 'इंदौर' },
+    status: 'ACTIVE',
+    sortOrder: 1,
+    version: 1,
+  },
+  {
+    id: 'g5',
+    level: 'TALUKA',
+    parentId: 'g3',
+    code: 'DEWAS-T',
+    name: { en: 'Dewas', hi: 'देवास' },
+    status: 'ACTIVE',
+    sortOrder: 0,
+    version: 1,
+  },
+  {
+    id: 'g6',
+    level: 'VILLAGE_CITY',
+    parentId: 'g5',
+    code: 'DEWAS-C',
+    name: { en: 'Dewas city', hi: 'देवास शहर' },
+    status: 'ACTIVE',
+    sortOrder: 0,
+    version: 1,
+  },
+  {
+    id: 'g7',
+    level: 'PIN_CODE',
+    parentId: 'g6',
+    code: '455001',
+    name: { en: '455001', hi: '४५५००१' },
+    status: 'ACTIVE',
+    sortOrder: 0,
+    version: 1,
+  },
+];
+const geoErrors = (b, isPatch) => {
+  const out = [];
+  if (!b.name || !b.name.en || !b.name.hi) out.push('NAME_NOT_VALID');
+  if (b.level === 'PIN_CODE' ? !/^[1-9]\d{5}$/.test(b.code ?? '') : !/^[A-Za-z0-9_-]{1,20}$/.test(b.code ?? ''))
+    out.push(b.level === 'PIN_CODE' ? 'PIN_CODE_NOT_VALID' : 'CODE_NOT_VALID');
+  if (!isPatch && b.level !== 'STATE' && !GEO.find((g) => g.id === b.parentId)) out.push('PARENT_NOT_FOUND');
+  return out;
+};
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -467,6 +529,72 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/geo/nodes')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/');
+        const one = parts.length > 6 ? GEO.find((g) => g.id === parts[parts.length - 1]) : null;
+        if (req.method === 'GET') {
+          const q = url.searchParams;
+          let rows = GEO;
+          if (q.get('level')) rows = rows.filter((g) => g.level === q.get('level'));
+          if (q.get('parentId')) rows = rows.filter((g) => g.parentId === q.get('parentId'));
+          if (q.get('status')) rows = rows.filter((g) => g.status === q.get('status'));
+          const limit = Number(q.get('limit') ?? 50);
+          const start = Number(q.get('cursor') ?? 0);
+          const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+          return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
+        }
+        const sent = JSON.parse(b || '{}');
+        console.log('GACT', req.method, 'if-match=' + req.headers['if-match'], 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        if (req.method === 'POST') {
+          const errs = geoErrors(sent, false);
+          if (errs.length)
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: errs.map((m) => ({ path: 'body', message: m })) },
+            });
+          const code = sent.code.toUpperCase();
+          if (GEO.some((g) => g.level === sent.level && g.code === code)) return send(res, 409, { code: 'GEO_NODE_EXISTS', status: 409 });
+          const node = {
+            id: 'g' + (GEO.length + 1),
+            level: sent.level,
+            ...(sent.parentId ? { parentId: sent.parentId } : {}),
+            code,
+            name: sent.name,
+            status: sent.status,
+            sortOrder: sent.sortOrder ?? 0,
+            version: 1,
+          };
+          GEO.push(node);
+          return send(res, 201, { data: node, requestId: 'r' });
+        }
+        if (!one) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (req.headers['if-match'] !== `"${one.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (sent.level !== one.level)
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'level', message: 'LEVEL_CANNOT_CHANGE' }] },
+          });
+        if (sent.code.toUpperCase() !== one.code)
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'code', message: 'CODE_CANNOT_CHANGE' }] },
+          });
+        if ((sent.parentId ?? null) !== (one.parentId ?? null))
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'parentId', message: 'PARENT_CANNOT_CHANGE' }] },
+          });
+        if (sent.status === 'INACTIVE' && one.code === 'DEWAS-C')
+          return send(res, 409, { code: 'GEO_AREA_HAS_PENDING_ORDERS', status: 409 });
+        Object.assign(one, { name: sent.name, status: sent.status, sortOrder: sent.sortOrder ?? one.sortOrder, version: one.version + 1 });
+        return send(res, 200, { data: one, requestId: 'r' });
       }
       if (url.pathname.startsWith('/api/v1/admin/onboarding/')) {
         if (!role) return send(res, 401, {});

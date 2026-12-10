@@ -512,3 +512,35 @@ fieldset {
   padding-left: 1.25rem;
   max-width: 48rem;
 }
+
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.trail li + li::before {
+  content: '>';
+  margin-right: 0.5rem;
+  color: var(--kpf-muted);
+}
+.trail [aria-current='location'] {
+  font-weight: 700;
+}
+.button--link {
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  min-height: var(--kpf-touch-min);
+  color: var(--kpf-link, var(--kpf-primary));
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

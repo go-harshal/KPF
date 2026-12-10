@@ -1,0 +1,334 @@
+'use client';
+// Areas and PIN codes (screen A06): the location master, browsed one level at a time (State, District, Taluka, Village or city, PIN
+// code). Everyone who may read the master sees the list; Super Admin alone gets Add and Edit (the API checks too). A place never
+// moves and never changes its code: Edit changes the names, the status and the order only. The master starts empty (D-0103): the
+// owner supplies the places, and nothing here fills one in. Turning a place off hides what is below it; the API keeps the stored
+// status of those places, and turning it on again brings them back.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, query } from '../lib/api-client.js';
+import { messages } from '../lib/i18n.js';
+
+const LEVELS = ['STATE', 'DISTRICT', 'TALUKA', 'VILLAGE_CITY', 'PIN_CODE'];
+const PAGE = 50;
+const REASONS = new Set([
+  'LEVEL_NOT_VALID',
+  'CODE_NOT_VALID',
+  'PIN_CODE_NOT_VALID',
+  'NAME_NOT_VALID',
+  'STATUS_NOT_VALID',
+  'SORT_ORDER_NOT_VALID',
+  'PARENT_NOT_ALLOWED',
+  'PARENT_REQUIRED',
+  'PARENT_NOT_FOUND',
+  'LEVEL_CANNOT_CHANGE',
+  'CODE_CANNOT_CHANGE',
+  'PARENT_CANNOT_CHANGE',
+]);
+const blank = { code: '', nameEn: '', nameHi: '', sortOrder: '', status: 'ACTIVE' };
+
+export default function GeographyBrowser({ lang, canWrite = false }) {
+  const t = messages[lang];
+  const [trail, setTrail] = useState([]); // the places chosen so far, from State downwards
+  const [status, setStatus] = useState('');
+  const [rows, setRows] = useState([]);
+  const [next, setNext] = useState(null);
+  const [state, setState] = useState('loading'); // loading | ready | denied | failed
+  const [busyMore, setBusyMore] = useState(false);
+  const [form, setForm] = useState(null); // null | { kind: 'create' } | { kind: 'edit', node }
+  const [fields, setFields] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const [problems, setProblems] = useState([]);
+  const latest = useRef(0);
+  const heading = useRef(null);
+  const panel = useRef(null);
+  const note = useRef(null);
+
+  const level = LEVELS[trail.length]; // the level being listed
+  const parent = trail[trail.length - 1] ?? null;
+  const placeName = (n) => n.name?.[lang] || n.name?.en || n.code;
+
+  const load = useCallback(
+    async (cursor) => {
+      const ticket = ++latest.current;
+      const res = await apiGet(`/admin/geo/nodes${query({ level, parentId: parent?.id, status, limit: PAGE, cursor })}`);
+      if (ticket !== latest.current) return;
+      if (!res.ok) {
+        setState(res.status === 403 ? 'denied' : 'failed');
+        return;
+      }
+      const items = res.page?.items ?? [];
+      setRows((prev) => (cursor ? [...prev, ...items] : items));
+      setNext(res.page?.nextCursor ?? null);
+      setState('ready');
+    },
+    [level, parent?.id, status],
+  );
+
+  useEffect(() => {
+    // Fetching when the level or the filter changes is the point of this effect; the setters run after the answer arrives.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load(null);
+  }, [load]);
+  useEffect(() => {
+    if (form) panel.current?.focus();
+  }, [form]);
+  useEffect(() => {
+    if (result) note.current?.focus();
+  }, [result]);
+
+  const reset = () => {
+    setState('loading');
+    setRows([]);
+    setNext(null);
+    setForm(null);
+    setResult('');
+    setProblems([]);
+  };
+  function goTo(nextTrail) {
+    reset();
+    setTrail(nextTrail);
+    setTimeout(() => heading.current?.focus(), 0);
+  }
+  async function more() {
+    setBusyMore(true);
+    await load(next);
+    setBusyMore(false);
+  }
+
+  function openCreate() {
+    setFields(blank);
+    setProblems([]);
+    setResult('');
+    setForm({ kind: 'create' });
+  }
+  function openEdit(node) {
+    setFields({
+      code: node.code,
+      nameEn: node.name?.en ?? '',
+      nameHi: node.name?.hi ?? '',
+      sortOrder: String(node.sortOrder ?? 0),
+      status: node.status,
+    });
+    setProblems([]);
+    setResult('');
+    setForm({ kind: 'edit', node });
+  }
+  const edit = (name) => (e) => setFields((f) => ({ ...f, [name]: e.target.value }));
+
+  async function save(e) {
+    e.preventDefault();
+    const code = fields.code.trim();
+    const sort = fields.sortOrder.trim();
+    if (!code || !fields.nameEn.trim() || !fields.nameHi.trim()) return setResult('required');
+    if (sort !== '' && !(/^\d{1,5}$/.test(sort) && Number(sort) <= 99999)) return setResult('sortInvalid');
+    const isEdit = form.kind === 'edit';
+    const body = {
+      level: isEdit ? form.node.level : level,
+      code,
+      name: { en: fields.nameEn.trim(), hi: fields.nameHi.trim() },
+      parentId: isEdit ? (form.node.parentId ?? null) : (parent?.id ?? null),
+      status: fields.status,
+      ...(sort !== '' ? { sortOrder: Number(sort) } : {}),
+    };
+    setBusy(true);
+    setProblems([]);
+    const res = isEdit
+      ? await apiSend('PATCH', `/admin/geo/nodes/${encodeURIComponent(form.node.id)}`, body, { ifMatch: `"${form.node.version}"` })
+      : await apiSend('POST', '/admin/geo/nodes', body);
+    if (res.ok) {
+      await load(null); // show the list as the server holds it before saying so
+      setForm(null);
+      setResult(isEdit ? 'saved' : 'created');
+    } else if (res.status === 422) {
+      setProblems(res.errors.map((x) => x.message).filter((m) => REASONS.has(m)));
+      setResult('invalid');
+    } else if (res.status === 409 && res.code === 'GEO_NODE_EXISTS') setResult('exists');
+    else if (res.status === 409 && res.code === 'GEO_AREA_HAS_PENDING_ORDERS') setResult('pendingOrders');
+    else if (res.status === 412 || res.status === 428) setResult('stale');
+    else if (res.status === 403) setResult('denied');
+    else if (res.status === 404) setResult('gone');
+    else setResult('failed');
+    setBusy(false);
+  }
+
+  const good = result === 'saved' || result === 'created';
+  const canOpenPlace = (n) => LEVELS.indexOf(n.level) < LEVELS.length - 1;
+
+  return (
+    <section aria-labelledby="geo-h">
+      <h1 id="geo-h" ref={heading} tabIndex={-1}>
+        {t.geo_title}
+      </h1>
+      <p>{t.geo_intro}</p>
+      <nav aria-label={t.geo_trail}>
+        <ol className="trail">
+          <li>
+            {trail.length === 0 ? (
+              <span aria-current="location">{t.glevel_STATE_plural}</span>
+            ) : (
+              <button type="button" className="button--link" onClick={() => goTo([])}>
+                {t.glevel_STATE_plural}
+              </button>
+            )}
+          </li>
+          {trail.map((n, i) => (
+            <li key={n.id}>
+              {i === trail.length - 1 ? (
+                <span aria-current="location">{placeName(n)}</span>
+              ) : (
+                <button type="button" className="button--link" onClick={() => goTo(trail.slice(0, i + 1))}>
+                  {placeName(n)}
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <h2>{t[`glevel_${level}_plural`]}</h2>
+      <div className="filters">
+        <label>
+          {t.ord_status}
+          <select
+            value={status}
+            onChange={(e) => {
+              reset();
+              setStatus(e.target.value);
+            }}
+          >
+            <option value="">{t.users_any}</option>
+            <option value="ACTIVE">{t.gstatus_ACTIVE}</option>
+            <option value="INACTIVE">{t.gstatus_INACTIVE}</option>
+          </select>
+        </label>
+        {canWrite && !form && (
+          <button type="button" onClick={openCreate}>
+            {t.geo_add} ({t[`glevel_${level}`]})
+          </button>
+        )}
+      </div>
+      <p role="status" aria-live="polite" className="table-note">
+        {state === 'loading' && t.users_loading}
+        {state === 'ready' && rows.length === 0 && t.geo_empty}
+        {state === 'ready' && rows.length > 0 && `${t.users_showing}: ${rows.length}`}
+      </p>
+      {state === 'denied' && (
+        <p role="alert" className="form-error">
+          {t.geo_denied}
+        </p>
+      )}
+      {state === 'failed' && (
+        <p role="alert" className="form-error">
+          {t.errDown}{' '}
+          <button type="button" onClick={() => load(null)}>
+            {t.retry}
+          </button>
+        </p>
+      )}
+
+      {form && (
+        <form className="panel" onSubmit={save} noValidate>
+          <h2 ref={panel} tabIndex={-1}>
+            {form.kind === 'create' ? `${t.geo_addTitle}: ${t[`glevel_${level}`]}` : `${t.geo_editTitle}: ${placeName(form.node)}`}
+          </h2>
+          <p>{form.kind === 'create' ? (parent ? `${t.geo_under} ${placeName(parent)}` : t.geo_underNone) : t.geo_editHelp}</p>
+          <label>
+            {t.geo_code}
+            <input type="text" value={fields.code} onChange={edit('code')} readOnly={form.kind === 'edit'} maxLength={20} />
+          </label>
+          <p className="table-note">{level === 'PIN_CODE' || form.node?.level === 'PIN_CODE' ? t.geo_codeHelpPin : t.geo_codeHelp}</p>
+          <label>
+            {t.geo_nameEn}
+            <input type="text" value={fields.nameEn} onChange={edit('nameEn')} maxLength={150} />
+          </label>
+          <label>
+            {t.geo_nameHi}
+            <input type="text" lang="hi" value={fields.nameHi} onChange={edit('nameHi')} maxLength={150} />
+          </label>
+          <label>
+            {t.geo_sort}
+            <input type="text" inputMode="numeric" value={fields.sortOrder} onChange={edit('sortOrder')} maxLength={5} />
+          </label>
+          <label>
+            {t.ord_status}
+            <select value={fields.status} onChange={edit('status')}>
+              <option value="ACTIVE">{t.gstatus_ACTIVE}</option>
+              <option value="INACTIVE">{t.gstatus_INACTIVE}</option>
+            </select>
+          </label>
+          {fields.status === 'INACTIVE' && form.kind === 'edit' && form.node.status === 'ACTIVE' && <p>{t.geo_offHelp}</p>}
+          <div className="actions">
+            <button type="submit" disabled={busy} aria-disabled={busy}>
+              {t.geo_save}
+            </button>
+            <button type="button" className="button--secondary" onClick={() => setForm(null)} disabled={busy}>
+              {t.od_cancel}
+            </button>
+          </div>
+        </form>
+      )}
+      <p role={result && !good ? 'alert' : 'status'} ref={note} tabIndex={-1} className={result && !good ? 'form-error' : 'table-note'}>
+        {result && t[`geo_msg_${result}`]}
+      </p>
+      {problems.length > 0 && (
+        <ul className="reasons">
+          {problems.map((m) => (
+            <li key={m}>{t[`geo_problem_${m}`] ?? m}</li>
+          ))}
+        </ul>
+      )}
+
+      {rows.length > 0 && (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t[`glevel_${level}_plural`]}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{t.geo_nameEn}</th>
+                <th scope="col">{t.geo_nameHi}</th>
+                <th scope="col">{t.geo_code}</th>
+                <th scope="col">{t.ord_status}</th>
+                <th scope="col">{t.geo_sort}</th>
+                <th scope="col">{t.geo_actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((n) => (
+                <tr key={n.id}>
+                  <th scope="row">{n.name?.en}</th>
+                  <td lang="hi">{n.name?.hi}</td>
+                  <td>{n.code}</td>
+                  <td>{t[`gstatus_${n.status}`] ?? n.status}</td>
+                  <td>{n.sortOrder ?? 0}</td>
+                  <td>
+                    <div className="row-actions">
+                      {canOpenPlace(n) && (
+                        <button type="button" onClick={() => goTo([...trail, n])} aria-label={`${t.geo_open}: ${placeName(n)}`}>
+                          {t.geo_open}
+                        </button>
+                      )}
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          onClick={() => openEdit(n)}
+                          aria-label={`${t.geo_edit}: ${placeName(n)}`}
+                        >
+                          {t.geo_edit}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {next && (
+        <button type="button" onClick={more} disabled={busyMore} aria-disabled={busyMore}>
+          {busyMore ? t.users_loading : t.users_more}
+        </button>
+      )}
+    </section>
+  );
+}

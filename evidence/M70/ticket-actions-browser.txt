@@ -1,8 +1,8 @@
 Browser run of the ticket actions (A21: reply, escalate, assign, resolve, reopen) against the STAND-IN API with made-up data. Not the real API.
-Date: 2026-12-10. Real Chrome via Playwright, signed in as Super Admin; axe-core on each page state.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as General Manager (the stand-in sign-in with a code gives that role); axe-core on each page state.
 
 ticket detail light => axe violations: 0
-ticket actions offered (assigned, level 1, Super Admin) => ['Sign out', 'Send reply', 'Resolve ticket', 'Escalate ticket', 'Assign ticket', '']
+ticket actions offered (assigned, level 1, General Manager) => ['Sign out', 'Send reply', 'Resolve ticket', 'Escalate ticket', 'Assign ticket', '']
 empty reply => Write a reply of 1 to 5,000 characters.
 after reply: message / thread size / box cleared => ('Your reply was added.', 3, '')
 escalate panel: focus / levels => ('Escalate this ticket?', ['Level 2 (General Manager)', 'Level 3 (Super Admin)'])

@@ -15,7 +15,7 @@ export const NAV_GROUPS = Object.freeze([
       { id: 'onboarding', fn: ['onboardingApproval', 'onboardingDrafts'], href: '/portal/onboarding', built: true, screen: 'A04' },
       { id: 'customers', fn: 'endUsers', href: '/portal/customers', screen: 'A05' },
       { id: 'users', fn: 'managementAccounts', href: '/portal/users', built: true, screen: 'A03' },
-      { id: 'geography', fn: 'areaPin', href: '/portal/geography', screen: 'A06' },
+      { id: 'geography', fn: 'areaPin', href: '/portal/geography', built: true, screen: 'A06' },
       // The contract has no operation to READ assignments (D-0144), so this entry follows the write grant instead.
       { id: 'pinAssignments', fn: 'pinAssignments', levels: ['read', 'write'], href: '/portal/pin-assignments', screen: 'A07' },
     ],
