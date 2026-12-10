@@ -455,3 +455,4 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (dashboard A02, D-0146)
 Dashboard cards with period choice built; chart, action queue and recent orders NOT built (API does not provide them; owner decision needed). Browser run on stand-in API passed (evidence/M60). Format tests await CI.
+CI run 48538371848 on 376fef9: verify, mobile, api-db passed (api-db after a re-run; first attempt hit the MongoDB container start-up flake).
