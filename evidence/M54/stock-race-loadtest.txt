@@ -1,3 +1,40 @@
-Stock-race load test: tools/loadtest/stock-race.mjs (200 buyers for 50 units, 3 rounds, then a mixed two-line order check).
-Status: written, lint and prettier clean, NOT YET RUN. There is no MongoDB on the build machine; the script exits 2 without MONGODB_URI.
-It runs in the api-db job of .github/workflows/ci.yml. This file is replaced with the CI result once that run has been read.
+Stock-race load test, GitHub Actions run 48528057051 (api-db job 149090211339, re-run after the first attempt's MongoDB container stopped at start-up, before any test code ran).
+api-db: 516 tests, 516 pass, 0 fail. Load-test output:
+round 1: 200 buyers for 50 units took 3435 ms
+PASS  round 1: exactly 50 orders succeeded (got 50)
+PASS  round 1: the other 150 were refused with INSUFFICIENT_STOCK (got 150)
+PASS  round 1: no other outcome (got [])
+PASS  round 1: balance ended at 0
+PASS  round 1: one SALE_ISSUE movement per successful order (50 for 50)
+PASS  round 1: no order has two movements
+PASS  round 1: no movement left the balance negative
+PASS  round 1: movements add up to the stock that was seeded
+PASS  round 1: retrying every successful order is accepted
+PASS  round 1: the retries deducted nothing more
+round 2: 200 buyers for 50 units took 3088 ms
+PASS  round 2: exactly 50 orders succeeded (got 50)
+PASS  round 2: the other 150 were refused with INSUFFICIENT_STOCK (got 150)
+PASS  round 2: no other outcome (got [])
+PASS  round 2: balance ended at 0
+PASS  round 2: one SALE_ISSUE movement per successful order (50 for 50)
+PASS  round 2: no order has two movements
+PASS  round 2: no movement left the balance negative
+PASS  round 2: movements add up to the stock that was seeded
+PASS  round 2: retrying every successful order is accepted
+PASS  round 2: the retries deducted nothing more
+round 3: 200 buyers for 50 units took 2596 ms
+PASS  round 3: exactly 50 orders succeeded (got 50)
+PASS  round 3: the other 150 were refused with INSUFFICIENT_STOCK (got 150)
+PASS  round 3: no other outcome (got [])
+PASS  round 3: balance ended at 0
+PASS  round 3: one SALE_ISSUE movement per successful order (50 for 50)
+PASS  round 3: no order has two movements
+PASS  round 3: no movement left the balance negative
+PASS  round 3: movements add up to the stock that was seeded
+PASS  round 3: retrying every successful order is accepted
+PASS  round 3: the retries deducted nothing more
+PASS  mixed-order lines: every order finished as ok or INSUFFICIENT_STOCK (other: [])
+PASS  mixed-order lines: no more than 50 orders succeeded (got 50)
+PASS  mixed-order lines: neither product went negative
+PASS  mixed-order lines: both balances equal seeded stock minus successful orders (0, 0)
+All stock-race checks passed.

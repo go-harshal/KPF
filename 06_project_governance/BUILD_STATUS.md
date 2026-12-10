@@ -426,3 +426,8 @@ Create/identify the actual application Git repository and bring the remediated g
 - Full authz mutation check run against the current 244-operation tree: 329 of 329 mutants killed, 0 survived, unmutated sources pass, exit 0 (evidence/M54/authz-mutation.txt). No new mutation targets were added for the operations built since the last count (storage, dashboard, notification inbox, export); the map is unchanged, so those handlers' authorisation is covered by the engine-level mutants and the integration tests, not by mutants of their own.
 - Process note: the first foreground run was killed by the shell timeout mid-mutant and left one mutated line in `onboarding-service.js`; it was restored from HEAD (no work lost) before the clean background run. Run this check in the background only.
 - Still to do under the approved hardening: stock-race load-test scripts and a security review pass.
+
+## Update 2026-12-10 (hardening: stock-race load test, D-0140)
+- `tools/loadtest/stock-race.mjs` runs in the api-db CI job. GitHub Actions run 48528057051: `verify` and `mobile` passed; `api-db` first failed because the MongoDB container stopped at start-up (before any test ran) and passed on re-run: 516 of 516 tests, and the load test passed every check (200 buyers for 50 units, 3 rounds, exactly 50 sales each time, balance 0, one movement per order, retries deduct nothing; two-line orders in opposite order finished with no negative balance). Evidence in evidence/M54.
+- Limit: it exercises the stock primitive, not the full HTTP checkout and payment path; a one-node CI database is not production load. A start-up flake in the CI MongoDB step is possible and is not yet guarded against.
+- Still to do under the approved hardening: a security review pass.
