@@ -597,4 +597,146 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal((await cancel(cust, paid, { reason: 'Too late', expectedVersion: a.json.data.version })).status, 409);
     });
   });
+  describe('editing an order that is not paid', () => {
+    const edit = (who, o, over = {}, headers = idem()) =>
+      call('PATCH', `/orders/${o.id}`, {
+        token: who.token,
+        body: {
+          ...basket(who, { lines: [{ productId: eggs, quantity: '20', unitCode: 'PCSO' }, basket(who).lines[1]] }),
+          expectedVersion: o.version,
+          ...over,
+        },
+        headers,
+      });
+    const staffEdit = (role, o, body, headers = idem()) =>
+      call('PATCH', `/admin/orders/${o.id}`, {
+        token: as(role),
+        body: { expectedVersion: o.version, reason: 'Customer asked by phone', ...body },
+        headers,
+      });
+
+    test('the customer changes an order: it is priced again, goes back to review, and a retry gives the same answer', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const o = await newOrder(who);
+      const headers = idem();
+      const r = await edit(who, o, {}, headers);
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.totalPaise, 74500, '20 eggs at 600 plus 2.5 kg at 25000');
+      assert.equal(r.json.data.status, 'PENDING_APPROVAL');
+      assert.equal(r.json.data.version, o.version + 1);
+      assert.equal((await edit(who, o, {}, headers)).json.data.version, o.version + 1, 'same key, same answer');
+      assert.equal((await edit(who, o)).status, 412, 'the old version');
+      assert.equal((await edit(who, o, {}, {})).status, 400, 'key required');
+      const fresh = await call('GET', `/orders/${o.id}`, { token: who.token });
+      assert.equal((await edit(who, fresh.json.data)).json.code, 'NOTHING_TO_CHANGE');
+      const history = (await ordersCol().findOne({ _id: new ObjectId(o.id) })).statusHistory.map((h) => h.status);
+      assert.deepEqual(history, ['PLACED', 'PENDING_APPROVAL', 'PENDING_APPROVAL']);
+      const audit = await ctx.db.collection('auditEvents').find({ targetId: o.id, action: 'ORDER_EDITED_BY_CUSTOMER' }).toArray();
+      assert.equal(audit.length, 1);
+    });
+
+    test('refused: another customer, staff, signed-out, an item with no price, bad input, a wrong address', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const o = await newOrder(who);
+      assert.equal((await edit(other, o)).status, 404);
+      assert.equal((await call('PATCH', `/orders/${o.id}`, { token: as('SUPER_ADMIN'), body: {}, headers: idem() })).status, 403);
+      assert.equal((await call('PATCH', `/orders/${o.id}`, { body: {}, headers: idem() })).status, 401);
+      const noPriceLine = [{ productId: noPrice, quantity: '1', unitCode: 'PCSO' }];
+      assert.equal((await edit(who, o, { lines: noPriceLine })).status, 409);
+      assert.equal((await edit(who, o, { lines: [] })).status, 422);
+      assert.equal((await edit(who, o, { expectedVersion: 0 })).status, 422);
+      assert.equal((await edit(who, o, { reason: 'x'.repeat(501) })).status, 422);
+      assert.equal((await edit(who, o, { addressId: other.addressId })).status, 422);
+      assert.equal((await edit(who, { id: String(new ObjectId()), version: 1 })).status, 404);
+    });
+
+    test('an approved order that is edited loses its approval and open payment; a paid order cannot be edited', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const o = await newOrder(who);
+      const a = await approve(as('SUPER_ADMIN'), o);
+      assert.equal(a.json.data.status, 'PAYMENT_PENDING');
+      await ctx.db
+        .collection('payments')
+        .insertOne(
+          { orderId: new ObjectId(o.id), status: 'CREATED', version: 1, createdAt: new Date() },
+          { bypassDocumentValidation: true },
+        );
+      const r = await edit(who, a.json.data);
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'PENDING_APPROVAL');
+      const row = await ordersCol().findOne({ _id: new ObjectId(o.id) });
+      assert.equal(row.approvedBy, null);
+      assert.equal((await ctx.db.collection('payments').findOne({ orderId: new ObjectId(o.id) })).status, 'CANCELLED');
+      const again = await approve(as('SUPER_ADMIN'), r.json.data);
+      assert.equal(again.json.data.status, 'PAYMENT_PENDING', 'it is reviewed again');
+      await ordersCol().updateOne({ _id: new ObjectId(o.id) }, { $set: { paymentStatus: 'CAPTURED' } });
+      const fresh = await call('GET', `/orders/${o.id}`, { token: who.token });
+      const paid = await edit(who, fresh.json.data, { lines: [{ productId: eggs, quantity: '30', unitCode: 'PCSO' }] });
+      assert.equal(paid.status, 409);
+      assert.equal(paid.json.code, 'ORDER_NOT_EDITABLE');
+    });
+
+    test('management changes quantities of an approved unpaid order; the customer must accept the new price', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const o = await newOrder(who);
+      assert.equal(
+        (await staffEdit('GENERAL_MANAGER', o, { lines: [{ orderLineId: eggs, quantity: '20' }] })).status,
+        409,
+        'approve first',
+      );
+      const a = await approve(as('SUPER_ADMIN'), o);
+      const ok = a.json.data;
+      for (const role of ['ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await staffEdit(role, ok, { lines: [{ orderLineId: eggs, quantity: '20' }] })).status, 403, role);
+      assert.equal((await call('PATCH', `/admin/orders/${o.id}`, { token: who.token, body: {}, headers: idem() })).status, 403);
+      const bad = [
+        { lines: [{ orderLineId: 'nope', quantity: '5' }] },
+        {
+          lines: [
+            { orderLineId: eggs, quantity: '5' },
+            { orderLineId: eggs, quantity: '6' },
+          ],
+        },
+        { lines: [{ orderLineId: eggs, quantity: '-5' }] },
+        { lines: [{ orderLineId: eggs, quantity: '0' }] },
+        { lines: [] },
+        { reason: 'x' },
+      ];
+      for (const b of bad) assert.equal((await staffEdit('GENERAL_MANAGER', ok, b)).status, 422, JSON.stringify(b));
+      assert.equal(
+        (await staffEdit('GENERAL_MANAGER', ok, { lines: [{ orderLineId: eggs, quantity: '10' }] })).json.code,
+        'NOTHING_TO_CHANGE',
+      );
+      const headers = idem();
+      const r = await staffEdit('GENERAL_MANAGER', ok, { lines: [{ orderLineId: eggs, quantity: '20' }] }, headers);
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'CONFIRMED');
+      assert.equal(r.json.data.pendingPrice.totalPaise, 74500);
+      assert.equal(r.json.data.totalPaise, 68500, 'the order keeps its lines until the customer accepts');
+      assert.equal(
+        (await staffEdit('GENERAL_MANAGER', ok, { lines: [{ orderLineId: eggs, quantity: '20' }] }, headers)).json.data.version,
+        r.json.data.version,
+      );
+      assert.equal(
+        (await staffEdit('GENERAL_MANAGER', ok, { lines: [{ orderLineId: eggs, quantity: '25' }] })).status,
+        412,
+        'stale version',
+      );
+      const pp = r.json.data.pendingPrice;
+      const acc = await call('POST', `/orders/${o.id}/price-acceptance`, {
+        token: who.token,
+        body: { quoteId: pp.quoteId, quoteHash: pp.quoteHash, accepted: true },
+        headers: idem(),
+      });
+      assert.equal(acc.json.data.status, 'PAYMENT_PENDING');
+      assert.equal(acc.json.data.totalPaise, 74500);
+      await ordersCol().updateOne({ _id: new ObjectId(o.id) }, { $set: { paymentStatus: 'CAPTURED' } });
+      const fresh = await call('GET', `/admin/orders/${o.id}`, { token: as('SUPER_ADMIN') });
+      assert.equal(
+        (await staffEdit('SUPER_ADMIN', fresh.json.data, { lines: [{ orderLineId: eggs, quantity: '30' }] })).status,
+        409,
+        'paid',
+      );
+    });
+  });
 });

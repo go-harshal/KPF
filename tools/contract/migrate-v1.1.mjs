@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.29
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.30
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.29';
+d.info.version = '1.1.0-draft.30';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,10 +2044,17 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.30: order edits (D-0131)
+d.paths['/orders/{id}'].patch.parameters = d.paths['/orders/{id}'].patch.parameters.filter((p) => p.name !== 'status');
+d.paths['/orders/{id}'].patch.description =
+  'The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key.';
+d.paths['/admin/orders/{id}'].patch.description =
+  'Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.';
+note('N23 draft.30: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$)/;
+  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -2098,7 +2105,7 @@ for (const [path, item] of Object.entries(d.paths))
         op['x-record-scope'] = 'global';
       else if (isAdmin) op['x-record-scope'] = 'role-policy';
     }
-    if (m === 'post' && IDEM.test(op.operationId)) {
+    if ((m === 'post' || m === 'patch') && IDEM.test(op.operationId)) {
       op['x-idempotency-required'] = true;
       nIdem++;
       op.parameters ||= [];
@@ -2518,7 +2525,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.29:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.30:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

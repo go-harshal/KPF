@@ -161,18 +161,15 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
           throw conflict('COUPON_CAP_REACHED', `You have already used the coupon ${s.code} as many times as allowed.`, { code: s.code });
         throw err;
       }
-      await redemptions.insertOne(
+      // One row per coupon and order (unique index). An order edited before payment may take a coupon again after it was released, so a
+      // RELEASED row is turned back into a HELD one; a HELD row can not be here, because reserve() runs only on a fresh or released order.
+      await redemptions.updateOne(
+        { couponId: s.couponId, orderId },
         {
-          couponId: s.couponId,
-          customerUserId: customerId,
-          orderId,
-          code: s.code,
-          discountPaise: s.discountPaise,
-          status: 'HELD',
-          createdAt: at,
-          updatedAt: at,
+          $set: { customerUserId: customerId, code: s.code, discountPaise: s.discountPaise, status: 'HELD', updatedAt: at },
+          $setOnInsert: { createdAt: at },
         },
-        { session },
+        { upsert: true, session },
       );
     }
   }

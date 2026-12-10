@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.29
+  version: 1.1.0-draft.30
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.29:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.30:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -7044,7 +7044,7 @@ paths:
         - Orders
       operationId: patch_orders_id
       summary: Edit while unpaid only
-      description: Edit while unpaid only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -7097,11 +7097,7 @@ paths:
           schema:
             type: string
             minLength: 1
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -7110,6 +7106,7 @@ paths:
               $ref: "#/components/schemas/OrderEditRequest"
       x-permission-action: self:orders:update
       x-record-scope: customer-owned
+      x-idempotency-required: true
       x-authz-kind: customer
       x-authz-principals:
         - customer
@@ -8191,7 +8188,7 @@ paths:
         - Order administration
       operationId: patch_admin_orders_id
       summary: Management edit of an order
-      description: Reasoned edit with version check. After payment, customer consent must be recorded. Illegal in terminal states.
+      description: Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -8232,6 +8229,7 @@ paths:
             type: string
             minLength: 1
         - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -8243,6 +8241,7 @@ paths:
         - GENERAL_MANAGER
       x-permission-action: orders:update
       x-record-scope: role-policy
+      x-idempotency-required: true
       x-audit-event:
         name: orders.update
         fields:

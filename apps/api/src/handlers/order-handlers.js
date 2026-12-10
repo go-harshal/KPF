@@ -67,6 +67,7 @@ export function createOrderHandlers({ orders }) {
     post_orders: { handle: async (ctx) => withEtag(await orders.placeOrder(common(ctx))) },
     get_orders: { handle: async ({ req, user }) => ({ status: 200, page: await orders.listMine({ user, query: req.query }) }) },
     get_orders_id: { ...owned, handle: async ({ req, user }) => withEtag(await orders.getMine({ user, id: req.params.id })) },
+    patch_orders_id: { ...owned, handle: async (ctx) => withEtag(await orders.edit(common(ctx))) },
     post_orders_id_cancel: { ...owned, handle: async (ctx) => withEtag(await orders.cancel(common(ctx))) },
     post_orders_id_price_acceptance: { ...owned, handle: async (ctx) => withEtag(await orders.acceptPrice(common(ctx))) },
     get_admin_orders: {
@@ -89,6 +90,10 @@ export function createOrderHandlers({ orders }) {
       handle: async (ctx) => withEtag(await orders.approve({ ...common(ctx), actor: actorOf(ctx.user) })),
     },
     ...staffMoves,
+    patch_admin_orders_id: {
+      ...staffRecord,
+      handle: async (ctx) => withEtag(await orders.adminEdit({ ...common(ctx), actor: actorOf(ctx.user) })),
+    },
     post_admin_orders_id_reprice: {
       ...staffRecord,
       handle: async (ctx) => withEtag(await orders.reprice({ ...common(ctx), actor: actorOf(ctx.user) })),

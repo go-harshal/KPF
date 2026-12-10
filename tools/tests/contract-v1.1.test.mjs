@@ -13,7 +13,7 @@ test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
   assert.equal(r.counts.operations, 241);
-  assert.equal(v11.info.version, '1.1.0-draft.29');
+  assert.equal(v11.info.version, '1.1.0-draft.30');
 });
 test('a description written for one field is on that field only (the migration must not edit objects that several fields share)', () => {
   const seen = new Map();
@@ -40,9 +40,9 @@ test('every operation carries x-permission-action and x-record-scope', () => {
     assert.ok(o.op['x-record-scope'], o.op.operationId);
   }
 });
-test('every x-idempotency-required POST declares the Idempotency-Key header', () => {
+test('every x-idempotency-required POST or PATCH declares the Idempotency-Key header', () => {
   for (const o of ops11.filter((o) => o.op['x-idempotency-required'])) {
-    assert.equal(o.method, 'post', o.op.operationId);
+    assert.ok(['post', 'patch'].includes(o.method), o.op.operationId);
     assert.ok(JSON.stringify(o.op.parameters).includes('IdempotencyKey'), o.op.operationId);
   }
 });

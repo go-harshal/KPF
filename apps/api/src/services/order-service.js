@@ -961,6 +961,161 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
      * payment for the old price is cancelled. A paid order is never changed here.
      * `change(order)` returns { quantities: [text per line], note } or throws a 422/409.
      */
+    // The customer changes an unpaid order. It is priced again like a new quote (prices, coupons, caps) and goes back to PENDING_APPROVAL,
+    // because what was approved is no longer what is asked for. Open payments are cancelled. Coupon uses are given back and taken again
+    // in the same transaction (D-0131).
+    async edit({ user, id, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      if (body.reason !== undefined && (typeof body.reason !== 'string' || body.reason.length > 500))
+        throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      const v = checkedBasket(body, { allowEmpty: false });
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `patch_orders_id:${user._id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'patch_orders_id', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id, customerUserId: user._id }, { session });
+          if (!o) throw notFound();
+          if (o.version !== body.expectedVersion) throw stale();
+          if (!rules.CUSTOMER_CANCELLABLE.includes(o.status) || !NOT_PAID.includes(o.paymentStatus))
+            throw conflict(
+              'ORDER_NOT_EDITABLE',
+              'An order can be changed by the customer only before payment. Contact us for later changes.',
+            );
+          const at = clock();
+          // Take the order's own coupon uses back first, so its caps are judged without them.
+          await coupons.release(session, { orderId: _id, at });
+          const { sel, items: plain } = await catalogueRead.priceLines({
+            user,
+            addressId: v.addressId,
+            customerType: v.selectedCustomerType,
+            lines: v.lines,
+          });
+          refuseUnsellable(plain, { allowNoPrice: false });
+          let items = plain;
+          let applied = [];
+          if (v.couponCodes.length > 0) {
+            const ev = await coupons.evaluateStrict({
+              user,
+              customerType: v.selectedCustomerType,
+              pinCodeId: sel.pinCodeId,
+              codes: v.couponCodes,
+              items: plain,
+              session,
+            });
+            items = ev.priced.lines;
+            applied = ev.snapshots;
+          }
+          const totals = rules.totalsOf(items);
+          if (!Number.isSafeInteger(totals.totalPaise)) throw validation([{ path: 'lines', message: 'TOTAL_TOO_LARGE' }]);
+          const sig = (list) => JSON.stringify((list ?? []).map((c) => [String(c.couponId), Number(c.discountPaise)]));
+          if (
+            String(o.addressId) === v.addressId &&
+            o.selectedCustomerType === v.selectedCustomerType &&
+            sig(o.appliedCoupons) === sig(applied) &&
+            rules.samePricedLines(o.lines.map(comparable), items.map(comparable))
+          )
+            throw conflict('NOTHING_TO_CHANGE', 'This would leave the order exactly as it is.');
+          const hash = hashOf({
+            customerId: String(user._id),
+            addressId: v.addressId,
+            type: v.selectedCustomerType,
+            items,
+            coupons: applied,
+          });
+          const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+          const note = body.reason?.trim() ? `edited by the customer: ${body.reason.trim()}` : 'edited by the customer';
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version },
+            {
+              $set: {
+                addressId: new ObjectId(v.addressId),
+                pinCodeId: sel.pinCodeId,
+                pinCode: sel.address.pinCode,
+                selectedCustomerType: v.selectedCustomerType,
+                lines: items.map(storedLine),
+                ...totals,
+                appliedCoupons: applied,
+                status: 'PENDING_APPROVAL',
+                paymentStatus: null,
+                priceHash: hash,
+                approvedBy: null,
+                approvedAt: null,
+                approvalNotes: null,
+                statusReason: null,
+                pendingPrice: null,
+                updatedAt: at,
+              },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('PENDING_APPROVAL', at, actor, note)], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await coupons.reserve(session, { orderId: _id, customerId: user._id, applied, at });
+          // A payment started at the old basket must not be paid.
+          await paymentsCol.updateMany(
+            { orderId: _id, status: { $in: ['CREATED', 'PENDING'] } },
+            { $set: { status: 'CANCELLED', updatedAt: at }, $inc: { version: 1 } },
+            { session },
+          );
+          await audit(
+            'ORDER_EDITED_BY_CUSTOMER',
+            o,
+            { totalPaise: Number(o.totalPaise), lines: o.lines.length, status: o.status, version: o.version },
+            { totalPaise: totals.totalPaise, lines: items.length, status: 'PENDING_APPROVAL', version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+            body.reason?.trim() || null,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
+    // Management changes the quantities of an approved, unpaid order. The customer sees the new price and must accept it
+    // (price acceptance), so the consent PRD 12.4 asks for is the customer's own action. A paid order is refused: it needs the refund
+    // path, which is not built (D-0131).
+    async adminEdit(ctx) {
+      const { body } = ctx;
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 3 || reason.length > 500) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      if (body.customerConsentConfirmed !== undefined && typeof body.customerConsentConfirmed !== 'boolean')
+        throw validation([{ path: 'customerConsentConfirmed', message: 'MUST_BE_TRUE_OR_FALSE' }]);
+      if (!Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 50)
+        throw validation([{ path: 'lines', message: 'LINES_COUNT' }]);
+      return this.revise(
+        'patch_admin_orders_id',
+        (o) => {
+          const keyOf = (l) => (l.variantId ? `${l.productId}:${l.variantId}` : String(l.productId));
+          const quantities = o.lines.map((l) => l.quantity);
+          const seen = new Set();
+          body.lines.forEach((req, i) => {
+            const n = o.lines.findIndex((l) => keyOf(l) === req?.orderLineId);
+            if (n < 0 || seen.has(n)) throw validation([{ path: `lines[${i}].orderLineId`, message: 'LINE_NOT_IN_ORDER' }]);
+            seen.add(n);
+            if (typeof req.quantity !== 'string' || !/^\d+(\.\d+)?$/.test(req.quantity))
+              throw validation([{ path: `lines[${i}].quantity`, message: 'QUANTITY_NOT_VALID' }]);
+            quantities[n] = req.quantity;
+          });
+          return { expectedVersion: body.expectedVersion, quantities, note: `management edit: ${reason}` };
+        },
+        ctx,
+      );
+    },
+
     async revise(operationId, change, { id, body, actor, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       const _id = oidOf(id);
@@ -974,7 +1129,9 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             ? 'Approve the order first; its price is checked again at approval.'
             : 'Only an approved order that has not been paid can be changed this way.',
         );
-      const { quantities, note, onlyLower } = change(first);
+      // The caller's expectedVersion is checked inside the transaction, so a retry of a finished request gets the stored answer
+      // and not a 412.
+      const { quantities, note, onlyLower, expectedVersion } = change(first);
       let items;
       try {
         ({ items } = await catalogueRead.priceLines({
@@ -1015,7 +1172,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (!o) throw notFound();
           if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(o.status) || !NOT_PAID.includes(o.paymentStatus))
             throw conflict('ORDER_STATUS_NOT_ALLOWED', 'Only an approved order that has not been paid can be changed this way.');
-          if (o.version !== first.version) throw stale();
+          if (o.version !== first.version || (expectedVersion !== undefined && o.version !== expectedVersion)) throw stale();
           if (rules.samePricedLines(o.lines.map(comparable), items.map(comparable)))
             throw conflict('NOTHING_TO_CHANGE', 'This would leave the order exactly as it is.');
           const at = clock();
@@ -1077,8 +1234,11 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       return this.revise(
         'post_admin_orders_id_reprice',
         (o) => {
-          if (o.version !== body.expectedVersion) throw stale();
-          return { quantities: o.lines.map((l) => l.quantity), note: `reprice: ${reason}${body.notes ? ` (${body.notes})` : ''}` };
+          return {
+            expectedVersion: body.expectedVersion,
+            quantities: o.lines.map((l) => l.quantity),
+            note: `reprice: ${reason}${body.notes ? ` (${body.notes})` : ''}`,
+          };
         },
         ctx,
       );

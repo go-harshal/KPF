@@ -211,3 +211,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.29 (D-0130: support tickets)
 - Defect fixes: `post_tickets` and `post_admin_tickets` carried list filters (`status`, `priority`, `assigneeUserId`) as query parameters and `get_admin_tickets_id` carried the list's filters and paging; all removed. The two create operations now require an `Idempotency-Key`. `get_admin_tickets_id` now returns `TicketThreadResource` (ticket plus messages): in v1.0 it returned the ticket alone, so staff could not read the conversation. **Still missing and not added: an operation for staff to reply in the thread** (staff speak only through the resolution text).
 - `TicketResource.status` documents the built-in default states; all eleven ticket operations describe the decided behaviour, including `TOO_MANY_OPEN_TICKETS`, `TICKET_RESOLVED`, `TICKET_THREAD_FULL`, `TICKET_NOT_RESOLVED` and `LEVEL_NOT_HIGHER`.
+
+## draft.30 (D-0131: order edits)
+- `patch_orders_id` loses a stray `status` query parameter; both order edit operations gain `Idempotency-Key` and describe the decided behaviour (customer edit sends the order back to review; management edit works through the customer's price acceptance; paid orders are refused).

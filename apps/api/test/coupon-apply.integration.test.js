@@ -642,4 +642,49 @@ describe('coupons applied on a real replica set', { skip: URI ? false : 'MONGODB
       }
     });
   });
+  describe('editing an unpaid order with a coupon', () => {
+    test('the use is given back and taken again, even when the per-customer limit is one; a coupon that no longer applies refuses the edit', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const c = await makeCoupon({ discountValue: 1000, maxDiscountPaise: 5000, perCustomerLimit: 1, usageLimit: 3 });
+      const q = await quoteWith(who, [c.code]);
+      const placed = await place(who, q.json.data);
+      assert.equal(placed.status, 201, JSON.stringify(placed.json));
+      const o = placed.json.data;
+      const bigger = {
+        ...basket(who, { couponCodes: [c.code] }),
+        lines: [{ productId: eggs, quantity: '20', unitCode: 'PCSO' }],
+        expectedVersion: o.version,
+      };
+      const r = await call('PATCH', `/orders/${o.id}`, { token: who.token, body: bigger, headers: idem() });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.discountPaise, 1200, '10% of 12000');
+      assert.equal((await couponRow(c.id)).redeemedCount, 1, 'one use held, not two');
+      const rows = await ctx.db
+        .collection('couponRedemptions')
+        .find({ orderId: new ObjectId(o.id) })
+        .toArray();
+      assert.deepEqual(
+        rows.map((x) => [x.status, x.discountPaise]),
+        [['HELD', 1200]],
+      );
+      const without = { ...basket(who), lines: bigger.lines, expectedVersion: r.json.data.version };
+      const dropped = await call('PATCH', `/orders/${o.id}`, { token: who.token, body: without, headers: idem() });
+      assert.equal(dropped.status, 200, JSON.stringify(dropped.json));
+      assert.equal((await couponRow(c.id)).redeemedCount, 0, 'the use was given back');
+      const back = await call('PATCH', `/orders/${o.id}`, {
+        token: who.token,
+        body: { ...bigger, expectedVersion: dropped.json.data.version },
+        headers: idem(),
+      });
+      assert.equal(back.status, 200, JSON.stringify(back.json));
+      assert.equal((await couponRow(c.id)).redeemedCount, 1);
+      const bad = await call('PATCH', `/orders/${o.id}`, {
+        token: who.token,
+        body: { ...bigger, couponCodes: ['NOSUCHCODE'], expectedVersion: back.json.data.version },
+        headers: idem(),
+      });
+      assert.equal(bad.status, 422);
+      assert.equal((await couponRow(c.id)).redeemedCount, 1, 'a refused edit changes nothing');
+    });
+  });
 });

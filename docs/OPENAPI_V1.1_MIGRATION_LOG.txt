@@ -27,7 +27,8 @@ N19 draft.26: device operations describe the decided behaviour (D-0126)
 N20 draft.27: grievance resource gains category, priority, orderId and resolution; status values defined; operations describe the decided behaviour (D-0127)
 N21 draft.28: privacy request resource gains reason; operations describe the decided behaviour (D-0128)
 N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)
-M01 x-permission-action on all operations; x-idempotency-required on 56; x-audit-event on 103
+N23 draft.30: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)
+M01 x-permission-action on all operations; x-idempotency-required on 58; x-audit-event on 103
 M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 157 management, 52 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 82 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
