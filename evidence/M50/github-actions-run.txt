@@ -1,1 +1,1 @@
-Customer collected (D-0136): awaiting the CI run; evidence is written after the run is read.
+Customer collected (D-0136): GitHub Actions run 48511294005 on 1de582b succeeded in all three jobs; api-db ran 497 tests, 497 passed, 0 failed, 0 skipped, including "customer marks an order collected".
