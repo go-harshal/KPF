@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCount, formatDay, formatKpi, formatPaise } from '../lib/format.js';
+import { dayStart, formatCount, formatDay, formatKpi, formatPaise } from '../lib/format.js';
 
 test('formatPaise splits rupees and paise with integers and groups the Indian way', () => {
   assert.equal(formatPaise(0), '₹0.00');
@@ -36,4 +36,12 @@ test('formatDay shows the same calendar day whatever the machine time zone is', 
   assert.match(formatDay('2026-03-31', 'en'), /31 Mar 2026/);
   assert.equal(formatDay('2026-13-40x', 'en'), '');
   assert.equal(formatDay(undefined, 'en'), '');
+});
+
+test('dayStart gives the start of an India-time day, the next day with plusDays, and nothing for bad input', () => {
+  assert.equal(dayStart('2026-12-10'), '2026-12-09T18:30:00.000Z');
+  assert.equal(dayStart('2026-12-10', 1), '2026-12-10T18:30:00.000Z');
+  assert.equal(dayStart(''), undefined);
+  assert.equal(dayStart('10/12/2026'), undefined);
+  assert.equal(dayStart('2026-13-40'), undefined);
 });

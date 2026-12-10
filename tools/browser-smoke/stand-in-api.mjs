@@ -97,15 +97,24 @@ http
       }
       if (url.pathname === '/api/v1/admin/orders') {
         if (!role) return send(res, 401, {});
-        const items = Array.from({ length: Math.min(Number(url.searchParams.get('limit') ?? 25), 3) }, (_, i) => ({
+        const statuses = ['PENDING_APPROVAL', 'CONFIRMED', 'COMPLETED'];
+        const all = Array.from({ length: 30 }, (_, i) => ({
           id: `o${i}`,
-          orderNumber: `KPF-ORD-00000000000${i}`,
-          status: ['PENDING_APPROVAL', 'CONFIRMED', 'COMPLETED'][i],
+          orderNumber: `KPF-ORD-${String(i).padStart(12, '0')}`,
+          status: statuses[i % 3],
+          selectedCustomerType: 'TRADER',
+          paymentStatus: i % 3 === 2 ? 'CAPTURED' : 'PENDING',
           pinCode: '455001',
           totalPaise: 123456 + i,
           createdAt: '2026-12-10T10:30:00.000Z',
         }));
-        return send(res, 200, { items, nextCursor: null, requestId: 'r' });
+        const wanted = url.searchParams.get('status');
+        const rows = wanted ? all.filter((o) => o.status === wanted) : all;
+        const limit = Number(url.searchParams.get('limit') ?? 25);
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const items = rows.slice(start, start + limit);
+        const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+        return send(res, 200, { items, nextCursor, requestId: 'r' });
       }
       if (url.pathname === '/api/v1/admin/dashboard') {
         if (!role) return send(res, 401, {});

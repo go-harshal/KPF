@@ -41,3 +41,11 @@ export function formatDay(day, lang = 'en') {
     new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))),
   );
 }
+
+const DAY_MS = 24 * 3600 * 1000;
+/** A day typed by the person (YYYY-MM-DD) as the start of that day in India time, as an ISO instant; plusDays moves it forward. */
+export function dayStart(day, plusDays = 0) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  const t = new Date(`${day}T00:00:00+05:30`).getTime();
+  return Number.isNaN(t) ? undefined : new Date(t + plusDays * DAY_MS).toISOString();
+}

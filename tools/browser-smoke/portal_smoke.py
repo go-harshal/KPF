@@ -59,6 +59,18 @@ with sync_playwright() as p:
     page.locator('.filters select').first.select_option('MONTH'); page.wait_for_selector('.kpi')
     axe(page, 'portal home light')
     page.screenshot(path='/tmp/shot_portal_light.png')
+    # orders page
+    page.get_by_role('link', name='Orders', exact=True).click(); page.wait_for_selector('table')
+    out.append(('orders rows first page', page.locator('tbody tr').count(), []))
+    out.append(('orders first row', page.locator('tbody tr').first.inner_text().replace('\t', ' | '), []))
+    page.click('text=Load more'); page.wait_for_function("document.querySelectorAll('tbody tr').length>25")
+    out.append(('orders rows after load more', page.locator('tbody tr').count(), []))
+    page.locator('.filters select').first.select_option('COMPLETED')
+    page.wait_for_function("document.querySelector('.table-note').innerText==='Showing: 10'")
+    out.append(('orders completed filter rows', page.locator('tbody tr').count(), []))
+    axe(page, 'orders light')
+    page.screenshot(path='/tmp/shot_orders_light.png')
+    page.get_by_role('link', name='Dashboard', exact=True).click(); page.wait_for_selector('.kpi')
     # users page
     page.click('text=Staff users'); page.wait_for_selector('table')
     out.append(('users rows first page', page.locator('tbody tr').count(), []))
