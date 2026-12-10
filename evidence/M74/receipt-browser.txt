@@ -1,0 +1,30 @@
+Browser run of the Record receipt form on the stock levels page (A14) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as General Manager (the stand-in's code sign-in gives that role). Super Admin and Assistant Manager were not used in this run: the button's visibility rule (create grant: Super Admin and General Manager only) is covered by a unit test.
+The stand-in simulates a LOST ANSWER once: it applies the receipt, then drops the connection. The second press must reuse the same Idempotency-Key and must not add stock again (the stand-in log at the end shows the key replayed).
+One defect was found in this run and fixed before it was committed: the list of problems was a <ul role=alert>, which axe reported as 'listitem' (serious). It is now a div with role=alert around a plain list.
+
+receipt form: focus / source choices / unit note => ('Record a stock receipt', ['Production output', 'Reversal of an adjustment'])
+receipt form light => axe violations: 0
+receipt: empty form problems => ['Choose a product.', 'Enter a quantity above zero, with digits and at most six decimals (for example 12.5).', 'The reason must be 3 to 500 characters.']
+receipt form with problems light => axe violations: 0
+receipt: product with variants, none chosen => ['This product has variants. Choose one.']
+receipt: too many decimals (server refusal) => ["This product's unit does not allow that many decimal places."]
+receipt: variant saved: message / list row => ('Receipt recorded: 1 KG - Broiler chicken 3 - Whole', ['SKU-0003 | Broiler chicken 3 - Whole | KG | 24.250 | Available | 10 Dec 2026, 10:45 pm'])
+receipt: focus on the message => Receipt recorded: 1 KG - Broiler chicken 3 - Whole
+receipt: reversal without reference => (['A reversal needs a reference: the adjustment being reversed.'], 'Reference (required: the adjustment being reversed)')
+receipt: reversal saved: p4 row (was 24.250) => ['SKU-0004 | Broiler chicken 4 | KG | 27.250 | Available | 10 Dec 2026, 10:45 pm']
+receipt: lost answer message / form kept => ('The service did not answer. Press Save receipt again: if the first attempt went ', 1, ['SKU-0000 | Broiler chicken 0 | KG | 20.250 | Available | 9 Dec 2026, 3:30 pm'])
+receipt: pressed again: p0 row (was 20.250, +2 once) => ['SKU-0000 | Broiler chicken 0 | KG | 22.250 | Available | 10 Dec 2026, 10:45 pm']
+stock levels after receipt light => axe violations: 0
+
+--- whole run: pages checked with axe-core, with violations ---
+axe states with 0 violations: 41; states with violations: 0
+
+--- stand-in log: receipt requests (key and CSRF header present on each) ---
+RCPT key=yes csrf=yes {"productId":"p3","variantId":"v1","quantity":"1.2345","unitCode":"KG","source":"PRODUCTION_OUTPUT","reason":"Top up"}
+RCPT key=yes csrf=yes {"productId":"p3","variantId":"v1","quantity":"1","unitCode":"KG","source":"PRODUCTION_OUTPUT","reason":"Top up"}
+RCPT key=yes csrf=yes {"productId":"p4","quantity":"3","unitCode":"KG","source":"ADJUSTMENT_REVERSAL","reference":"ADJ-77","reason":"Undo wrong removal"}
+RCPT key=yes csrf=yes {"productId":"p0","quantity":"2","unitCode":"KG","source":"PRODUCTION_OUTPUT","reason":"LOSE the first answer"}
+RCPT answer withheld on purpose (simulated lost answer)
+RCPT key=yes csrf=yes {"productId":"p0","quantity":"2","unitCode":"KG","source":"PRODUCTION_OUTPUT","reason":"LOSE the first answer"}
+RCPT replay of key, not posted again

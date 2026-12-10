@@ -191,6 +191,8 @@ const BALANCES = Array.from({ length: 28 }, (_, i) => ({
   updatedAt: '2026-12-09T10:00:00.000Z',
   version: 1,
 }));
+const RECEIPT_KEYS = new Map();
+const RECEIPT_LOST = new Set();
 const MOVE_TYPES = ['OPENING_BALANCE', 'RECEIPT', 'SALE_ISSUE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'];
 const MOVEMENTS = Array.from({ length: 30 }, (_, i) => {
   const type = MOVE_TYPES[i % 6];
@@ -561,6 +563,61 @@ http
           return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
         };
         const tail = url.pathname.slice('/api/v1/admin/inventory/'.length);
+        if (tail === 'receipts' && req.method === 'POST') {
+          if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          console.log('RCPT', 'key=' + (key ? 'yes' : 'NO'), 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const sent = JSON.parse(b || '{}');
+          const known = RECEIPT_KEYS.get(key);
+          if (known) {
+            if (known.body !== b) return send(res, 422, { code: 'IDEMPOTENCY_KEY_REUSED', status: 422 });
+            console.log('RCPT replay of key, not posted again');
+            return send(res, 200, { data: known.movement, requestId: 'r' });
+          }
+          const errs = [];
+          const product = BALANCES.find((x) => x.productId === sent.productId && (x.variantId ?? undefined) === sent.variantId);
+          if (!product) errs.push('PRODUCT_NOT_FOUND');
+          if (!/^\d{1,12}(\.\d{1,3})?$/.test(String(sent.quantity))) errs.push('QUANTITY_PRECISION');
+          if (errs.length)
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: errs.map((m) => ({ path: 'body', message: m })) },
+            });
+          const [whole, frac = ''] = product.onHandQuantity.split('.');
+          const total =
+            BigInt(whole) * 1000n +
+            BigInt(frac.padEnd(3, '0')) +
+            BigInt(sent.quantity.split('.')[0]) * 1000n +
+            BigInt((sent.quantity.split('.')[1] ?? '').padEnd(3, '0'));
+          const text = String(total / 1000n) + '.' + String(total % 1000n).padStart(3, '0');
+          product.onHandQuantity = text;
+          product.availableQuantity = text;
+          product.unavailable = false;
+          product.updatedAt = new Date().toISOString();
+          const movement = {
+            id: 'mr' + RECEIPT_KEYS.size,
+            productId: sent.productId,
+            ...(sent.variantId ? { variantId: sent.variantId } : {}),
+            movementType: 'RECEIPT',
+            quantity: sent.quantity,
+            unitCode: sent.unitCode,
+            referenceType: sent.source,
+            ...(sent.reference ? { referenceId: sent.reference } : {}),
+            reason: sent.reason,
+            createdBy: { id: 'u1', displayName: 'Asha Verma', role: role },
+            postedAt: new Date().toISOString(),
+          };
+          MOVEMENTS.unshift(movement);
+          RECEIPT_KEYS.set(key, { body: b, movement });
+          if (String(sent.reason).includes('LOSE') && !RECEIPT_LOST.has(key)) {
+            RECEIPT_LOST.add(key);
+            console.log('RCPT answer withheld on purpose (simulated lost answer)');
+            return req.socket.destroy();
+          }
+          return send(res, 200, { data: movement, requestId: 'r' });
+        }
         if (tail === 'balances') {
           let rows = BALANCES;
           if (q.get('productId')) rows = rows.filter((x) => x.productId === q.get('productId'));

@@ -512,3 +512,8 @@ CI for the areas and PIN codes commit 667f6b2: GitHub Actions run 48598355953, a
 
 ## Update 2026-12-10 (stock screens, D-0160)
 Screen A14, read only: stock levels, movement history, stock exceptions and exception detail, with product names loaded from the catalogue. Local `npm run ci` after the work: 480 tests, 0 fail, matrix gate PASS, web build lists the four new routes. Browser run on the STAND-IN API passed (evidence/M73, signed in as General Manager), axe 0 violations on 38 page states in that run. P1-335 and P1-336 await the CI run. Not built: receipt, opening stock, adjustments, stock counts, exception resolve, location, summary tiles.
+
+CI for the stock screens commit 8580057: GitHub Actions run 48600685317, all three jobs passed. P1-335 and P1-336 are PASS.
+
+## Update 2026-12-10 (stock receipt, D-0161)
+The Record receipt form on the stock levels page (Super Admin and General Manager): product, variant, quantity, source, reference, reason; one Idempotency-Key per set of typed values. Browser run on the STAND-IN API passed, including a simulated lost answer where Save again added stock once (evidence/M74); the run found and fixed one accessibility defect (a list inside role=alert). P1-338 and P1-339 await the CI run. Not built: opening stock, adjustments, stock counts, location.

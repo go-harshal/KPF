@@ -6,12 +6,13 @@ import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import { productLabel, quantityText } from '../lib/product-names.js';
 import { useProductNames } from '../lib/use-product-names.js';
+import ReceiptForm from './ReceiptForm.js';
 import StockNav from './StockNav.js';
 
 const PAGE = 25;
 const AVAILABILITY = ['AVAILABLE', 'UNAVAILABLE'];
 
-export default function StockLevels({ lang }) {
+export default function StockLevels({ lang, canRecord = false }) {
   const t = messages[lang];
   const names = useProductNames();
   const [productId, setProductId] = useState('');
@@ -65,6 +66,7 @@ export default function StockLevels({ lang }) {
       <h1 id="inv-h">{t.inv_title}</h1>
       <p>{t.inv_intro}</p>
       <StockNav lang={lang} current="levels" />
+      {canRecord && <ReceiptForm lang={lang} index={names.index} ready={names.ready} onRecorded={() => load(null)} />}
       <div className="filters">
         <label>
           {t.inv_product}

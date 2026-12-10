@@ -82,3 +82,15 @@ test('Super Admin, General Manager and Assistant Manager see the stock screens; 
   assert.ok(ids('ASSISTANT_MANAGER').includes('inventory'));
   assert.ok(!ids('MARKETING').includes('inventory'));
 });
+
+test('only Super Admin and General Manager get the Record receipt button; Assistant Manager reads stock only', () => {
+  const create = (role) => canOpen(role, 'inventory', ['create']);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(create), [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
