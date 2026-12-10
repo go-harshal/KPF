@@ -401,5 +401,5 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract `1.1.0-draft.31`. Built all 7 advertisement operations (handlers 185 of 241). Local `npm run ci` exit 0; DB suites skip locally, GitHub Actions run 48491726272 on 52e9e36 passed all three jobs, 484 of 484 api-db tests (evidence/M46). Owner: confirm how overlapping banners are handled (D-0132 point 1).
 
 ## Update 2026-12-10 (CMS content, D-0133)
-- Contract `1.1.0-draft.32`. Built all 5 CMS operations (handlers 190 of 241). Local `npm run ci` exit 0; DB suites skip locally, so tests P1-259 to P1-264 are NOT RUN until the GitHub Actions run is read (evidence/M47). Owner: confirm limits; supply real legal page text when ready (nothing is seeded).
+- Contract `1.1.0-draft.32`. Built all 5 CMS operations (handlers 190 of 241). Local `npm run ci` exit 0; DB suites skip locally, GitHub Actions run 48496168255 on 2abc234 passed all three jobs, 490 of 490 api-db tests (evidence/M47). Owner: confirm limits; supply real legal page text when ready (nothing is seeded).
 - D-0132 confirmed by the owner: overlapping banners allowed, one shown per customer. Images will be served from the server's own storage; the serving operation is still to be added to the contract.

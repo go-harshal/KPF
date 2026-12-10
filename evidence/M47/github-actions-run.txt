@@ -1,1 +1,1 @@
-CMS content (D-0133): local npm run ci exit 0. GitHub Actions result to be recorded after the run is read.
+CMS content (D-0133): GitHub Actions run 48496168255 on 2abc234 succeeded in all three jobs; api-db ran 490 tests, 490 passed, 0 failed, 0 skipped, including "CMS content on a real replica set". Earlier run 48495376226 failed two tests that were my test mistakes (time ordering of a scheduled version; first-page size), fixed.
