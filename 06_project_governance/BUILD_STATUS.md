@@ -409,3 +409,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (staff ticket reply, D-0135)
 - Contract `1.1.0-draft.34`, 243 operations; handlers 192 of 243. Owner confirmed customers may read all pictures of published products and approved the staff reply. Local `npm run ci` exit 0; the DB tests skip locally; GitHub Actions run 48507680346 on d51a5c4 passed all three jobs, 495 of 495 api-db tests (evidence/M49).
+
+## Update 2026-12-10 (customer collected, D-0136)
+- No contract change (243 operations); handlers 193 of 243. Owner answered No on idempotency for ticket replies. Inventory exception resolve is still blocked on the owner (D-0123). Built the customer collected operation. Local `npm run ci` exit 0; the DB tests skip locally and await the GitHub Actions run (evidence/M50).

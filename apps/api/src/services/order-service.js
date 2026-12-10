@@ -876,6 +876,54 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
      * `rule` is { op, from: [statuses], to, reasonRequired }. The old status is checked inside the guarded write, so two people
      * pressing the button cannot both move the same order.
      */
+    // The customer marks their own order collected (D-0043; contract post_orders_id_collected). No proof of pickup is needed.
+    async collect({ user, id, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_orders_id_collected:${user._id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_orders_id_collected', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id, customerUserId: user._id }, { session });
+          if (!o) throw notFound();
+          if (o.status !== 'READY_FOR_PICKUP')
+            throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
+          if (o.version !== body.expectedVersion) throw stale();
+          const at = clock();
+          const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version, status: 'READY_FOR_PICKUP' },
+            {
+              $set: { status: 'COLLECTED', updatedAt: at },
+              $inc: { version: 1 },
+              $push: { statusHistory: { $each: [history('COLLECTED', at, actor, null)], $slice: -60 } },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_COLLECTED_BY_CUSTOMER',
+            o,
+            { status: o.status, version: o.version },
+            { status: 'COLLECTED', version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
+    },
+
     async staffMove(rule, { id, body, actor, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)

@@ -597,6 +597,65 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal((await cancel(cust, paid, { reason: 'Too late', expectedVersion: a.json.data.version })).status, 409);
     });
   });
+  describe('customer marks an order collected', () => {
+    const collect = (who, o, body, headers = idem()) => call('POST', `/orders/${o.id}/collected`, { token: who.token, body, headers });
+    const ready = async () => {
+      const o = await newOrder();
+      await ordersCol().updateOne({ _id: new ObjectId(o.id) }, { $set: { status: 'READY_FOR_PICKUP' }, $inc: { version: 1 } });
+      return { ...o, version: o.version + 1 };
+    };
+
+    test('only the owner, only from READY_FOR_PICKUP, with the current version and a key; a repeat with the same key gives the same answer', async () => {
+      const early = await newOrder();
+      assert.equal((await collect(cust, early, { expectedVersion: early.version })).json.code, 'ORDER_STATUS_NOT_ALLOWED');
+      const o = await ready();
+      assert.equal((await collect(other, o, { expectedVersion: o.version })).status, 404);
+      assert.equal(
+        (await call('POST', `/orders/${o.id}/collected`, { token: cust.token, body: { expectedVersion: o.version } })).status,
+        400,
+      );
+      assert.equal((await collect(cust, o, {})).status, 422);
+      assert.equal((await collect(cust, o, { expectedVersion: o.version, extra: 1 })).status, 422);
+      assert.equal((await collect(cust, o, { expectedVersion: 99 })).status, 412);
+      assert.equal(
+        (await call('POST', `/orders/${o.id}/collected`, { body: { expectedVersion: o.version }, headers: idem() })).status,
+        401,
+      );
+      const key = idem();
+      const ok = await collect(cust, o, { expectedVersion: o.version }, key);
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'COLLECTED');
+      const again = await collect(cust, o, { expectedVersion: o.version }, key);
+      assert.equal(again.status, 200);
+      assert.equal(again.json.data.version, ok.json.data.version, 'the stored answer, no second change');
+      assert.equal((await collect(cust, o, { expectedVersion: ok.json.data.version })).json.code, 'ORDER_STATUS_NOT_ALLOWED');
+      const events = await ctx.db.collection('auditEvents').find({ targetId: o.id, action: 'ORDER_COLLECTED_BY_CUSTOMER' }).toArray();
+      assert.equal(events.length, 1);
+      const hist = (await ordersCol().findOne({ _id: new ObjectId(o.id) })).statusHistory.map((h) => h.status);
+      assert.equal(hist.filter((x) => x === 'COLLECTED').length, 1);
+    });
+
+    test('management cannot use the customer operation, and staff can still record collection', async () => {
+      const o = await ready();
+      assert.equal(
+        (
+          await call('POST', `/orders/${o.id}/collected`, {
+            token: as('SUPER_ADMIN'),
+            body: { expectedVersion: o.version },
+            headers: idem(),
+          })
+        ).status,
+        403,
+      );
+      const staff = await call('POST', `/admin/orders/${o.id}/collected`, {
+        token: as('SUPER_ADMIN'),
+        body: { expectedVersion: o.version },
+        headers: idem(),
+      });
+      assert.equal(staff.status, 200, JSON.stringify(staff.json));
+      assert.equal(staff.json.data.status, 'COLLECTED');
+    });
+  });
   describe('editing an order that is not paid', () => {
     const edit = (who, o, over = {}, headers = idem()) =>
       call('PATCH', `/orders/${o.id}`, {

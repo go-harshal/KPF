@@ -69,6 +69,7 @@ export function createOrderHandlers({ orders }) {
     get_orders_id: { ...owned, handle: async ({ req, user }) => withEtag(await orders.getMine({ user, id: req.params.id })) },
     patch_orders_id: { ...owned, handle: async (ctx) => withEtag(await orders.edit(common(ctx))) },
     post_orders_id_cancel: { ...owned, handle: async (ctx) => withEtag(await orders.cancel(common(ctx))) },
+    post_orders_id_collected: { ...owned, handle: async (ctx) => withEtag(await orders.collect(common(ctx))) },
     post_orders_id_price_acceptance: { ...owned, handle: async (ctx) => withEtag(await orders.acceptPrice(common(ctx))) },
     get_admin_orders: {
       handle: async ({ req, decision }) => ({
