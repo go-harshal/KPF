@@ -214,3 +214,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.30 (D-0131: order edits)
 - `patch_orders_id` loses a stray `status` query parameter; both order edit operations gain `Idempotency-Key` and describe the decided behaviour (customer edit sends the order back to review; management edit works through the customer's price acceptance; paid orders are refused).
+
+## draft.31 (D-0132: advertisements)
+- `AdvertisementResource` gains optional `description` (PRD 17.1 lists it as an ad field); `status` documents that SCHEDULED, ACTIVE and EXPIRED are derived from the dates. `post_admin_ads` and `patch_admin_ads_id` lose a stray `status` query parameter. All seven operations describe the decided behaviour (selection of the one banner, locked fields once published, AD_NOT_READY reasons).

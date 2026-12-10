@@ -1,0 +1,1 @@
+Advertisements (D-0132): local npm run ci exit 0. GitHub Actions result to be recorded after the run is read.

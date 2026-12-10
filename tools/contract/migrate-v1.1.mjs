@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.30
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.31
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.30';
+d.info.version = '1.1.0-draft.31';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,13 +2044,39 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
-// ---------------------------------------------------------------- draft.30: order edits (D-0131)
+// ---------------------------------------------------------------- draft.31: order edits (D-0131)
 d.paths['/orders/{id}'].patch.parameters = d.paths['/orders/{id}'].patch.parameters.filter((p) => p.name !== 'status');
 d.paths['/orders/{id}'].patch.description =
   'The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key.';
 d.paths['/admin/orders/{id}'].patch.description =
   'Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.';
-note('N23 draft.30: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
+note('N23 draft.31: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
+// ---------------------------------------------------------------- draft.31: advertisements (D-0132)
+for (const [path, m] of [
+  ['/admin/ads', 'post'],
+  ['/admin/ads/{id}', 'patch'],
+])
+  d.paths[path][m].parameters = (d.paths[path][m].parameters ?? []).filter((p) => p.name !== 'status');
+d.components.schemas.AdvertisementResource.properties.description = { $ref: '#/components/schemas/BilingualText' };
+d.components.schemas.AdvertisementResource.properties.status.description =
+  'Stored states are DRAFT, PUBLISHED, PAUSED and ARCHIVED. SCHEDULED, ACTIVE and EXPIRED are worked out from startsAt and endsAt: a published banner is SCHEDULED before it starts, ACTIVE while it runs and EXPIRED after it ends.';
+d.paths['/ads/active'].get.description =
+  'The one banner shown to this customer, or 404 when there is none. Of the live banners that match the customer (customer type, PIN code of an active address, named customer; every target given must match) the most specific wins: a named customer, then a PIN code, then a customer type, then everyone; then the one that started last. targeting and version are not sent to the customer.';
+d.paths['/admin/ads'].get.description =
+  'Lists banners newest first. The status filter accepts DRAFT, SCHEDULED, ACTIVE, PAUSED, EXPIRED and ARCHIVED.';
+d.paths['/admin/ads'].post.description =
+  'Creates a draft. The image must be an AVAILABLE upload for purpose AD_BANNER; titles and button labels need English and Hindi. A draft is never shown. Super Admin and General Manager.';
+d.paths['/admin/ads/{id}'].patch.description =
+  'Replaces a draft (If-Match required). A published or paused banner accepts only a new endsAt (409 AD_FIELDS_LOCKED if anything else differs). 409 AD_NOT_EDITABLE once archived.';
+d.paths['/admin/ads/{id}/publish'].post.description =
+  'Publishes a draft or a paused banner (If-Match required). It runs between startsAt and endsAt, which are required; publishAt is refused (422, use startsAt). 409 AD_NOT_READY lists every reason: dates, image, destination or target missing.';
+d.paths['/admin/ads/{id}/pause'].post.description =
+  'Stops a scheduled or live banner (409 AD_NOT_RUNNING otherwise). It can be published again. Super Admin and General Manager.';
+d.paths['/admin/ads/{id}/archive'].post.description =
+  'The delete: the banner is kept but never shown or edited again (409 AD_ALREADY_ARCHIVED). Super Admin only (PRD 9.4).';
+note(
+  'N24 draft.31: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
+);
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2525,7 +2551,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.30:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.31:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

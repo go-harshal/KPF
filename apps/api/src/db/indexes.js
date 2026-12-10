@@ -5,6 +5,7 @@ import { AUTH_SPECS } from './auth-collections.js';
 import { fileAssetsSpec } from './assets.js';
 import { CUSTOMER_SPECS } from './customers.js';
 import { CATALOGUE_SPECS } from './catalogue.js';
+import { AD_SPECS } from './ads.js';
 import { COUPON_SPECS } from './coupons.js';
 import { devicesSpec } from './devices.js';
 import { favouritesSpec } from './favourites.js';
@@ -35,6 +36,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...ORDER_SPECS,
   ...PAYMENT_SPECS,
   ...COUPON_SPECS,
+  ...AD_SPECS,
   favouritesSpec,
   devicesSpec,
   grievancesSpec,

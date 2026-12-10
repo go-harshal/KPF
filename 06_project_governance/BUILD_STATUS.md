@@ -396,3 +396,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (order edits, D-0131)
 - Contract `1.1.0-draft.30`. Built `patch_orders_id` and `patch_admin_orders_id` (handlers 178 of 241). Fixed a retry defect in the existing revise path (a finished request retried got 412). Local `npm run ci` exit 0; DB suites skip locally, GitHub Actions run 48489331095 on 0f3dbba passed all three jobs, 477 of 477 api-db tests (evidence/M45). Owner: confirm an edited order returns to review.
+
+## Update 2026-12-10 (advertisements, D-0132)
+- Contract `1.1.0-draft.31`. Built all 7 advertisement operations (handlers 185 of 241). Local `npm run ci` exit 0; DB suites skip locally, so tests P1-252 to P1-258 are NOT RUN until the GitHub Actions run is read (evidence/M46). Owner: confirm how overlapping banners are handled (D-0132 point 1).

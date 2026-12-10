@@ -9,6 +9,7 @@ import { createAuthHandlers } from './handlers/auth-handlers.js';
 import { createBankNumberHandlers } from './handlers/bank-number-handlers.js';
 import { createCatalogueMastersHandlers } from './handlers/catalogue-masters-handlers.js';
 import { createAuditHandlers } from './handlers/audit-handlers.js';
+import { createAdHandlers } from './handlers/ad-handlers.js';
 import { createCouponHandlers } from './handlers/coupon-handlers.js';
 import { createOrderHandlers } from './handlers/order-handlers.js';
 import { createPaymentHandlers } from './handlers/payment-handlers.js';
@@ -38,6 +39,7 @@ import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
 import { createAuditReadService } from './services/audit-read-service.js';
+import { createAdService } from './services/ad-service.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
@@ -120,6 +122,7 @@ export function buildApp({
     inventory,
   });
   const couponService = createCouponService({ client, db, clock });
+  const adService = createAdService({ client, db, clock });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
@@ -157,6 +160,7 @@ export function buildApp({
     ...createPaymentHandlers({ payments, orders }),
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),
+    ...createAdHandlers({ adService }),
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),
