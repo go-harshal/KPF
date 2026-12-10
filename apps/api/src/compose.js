@@ -43,6 +43,8 @@ import { createAuditReadService } from './services/audit-read-service.js';
 import { createAdService } from './services/ad-service.js';
 import { createAssetReadService } from './services/asset-read-service.js';
 import { CMS_READ_POLICY, createCmsService } from './services/cms-service.js';
+import { createNotificationService } from './services/notification-service.js';
+import { createNotificationHandlers } from './handlers/notification-handlers.js';
 import { createDashboardService } from './services/dashboard-service.js';
 import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
 import { createCouponService } from './services/coupon-service.js';
@@ -130,6 +132,7 @@ export function buildApp({
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
   const dashboardService = createDashboardService({ db, clock });
+  const notificationService = createNotificationService({ db, clock });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
@@ -171,6 +174,7 @@ export function buildApp({
     ...createAdHandlers({ adService }),
     ...createCmsHandlers({ cms: cmsService }),
     ...createDashboardHandlers({ dashboard: dashboardService }),
+    ...createNotificationHandlers({ notifications: notificationService }),
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),
