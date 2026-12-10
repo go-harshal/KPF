@@ -52,5 +52,7 @@ export function createMongoRateLimiter({ db, policy, secret, clock = () => Date.
     }
     return retryAfter > 0 ? { allowed: false, retryAfterSeconds: retryAfter } : { allowed: true, retryAfterSeconds: 0 };
   }
-  return { check };
+  // True when the operation has a limiter policy. The router uses it at start-up so a handler that asks for a limit without one fails fast.
+  const has = (operationId) => Object.hasOwn(policy, operationId);
+  return { check, has };
 }

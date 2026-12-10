@@ -431,3 +431,6 @@ Create/identify the actual application Git repository and bring the remediated g
 - `tools/loadtest/stock-race.mjs` runs in the api-db CI job. GitHub Actions run 48528057051: `verify` and `mobile` passed; `api-db` first failed because the MongoDB container stopped at start-up (before any test ran) and passed on re-run: 516 of 516 tests, and the load test passed every check (200 buyers for 50 units, 3 rounds, exactly 50 sales each time, balance 0, one movement per order, retries deduct nothing; two-line orders in opposite order finished with no negative balance). Evidence in evidence/M54.
 - Limit: it exercises the stock primitive, not the full HTTP checkout and payment path; a one-node CI database is not production load. A start-up flake in the CI MongoDB step is possible and is not yet guarded against.
 - Still to do under the approved hardening: a security review pass.
+
+## Update 2026-12-10 (hardening: security review pass, D-0141)
+- Router start-up check for rate-limit policies (SEC-099) plus a DB-free wiring test; review observations recorded as SEC-100. The review was targeted (new code plus mechanical searches), not a full threat model. Local results are in evidence/M55; CI result to follow.

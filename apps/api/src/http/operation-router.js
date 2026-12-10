@@ -50,6 +50,12 @@ export function buildOperationRouter({
   if (!authorizer || !resolvePrincipal) throw new Error('buildOperationRouter needs an authorizer and a principal resolver');
   const router = express.Router();
   const entries = Object.entries(operations).sort(compareRoutes);
+  // A handler that asks for a rate limit needs a limiter policy for its operation. Without one the first request would fail with a 500,
+  // so refuse to start instead. (A limiter without has() cannot be checked; the test limiters are like that.)
+  if (limiter && typeof limiter.has === 'function') {
+    const gaps = entries.map(([id]) => id).filter((id) => handlers[id]?.rateLimit && !limiter.has(id));
+    if (gaps.length) throw new Error(`rate limit requested without a limiter policy for: ${gaps.join(', ')}`);
+  }
   for (const [operationId, op] of entries) {
     const handler = handlers[operationId];
     const gate = async (req, res) => {

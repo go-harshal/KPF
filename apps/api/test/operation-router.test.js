@@ -306,3 +306,21 @@ test('handler path: an upload takes the file types the contract lists (never JSO
     await stop();
   }
 });
+
+test('start-up refuses a handler that asks for a rate limit when the limiter has no policy for it', () => {
+  const handlers = { get_assets_id_content: { rateLimit: () => ({ userId: 'u' }), handle: async () => ({ status: 204 }) } };
+  const build = (has) =>
+    buildOperationRouter({ handlers, authorizer, resolvePrincipal, validators, limiter: { check: async () => ({ allowed: true }), has } });
+  assert.throws(() => build(() => false), /rate limit requested without a limiter policy for: get_assets_id_content/);
+  assert.doesNotThrow(() => build(() => true));
+  // A handler without rateLimit never needs a policy.
+  assert.doesNotThrow(() =>
+    buildOperationRouter({
+      handlers: { get_assets_id_content: { handle: async () => ({ status: 204 }) } },
+      authorizer,
+      resolvePrincipal,
+      validators,
+      limiter: { check: async () => ({ allowed: true }), has: () => false },
+    }),
+  );
+});
