@@ -339,3 +339,6 @@ P1-287,D-0140,Stock race,200 buyers for 50 units over 3 rounds; exactly 50 succe
 P1-288,D-0140,Stock race,Two-line orders taking two products in opposite order all finish as ok or INSUFFICIENT_STOCK; neither balance goes negative,passed in GitHub Actions run 48528057051,load,PASS,evidence/M54/stock-race-loadtest.txt
 P1-289,D-0141,Rate limit wiring,The router refuses to start when a handler asks for a rate limit and the limiter has no policy for it,passed in GitHub Actions run 48529821221,unit,PASS,evidence/M55/hardening-wiring.txt
 P1-290,D-0141,Rate limit wiring,The real composed application starts with every rate-limited handler covered; removing a policy makes it fail,passed in GitHub Actions run 48529821221,unit,PASS,evidence/M55/hardening-wiring.txt
+P1-291,D-0142,Design system,Every allowed colour pair in the light palette reaches WCAG 2.2 AA (4.5 text; 3 controls and focus),awaiting the CI run,unit,NOT RUN,evidence/M56/design-tokens.txt
+P1-292,D-0142,Design system,Every allowed colour pair in the dark palette reaches WCAG 2.2 AA and both palettes define the same keys,awaiting the CI run,unit,NOT RUN,evidence/M56/design-tokens.txt
+P1-293,D-0142,Design system,Generated web CSS and mobile theme match the token source (verify gate),awaiting the CI run,policy,NOT RUN,evidence/M56/design-tokens.txt

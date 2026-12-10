@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export default function Home() {
   return (
-    <main>
+    <main id="main">
       <h1>KPF Management Portal</h1>
       <p>Development scaffold. No data, no sign-in and no business function exists yet.</p>
       <p>

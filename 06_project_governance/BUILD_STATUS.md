@@ -80,7 +80,7 @@ Create/identify the actual application Git repository and bring the remediated g
 |---|---|---|
 | 0 Planning | Closed (sign-offs are ASSUMED, not signed) | docs/, 06_project_governance/ |
 | 1 Foundation | PARTIAL. Done: monorepo, API skeleton, shared package, lint, format, CI workflow, OpenAPI v1.1 draft (234 ops), Next.js web scaffold (build, tests, security headers), JS-only React Native scaffold (lint, Jest, Metro bundles). NOT done: DB connection and transaction helper, auth/session, TOTP MFA, rolePermissionPolicies engine, audit store, idempotency store, outbox, upload pipeline, GitHub Actions green run, native Android/iOS builds | evidence/M3 |
-| 2 Design system | NOT STARTED (web and mobile screens are placeholders; no tokens, no Noto fonts bundled) | none |
+| 2 Design system | STARTED: tokens (light, derived AA fixes, proposed dark), generated web CSS and mobile theme, Noto fonts bundled on web with licences; NO component library, no mobile fonts yet, no screens | D-0142 |
 | 3 MongoDB and backend | NOT STARTED (only GET /api/v1/health exists of 234 operations) | none |
 | 4 Business modules | NOT STARTED | none |
 | 5 Mobile app | NOT STARTED (one placeholder screen) | none |
@@ -434,3 +434,8 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (hardening: security review pass, D-0141)
 - Router start-up check for rate-limit policies (SEC-099) plus a DB-free wiring test; review observations recorded as SEC-100. The review was targeted (new code plus mechanical searches), not a full threat model. Local results are in evidence/M55; GitHub Actions run 48529821221: all three jobs passed, 519 of 519 api-db tests, and the stock-race load test passed again. The approved hardening list (mutation check, load test, review pass) is now done; remaining limits are in D-0140 and D-0141.
+
+## Update 2026-12-10 (design system start, D-0142)
+- One token source (`packages/shared/src/design/tokens.js`) generates `apps/web/app/tokens.css` and `apps/mobile/src/theme/tokens.js`; `npm run verify` fails if they drift. Web base styles now use tokens only, with Noto Sans and Noto Sans Devanagari (self-hosted, OFL-1.1, notices in `licenses/`), light and dark (device setting or `data-theme`), 2px focus ring, 48px controls, a skip link, Hindi line-breaking rules and reduced motion. Local `npm run ci` exit 0, 434 tests.
+- Contradiction for the owner: three pairs in the supplied provisional palette miss WCAG 2.2 AA (see D-0142). Source values are untouched; derived values were added beside them.
+- NOT done: mobile fonts (need native asset linking), a language and theme switcher, any component or screen, a visual check in a browser (nothing was rendered or looked at), a Hindi glyph check on a device.

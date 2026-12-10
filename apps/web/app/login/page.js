@@ -4,7 +4,7 @@ export const metadata = { title: 'Sign in | KPF Management Portal' };
 // with TOTP MFA for Super Admin and General Manager. No credentials are handled here.
 export default function LoginPage() {
   return (
-    <main>
+    <main id="main">
       <h1>Sign in</h1>
       <form>
         <label htmlFor="identifier">Username, email or mobile number</label>
