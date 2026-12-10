@@ -306,7 +306,7 @@ describe('stored pictures on a real replica set', { skip: URI ? false : 'MONGODB
     const _id = new ObjectId();
     await ctx.db
       .collection('products')
-      .insertOne({ _id, status, imageAssetIds: [new ObjectId(assetId)] }, { bypassDocumentValidation: true });
+      .insertOne({ _id, sku: `SKU-${_id}`, status, imageAssetIds: [new ObjectId(assetId)] }, { bypassDocumentValidation: true });
     return String(_id);
   };
   const runAd = async (imageAssetId, targeting = {}) => {
