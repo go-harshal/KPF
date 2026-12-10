@@ -1,0 +1,124 @@
+'use client';
+// Dashboard (A02): the KPI cards the API returns for this person's role and the chosen period. The server decides which cards a role
+// gets and computes every figure; this screen only shows them. The chart, action queue and recent-orders table in the design have no
+// API behind them yet (D-0146), so they are not drawn.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, formatWhen, query } from '../lib/api-client.js';
+import { formatDay, formatKpi } from '../lib/format.js';
+import { messages } from '../lib/i18n.js';
+
+const RANGES = ['TODAY', 'YESTERDAY', 'WEEK', 'MONTH', 'QUARTER', 'FINANCIAL_YEAR', 'CUSTOM'];
+
+export default function Dashboard({ lang }) {
+  const t = messages[lang];
+  const [range, setRange] = useState('MONTH');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [data, setData] = useState(null);
+  const [state, setState] = useState('loading'); // loading | ready | denied | badRange | failed
+  const latest = useRef(0);
+
+  const load = useCallback(
+    async (params) => {
+      const ticket = ++latest.current;
+      setState('loading');
+      const res = await apiGet(`/admin/dashboard${query(params)}`);
+      if (ticket !== latest.current) return;
+      if (res.ok) {
+        setData(res.data);
+        setState('ready');
+      } else setState(res.status === 403 ? 'denied' : res.status === 422 ? 'badRange' : 'failed');
+    },
+    [setState],
+  );
+
+  useEffect(() => {
+    // The custom range waits for the person to press Apply; every other range loads as soon as it is chosen.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (range !== 'CUSTOM') load({ range });
+  }, [range, load]);
+
+  const customReady = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
+  const shown = data?.dateRange;
+
+  return (
+    <section aria-labelledby="dash-h">
+      <h1 id="dash-h">{t.dash_title}</h1>
+      <p>{t.dash_intro}</p>
+
+      <div className="filters">
+        <label>
+          {t.dash_range}
+          <select value={range} onChange={(e) => setRange(e.target.value)}>
+            {RANGES.map((r) => (
+              <option key={r} value={r}>
+                {t[`range_${r}`]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {range === 'CUSTOM' && (
+          <form
+            className="filters"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (customReady) load({ range: 'CUSTOM', from, to });
+            }}
+          >
+            <label>
+              {t.dash_from}
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
+            </label>
+            <label>
+              {t.dash_to}
+              <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} required />
+            </label>
+            <button type="submit" disabled={!customReady} aria-disabled={!customReady}>
+              {t.dash_apply}
+            </button>
+          </form>
+        )}
+      </div>
+
+      <p role="status" aria-live="polite" className="table-note">
+        {state === 'loading' && t.users_loading}
+        {state === 'ready' && shown && `${t.dash_period}: ${formatDay(shown.from, lang)} – ${formatDay(shown.to, lang)} (${t.dash_ist})`}
+      </p>
+      {state === 'denied' && (
+        <p role="alert" className="form-error">
+          {t.dash_denied}
+        </p>
+      )}
+      {state === 'badRange' && (
+        <p role="alert" className="form-error">
+          {t.dash_badRange}
+        </p>
+      )}
+      {state === 'failed' && (
+        <p role="alert" className="form-error">
+          {t.errDown}{' '}
+          <button type="button" onClick={() => load(range === 'CUSTOM' ? { range, from, to } : { range })}>
+            {t.retry}
+          </button>
+        </p>
+      )}
+
+      {state === 'ready' && data?.widgets?.length === 0 && <p>{t.dash_none}</p>}
+      {data?.widgets?.length > 0 && (
+        <ul className="kpis" aria-busy={state === 'loading'}>
+          {data.widgets.map((w) => (
+            <li key={w.id} className="kpi">
+              <span className="kpi__label">{w.label?.[lang] || w.label?.en || w.id}</span>
+              <span className="kpi__value">{formatKpi(w, lang)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {state === 'ready' && data?.generatedAt && (
+        <p className="table-note">
+          {t.dash_updated}: {formatWhen(data.generatedAt, lang)}
+        </p>
+      )}
+    </section>
+  );
+}

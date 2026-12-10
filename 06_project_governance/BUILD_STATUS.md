@@ -452,3 +452,6 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-10 (staff users list and browser check, D-0145)
 - Built the read-only staff users list (A03), a collapsible menu for phones, and a manual real-browser check (`tools/browser-smoke`, evidence/M59). The browser check found and fixed four defects; axe-core reports 0 violations on 6 page states. Everything was checked against a stand-in API, not the real one.
 - NOT done: user create, edit and deactivate screens; keyboard-only and screen-reader testing; Safari and Edge; a favicon; running the real API behind the portal.
+
+## Update 2026-12-10 (dashboard A02, D-0146)
+Dashboard cards with period choice built; chart, action queue and recent orders NOT built (API does not provide them; owner decision needed). Browser run on stand-in API passed (evidence/M60). Format tests await CI.

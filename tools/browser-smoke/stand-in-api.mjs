@@ -59,6 +59,33 @@ http
         return role
           ? send(res, 200, { data: { id: 'u1', fullName: 'Asha Verma', email: 'a@b.test', managementRole: role } })
           : send(res, 401, {});
+      if (url.pathname === '/api/v1/admin/dashboard') {
+        if (!role) return send(res, 401, {});
+        const range = url.searchParams.get('range') ?? 'MONTH';
+        const from = url.searchParams.get('from') ?? '2026-12-01';
+        const to = url.searchParams.get('to') ?? '2026-12-10';
+        if (range === 'CUSTOM' && (Date.parse(to) - Date.parse(from)) / 86400000 > 400)
+          return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+        const widgets = [
+          { id: 'orders_placed', label: { en: 'Orders placed', hi: 'दिए गए ऑर्डर' }, format: 'NUMBER', value: 128 },
+          {
+            id: 'net_order_value',
+            label: { en: 'Net order value', hi: 'शुद्ध ऑर्डर मूल्य' },
+            format: 'CURRENCY',
+            value: range === 'TODAY' ? 0 : 24000050,
+          },
+          {
+            id: 'orders_pending_approval',
+            label: { en: 'Orders waiting for approval', hi: 'अनुमोदन की प्रतीक्षा में ऑर्डर' },
+            format: 'NUMBER',
+            value: 12,
+          },
+        ];
+        return send(res, 200, {
+          data: { dateRange: { range, from, to, timeZone: 'Asia/Kolkata' }, role, generatedAt: new Date().toISOString(), widgets },
+          requestId: 'r',
+        });
+      }
       if (url.pathname === '/api/v1/admin/users') {
         if (!role) return send(res, 401, {});
         if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });

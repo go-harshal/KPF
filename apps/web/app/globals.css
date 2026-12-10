@@ -321,3 +321,31 @@ a {
     display: block;
   }
 }
+
+.kpis {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+  background: var(--kpf-surface);
+}
+.kpi__label {
+  color: var(--kpf-muted);
+  font-size: 0.9375rem;
+}
+.kpi__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
