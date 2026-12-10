@@ -256,6 +256,59 @@ const EXCEPTIONS = [
   },
 ];
 
+// Customers (made-up data). c0 is active with two addresses; c1 waits for approval; c2 was rejected; c3 is suspended.
+const CUSTOMERS = Array.from({ length: 30 }, (_, i) => ({
+  id: 'c' + i,
+  fullName: i === 0 ? 'Ramesh Patel' : 'Customer ' + i,
+  email: 'customer' + i + '@example.test',
+  mobileMasked: '98XXXXXX' + String(10 + i),
+  businessName: i % 3 === 0 ? 'Patel Poultry Mart ' + i : undefined,
+  requestedCustomerTypes: i % 2 ? ['RESTAURANT'] : ['TRADER', 'SHOP_OWNER'],
+  ...(i === 0
+    ? {
+        approvedCustomerTypes: ['TRADER'],
+        pricingClassId: 'pc1',
+        approvedAt: '2026-12-02T09:00:00.000Z',
+        approvedBy: { id: 'u2', displayName: 'Ravi Kumar', role: 'SUPER_ADMIN' },
+      }
+    : {}),
+  status: i === 0 ? 'ACTIVE' : i === 2 ? 'REJECTED' : i === 3 ? 'SUSPENDED' : i < 8 ? 'PENDING_APPROVAL' : 'ACTIVE',
+  ...(i === 2 ? { rejectionReason: 'The business address could not be confirmed.' } : {}),
+  ...(i > 7 ? { approvedCustomerTypes: i % 2 ? ['RESTAURANT'] : ['SHOP_OWNER'] } : {}),
+  addresses:
+    i === 0
+      ? [
+          {
+            id: 'a1',
+            addressLine1: 'Shop 4, Main Market',
+            villageCity: 'Dewas',
+            district: 'Dewas',
+            state: 'Madhya Pradesh',
+            pinCode: '455001',
+            businessName: 'Patel Poultry Mart 0',
+            contactPerson: 'Ramesh Patel',
+            contactMobileMasked: '98XXXXXX10',
+            isDefault: true,
+            isActive: true,
+          },
+          {
+            id: 'a2',
+            addressLine1: 'Old godown road',
+            landmark: 'Near the water tank',
+            villageCity: 'Dewas',
+            district: 'Dewas',
+            state: 'Madhya Pradesh',
+            pinCode: '455001',
+            isDefault: false,
+            isActive: false,
+          },
+        ]
+      : [],
+  createdAt: new Date(Date.UTC(2026, 10, 1 + i, 6, 0)).toISOString(),
+  version: 1,
+}));
+const CUSTOMER_HIDDEN = new Map(); // what a staff edit stored but the API does not return
+
 const prodBody = (id) => {
   const n = Number(id.slice(1));
   const box = prodBox(id);
@@ -550,6 +603,38 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/customers')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/');
+        if (parts.length === 5) {
+          const q = url.searchParams;
+          console.log('CUSTQ', url.search);
+          const limit = Number(q.get('limit') ?? 25);
+          const start = Number(q.get('cursor') ?? 0);
+          const nextCursor = start + limit < CUSTOMERS.length ? String(start + limit) : null;
+          return send(res, 200, { items: CUSTOMERS.slice(start, start + limit), nextCursor, requestId: 'r' });
+        }
+        const found = CUSTOMERS.find((x) => x.id === parts[5]);
+        if (!found) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (req.method === 'GET') return send(res, 200, { data: found, requestId: 'r' }, { etag: `"${found.version}"` });
+        console.log('PCUST', req.method, 'if-match=' + req.headers['if-match'], 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        if (req.headers['if-match'] !== `"${found.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        const sent = JSON.parse(b || '{}');
+        if (sent.fullName !== undefined && sent.fullName.trim().length < 2)
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'fullName', message: 'NAME_TOO_SHORT' }] },
+          });
+        if (sent.alternateMobile === '9999999999') return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+        if (sent.fullName !== undefined) found.fullName = sent.fullName.trim();
+        const hidden = { ...sent };
+        delete hidden.fullName;
+        if (Object.keys(hidden).length) CUSTOMER_HIDDEN.set(found.id, { ...(CUSTOMER_HIDDEN.get(found.id) ?? {}), ...hidden });
+        found.version += 1;
+        return send(res, 200, { data: found, requestId: 'r' }, { etag: `"${found.version}"` });
       }
       if (url.pathname.startsWith('/api/v1/admin/inventory/')) {
         if (!role) return send(res, 401, {});

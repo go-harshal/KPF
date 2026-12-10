@@ -1,0 +1,32 @@
+Browser run of the customers screens (A05: list, detail, edit details) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as General Manager (the stand-in's code sign-in gives that role). Marketing's own-customers-only view and Assistant Manager's read-only view were NOT exercised in the browser; the grants are covered by unit tests, and the scope is decided by the API.
+The 'stale' step bumps the customer's version from outside the form (a second request), then saves from the form: the save must be refused with the stale message.
+
+customers rows / first / rejected / suspended => (25, 'Ramesh Patel | Patel Poultry Mart 0 | customer0@example.test | Trader | Active | 1 Nov 2026, 11:30 am', ['Customer 2 | - | customer2@example.test | Trader, Shop Owner | Rejected | 3 Nov 2026, 11:30 am', 'Customer 3 | Patel Poultry Mart 3 | customer3@example.test | Restaurant | Suspended | 4 Nov 2026, 11:30 am'])
+customers list light => axe violations: 0
+customers after load more / button still there => (30, 0)
+customer detail facts => Status | Active | Business | Patel Poultry Mart 0 | Email | customer0@example.test | Mobile | 98XXXXXX10 | Customer types asked for | Trader, Shop Owner | Customer types allowed | Trader | Pricing class (id) | pc1 | Registered | 1 Nov 2026, 11:30 am | Approved on | 2 Dec 2026, 2:30 pm | Approved by | Ravi Kumar
+customer detail addresses => ['Patel Poultry Mart 0 · Default address\nShop 4, Main Market, Dewas, Dewas, Madhya Pradesh, 455001\nRamesh Patel 98XXXXXX10', 'Patel Poultry Mart 0 · Not in use\nOld godown road, Near the water tank, Dewas, Dewas, Madhya Pradesh, 455001']
+customer detail light => axe violations: 0
+customer edit: focus / name prefilled / other boxes empty => ('Edit customer details', 'Ramesh Patel', ['', ''])
+customer edit light => axe violations: 0
+customer edit: nothing changed => Nothing was changed.
+customer edit: bad name and GSTIN => ['The name must be 2 to 120 characters.', 'The GSTIN must be 15 capital letters and digits.']
+customer edit with problems light => axe violations: 0
+customer edit: saved / heading / focus => ('Ramesh K Patel', 'The details were saved.')
+customer edit: server refusal without reasons => The details were not accepted. Check what you typed and try again.
+customer changed by someone else (status) => 200
+customer edit: stale => This customer changed since you opened the page. Reload the page and try again.
+missing customer => That customer was not found, or you may not see them.
+rejected customer facts => Status | Rejected | Business | - | Email | customer2@example.test | Mobile | 98XXXXXX12 | Customer types asked for | Trader, Shop Owner | Reason | The business address could not be confirmed. | Registered | 3 Nov 2026, 11:30 am
+customer detail hindi => axe violations: 0
+customer detail hindi facts => स्थिति | सक्रिय | व्यवसाय | Patel Poultry Mart 0 | ईमेल | customer0@example.test | मोबाइल | 98XXXXXX10 | माँगे गए ग्राहक प्रकार | व्यापारी, दुकानदार | अनुमत ग्राहक प्रकार | व्यापारी | मूल्य श्रेणी (आईडी) | pc1 | पंजीकरण | 1 नव॰ 2026, 11:30 am | अनुमोदन की तारीख | 2 दिस॰ 2026, 2:30 pm | किसने अनुमोदि
+
+--- whole run: pages checked with axe-core ---
+axe states with 0 violations: 46; states with violations: 0
+
+--- stand-in log: change requests (If-Match and CSRF header present on each) ---
+PCUST PATCH if-match="1" csrf=yes {"fullName":"Ramesh K Patel","alternateMobile":"9876543210","gstin":"23ABCDE1234F1Z5"}
+PCUST PATCH if-match="2" csrf=yes {"alternateMobile":"9999999999"}
+PCUST PATCH if-match="2" csrf=yes {"fullName":"Ramesh K Patel"}
+PCUST PATCH if-match="2" csrf=yes {"alternateMobile":"9876543210"}

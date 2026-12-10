@@ -35,7 +35,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard', 'onboarding', 'users', 'geography', 'products', 'inventory', 'orders', 'tickets', 'audit', 'settings'],
+    ['dashboard', 'onboarding', 'customers', 'users', 'geography', 'products', 'inventory', 'orders', 'tickets', 'audit', 'settings'],
   );
 });
 
@@ -93,4 +93,13 @@ test('only Super Admin and General Manager get the Record receipt button; Assist
     false,
     false,
   ]);
+});
+
+test('Marketing may read customers (own scope) but only Super Admin and General Manager get the edit button', () => {
+  const read = (role) => canOpen(role, 'endUsers', ['read']);
+  const write = (role) => canOpen(role, 'endUsers', ['write']);
+  const roles = ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY'];
+  assert.deepEqual(roles.map(read), [true, true, true, true, false]);
+  assert.deepEqual(roles.map(write), [true, true, false, false, false]);
+  assert.ok(ids('MARKETING').includes('customers'));
 });

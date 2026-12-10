@@ -517,3 +517,8 @@ CI for the stock screens commit 8580057: GitHub Actions run 48600685317, all thr
 
 ## Update 2026-12-10 (stock receipt, D-0161)
 The Record receipt form on the stock levels page (Super Admin and General Manager): product, variant, quantity, source, reference, reason; one Idempotency-Key per set of typed values. Browser run on the STAND-IN API passed, including a simulated lost answer where Save again added stock once (evidence/M74); the run found and fixed one accessibility defect (a list inside role=alert). P1-338 and P1-339 await the CI run. Not built: opening stock, adjustments, stock counts, location.
+
+CI for the receipt commit f516213: GitHub Actions run 48602242680, all three jobs passed. P1-338 and P1-339 are PASS.
+
+## Update 2026-12-10 (customers, D-0162)
+Screen A05: customers list, customer detail with addresses, and an edit form for Super Admin and General Manager (name, alternate mobile, GSTIN, notes; If-Match). Browser run on the STAND-IN API passed (evidence/M75), axe 0 violations on 46 page states. P1-341 and P1-342 await the CI run. Finding: the API does not return the saved alternate mobile, GSTIN or notes, so they cannot be shown or cleared. Not built: search or filter (none in the API), suspend or reactivate, CRM tabs.
