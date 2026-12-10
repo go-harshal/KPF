@@ -71,6 +71,58 @@ const orderBody = (id) => {
     requestId: 'r',
   };
 };
+const regBoxes = new Map(); // one little state per registration id, so each can be decided once
+const regOf = (id) => {
+  if (!regBoxes.has(id)) regBoxes.set(id, { status: 'PENDING_APPROVAL', version: 2, reason: null, approved: [], keys: new Set() });
+  return regBoxes.get(id);
+};
+const regBody = (id) => {
+  const box = regOf(id);
+  return {
+    id,
+    status: box.status,
+    version: box.version,
+    createdAt: '2026-12-09T08:15:00.000Z',
+    updatedAt: '2026-12-10T08:15:00.000Z',
+    marketingOwner: { id: 'u9', displayName: 'Meena Joshi', role: 'MARKETING' },
+    customer: {
+      id: 'c' + id,
+      fullName: id === 'r1' ? 'सुनील वर्मा' : 'Ravi Patel',
+      email: `customer-${id}@example.test`,
+      mobileMasked: '+91 ******4821',
+      businessName: 'Patel Chicken Centre',
+      requestedCustomerTypes: ['TRADER', 'SHOP_OWNER'],
+      approvedCustomerTypes: box.status === 'ACTIVE' ? box.approved : [],
+      status: box.status === 'ACTIVE' ? 'ACTIVE' : 'PENDING_APPROVAL',
+      ...(box.reason ? { rejectionReason: box.reason } : {}),
+      addresses: [
+        {
+          id: 'a1',
+          addressLine1: '12 Market Road',
+          villageCity: 'Dewas',
+          district: 'Dewas',
+          state: 'Madhya Pradesh',
+          pinCode: '455001',
+          contactPerson: 'Ravi Patel',
+          contactMobileMasked: '+91 ******4821',
+          isActive: true,
+        },
+      ],
+      createdAt: '2026-12-09T08:15:00.000Z',
+    },
+    approvalHistory:
+      box.status === 'PENDING_APPROVAL'
+        ? []
+        : [
+            {
+              decision: box.status === 'ACTIVE' ? 'APPROVED' : 'REJECTED',
+              actor: { id: 'u1', displayName: 'Asha Verma', role: 'GENERAL_MANAGER' },
+              at: '2026-12-10T09:00:00.000Z',
+              ...(box.reason ? { reason: box.reason } : {}),
+            },
+          ],
+  };
+};
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -232,6 +284,44 @@ http
           },
           requestId: 'r',
         });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/onboarding/')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/');
+        const isDecision = ['approve', 'reject'].includes(parts[parts.length - 1]);
+        const id = isDecision ? parts[parts.length - 2] : parts[parts.length - 1];
+        if (id === 'r404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (!isDecision) return send(res, 200, { data: regBody(id), requestId: 'r' });
+        const box = regOf(id);
+        const key = req.headers['idempotency-key'];
+        if (!key || key.length < 16) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+        console.log('DECISION', parts[parts.length - 1], key.length, b);
+        if (box.keys.has(key)) return send(res, 200, { data: regBody(id), requestId: 'r' });
+        const sent = JSON.parse(b || '{}');
+        if (sent.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (box.status !== 'PENDING_APPROVAL') return send(res, 409, { code: 'ONBOARDING_STATE_INVALID', status: 409 });
+        const approve = parts[parts.length - 1] === 'approve';
+        if (!approve && (typeof sent.reason !== 'string' || sent.reason.trim().length < 5))
+          return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+        if (approve && (!Array.isArray(sent.approvedCustomerTypes) || sent.approvedCustomerTypes.length === 0))
+          return send(res, 422, { code: 'TYPES_NOT_VALID', status: 422 });
+        box.keys.add(key);
+        box.status = approve ? 'ACTIVE' : 'REJECTED';
+        box.approved = approve ? sent.approvedCustomerTypes : [];
+        box.reason = approve ? null : sent.reason;
+        box.version += 1;
+        return send(res, 200, { data: regBody(id), requestId: 'r' });
+      }
+      if (url.pathname === '/api/v1/admin/onboarding') {
+        if (!role) return send(res, 401, {});
+        const wanted = url.searchParams.get('status') ?? 'PENDING_APPROVAL';
+        const all = Array.from({ length: 30 }, (_, i) => `r${i}`);
+        const rows = all.filter((id) => (regOf(id), regOf(id).status === wanted));
+        const limit = Number(url.searchParams.get('limit') ?? 25);
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const items = rows.slice(start, start + limit).map(regBody);
+        const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+        return send(res, 200, { items, nextCursor, requestId: 'r' });
       }
       if (url.pathname.startsWith('/api/v1/admin/orders/')) {
         if (!role) return send(res, 401, {});

@@ -1,0 +1,31 @@
+Browser run of the customer approval screens (A04) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright; axe-core on each page state.
+
+approvals rows first page => 25
+approvals rows after load more => 30
+approvals first row => Ravi Patel | Patel Chicken Centre | customer-r0@example.test | Trader, Shop Owner | Waiting for approval | 9 Dec 2026, 1:45 pm
+approvals list light => axe violations: 0
+approved filter (none yet) => No registrations match this filter.
+approval detail heading => सुनील वर्मा
+approval detail facts => ['Status = Waiting for approval', 'Business = Patel Chicken Centre', 'Email = customer-r1@example.test', 'Mobile = +91 ******4821', 'Customer types asked for = Trader, Shop Owner', 'Registered by (Marketing) = Meena Joshi', 'Registered = 9 Dec 2026, 1:45 pm']
+approval detail address => Patel Chicken Centre
+12 Market Road, Dewas, Dewas, Madhya Pradesh, 455001
+Ravi Patel +91 ******4821
+approval detail light => axe violations: 0
+reject panel focus => H2: Reject this customer?
+reject with empty reason => Check the reason: it needs 5 to 1,000 characters.
+reject empty: focus on message => form-error
+after reject: facts => ['Status = Rejected', 'Business = Patel Chicken Centre', 'Email = customer-r1@example.test', 'Mobile = +91 ******4821', 'Customer types asked for = Trader, Shop Owner', 'Reason = Business address could not be confirmed.', 'Registered by (Marketing) = Meena Joshi', 'Registered = 9 Dec 2026, 1:45 pm']
+after reject: message => The registration was rejected.
+after reject: decision buttons left => 0
+after reject: history => ['Rejected · Asha Verma · 10 Dec 2026, 2:30 pm | Business address could not be confirmed.']
+approval rejected light => axe violations: 0
+approve panel: types ticked by default => ['Trader:true', 'Shop Owner:true']
+approve with no types => Tick at least one customer type to allow.
+approval approve panel light => axe violations: 0
+after approve: facts => ['Status = Approved', 'Business = Patel Chicken Centre', 'Email = customer-r2@example.test', 'Mobile = +91 ******4821', 'Customer types asked for = Trader, Shop Owner', 'Customer types allowed = Shop Owner', 'Registered by (Marketing) = Meena Joshi', 'Registered = 9 Dec 2026, 1:45 pm']
+missing registration => This registration was not found, or you may not see it.
+
+Decision requests the stand-in API received (customer registrations):
+DECISION reject 36 {"reason":"Business address could not be confirmed.","expectedVersion":2}
+DECISION approve 36 {"approvedCustomerTypes":["SHOP_OWNER"],"expectedVersion":2}

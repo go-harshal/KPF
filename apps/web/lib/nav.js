@@ -12,7 +12,7 @@ export const NAV_GROUPS = Object.freeze([
   {
     id: 'people',
     items: [
-      { id: 'onboarding', fn: ['onboardingApproval', 'onboardingDrafts'], href: '/portal/onboarding', screen: 'A04' },
+      { id: 'onboarding', fn: ['onboardingApproval', 'onboardingDrafts'], href: '/portal/onboarding', built: true, screen: 'A04' },
       { id: 'customers', fn: 'endUsers', href: '/portal/customers', screen: 'A05' },
       { id: 'users', fn: 'managementAccounts', href: '/portal/users', built: true, screen: 'A03' },
       { id: 'geography', fn: 'areaPin', href: '/portal/geography', screen: 'A06' },

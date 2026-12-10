@@ -35,7 +35,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard', 'users', 'orders', 'tickets', 'settings'],
+    ['dashboard', 'onboarding', 'users', 'orders', 'tickets', 'settings'],
   );
 });
 

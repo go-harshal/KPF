@@ -484,3 +484,6 @@ Read-only ticket detail with thread. No actions yet. Browser run on stand-in API
 Approve and reject on the order detail page with confirmation, reason, version and one-time key. Checked in a browser against a STAND-IN decision rule only; the real approval logic (price re-read, stock) is tested by the API integration tests, not by this screen test. Role-gate unit test awaits CI. Browser run passed (evidence/M67).
 
 CI for the ticket detail and the order approve/reject commits: GitHub Actions runs 48588824775 and 48589579814, all three jobs (verify, mobile, api-db) passed. P1-322 is PASS.
+
+## Update 2026-12-10 (customer approval queue, D-0155)
+Screen A04: list by status with Load more, registration detail (types, addresses, Marketing owner, decision history), approve (choose which requested types to allow) and reject (reason the customer sees), with version and one-time key. Local `npm run ci`: 467 tests, 0 fail, web build lists the two new routes. Browser run on the STAND-IN API passed (evidence/M68), axe 0 violations. NOT built: Super Admin override of a rejection (needs a step-up sign-in screen) and the pricing class choice on approve. The nav role-gate test (P1-324) awaits the CI run.
