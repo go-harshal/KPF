@@ -1,0 +1,254 @@
+// Excel exports of the sales reports (D-0139; PRD 14, 16.4). Super Admin only. Asking creates a job and answers 202; the worker builds the
+// file; the file is kept for EXPORT_TTL_MS after it is ready and then removed. Every file carries a visible "confidential" banner, a
+// printed header and footer, and the name of the person who asked. Asking and downloading are both audited.
+import crypto from 'node:crypto';
+import { ObjectId } from 'mongodb';
+import { ApiError } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
+import { EXPORT_JOBS, EXPORT_TYPES_BUILT, MAX_OPEN_EXPORTS } from '../db/exports.js';
+import { buildXlsx } from '../reports/xlsx.js';
+import { StorageError } from '../uploads/storage.js';
+
+export const EXPORT_TTL_MS = 15 * 60 * 1000;
+const STALE_PROCESSING_MS = 10 * 60 * 1000;
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const KIND = { SALES_MONTHLY: 'MONTHLY', SALES_YEARLY: 'YEARLY' };
+const FILTER_KEYS = {
+  SALES_MONTHLY: ['year', 'month', 'pinCodeId', 'customerType'],
+  SALES_YEARLY: ['financialYear', 'pinCodeId', 'customerType'],
+};
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+const validation = (path, message) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
+    meta: { errors: [{ path, message }] },
+  });
+const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
+const iso = (d) => new Date(d).toISOString();
+
+export function createExportService({ client, db, storage, dashboard, clock = () => new Date() }) {
+  const jobs = db.collection(EXPORT_JOBS);
+
+  const audit = (action, job, actor, { ip, requestId }, after = null) =>
+    appendAuditEvent(
+      db,
+      {
+        actorUserId: actor.id ? String(actor.id) : null,
+        actorRole: actor.role,
+        actorName: actor.fullName ?? null,
+        action,
+        module: 'exports',
+        targetType: 'exportJob',
+        targetId: String(job._id),
+        before: null,
+        after: { exportType: job.exportType, filters: job.filters, ...(after ?? {}) },
+        ip: ip ?? null,
+        requestId,
+        reason: null,
+      },
+      { clock },
+    );
+
+  const toResource = (j, baseUrl) => ({
+    id: String(j._id),
+    exportType: j.exportType,
+    status: j.status,
+    createdAt: iso(j.createdAt),
+    ...(j.expiresAt ? { expiresAt: iso(j.expiresAt) } : {}),
+    ...(j.status === 'READY' ? { downloadUrl: `${baseUrl}/admin/exports/${j._id}/download` } : {}),
+    watermarked: true,
+  });
+
+  function checkBody(body) {
+    if (!EXPORT_TYPES_BUILT.includes(body.exportType)) throw validation('exportType', 'EXPORT_TYPE_NOT_AVAILABLE');
+    if (body.format !== undefined && body.format !== 'XLSX') throw validation('format', 'ONLY_XLSX');
+    if (body.watermark !== undefined && body.watermark !== true) throw validation('watermark', 'MUST_BE_TRUE');
+    const f = body.filters;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) throw validation('filters', 'MUST_BE_AN_OBJECT');
+    const allowed = FILTER_KEYS[body.exportType];
+    const filters = {};
+    for (const [k, v] of Object.entries(f)) {
+      if (!allowed.includes(k)) throw validation(`filters.${k}`, 'FILTER_NOT_ALLOWED');
+      if (typeof v !== 'string' && typeof v !== 'number') throw validation(`filters.${k}`, 'MUST_BE_TEXT_OR_NUMBER');
+      filters[k] = String(v);
+    }
+    return filters;
+  }
+
+  async function expireIfDue(job) {
+    if (job.status !== 'READY' || job.expiresAt > clock()) return job;
+    const done = await jobs.findOneAndUpdate(
+      { _id: job._id, status: 'READY' },
+      { $set: { status: 'EXPIRED', storageKey: null, updatedAt: clock() } },
+      { returnDocument: 'after' },
+    );
+    if (job.storageKey) await storage.remove('assets', job.storageKey).catch(() => {});
+    return done ?? { ...job, status: 'EXPIRED' };
+  }
+
+  const money = (paise) => paise / 100;
+  function workbookFor(job, report) {
+    const stamp = iso(clock());
+    const banner = `CONFIDENTIAL - Kunal Poultry Farms - exported by ${job.requestedByName ?? 'Super Admin'} on ${stamp}`;
+    const bold = (v) => ({ v, bold: true });
+    const summary = [
+      [bold(banner)],
+      [],
+      [bold('Sales report'), report.period],
+      ['Basis', 'Orders counted by the day they were placed (India time); cancelled and rejected orders left out'],
+      ['Currency', 'INR (rupees)'],
+      [],
+      [bold('Item'), bold('Value')],
+      ['Orders', report.totalOrders],
+      ['Gross sales (before discounts)', money(report.grossSalesPaise)],
+      ['Discounts', money(report.discountPaise)],
+      ['Refunds', money(report.refundPaise)],
+      ['Net sales (after discounts, GST included)', money(report.netSalesPaise)],
+    ];
+    const split = (dimension, label) => [
+      [bold(banner)],
+      [],
+      [bold(label), bold('Orders'), bold('Gross sales'), bold('Discounts'), bold('Net sales')],
+      ...report.breakdown
+        .filter((b) => b.dimension === dimension)
+        .map((b) => [b.key, b.orders, money(b.grossSalesPaise), money(b.discountPaise), money(b.netSalesPaise)]),
+    ];
+    return buildXlsx(
+      [
+        { name: 'Summary', widths: [44, 60], rows: summary },
+        { name: 'By customer type', widths: [24, 10, 16, 16, 16], rows: split('CUSTOMER_TYPE', 'Customer type') },
+        { name: 'By PIN code', widths: [24, 10, 16, 16, 16], rows: split('PIN_CODE', 'PIN code') },
+      ],
+      {
+        title: `Sales report ${report.period}`,
+        header: 'CONFIDENTIAL - Kunal Poultry Farms',
+        footer: `Exported by ${job.requestedByName ?? 'Super Admin'} on ${stamp}`,
+      },
+    );
+  }
+
+  return Object.freeze({
+    async create({ actor, body, idempotencyKey, baseUrl, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const filters = checkBody(body);
+      // Reading the figures once now refuses bad periods and filters before a job is queued.
+      await dashboard.salesFigures({ kind: KIND[body.exportType], query: filters, scope: null });
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `post_admin_exports:${actor.id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'post_admin_exports', body: { exportType: body.exportType, filters } }),
+        },
+        async (session) => {
+          const open = await jobs.countDocuments(
+            { requestedBy: new ObjectId(String(actor.id)), status: { $in: ['QUEUED', 'PROCESSING'] } },
+            { session },
+          );
+          if (open >= MAX_OPEN_EXPORTS)
+            throw new ApiError(409, 'EXPORT_LIMIT_REACHED', 'Too many exports', 'Wait for your earlier exports to finish.');
+          const at = clock();
+          const job = {
+            _id: new ObjectId(),
+            requestedBy: new ObjectId(String(actor.id)),
+            requestedByName: actor.fullName ?? 'Super Admin',
+            exportType: body.exportType,
+            filters,
+            status: 'QUEUED',
+            createdAt: at,
+            updatedAt: at,
+          };
+          await jobs.insertOne(job, { session });
+          await audit('EXPORT_REQUESTED', job, actor, { ip, requestId });
+          return { status: 202, body: toResource(job, baseUrl) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body };
+    },
+
+    async get({ actor, id, baseUrl }) {
+      const _id = oidOf(id);
+      const found = _id ? await jobs.findOne({ _id, requestedBy: new ObjectId(String(actor.id)) }) : null;
+      if (!found) throw notFound();
+      return { status: 200, data: toResource(await expireIfDue(found), baseUrl) };
+    },
+
+    // The file itself. 404 for a job that is not yours or not ready; 410 once it has expired.
+    async download({ actor, id, ip, requestId }) {
+      const _id = oidOf(id);
+      const found = _id ? await jobs.findOne({ _id, requestedBy: new ObjectId(String(actor.id)) }) : null;
+      if (!found) throw notFound();
+      const job = await expireIfDue(found);
+      if (job.status === 'EXPIRED')
+        throw new ApiError(410, 'EXPORT_EXPIRED', 'Export expired', 'This file is no longer available. Ask for a new export.');
+      if (job.status !== 'READY' || !job.storageKey) throw notFound();
+      let buffer;
+      try {
+        buffer = await storage.read('assets', job.storageKey, { maxBytes: Number(job.bytes) });
+      } catch (err) {
+        if (err instanceof StorageError) throw notFound();
+        throw err;
+      }
+      await audit('EXPORT_DOWNLOADED', job, actor, { ip, requestId });
+      return { type: XLSX_TYPE, buffer, name: `kpf-${job.exportType.toLowerCase().replace(/_/g, '-')}-${String(job._id).slice(-6)}.xlsx` };
+    },
+
+    // Worker: builds queued exports, fails ones stuck in PROCESSING, and removes files whose time is up.
+    async processQueued({ limit = 5 } = {}) {
+      const now = clock();
+      const stuck = await jobs.updateMany(
+        { status: 'PROCESSING', startedAt: { $lt: new Date(now.getTime() - STALE_PROCESSING_MS) } },
+        { $set: { status: 'FAILED', errorCode: 'TIMED_OUT', updatedAt: now } },
+      );
+      let built = 0;
+      let failed = stuck.modifiedCount;
+      for (let n = 0; n < limit; n++) {
+        const job = await jobs.findOneAndUpdate(
+          { status: 'QUEUED' },
+          { $set: { status: 'PROCESSING', startedAt: clock(), updatedAt: clock() } },
+          { sort: { createdAt: 1 }, returnDocument: 'after' },
+        );
+        if (!job) break;
+        try {
+          const report = await dashboard.salesFigures({ kind: KIND[job.exportType], query: job.filters, scope: null });
+          const buffer = workbookFor(job, report);
+          const storageKey = await storage.put(buffer, 'assets');
+          const readyAt = clock();
+          await jobs.updateOne(
+            { _id: job._id, status: 'PROCESSING' },
+            {
+              $set: {
+                status: 'READY',
+                storageKey,
+                bytes: buffer.length,
+                checksumSha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+                readyAt,
+                expiresAt: new Date(readyAt.getTime() + EXPORT_TTL_MS),
+                errorCode: null,
+                updatedAt: readyAt,
+              },
+            },
+          );
+          built += 1;
+        } catch (err) {
+          failed += 1;
+          await jobs.updateOne(
+            { _id: job._id, status: 'PROCESSING' },
+            { $set: { status: 'FAILED', errorCode: String(err?.code ?? 'GENERATION_FAILED').slice(0, 60), updatedAt: clock() } },
+          );
+        }
+      }
+      return { built, failed };
+    },
+
+    async sweepExpired({ limit = 100 } = {}) {
+      const due = await jobs
+        .find({ status: 'READY', expiresAt: { $lt: clock() } })
+        .limit(limit)
+        .toArray();
+      for (const job of due) await expireIfDue(job);
+      return { expired: due.length };
+    },
+  });
+}

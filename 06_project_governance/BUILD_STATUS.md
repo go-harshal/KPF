@@ -418,3 +418,6 @@ Create/identify the actual application Git repository and bring the remediated g
 
 ## Update 2026-12-10 (notification inbox, D-0138)
 - No contract change (243 operations); handlers 200 of 243. Owner confirmed the KPI card list. Built the customer inbox (list and mark read); it is empty until the sender is built. Local `npm run ci` exit 0; the DB tests skip locally; GitHub Actions run 48520882507 on f4b5840 passed all three jobs (evidence/M52).
+
+## Update 2026-12-10 (Excel exports, D-0139)
+- Contract `1.1.0-draft.36`, 244 operations; handlers 203 of 244 (create, read, download). Worker gains the export job and the expiry sweep. New dependency fflate (no advisories). Local `npm run ci` exit 0; the DB tests skip locally and await the GitHub Actions run (evidence/M53). Owner to approve the 15 minute life, the 5-job limit and the watermark wording; the file has not been opened in real Excel.

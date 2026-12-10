@@ -221,7 +221,7 @@ export function createDashboardService({ db, clock = () => new Date() }) {
     },
 
     // One report: totals and a breakdown by customer type and by PIN code, for orders placed in the period (order date).
-    async salesReport({ kind, query, scope, actor, ip, requestId }) {
+    async salesFigures({ kind, query, scope }) {
       const allowed = kind === 'MONTHLY' ? ['year', 'month', 'pinCodeId', 'customerType'] : ['financialYear', 'pinCodeId', 'customerType'];
       const unknown = Object.keys(query).filter((k) => !allowed.includes(k));
       if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
@@ -275,7 +275,23 @@ export function createDashboardService({ db, clock = () => new Date() }) {
         discountPaise: num(r.discount),
         netSalesPaise: num(r.net),
       });
-      const now = clock();
+      return {
+        period,
+        basis: 'ORDER_DATE',
+        totalOrders: t.orders,
+        grossSalesPaise: num(t.gross),
+        discountPaise: num(t.discount),
+        refundPaise: 0,
+        netSalesPaise: num(t.net),
+        currency: 'INR',
+        breakdown: [...facet.byType.map(row('CUSTOMER_TYPE')), ...facet.byPin.map(row('PIN_CODE'))],
+        generatedAt: clock().toISOString(),
+      };
+    },
+
+    // One report as the API sends it: figures plus a trace that somebody looked (PRD 16.4).
+    async salesReport({ kind, query, scope, actor, ip, requestId }) {
+      const data = await this.salesFigures({ kind, query, scope });
       await appendAuditEvent(
         db,
         {
@@ -285,30 +301,16 @@ export function createDashboardService({ db, clock = () => new Date() }) {
           action: 'REPORT_VIEWED',
           module: 'reports',
           targetType: 'salesReport',
-          targetId: `${kind}:${period}`,
+          targetId: `${kind}:${data.period}`,
           before: null,
-          after: { kind, period, pinCodeId: query.pinCodeId ?? null, customerType: query.customerType ?? null },
+          after: { kind, period: data.period, pinCodeId: query.pinCodeId ?? null, customerType: query.customerType ?? null },
           ip: ip ?? null,
           requestId,
           reason: null,
         },
         { clock },
       );
-      return {
-        status: 200,
-        data: {
-          period,
-          basis: 'ORDER_DATE',
-          totalOrders: t.orders,
-          grossSalesPaise: num(t.gross),
-          discountPaise: num(t.discount),
-          refundPaise: 0,
-          netSalesPaise: num(t.net),
-          currency: 'INR',
-          breakdown: [...facet.byType.map(row('CUSTOMER_TYPE')), ...facet.byPin.map(row('PIN_CODE'))],
-          generatedAt: now.toISOString(),
-        },
-      };
+      return { status: 200, data };
     },
   });
 }

@@ -27,14 +27,15 @@ N19 draft.26: device operations describe the decided behaviour (D-0126)
 N20 draft.27: grievance resource gains category, priority, orderId and resolution; status values defined; operations describe the decided behaviour (D-0127)
 N21 draft.28: privacy request resource gains reason; operations describe the decided behaviour (D-0128)
 N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)
-N23 draft.35: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)
-N24 draft.35: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)
-N25 draft.35: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)
-N26 draft.35: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)
-N27 draft.35: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)
-N28 draft.35: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)
+N23 draft.36: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)
+N24 draft.36: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)
+N25 draft.36: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)
+N26 draft.36: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)
+N27 draft.36: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)
+N28 draft.36: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)
+N29 draft.36: exports gain a download operation; stray query parameters removed; built types and limits described (D-0139)
 M01 x-permission-action on all operations; x-idempotency-required on 58; x-audit-event on 104
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 158 management, 53 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 83 operations; x-self-approval-policy:false on 16 operations
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 159 management, 53 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 84 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
@@ -50,7 +51,7 @@ N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing d
 N10 draft.17: the eight hand-off operations describe the single-use link (shown once, stored hashed), the 60-minute session, the uniform 410, the draft lock for staff (409 HANDOFF_ISSUED on PATCH /admin/onboarding/drafts/{id}), the email confirmation link (queued by redeem and by an email change; no resend operation), the submit rules and the proposed limits
 N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
-added operations: 56
+added operations: 57
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -107,3 +108,4 @@ get_admin_inventory_location
 put_admin_inventory_location
 get_assets_id_content
 post_admin_tickets_id_messages
+get_admin_exports_id_download

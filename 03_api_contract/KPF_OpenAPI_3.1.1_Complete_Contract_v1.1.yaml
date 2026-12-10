@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.35
+  version: 1.1.0-draft.36
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.35:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.36:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -10227,7 +10227,7 @@ paths:
         - Exports
       operationId: post_admin_exports
       summary: Queue a permitted XLSX export
-      description: Queue a permitted XLSX export. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Super Admin only; needs a recent second check. Queues an Excel export and answers 202 with the job. Built types: SALES_MONTHLY (filters year and month, optional pinCodeId and customerType) and SALES_YEARLY (financialYear, optional pinCodeId and customerType); any other type is 422 EXPORT_TYPE_NOT_AVAILABLE. Every file carries a confidential banner, a printed header and footer, and the name of the person who asked. At most 5 unfinished exports per person (409 EXPORT_LIMIT_REACHED). Requires Idempotency-Key."
       responses:
         "202":
           description: Accepted for asynchronous processing or secure handoff creation.
@@ -10274,11 +10274,6 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -10311,11 +10306,11 @@ paths:
         SUPER_ADMIN: ALL
   /admin/exports/{id}:
     get:
-      tags:
+      tags: &a15
         - Exports
       operationId: get_admin_exports_id
       summary: Check job / fetch short-lived file
-      description: Check job / fetch short-lived file. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "The job and its status: QUEUED, PROCESSING, READY (with downloadUrl and expiresAt), FAILED or EXPIRED. The file is kept for 15 minutes after it is ready. Only the person who asked can read a job; anyone else gets 404."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -10356,30 +10351,13 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - name: id
+        - &a16
+          name: id
           in: path
           required: true
           schema:
             type: string
             minLength: 1
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - name: cursor
-          in: query
-          required: false
-          schema:
-            type: string
       x-required-roles:
         - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
@@ -18369,6 +18347,51 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
+  /admin/exports/{id}/download:
+    get:
+      tags: *a15
+      operationId: get_admin_exports_id_download
+      summary: Download an export file
+      description: The Excel file of a READY export, only for the person who asked. 404 when the job is not theirs or not ready; 410 EXPORT_EXPIRED after the 15 minutes. Sent with Cache-Control no-store and as an attachment. Downloads are audited.
+      parameters:
+        - *a16
+      responses:
+        "200":
+          description: The Excel file.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      x-permission-action: download:list
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: exports
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-required-roles:
+        - SUPER_ADMIN
 components:
   securitySchemes:
     bearerAuth:
@@ -20356,16 +20379,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a16
+        challengeId: &a18
           type: string
-        methods: &a17
+        methods: &a19
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a18
+        expiresAt: &a20
           type: string
           format: date-time
       additionalProperties: false
@@ -21927,6 +21950,7 @@ components:
         downloadUrl:
           type: string
           format: uri
+          description: Sent only while READY. Needs the same sign-in as the API and a recent second check.
         watermarked:
           type: boolean
       additionalProperties: false
@@ -24881,7 +24905,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a15
+        routes: &a17
           type: array
           items:
             type: object
@@ -24915,7 +24939,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a15
+        routes: *a17
         expectedVersion:
           type: integer
           minimum: 0
@@ -25273,9 +25297,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a16
-        methods: *a17
-        expiresAt: *a18
+        challengeId: *a18
+        methods: *a19
+        expiresAt: *a20
         provisioning:
           type: object
           required:
@@ -25299,9 +25323,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a16
-        methods: *a17
-        expiresAt: *a18
+        challengeId: *a18
+        methods: *a19
+        expiresAt: *a20
         recoveryCodes:
           type: array
           minItems: 10

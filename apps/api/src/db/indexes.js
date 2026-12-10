@@ -9,6 +9,7 @@ import { AD_SPECS } from './ads.js';
 import { CMS_SPECS } from './cms.js';
 import { DASHBOARD_SPECS } from './dashboard.js';
 import { NOTIFICATION_SPECS } from './notifications.js';
+import { EXPORT_SPECS } from './exports.js';
 import { COUPON_SPECS } from './coupons.js';
 import { devicesSpec } from './devices.js';
 import { favouritesSpec } from './favourites.js';
@@ -43,6 +44,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...CMS_SPECS,
   ...DASHBOARD_SPECS,
   ...NOTIFICATION_SPECS,
+  ...EXPORT_SPECS,
   favouritesSpec,
   devicesSpec,
   grievancesSpec,

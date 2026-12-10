@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.35
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.36
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.35';
+d.info.version = '1.1.0-draft.36';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,14 +2044,14 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
-// ---------------------------------------------------------------- draft.35: order edits (D-0131)
+// ---------------------------------------------------------------- draft.36: order edits (D-0131)
 d.paths['/orders/{id}'].patch.parameters = d.paths['/orders/{id}'].patch.parameters.filter((p) => p.name !== 'status');
 d.paths['/orders/{id}'].patch.description =
   'The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key.';
 d.paths['/admin/orders/{id}'].patch.description =
   'Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.';
-note('N23 draft.35: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
-// ---------------------------------------------------------------- draft.35: advertisements (D-0132)
+note('N23 draft.36: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
+// ---------------------------------------------------------------- draft.36: advertisements (D-0132)
 for (const [path, m] of [
   ['/admin/ads', 'post'],
   ['/admin/ads/{id}', 'patch'],
@@ -2075,9 +2075,9 @@ d.paths['/admin/ads/{id}/pause'].post.description =
 d.paths['/admin/ads/{id}/archive'].post.description =
   'The delete: the banner is kept but never shown or edited again (409 AD_ALREADY_ARCHIVED). Super Admin only (PRD 9.4).';
 note(
-  'N24 draft.35: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
+  'N24 draft.36: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
 );
-// ---------------------------------------------------------------- draft.35: CMS content (D-0133)
+// ---------------------------------------------------------------- draft.36: CMS content (D-0133)
 S.CmsContent = {
   type: 'object',
   required: ['en', 'hi'],
@@ -2108,9 +2108,9 @@ d.paths['/admin/cms/{key}/versions'].get.description =
 d.paths['/admin/cms/{key}/restore'].post.description =
   'Copies an old version into a new live version; history is never changed. 422 VERSION_NOT_FOUND for a version of another key, 409 NOTHING_TO_CHANGE if it is already live. Any draft is kept.';
 note(
-  'N25 draft.35: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)',
+  'N25 draft.36: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)',
 );
-// ---------------------------------------------------------------- draft.35: serving stored pictures (D-0134)
+// ---------------------------------------------------------------- draft.36: serving stored pictures (D-0134)
 {
   const put = d.paths['/assets/{id}/content'].put;
   const image = { schema: { type: 'string', format: 'binary' } };
@@ -2142,8 +2142,8 @@ note(
   };
   added.push('get_assets_id_content');
 }
-note('N26 draft.35: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)');
-// ---------------------------------------------------------------- draft.35: staff reply to a ticket (D-0135)
+note('N26 draft.36: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)');
+// ---------------------------------------------------------------- draft.36: staff reply to a ticket (D-0135)
 {
   const op = structuredClone(d.paths['/tickets/{id}/messages'].post);
   for (const k of Object.keys(op)) if (k.startsWith('x-')) delete op[k];
@@ -2155,8 +2155,8 @@ note('N26 draft.35: new operation get_assets_id_content serves stored pictures (
   d.paths['/admin/tickets/{id}/messages'] = { post: op };
   added.push('post_admin_tickets_id_messages');
 }
-note('N27 draft.35: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)');
-// ---------------------------------------------------------------- draft.35: dashboard, KPI list and sales reports (D-0137)
+note('N27 draft.36: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)');
+// ---------------------------------------------------------------- draft.36: dashboard, KPI list and sales reports (D-0137)
 {
   const query = (name, schema, description) => ({ name, in: 'query', required: false, schema, ...(description ? { description } : {}) });
   S.KpiDefinitionResource = {
@@ -2260,8 +2260,51 @@ note('N27 draft.35: new operation post_admin_tickets_id_messages lets staff repl
     'Sales for one financial year (1 April to 31 March, India time, for example 2026-27). Same figures and breakdown as the monthly report. Viewing is audited.';
 }
 note(
-  'N28 draft.35: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)',
+  'N28 draft.36: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)',
 );
+// ---------------------------------------------------------------- draft.36: Excel exports of the sales reports (D-0139)
+{
+  const drop = (op, names) => (op.parameters = op.parameters.filter((x) => !names.includes(x.name)));
+  const post = d.paths['/admin/exports'].post;
+  drop(post, ['status']);
+  post.description =
+    'Super Admin only; needs a recent second check. Queues an Excel export and answers 202 with the job. Built types: SALES_MONTHLY (filters year and month, optional pinCodeId and customerType) and SALES_YEARLY (financialYear, optional pinCodeId and customerType); any other type is 422 EXPORT_TYPE_NOT_AVAILABLE. Every file carries a confidential banner, a printed header and footer, and the name of the person who asked. At most 5 unfinished exports per person (409 EXPORT_LIMIT_REACHED). Requires Idempotency-Key.';
+  const get = d.paths['/admin/exports/{id}'].get;
+  drop(get, ['status', 'limit', 'cursor']);
+  get.description =
+    'The job and its status: QUEUED, PROCESSING, READY (with downloadUrl and expiresAt), FAILED or EXPIRED. The file is kept for 15 minutes after it is ready. Only the person who asked can read a job; anyone else gets 404.';
+  S.ExportJobResource.properties.downloadUrl.description =
+    'Sent only while READY. Needs the same sign-in as the API and a recent second check.';
+  d.paths['/admin/exports/{id}/download'] = {
+    get: {
+      tags: get.tags,
+      operationId: 'get_admin_exports_id_download',
+      summary: 'Download an export file',
+      description:
+        'The Excel file of a READY export, only for the person who asked. 404 when the job is not theirs or not ready; 410 EXPORT_EXPIRED after the 15 minutes. Sent with Cache-Control no-store and as an attachment. Downloads are audited.',
+      parameters: [get.parameters[0]],
+      responses: {
+        200: {
+          description: 'The Excel file.',
+          content: {
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } },
+          },
+        },
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: { $ref: '#/components/responses/Forbidden' },
+        404: { $ref: '#/components/responses/NotFound' },
+        410: { $ref: '#/components/responses/Gone' },
+        429: { $ref: '#/components/responses/RateLimited' },
+        500: { $ref: '#/components/responses/InternalError' },
+        503: { $ref: '#/components/responses/ServiceUnavailable' },
+      },
+      security: structuredClone(get.security),
+    },
+  };
+  added.push('get_admin_exports_id_download');
+}
+note('N29 draft.36: exports gain a download operation; stray query parameters removed; built types and limits described (D-0139)');
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
@@ -2736,7 +2779,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.35:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.36:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

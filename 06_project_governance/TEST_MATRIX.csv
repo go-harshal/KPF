@@ -329,3 +329,9 @@ P1-277,D-0137,Dashboard and reports,Preferences: permitted cards only; order; ve
 P1-278,D-0137,Dashboard and reports,Monthly and yearly sales reports: totals; breakdown; month edge in India time; bad input; roles; audited,passed in GitHub Actions run 48519228920,integration,PASS,evidence/M51/github-actions-run.txt
 P1-279,D-0138,Notification inbox (real database),Own notifications only; newest first; paging; unread filter; bad cursor and limit refused,passed in GitHub Actions run 48520882507,integration,PASS,evidence/M52/github-actions-run.txt
 P1-280,D-0138,Notification inbox (real database),Mark read is repeatable and keeps the first time; another customer's or unknown id is 404; staff and anonymous refused,passed in GitHub Actions run 48520882507,integration,PASS,evidence/M52/github-actions-run.txt
+P1-281,D-0139,Excel exports,Excel writer: required parts; escaping; no formulas; sheet limits (unit test; no database),passed in local run of the unit test,unit,PASS,apps/api/test/xlsx.test.js
+P1-282,D-0139,Excel exports,Only Super Admin asks; type and filters and key checked; same key is the same job,awaiting the CI run,integration,NOT RUN,evidence/M53/github-actions-run.txt
+P1-283,D-0139,Excel exports,Worker builds the file; download headers; banner and figures in the workbook; audit,awaiting the CI run,integration,NOT RUN,evidence/M53/github-actions-run.txt
+P1-284,D-0139,Excel exports,Expiry: status EXPIRED; download 410; file removed; lazy expiry,awaiting the CI run,integration,NOT RUN,evidence/M53/github-actions-run.txt
+P1-285,D-0139,Excel exports,Failed job gets a short code; stuck job failed; at most 5 unfinished jobs,awaiting the CI run,integration,NOT RUN,evidence/M53/github-actions-run.txt
+P1-286,D-0139,Excel exports,Jobs are private to the requester; unknown and malformed ids 404,awaiting the CI run,integration,NOT RUN,evidence/M53/github-actions-run.txt
