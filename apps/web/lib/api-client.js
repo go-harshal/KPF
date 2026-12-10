@@ -4,6 +4,12 @@
 // eslint-disable-next-line @next/next/no-location-assign-relative-destination
 const goToSignIn = () => (window.location.href = '/login');
 
+// The reasons an error answer lists (for example why a product cannot be published): [{path, message}], or [] when there are none.
+const reasonsOf = (body) =>
+  Array.isArray(body?.meta?.errors)
+    ? body.meta.errors.map((e) => ({ path: String(e?.path ?? ''), message: String(e?.message ?? '') }))
+    : [];
+
 export async function apiGet(path, { fetchImpl = fetch, onSignedOut = goToSignIn } = {}) {
   let res;
   try {
@@ -14,7 +20,7 @@ export async function apiGet(path, { fetchImpl = fetch, onSignedOut = goToSignIn
   if (res.status === 401) onSignedOut();
   const body = await res.json().catch(() => null);
   if (res.ok) return { ok: true, status: res.status, data: body?.data ?? body, page: body, etag: res.headers.get('etag') };
-  return { ok: false, status: res.status, data: null, code: body?.code ?? null };
+  return { ok: false, status: res.status, data: null, code: body?.code ?? null, errors: reasonsOf(body) };
 }
 
 /** Builds "?a=1&b=2" from the entries that have a value. Values are encoded. */
@@ -60,5 +66,5 @@ export async function apiSend(
   }
   const parsed = await res.json().catch(() => null);
   if (res.ok) return { ok: true, status: res.status, data: parsed?.data ?? parsed, etag: res.headers.get('etag') };
-  return { ok: false, status: res.status, data: null, code: parsed?.code ?? null };
+  return { ok: false, status: res.status, data: null, code: parsed?.code ?? null, errors: reasonsOf(parsed) };
 }

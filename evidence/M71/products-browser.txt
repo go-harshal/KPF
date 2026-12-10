@@ -1,0 +1,29 @@
+Browser run of the products screens (A08: list, detail, publish, unpublish) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as Super Admin; axe-core on each page state.
+
+products rows first page => 25
+products first row => Broiler chicken 0	SKU-0000	KG	Published	Visible	0	9 Dec 2026, 2:30 pm
+products rows after load more => 30
+products list light => axe violations: 0
+products filter choices => ['Any', 'Broiler', 'Eggs']
+products published filter rows => 10
+product detail heading => Broiler chicken 1
+product detail facts => ['Status = Draft', 'Visibility = Visible', 'SKU = SKU-0001', 'Unit = KG', 'Category = Eggs', 'Tax code = 0207', 'Customer types that can buy it = Trader, Shop Owner', 'Served PIN codes = 2', 'Published = -', 'Name (English) = Broiler chicken 1', 'Name (Hindi) = ब्रॉयलर चिकन', 'Description = Fresh dressed chicken.']
+product variants => ['WHOLE | Whole | cut: whole', 'CURRY | Curry cut | -']
+product detail light => axe violations: 0
+publish panel focus => Publish this product?
+product publish panel light => axe violations: 0
+after publish: status / buttons => ('Status\nPublished', 1)
+unpublish with a 1 character reason => The reason needs 3 to 500 characters (the note at most 500).
+after unpublish: status => Status
+Draft
+p4 facts (tax code, types, pins) => ['Tax code = Not set', 'Customer types that can buy it = None chosen', 'Served PIN codes = 0']
+publish blocked: message => This product cannot be published yet. What is missing:
+publish blocked: reasons => ['The category is not published.', 'No tax code is set. The owner must supply it.', 'No GST rate is set. The owner must supply it.', 'No customer type is allowed to buy it.', 'No served PIN code is chosen.']
+product publish blocked light => axe violations: 0
+missing product => This product was not found.
+
+Requests the stand-in API saw for publish and unpublish (If-Match carries the version read with the page):
+PACT publish if-match="4" csrf=yes {"publishNow":true}
+PACT unpublish if-match=undefined csrf=yes {"expectedVersion":5,"reason":"Seasonal stop for the festival week."}
+PACT publish if-match="4" csrf=yes {"publishNow":true}

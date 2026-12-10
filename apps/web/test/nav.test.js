@@ -35,13 +35,25 @@ test('an unknown role sees nothing; only the screens that exist are marked built
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard', 'onboarding', 'users', 'orders', 'tickets', 'audit', 'settings'],
+    ['dashboard', 'onboarding', 'users', 'products', 'orders', 'tickets', 'audit', 'settings'],
   );
 });
 
 test('only Super Admin and General Manager may decide orders (the buttons follow the policy the API enforces)', () => {
   const decide = (role) => canOpen(role, 'orders', ['decide']);
   assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(decide), [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+test('only Super Admin and General Manager may publish or unpublish products (the buttons follow the policy)', () => {
+  const write = (role) => canOpen(role, 'catalogue', ['write']);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(write), [
     true,
     true,
     false,

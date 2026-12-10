@@ -170,6 +170,41 @@ const ticketOf = (id, box) => ({
   createdAt: '2026-12-10T10:30:00.000Z',
   updatedAt: '2026-12-10T10:30:00.000Z',
 });
+const CATEGORIES = [
+  { id: 'cat1', code: 'BROILER', name: { en: 'Broiler', hi: 'ब्रॉयलर' }, status: 'PUBLISHED' },
+  { id: 'cat2', code: 'EGGS', name: { en: 'Eggs', hi: 'अंडे' }, status: 'DRAFT' },
+];
+const prodBoxes = new Map(); // state per product id: p0..p29; p4 can never be published (the stand-in lists what is missing)
+const prodBox = (id) => {
+  if (!prodBoxes.has(id)) prodBoxes.set(id, { status: Number(id.slice(1)) % 3 === 0 ? 'PUBLISHED' : 'DRAFT', version: 4 });
+  return prodBoxes.get(id);
+};
+const prodBody = (id) => {
+  const n = Number(id.slice(1));
+  const box = prodBox(id);
+  return {
+    id,
+    sku: 'SKU-' + String(n).padStart(4, '0'),
+    name: { en: 'Broiler chicken ' + n, hi: n === 1 ? 'ब्रॉयलर चिकन' : 'ब्रॉयलर चिकन ' + n },
+    description: { en: 'Fresh dressed chicken.', hi: 'ताज़ा साफ़ किया हुआ चिकन।' },
+    categoryId: n % 2 ? 'cat2' : 'cat1',
+    unitCode: 'KG',
+    variants:
+      n % 2
+        ? [
+            { id: 'v1', code: 'WHOLE', name: { en: 'Whole', hi: 'पूरा' }, attributes: { cut: 'whole' }, unitCode: 'KG' },
+            { id: 'v2', code: 'CURRY', name: { en: 'Curry cut', hi: 'करी कट' }, unitCode: 'KG' },
+          ]
+        : [],
+    visibility: 'VISIBLE',
+    status: box.status,
+    serviceability: { pinCodeIds: n === 4 ? [] : ['pin1', 'pin2'], customerTypes: n === 4 ? [] : ['TRADER', 'SHOP_OWNER'] },
+    imageAssetIds: [],
+    ...(n === 4 ? {} : { taxCode: '0207' }),
+    ...(box.status === 'PUBLISHED' ? { publishedAt: '2026-12-09T09:00:00.000Z' } : {}),
+    version: box.version,
+  };
+};
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -371,6 +406,62 @@ http
         if (q.get('action')) rows = rows.filter((e) => e.action === q.get('action'));
         if (q.get('from')) rows = rows.filter((e) => e.occurredAt >= new Date(q.get('from')).toISOString());
         if (q.get('to')) rows = rows.filter((e) => e.occurredAt <= new Date(q.get('to')).toISOString());
+        const limit = Number(q.get('limit') ?? 25);
+        const start = Number(q.get('cursor') ?? 0);
+        const items = rows.slice(start, start + limit);
+        const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+        return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/catalogue/categories')) {
+        if (!role) return send(res, 401, {});
+        const last = url.pathname.split('/').pop();
+        const one = CATEGORIES.find((c) => c.id === last);
+        if (last !== 'categories')
+          return one ? send(res, 200, { data: one, requestId: 'r' }) : send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        return send(res, 200, { items: CATEGORIES, nextCursor: null, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/catalogue/products/')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/');
+        const action = ['publish', 'unpublish'].includes(parts[parts.length - 1]) ? parts[parts.length - 1] : null;
+        const id = action ? parts[parts.length - 2] : parts[parts.length - 1];
+        if (id === 'p404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        const box = prodBox(id);
+        if (!action) return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        console.log('PACT', action, 'if-match=' + req.headers['if-match'], 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        const sent = JSON.parse(b || '{}');
+        if (action === 'publish') {
+          if (req.headers['if-match'] !== `"${box.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (box.status !== 'DRAFT') return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
+          if (sent.publishNow !== true) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          if (id === 'p4')
+            return send(res, 409, {
+              code: 'PUBLISH_BLOCKED',
+              status: 409,
+              meta: {
+                errors: ['CATEGORY_NOT_PUBLISHED', 'TAX_CODE_MISSING', 'GST_RATE_MISSING', 'NO_CUSTOMER_TYPE', 'NO_PIN_CODE'].map((m) => ({
+                  path: 'product',
+                  message: m,
+                })),
+              },
+            });
+          box.status = 'PUBLISHED';
+        } else {
+          if (sent.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (box.status !== 'PUBLISHED') return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
+          if (typeof sent.reason !== 'string' || sent.reason.trim().length < 3)
+            return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          box.status = 'DRAFT';
+        }
+        box.version += 1;
+        return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+      }
+      if (url.pathname === '/api/v1/admin/catalogue/products') {
+        if (!role) return send(res, 401, {});
+        const q = url.searchParams;
+        let rows = Array.from({ length: 30 }, (_, i) => prodBody('p' + i));
+        if (q.get('status')) rows = rows.filter((x) => x.status === q.get('status'));
+        if (q.get('categoryId')) rows = rows.filter((x) => x.categoryId === q.get('categoryId'));
         const limit = Number(q.get('limit') ?? 25);
         const start = Number(q.get('cursor') ?? 0);
         const items = rows.slice(start, start + limit);

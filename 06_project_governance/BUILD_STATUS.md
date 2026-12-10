@@ -497,3 +497,8 @@ CI for the audit log commit: GitHub Actions run 48592396869, all jobs passed. P1
 
 ## Update 2026-12-10 (ticket actions, D-0157)
 Ticket page now has reply, resolve, escalate, assign and reopen, shown by role and ticket level (rules read from the policy table; unit-tested against the real engine). Browser run on the STAND-IN API passed (evidence/M70), axe 0 violations on every panel. Unit rows P1-328 and P1-329 await the CI run. Open: SEC-103 (no idempotency key on replies), attachments and staff-created tickets not built.
+
+CI for the ticket actions commit: GitHub Actions run 48594153344, all jobs passed. P1-328 and P1-329 are PASS.
+
+## Update 2026-12-10 (products screen, D-0158)
+Screen A08: products list with filters, product detail with variants, publish (If-Match) and unpublish (reason). A blocked publish lists what is missing; no tax code or GST rate is ever filled in by the portal. Browser run on the STAND-IN API passed (evidence/M71), axe 0 violations. P1-331 awaits the CI run. Open: create and edit product, variants, images, archive, categories and units screens; the product resource has no GST-rate field.

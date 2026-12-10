@@ -74,3 +74,26 @@ test('apiSend sends the CSRF value from the cookie and the version, and returns 
   const down = await apiSend('PATCH', '/x', {}, { fetchImpl: async () => Promise.reject(new Error('x')), cookieText: '' });
   assert.equal(down.code, 'NETWORK');
 });
+
+test('a refusal carries the list of reasons the server gave, and nothing else from meta', async () => {
+  const body = {
+    code: 'PUBLISH_BLOCKED',
+    meta: {
+      errors: [
+        { path: 'product', message: 'TAX_CODE_MISSING' },
+        { path: 'product', message: 'NO_PIN_CODE' },
+      ],
+      secret: 'x',
+    },
+  };
+  const r = await apiSend('POST', '/x', {}, { fetchImpl: reply(409, body), cookieText: '' });
+  assert.deepEqual(r.errors, [
+    { path: 'product', message: 'TAX_CODE_MISSING' },
+    { path: 'product', message: 'NO_PIN_CODE' },
+  ]);
+  assert.equal(r.code, 'PUBLISH_BLOCKED');
+  const g = await apiGet('/x', { fetchImpl: reply(409, body) });
+  assert.equal(g.errors.length, 2);
+  const none = await apiGet('/x', { fetchImpl: reply(403, { code: 'FORBIDDEN' }), onSignedOut() {} });
+  assert.deepEqual(none.errors, []);
+});
