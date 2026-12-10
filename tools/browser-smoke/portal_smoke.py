@@ -71,6 +71,17 @@ with sync_playwright() as p:
     axe(page, 'orders light')
     page.screenshot(path='/tmp/shot_orders_light.png')
     page.get_by_role('link', name='Dashboard', exact=True).click(); page.wait_for_selector('.kpi')
+    # tickets page
+    page.get_by_role('link', name='Support tickets', exact=True).click(); page.wait_for_selector('table')
+    out.append(('tickets rows first page', page.locator('tbody tr').count(), []))
+    out.append(('tickets first rows', page.locator('tbody tr').evaluate_all('els=>els.slice(0,2).map(e=>e.innerText.replace(/\\t/g," | "))'), []))
+    page.get_by_role('button', name='Load more').click(); page.wait_for_function("document.querySelectorAll('tbody tr').length>25")
+    out.append(('tickets rows after load more', page.locator('tbody tr').count(), []))
+    page.locator('.filters select').nth(1).select_option('URGENT')
+    page.wait_for_function("document.querySelector('.table-note').innerText==='Showing: 7'")
+    out.append(('tickets urgent filter rows', page.locator('tbody tr').count(), []))
+    axe(page, 'tickets light')
+    page.get_by_role('link', name='Dashboard', exact=True).click(); page.wait_for_selector('.kpi')
     # settings page
     page.get_by_role('link', name='Settings', exact=True).click(); page.wait_for_selector('input[type=text]')
     out.append(('settings first view', page.inner_text('#set-state'), []))

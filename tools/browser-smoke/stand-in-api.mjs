@@ -85,6 +85,27 @@ http
           return send(res, 200, settingBody(), { etag: `"${settingBox.version}"` });
         }
       }
+      if (url.pathname === '/api/v1/admin/tickets') {
+        if (!role) return send(res, 401, {});
+        const statuses = ['NEW', 'ASSIGNED', 'ESCALATED', 'RESOLVED'];
+        const all = Array.from({ length: 30 }, (_, i) => ({
+          id: `t${i}`,
+          title: `Ticket about order ${i}`,
+          category: 'ORDER',
+          status: statuses[i % 4],
+          priority: ['LOW', 'NORMAL', 'HIGH', 'URGENT'][i % 4],
+          ...(i % 2 ? { assignee: { id: 'u1', displayName: 'Asha Verma' } } : {}),
+          escalationLevel: 1,
+          createdAt: '2026-12-10T10:30:00.000Z',
+        }));
+        const st = url.searchParams.get('status');
+        const pr = url.searchParams.get('priority');
+        const rows = all.filter((t) => (!st || t.status === st) && (!pr || t.priority === pr));
+        const limit = Number(url.searchParams.get('limit') ?? 25);
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+        return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
+      }
       if (url.pathname === '/api/v1/admin/dashboard/trend') {
         if (!role) return send(res, 401, {});
         if (
