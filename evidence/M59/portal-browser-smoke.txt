@@ -30,6 +30,7 @@ after sign out => http://localhost:3100/login
 portal after sign out => http://localhost:3100/login
 console errors => ['Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3100/favicon.ico', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/login', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/mfa']
 
+GitHub Actions run 48536908124 on cbd595a: verify, mobile and api-db all passed (unit tests only; the browser steps above are manual).
 Findings fixed during this work: horizontal page scroll on a 390 px screen (grid column grew to the table width); focus did not move to the error message or the code box; 22 menu links pushed content down on phones (now behind a Menu button); header showed the raw role name instead of the translated label.
 Known and left: no favicon (404; no approved logo); the 401 console lines come from the deliberate wrong-password and wrong-code steps; dates in Hindi show am/pm in Latin letters; the round badge seen in screenshots is Next.js dev-mode tooling.
 NOT checked: keyboard-only walk-through, screen reader, Safari and Edge, real data, the real API, print.
