@@ -507,3 +507,5 @@ CI for the products commit: GitHub Actions run 48595663112, all jobs passed. P1-
 
 ## Update 2026-12-10 (areas and PIN codes, D-0159)
 Screen A06: browse the location master level by level; Super Admin adds and edits places (If-Match with the read version); others read. Browser run on the STAND-IN API passed (evidence/M72), axe 0 violations. P1-333 awaits the CI run. Correction recorded: the earlier ticket-action and product browser runs were signed in as General Manager, not Super Admin (headers fixed). Open: the PIN-code name question (D-0159), the import screen, PIN assignments (A07).
+
+CI for the areas and PIN codes commit 667f6b2: GitHub Actions run 48598355953, all three jobs passed. P1-333 is PASS.
