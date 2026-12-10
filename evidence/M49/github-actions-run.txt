@@ -1,1 +1,1 @@
-Staff ticket reply (D-0135): awaiting the CI run; evidence is written after the run is read.
+Staff ticket reply (D-0135): GitHub Actions run 48507680346 on d51a5c4 succeeded in all three jobs; api-db ran 495 tests, 495 passed, 0 failed, 0 skipped, including both "staff reply" tests.

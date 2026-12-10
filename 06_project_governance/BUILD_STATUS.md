@@ -408,4 +408,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Contract `1.1.0-draft.33`, 242 operations; handlers 191 of 242. Added the read operation for product pictures and banners. Local `npm run ci` exit 0; the DB suite skips locally; GitHub Actions run 48503594982 on 5b2ca61 passed all three jobs, 493 of 493 api-db tests (evidence/M48). Two earlier runs failed on my mistakes: a missing rate-limit policy for the new read (500) and test stubs without distinct SKUs.
 
 ## Update 2026-12-10 (staff ticket reply, D-0135)
-- Contract `1.1.0-draft.34`, 243 operations; handlers 192 of 243. Owner confirmed customers may read all pictures of published products and approved the staff reply. Local `npm run ci` exit 0; the DB tests skip locally and await the GitHub Actions run (evidence/M49).
+- Contract `1.1.0-draft.34`, 243 operations; handlers 192 of 243. Owner confirmed customers may read all pictures of published products and approved the staff reply. Local `npm run ci` exit 0; the DB tests skip locally; GitHub Actions run 48507680346 on d51a5c4 passed all three jobs, 495 of 495 api-db tests (evidence/M49).
