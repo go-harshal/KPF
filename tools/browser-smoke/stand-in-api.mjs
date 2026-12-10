@@ -179,6 +179,81 @@ const prodBox = (id) => {
   if (!prodBoxes.has(id)) prodBoxes.set(id, { status: Number(id.slice(1)) % 3 === 0 ? 'PUBLISHED' : 'DRAFT', version: 4 });
   return prodBoxes.get(id);
 };
+// Stock (made-up data). Balances for p0..p27 (p5 and p9 are empty), 30 movements, three exceptions.
+const BALANCES = Array.from({ length: 28 }, (_, i) => ({
+  locationCode: 'CENTRAL',
+  productId: 'p' + i,
+  ...(i === 3 ? { variantId: 'v1' } : {}),
+  unitCode: 'KG',
+  onHandQuantity: i === 5 || i === 9 ? '0' : i === 2 ? '1234567.500' : String(20 + i) + '.250',
+  availableQuantity: i === 5 || i === 9 ? '0' : i === 2 ? '1234567.500' : String(20 + i) + '.250',
+  unavailable: i === 5 || i === 9,
+  updatedAt: '2026-12-09T10:00:00.000Z',
+  version: 1,
+}));
+const MOVE_TYPES = ['OPENING_BALANCE', 'RECEIPT', 'SALE_ISSUE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'];
+const MOVEMENTS = Array.from({ length: 30 }, (_, i) => {
+  const type = MOVE_TYPES[i % 6];
+  const negative = type === 'SALE_ISSUE' || type === 'ADJUSTMENT_OUT';
+  return {
+    id: 'm' + String(i).padStart(2, '0'),
+    productId: 'p' + (i % 4),
+    ...(i % 4 === 3 ? { variantId: 'v1' } : {}),
+    movementType: type,
+    quantity: (negative ? '-' : '') + (5 + i) + '.000',
+    unitCode: 'KG',
+    ...(type === 'SALE_ISSUE' ? { referenceType: 'ORDER', referenceId: 'o' + i } : {}),
+    ...(type.startsWith('ADJUSTMENT')
+      ? {
+          reason: 'Damaged in storage',
+          createdBy: { id: 'u1', displayName: 'Asha Verma', role: 'GENERAL_MANAGER' },
+          approvedBy: { id: 'u2', displayName: 'Ravi Kumar', role: 'SUPER_ADMIN' },
+        }
+      : {}),
+    postedAt: new Date(Date.UTC(2026, 11, 9, 12, 0) - i * 3600 * 1000 * 5).toISOString(),
+  };
+});
+const EXCEPTIONS = [
+  {
+    id: 'x1',
+    orderId: 'o1',
+    orderLineId: 'ol1',
+    productId: 'p1',
+    requiredQuantity: '12.000',
+    availableQuantity: '4.500',
+    unitCode: 'KG',
+    status: 'OPEN',
+    createdAt: '2026-12-09T09:00:00.000Z',
+    version: 1,
+  },
+  {
+    id: 'x2',
+    orderId: 'o2',
+    orderLineId: 'ol2',
+    productId: 'p3',
+    variantId: 'v1',
+    requiredQuantity: '3',
+    availableQuantity: '0',
+    unitCode: 'KG',
+    status: 'OPEN',
+    createdAt: '2026-12-08T09:00:00.000Z',
+    version: 1,
+  },
+  {
+    id: 'x3',
+    orderId: 'o3',
+    productId: 'p2',
+    requiredQuantity: '8.000',
+    availableQuantity: '2.000',
+    unitCode: 'KG',
+    status: 'RESOLVED',
+    resolution: 'ADJUST_AND_FULFIL',
+    createdAt: '2026-12-07T09:00:00.000Z',
+    resolvedAt: '2026-12-07T15:00:00.000Z',
+    version: 2,
+  },
+];
+
 const prodBody = (id) => {
   const n = Number(id.slice(1));
   const box = prodBox(id);
@@ -473,6 +548,43 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/inventory/')) {
+        if (!role) return send(res, 401, {});
+        if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        console.log('INVQ', url.pathname, url.search);
+        const q = url.searchParams;
+        const limit = Number(q.get('limit') ?? 25);
+        const start = Number(q.get('cursor') ?? 0);
+        const pageOf = (rows) => {
+          const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+          return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
+        };
+        const tail = url.pathname.slice('/api/v1/admin/inventory/'.length);
+        if (tail === 'balances') {
+          let rows = BALANCES;
+          if (q.get('productId')) rows = rows.filter((x) => x.productId === q.get('productId'));
+          if (q.get('availability') === 'AVAILABLE') rows = rows.filter((x) => !x.unavailable);
+          if (q.get('availability') === 'UNAVAILABLE') rows = rows.filter((x) => x.unavailable);
+          return pageOf(rows);
+        }
+        if (tail === 'movements') {
+          let rows = MOVEMENTS;
+          if (q.get('productId')) rows = rows.filter((x) => x.productId === q.get('productId'));
+          if (q.get('from')) rows = rows.filter((x) => x.postedAt >= new Date(q.get('from')).toISOString());
+          if (q.get('to')) rows = rows.filter((x) => x.postedAt < new Date(q.get('to')).toISOString());
+          return pageOf(rows);
+        }
+        if (tail === 'exceptions') {
+          let rows = EXCEPTIONS;
+          if (q.get('status')) rows = rows.filter((x) => x.status === q.get('status'));
+          return pageOf(rows);
+        }
+        if (tail.startsWith('exceptions/')) {
+          const found = EXCEPTIONS.find((x) => x.id === tail.slice('exceptions/'.length));
+          return found ? send(res, 200, { data: found, requestId: 'r' }) : send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        }
+        return send(res, 404, { code: 'NOT_FOUND', status: 404 });
       }
       if (url.pathname.startsWith('/api/v1/admin/catalogue/categories')) {
         if (!role) return send(res, 401, {});

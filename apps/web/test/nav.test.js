@@ -35,7 +35,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard', 'onboarding', 'users', 'geography', 'products', 'orders', 'tickets', 'audit', 'settings'],
+    ['dashboard', 'onboarding', 'users', 'geography', 'products', 'inventory', 'orders', 'tickets', 'audit', 'settings'],
   );
 });
 
@@ -68,4 +68,17 @@ test('only Super Admin gets the add and edit buttons for areas and PIN codes; th
   const read = (role) => canOpen(role, 'areaPin', ['read']);
   assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'].map(write), [true, false, false, false]);
   assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'].map(read), [true, true, true]);
+});
+
+test('Super Admin, General Manager and Assistant Manager see the stock screens; Marketing does not', () => {
+  const read = (role) => canOpen(role, 'inventory', ['read']);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY'].map(read), [
+    true,
+    true,
+    true,
+    false,
+    false,
+  ]);
+  assert.ok(ids('ASSISTANT_MANAGER').includes('inventory'));
+  assert.ok(!ids('MARKETING').includes('inventory'));
 });

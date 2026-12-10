@@ -1,0 +1,41 @@
+Browser run of the stock screens (A14: levels, movements, exceptions and exception detail) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright, signed in as General Manager (the stand-in's code sign-in gives that role; Super Admin was not used here). Marketing's refusal (403) is in the stand-in but was not exercised in this run. axe-core on each page state.
+The stand-in log of the movement queries is at the end: the India day 9 Dec is sent as from=2026-12-08T18:30Z and to=2026-12-09T18:30Z (the API reads 'to' as 'before this moment').
+
+stock levels rows / first / name with variant / big number => (25, 'SKU-0000 | Broiler chicken 0 | KG | 20.250 | Available | 9 Dec 2026, 3:30 pm', ['SKU-0002 | Broiler chicken 2 | KG | 12,34,567.500 | Available | 9 Dec 2026, 3:30 pm', 'SKU-0003 | Broiler chicken 3 - Whole | KG | 23.250 | Available | 9 Dec 2026, 3:30 pm'])
+stock product choices => 31
+stock levels light => axe violations: 0
+stock rows after load more / button still there => (28, 0)
+stock unavailable only => ['SKU-0005 | Broiler chicken 5 | KG | 0 | Unavailable | 9 Dec 2026, 3:30 pm', 'SKU-0009 | Broiler chicken 9 | KG | 0 | Unavailable | 9 Dec 2026, 3:30 pm']
+stock one product => SKU-0003 | Broiler chicken 3 - Whole | KG | 23.250 | Available | 9 Dec 2026, 3:30 pm
+movements: rows / current menu entry => (25, 'Movements')
+movement types shown => ['Adjustment: added', 'Adjustment: removed', 'Opening stock', 'Sold (order)', 'Stock count difference', 'Stock received']
+movement with adjustment (reason / by / approved) => ['8 Dec 2026, 9:30 pm | Broiler chicken 0 | Adjustment: removed | -9.000 | KG | Damaged in storage | Asha Verma (General Manager) | Ravi Kumar (Super Admin) | -']
+movement sale (negative, reference) => ['9 Dec 2026, 7:30 am | Broiler chicken 2 | Sold (order) | -7.000 | KG | - | - | - | ORDER o2']
+stock movements light => axe violations: 0
+movements for 9 Dec (India day) rows => 4
+movements for p1 rows => 8
+exceptions rows => ['9 Dec 2026, 2:30 pm | Broiler chicken 1 | 12.000 | 4.500 | KG | Open | -', '8 Dec 2026, 2:30 pm | Broiler chicken 3 - Whole | 3 | 0 | KG | Open | -', '7 Dec 2026, 2:30 pm | Broiler chicken 2 | 8.000 | 2.000 | KG | Resolved | Stock corrected, then fulfilled']
+stock exceptions light => axe violations: 0
+open exceptions => 2
+exception detail (resolved) => Status | Resolved | Product | Broiler chicken 2 | Needed | 8.000 KG | In stock then | 2.000 KG | Raised | 7 Dec 2026, 2:30 pm | Outcome | Stock corrected, then fulfilled | Resolved on | 7 Dec 2026, 8:30 pm | Order | Open the order
+     /portal/orders/o3
+     An exception closes when staff move the order back to Processing after the stock is restored.
+stock exception detail light => axe violations: 0
+missing exception => That stock exception was not found.
+open exception with variant => Status | Open | Product | Broiler chicken 3 - Whole | Needed | 3 KG | In stock then | 0 KG | Raised | 8 Dec 2026, 2:30 pm | Outcome | - | Order | Open the order | Order line | ol2
+stock exception detail hindi => axe violations: 0
+movements hindi heading / types => ('स्टॉक की हलचल', ['बिका (ऑर्डर)', 'शुरुआती स्टॉक', 'समायोजन: घटाया'])
+stock movements hindi => axe violations: 0
+
+--- stand-in log: movement queries ---
+INVQ /api/v1/admin/inventory/movements ?limit=25
+INVQ /api/v1/admin/inventory/movements ?limit=25
+INVQ /api/v1/admin/inventory/movements ?limit=25&cursor=25
+INVQ /api/v1/admin/inventory/movements ?from=2026-12-08T18%3A30%3A00.000Z&limit=25
+INVQ /api/v1/admin/inventory/movements ?from=2026-12-08T18%3A30%3A00.000Z&to=2026-12-09T18%3A30%3A00.000Z&limit=25
+INVQ /api/v1/admin/inventory/movements ?to=2026-12-09T18%3A30%3A00.000Z&limit=25
+INVQ /api/v1/admin/inventory/movements ?limit=25
+INVQ /api/v1/admin/inventory/movements ?productId=p1&limit=25
+INVQ /api/v1/admin/inventory/movements ?limit=25
+INVQ /api/v1/admin/inventory/movements ?limit=25
