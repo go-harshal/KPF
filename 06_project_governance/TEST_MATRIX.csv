@@ -348,6 +348,6 @@ P1-296,D-0143,Portal session layer,Cross-site; non-JSON; bad JSON and oversize b
 P1-297,D-0143,Portal session layer,Proxy path rules block traversal; odd characters and the auth routes; only named headers pass; API cannot set cookies,passed in GitHub Actions run 48533635784,unit,PASS,evidence/M57/bff-smoke.txt
 P1-298,D-0143,Portal session layer,Logout always clears cookies even when the API is down; a 401 clears cookies; downloads stream with safe headers,passed in GitHub Actions run 48533635784,unit,PASS,evidence/M57/bff-smoke.txt
 P1-299,D-0143,Portal session layer,Missing or invalid API origin gives 503; https required in production,passed in GitHub Actions run 48533635784,unit,PASS,evidence/M57/bff-smoke.txt
-P1-300,D-0144,Portal shell,Every menu entry names a real policy function; ids and addresses are unique,awaiting the CI run,unit,NOT RUN,evidence/M58/portal-shell.txt
-P1-301,D-0144,Portal shell,Menu entries shown match the role's read grants for all four roles; unknown role sees nothing,awaiting the CI run,unit,NOT RUN,evidence/M58/portal-shell.txt
-P1-302,D-0144,Portal shell,Super Admin sees every entry; Marketing sees no price; refund; settings; audit; user or data screens,awaiting the CI run,unit,NOT RUN,evidence/M58/portal-shell.txt
+P1-300,D-0144,Portal shell,Every menu entry names a real policy function; ids and addresses are unique,passed in GitHub Actions run 48534801923,unit,PASS,evidence/M58/portal-shell.txt
+P1-301,D-0144,Portal shell,Menu entries shown match the role's read grants for all four roles; unknown role sees nothing,passed in GitHub Actions run 48534801923,unit,PASS,evidence/M58/portal-shell.txt
+P1-302,D-0144,Portal shell,Super Admin sees every entry; Marketing sees no price; refund; settings; audit; user or data screens,passed in GitHub Actions run 48534801923,unit,PASS,evidence/M58/portal-shell.txt

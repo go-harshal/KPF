@@ -446,5 +446,5 @@ Create/identify the actual application Git repository and bring the remediated g
 - NOT done: Super Admin first-claim screen, two-step setup screen, step-up prompt, password reset, session list, nonce CSP, a real-browser look, accessibility testing, Hindi review.
 
 ## Update 2026-12-10 (portal shell and menu, D-0144)
-- Portal layout (header, language and theme, user and role, sign-out, menu) and a menu built from the authorisation policy; 22 entries, only the dashboard exists. Found that screen A07 has no read operation in the contract (proposal in D-0144). Local: nav tests 5 of 5; CI result to follow.
+- Portal layout (header, language and theme, user and role, sign-out, menu) and a menu built from the authorisation policy; 22 entries, only the dashboard exists. Found that screen A07 has no read operation in the contract (proposal in D-0144). Local: nav tests 5 of 5; CI: GitHub Actions run 48534801923 passed (all three jobs).
 - NOT done: any real screen, a look in a browser, keyboard and screen-reader testing.
