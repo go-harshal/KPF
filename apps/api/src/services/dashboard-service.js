@@ -144,6 +144,7 @@ export function createDashboardService({ db, clock = () => new Date() }) {
     };
     return {
       data: {
+        role,
         widgets: widgets.map((k) => ({
           id: k.id,
           label: k.label,
