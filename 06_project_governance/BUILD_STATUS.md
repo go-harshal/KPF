@@ -471,3 +471,4 @@ CI run 48579769110 on fb4eb21: verify, mobile, api-db all passed.
 
 ## Update 2026-12-10 (tickets list A21, D-0151)
 Read-only tickets list with status and priority filters and Load more. No detail, reply, assign or resolve screens yet. Browser run on stand-in API passed (evidence/M64).
+CI run 48581306139 on 40d60de: verify, mobile, api-db all passed (tickets list).
