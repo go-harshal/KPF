@@ -1,0 +1,23 @@
+Browser run of the audit log screens (A23) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-10. Real Chrome via Playwright; axe-core on each page state.
+
+audit rows first page => 25
+audit first row => 10 Dec 2026, 3:30 pm	SYSTEM	orders	orders.approve	rec0	-
+audit rows after load more => 40
+audit list light => axe violations: 0
+audit module filter rows => 14
+audit empty filter => 0
+audit action+one-day filter rows => 2
+audit one-day rows all on 9 Dec? => ['9 Dec 2026, 7:30 pm', '9 Dec 2026, 4:30 am']
+audit detail facts => ['When = 10 Dec 2026, 10:30 am', 'Who = Asha Verma (General Manager)', 'Module = settings', 'Action = SETTING_CHANGED', 'Record = rec1', 'Reason = -', 'Stored values = Changed', 'Fingerprint of the value before = aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1', 'Fingerprint of the value after = bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1', 'Network address (last part hidden) = 203.0.113.x', 'Device fingerprint = cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'Request number = req-1']
+audit detail light => axe violations: 0
+audit missing event => This audit event was not found.
+
+Queries the stand-in API received:
+AUDITQ ?limit=25
+AUDITQ ?limit=25
+AUDITQ ?limit=25&cursor=25
+AUDITQ ?module=orders&limit=25
+AUDITQ ?module=nothing-here&limit=25
+AUDITQ ?action=SETTING_CHANGED&from=2026-12-08T18%3A30%3A00.000Z&to=2026-12-09T18%3A29%3A59.999Z&limit=25
+AUDITQ ?limit=25

@@ -503,3 +503,6 @@ fieldset {
   width: 1.25rem;
   height: 1.25rem;
 }
+.filters button {
+  align-self: flex-end;
+}

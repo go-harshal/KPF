@@ -123,6 +123,23 @@ const regBody = (id) => {
           ],
   };
 };
+const AUDIT = Array.from({ length: 40 }, (_, i) => ({
+  id: 'ae' + i,
+  actor:
+    i % 5 === 0
+      ? { id: 'system', displayName: 'SYSTEM' }
+      : { id: 'u1', displayName: 'Asha Verma', role: i % 2 ? 'GENERAL_MANAGER' : 'SUPER_ADMIN' },
+  action: i % 3 === 0 ? 'orders.approve' : i % 3 === 1 ? 'SETTING_CHANGED' : 'onboarding.reject',
+  module: i % 3 === 0 ? 'orders' : i % 3 === 1 ? 'settings' : 'onboarding',
+  recordId: 'rec' + i,
+  ...(i % 4 === 0 ? {} : { oldValueHash: 'a'.repeat(63) + String(i % 10) }),
+  ...(i % 4 === 3 ? {} : { newValueHash: i % 6 === 0 ? 'a'.repeat(63) + String(i % 10) : 'b'.repeat(63) + String(i % 10) }),
+  ...(i % 2 ? { ipAddressMasked: '203.0.113.x' } : {}),
+  ...(i % 2 ? { deviceIdHash: 'c'.repeat(64) } : {}),
+  ...(i % 3 === 2 ? { reason: 'Address could not be confirmed.' } : {}),
+  occurredAt: new Date(Date.UTC(2026, 11, 10, 10, 0) - i * 3600 * 1000 * 5).toISOString(), // newest first, five hours apart
+  requestId: 'req-' + i,
+}));
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -284,6 +301,28 @@ http
           },
           requestId: 'r',
         });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/audit-events/')) {
+        if (!role) return send(res, 401, {});
+        if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const found = AUDIT.find((e) => e.id === url.pathname.split('/').pop());
+        return found ? send(res, 200, { data: found, requestId: 'r' }) : send(res, 404, { code: 'NOT_FOUND', status: 404 });
+      }
+      if (url.pathname === '/api/v1/admin/audit-events') {
+        if (!role) return send(res, 401, {});
+        if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        console.log('AUDITQ', url.search);
+        const q = url.searchParams;
+        let rows = AUDIT;
+        if (q.get('module')) rows = rows.filter((e) => e.module === q.get('module'));
+        if (q.get('action')) rows = rows.filter((e) => e.action === q.get('action'));
+        if (q.get('from')) rows = rows.filter((e) => e.occurredAt >= new Date(q.get('from')).toISOString());
+        if (q.get('to')) rows = rows.filter((e) => e.occurredAt <= new Date(q.get('to')).toISOString());
+        const limit = Number(q.get('limit') ?? 25);
+        const start = Number(q.get('cursor') ?? 0);
+        const items = rows.slice(start, start + limit);
+        const nextCursor = start + limit < rows.length ? String(start + limit) : null;
+        return send(res, 200, { items, nextCursor, requestId: 'r' });
       }
       if (url.pathname.startsWith('/api/v1/admin/onboarding/')) {
         if (!role) return send(res, 401, {});

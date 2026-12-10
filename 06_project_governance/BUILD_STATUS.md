@@ -487,3 +487,8 @@ CI for the ticket detail and the order approve/reject commits: GitHub Actions ru
 
 ## Update 2026-12-10 (customer approval queue, D-0155)
 Screen A04: list by status with Load more, registration detail (types, addresses, Marketing owner, decision history), approve (choose which requested types to allow) and reject (reason the customer sees), with version and one-time key. Local `npm run ci`: 467 tests, 0 fail, web build lists the two new routes. Browser run on the STAND-IN API passed (evidence/M68), axe 0 violations. NOT built: Super Admin override of a rejection (needs a step-up sign-in screen) and the pricing class choice on approve. The nav role-gate test (P1-324) awaits the CI run.
+
+CI for the customer approval queue commit: GitHub Actions run 48591319647, all three jobs passed. P1-324 is PASS.
+
+## Update 2026-12-10 (audit log, D-0156)
+Screen A23: audit event list (module, action, date filters; Load more) and event detail with fingerprints only. Read only; no export. Browser run on the STAND-IN API passed (evidence/M69), axe 0 violations. The nav test (P1-326) awaits the CI run. Open: contract text for the audit operations still says Super Admin only (policy lets General and Assistant Manager read).
