@@ -456,3 +456,6 @@ Create/identify the actual application Git repository and bring the remediated g
 ## Update 2026-12-10 (dashboard A02, D-0146)
 Dashboard cards with period choice built; chart, action queue and recent orders NOT built (API does not provide them; owner decision needed). Browser run on stand-in API passed (evidence/M60). Format tests await CI.
 CI run 48538371848 on 376fef9: verify, mobile, api-db passed (api-db after a re-run; first attempt hit the MongoDB container start-up flake).
+
+## Update 2026-12-10 (dashboard extras, D-0147)
+Owner approved new API operations. Added trend and action queue (contract 246 operations) and the chart, queue and recent orders on the dashboard. Low stock and payments needing review NOT built (no threshold setting, no payment review): owner input needed. Backend integration test awaits CI. Browser run on stand-in API passed (evidence/M61).

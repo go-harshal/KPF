@@ -550,6 +550,8 @@ export const OPERATIONS = Object.freeze({
   get_admin_reports_sales_yearly: { m: 'GET', p: '/admin/reports/sales/yearly', kind: 'management', fn: 'reports', level: 'read' },
   get_admin_reports_kpi_catalogue: { m: 'GET', p: '/admin/reports/kpi-catalogue', kind: 'management', fn: 'dashboard', level: 'read' },
   get_admin_dashboard: { m: 'GET', p: '/admin/dashboard', kind: 'management', fn: 'dashboard', level: 'read' },
+  get_admin_dashboard_trend: { m: 'GET', p: '/admin/dashboard/trend', kind: 'management', fn: 'dashboard', level: 'read' },
+  get_admin_dashboard_action_queue: { m: 'GET', p: '/admin/dashboard/action-queue', kind: 'management', fn: 'dashboard', level: 'read' },
   put_admin_dashboard_preferences: { m: 'PUT', p: '/admin/dashboard/preferences', kind: 'self', principals: ['management'] },
   post_admin_exports: { m: 'POST', p: '/admin/exports', kind: 'management', fn: 'exports', level: 'create', stepUp: 'critical' },
   get_admin_exports_id: { m: 'GET', p: '/admin/exports/{id}', kind: 'management', fn: 'exports', level: 'read' },

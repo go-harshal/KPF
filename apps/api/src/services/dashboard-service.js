@@ -144,7 +144,6 @@ export function createDashboardService({ db, clock = () => new Date() }) {
     };
     return {
       data: {
-        role,
         widgets: widgets.map((k) => ({
           id: k.id,
           label: k.label,
@@ -159,7 +158,59 @@ export function createDashboardService({ db, clock = () => new Date() }) {
     };
   }
 
+  const DAY_MS = 24 * 3600 * 1000;
+  const ISO_DAY = '%Y-%m-%d';
+  const parseRangeQuery = (query) => {
+    const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to'].includes(k));
+    if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
+    return periodGuard(() => dashboardRange(query.range ?? 'MONTH', clock(), { from: query.from, to: query.to }));
+  };
+
   return Object.freeze({
+    // One point per India-time day, zeros included, for the chart (D-0146). Same order rules as the sales reports.
+    async trend({ scope, query }) {
+      const range = parseRangeQuery(query);
+      const rows = await orders
+        .aggregate([
+          { $match: { ...orderScope(scope), createdAt: { $gte: range.from, $lt: range.to }, status: { $nin: NOT_SALES } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: ISO_DAY, date: '$createdAt', timezone: '+05:30' } },
+              orders: { $sum: 1 },
+              net: { $sum: '$totalPaise' },
+            },
+          },
+        ])
+        .toArray();
+      const by = new Map(rows.map((r) => [r._id, r]));
+      const points = [];
+      for (let t = range.from.getTime(); t < range.to.getTime(); t += DAY_MS) {
+        const date = describeRange({ from: new Date(t), to: new Date(t + DAY_MS) }).from;
+        const r = by.get(date);
+        points.push({ date, orders: r?.orders ?? 0, netSalesPaise: num(r?.net) });
+      }
+      return {
+        status: 200,
+        data: { dateRange: { range: query.range ?? 'MONTH', ...describeRange(range) }, basis: 'ORDER_DATE', currency: 'INR', points },
+      };
+    },
+
+    // Work waiting right now, whatever the date (D-0146). Marketing sees its own orders only and no customer or ticket counts.
+    async actionQueue({ role, scope }) {
+      const now = clock();
+      const items = [
+        { id: 'ORDERS_AWAITING_APPROVAL', count: await orders.countDocuments({ ...orderScope(scope), status: 'PENDING_APPROVAL' }) },
+      ];
+      if (role !== 'MARKETING') {
+        const [customers, open] = await Promise.all([
+          profiles.countDocuments({ 'approval.status': 'PENDING' }),
+          tickets.countDocuments({ status: { $in: OPEN_TICKET_STATUSES } }),
+        ]);
+        items.push({ id: 'CUSTOMERS_AWAITING_APPROVAL', count: customers }, { id: 'OPEN_TICKETS', count: open });
+      }
+      return { status: 200, data: { items, generatedAt: now.toISOString() } };
+    },
+
     async dashboard({ user, role, scope, query }) {
       const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to'].includes(k));
       if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');

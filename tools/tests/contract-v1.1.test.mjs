@@ -12,7 +12,7 @@ const byId = Object.fromEntries(ops11.map((o) => [o.op.operationId, o]));
 test('v1.1 is structurally valid and counts are as migrated', () => {
   const r = structuralChecks(v11);
   assert.deepEqual(r.errors, []);
-  assert.equal(r.counts.operations, 244);
+  assert.equal(r.counts.operations, 246);
   assert.equal(v11.info.version, '1.1.0-draft.36');
 });
 test('a description written for one field is on that field only (the migration must not edit objects that several fields share)', () => {

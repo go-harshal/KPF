@@ -28123,6 +28123,225 @@
         ]
       }
     },
+    "/admin/dashboard/trend": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "operationId": "get_admin_dashboard_trend",
+        "summary": "Daily orders and sales for the dashboard chart",
+        "description": "One point per day (India time) for the same date range choices as the dashboard. Orders are counted by the day they were placed; cancelled and rejected orders are left out, as in the sales reports. Values are orders and net sales in whole paise (GST included). Marketing sees only orders in its own scope.",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TODAY",
+                "YESTERDAY",
+                "WEEK",
+                "MONTH",
+                "QUARTER",
+                "FINANCIAL_YEAR",
+                "CUSTOM"
+              ],
+              "default": "MONTH"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First day (YYYY-MM-DD, included). Only with range=CUSTOM."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last day (YYYY-MM-DD, included). Only with range=CUSTOM; at most 400 days after from."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily orders and sales for the dashboard chart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardTrendResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "423": {
+            "$ref": "#/components/responses/Locked"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "x-permission-action": "trend:list",
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "dashboard",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER",
+          "MARKETING"
+        ]
+      }
+    },
+    "/admin/dashboard/action-queue": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "operationId": "get_admin_dashboard_action_queue",
+        "summary": "Work waiting for a decision",
+        "description": "Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only), customers waiting for approval and open tickets (not shown to Marketing). Payments needing review and low-stock items are not included yet: payment review is not built and no low-stock threshold is configured.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Work waiting for a decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionQueueResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "423": {
+            "$ref": "#/components/responses/Locked"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "x-permission-action": "action_queue:list",
+        "x-record-scope": "role-policy",
+        "x-authz-kind": "management",
+        "x-authz-function": "dashboard",
+        "x-authz-level": "read",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER",
+          "MARKETING"
+        ]
+      }
+    },
     "/admin/exports/{id}/download": {
       "get": {
         "tags": [
@@ -37858,6 +38077,162 @@
               "string",
               "null"
             ]
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DashboardTrendResource": {
+        "type": "object",
+        "required": [
+          "dateRange",
+          "basis",
+          "currency",
+          "points"
+        ],
+        "properties": {
+          "dateRange": {
+            "type": "object",
+            "required": [
+              "range",
+              "from",
+              "to",
+              "timeZone"
+            ],
+            "properties": {
+              "range": {
+                "type": "string",
+                "enum": [
+                  "TODAY",
+                  "YESTERDAY",
+                  "WEEK",
+                  "MONTH",
+                  "QUARTER",
+                  "FINANCIAL_YEAR",
+                  "CUSTOM"
+                ]
+              },
+              "from": {
+                "type": "string",
+                "format": "date",
+                "description": "First day included, in India time."
+              },
+              "to": {
+                "type": "string",
+                "format": "date",
+                "description": "Last day included, in India time."
+              },
+              "timeZone": {
+                "type": "string",
+                "const": "Asia/Kolkata"
+              }
+            },
+            "additionalProperties": false
+          },
+          "basis": {
+            "type": "string",
+            "const": "ORDER_DATE"
+          },
+          "currency": {
+            "type": "string",
+            "const": "INR"
+          },
+          "points": {
+            "type": "array",
+            "description": "One point for every day in the range, oldest first; days with no orders carry zeros.",
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "orders",
+                "netSalesPaise"
+              ],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "orders": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "netSalesPaise": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ActionQueueResource": {
+        "type": "object",
+        "required": [
+          "items",
+          "generatedAt"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "count"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "ORDERS_AWAITING_APPROVAL",
+                    "CUSTOMERS_AWAITING_APPROVAL",
+                    "OPEN_TICKETS"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DashboardTrendResourceEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "requestId"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DashboardTrendResource"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ActionQueueResourceEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "requestId"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ActionQueueResource"
           },
           "requestId": {
             "type": "string"

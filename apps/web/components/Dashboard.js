@@ -1,11 +1,14 @@
 'use client';
 // Dashboard (A02): the KPI cards the API returns for this person's role and the chosen period. The server decides which cards a role
-// gets and computes every figure; this screen only shows them. The chart, action queue and recent-orders table in the design have no
-// API behind them yet (D-0146), so they are not drawn.
+// gets and computes every figure; this screen only shows them. The chart and action queue have their own operations and the recent
+// orders come from the orders list (D-0146). Payments needing review and low stock are not shown: the API cannot say yet.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { formatDay, formatKpi } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
+import ActionQueue from './ActionQueue.js';
+import RecentOrders from './RecentOrders.js';
+import TrendChart from './TrendChart.js';
 
 const RANGES = ['TODAY', 'YESTERDAY', 'WEEK', 'MONTH', 'QUARTER', 'FINANCIAL_YEAR', 'CUSTOM'];
 
@@ -15,6 +18,10 @@ export default function Dashboard({ lang }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [data, setData] = useState(null);
+  const [trend, setTrend] = useState(null);
+  const [queue, setQueue] = useState(null);
+  const [recent, setRecent] = useState(null);
+  const [extrasFailed, setExtrasFailed] = useState(false);
   const [state, setState] = useState('loading'); // loading | ready | denied | badRange | failed
   const latest = useRef(0);
 
@@ -22,10 +29,19 @@ export default function Dashboard({ lang }) {
     async (params) => {
       const ticket = ++latest.current;
       setState('loading');
-      const res = await apiGet(`/admin/dashboard${query(params)}`);
+      const [res, tr, qu, rc] = await Promise.all([
+        apiGet(`/admin/dashboard${query(params)}`),
+        apiGet(`/admin/dashboard/trend${query(params)}`),
+        apiGet('/admin/dashboard/action-queue'),
+        apiGet(`/admin/orders${query({ limit: 8 })}`),
+      ]);
       if (ticket !== latest.current) return;
       if (res.ok) {
         setData(res.data);
+        setTrend(tr.ok ? tr.data : null);
+        setQueue(qu.ok ? qu.data : null);
+        setRecent(rc.ok ? (rc.page?.items ?? []) : null);
+        setExtrasFailed(!(tr.ok && qu.ok) || (!rc.ok && rc.status !== 403));
         setState('ready');
       } else setState(res.status === 403 ? 'denied' : res.status === 422 ? 'badRange' : 'failed');
     },
@@ -113,6 +129,14 @@ export default function Dashboard({ lang }) {
             </li>
           ))}
         </ul>
+      )}
+      {state === 'ready' && extrasFailed && <p className="table-note">{t.dash_extrasFailed}</p>}
+      {state === 'ready' && (
+        <div className="dash-grid">
+          {trend && <TrendChart trend={trend} lang={lang} />}
+          {queue && <ActionQueue queue={queue} lang={lang} />}
+          {recent && <RecentOrders orders={recent} lang={lang} />}
+        </div>
       )}
       {state === 'ready' && data?.generatedAt && (
         <p className="table-note">

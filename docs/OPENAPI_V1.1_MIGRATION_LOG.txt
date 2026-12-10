@@ -33,9 +33,10 @@ N25 draft.36: CMS content is plain bilingual text; the version list returns vers
 N26 draft.36: new operation get_assets_id_content serves stored pictures (owner ruling: server storage; D-0134)
 N27 draft.36: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)
 N28 draft.36: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)
+N29 draft.36: new operations get_admin_dashboard_trend and get_admin_dashboard_action_queue for the dashboard chart and action queue (D-0146)
 N29 draft.36: exports gain a download operation; stray query parameters removed; built types and limits described (D-0139)
 M01 x-permission-action on all operations; x-idempotency-required on 58; x-audit-event on 104
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 159 management, 53 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 84 operations; x-self-approval-policy:false on 16 operations
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 161 management, 53 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 86 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
@@ -51,7 +52,7 @@ N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing d
 N10 draft.17: the eight hand-off operations describe the single-use link (shown once, stored hashed), the 60-minute session, the uniform 410, the draft lock for staff (409 HANDOFF_ISSUED on PATCH /admin/onboarding/drafts/{id}), the email confirmation link (queued by redeem and by an email change; no resend operation), the submit rules and the proposed limits
 N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
-added operations: 57
+added operations: 59
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -108,4 +109,6 @@ get_admin_inventory_location
 put_admin_inventory_location
 get_assets_id_content
 post_admin_tickets_id_messages
+get_admin_dashboard_trend
+get_admin_dashboard_action_queue
 get_admin_exports_id_download

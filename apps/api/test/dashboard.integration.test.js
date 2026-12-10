@@ -292,6 +292,45 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     );
   });
 
+  test('trend: one point per India-time day with zeros, cancelled and rejected left out; action queue counts what is waiting', async () => {
+    await orders().deleteMany({});
+    const istDay = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const yesterday = istDay(daysAgo(1));
+    const dayBefore = istDay(daysAgo(2));
+    await seed({ totalPaise: 90000 });
+    await seed({ totalPaise: 50000, status: 'COMPLETED', createdAt: daysAgo(1) });
+    await seed({ status: 'CANCELLED' });
+    const t = await call('GET', `/admin/dashboard/trend?range=CUSTOM&from=${dayBefore}&to=${today}`, { token: as('SUPER_ADMIN') });
+    assert.equal(t.status, 200, JSON.stringify(t.json));
+    assert.deepEqual(t.json.data.dateRange, { range: 'CUSTOM', from: dayBefore, to: today, timeZone: 'Asia/Kolkata' });
+    assert.deepEqual(t.json.data.points, [
+      { date: dayBefore, orders: 0, netSalesPaise: 0 },
+      { date: yesterday, orders: 1, netSalesPaise: 50000 },
+      { date: today, orders: 1, netSalesPaise: 90000 },
+    ]);
+    for (const qs of ['?range=SOMEDAY', '?limit=5', `?from=${today}`])
+      assert.equal((await call('GET', `/admin/dashboard/trend${qs}`, { token: as('SUPER_ADMIN') })).status, 422, qs);
+    const q = await call('GET', '/admin/dashboard/action-queue', { token: as('GENERAL_MANAGER') });
+    assert.equal(q.status, 200, JSON.stringify(q.json));
+    assert.deepEqual(
+      q.json.data.items.map((i) => i.id),
+      ['ORDERS_AWAITING_APPROVAL', 'CUSTOMERS_AWAITING_APPROVAL', 'OPEN_TICKETS'],
+    );
+    assert.equal(q.json.data.items[0].count, 1, 'only the first seeded order is still pending approval');
+    const m = await call('GET', '/admin/dashboard/action-queue', { token: as('MARKETING') });
+    assert.equal(m.status, 200);
+    assert.deepEqual(
+      m.json.data.items.map((i) => i.id),
+      ['ORDERS_AWAITING_APPROVAL'],
+    );
+    assert.equal(m.json.data.items[0].count, 0, 'no assigned PIN code or onboarded customer, so nothing in scope');
+    const who = await customer({ types: ['TRADER'], address: false });
+    for (const path of ['/admin/dashboard/trend', '/admin/dashboard/action-queue']) {
+      assert.equal((await call('GET', path, { token: who.token })).status, 403, path);
+      assert.equal((await call('GET', path)).status, 401, path);
+    }
+  });
+
   test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {
     await orders().deleteMany({});
     await seed({ onboardedBy: new ObjectId(staff.MARKETING.id) });

@@ -15,6 +15,12 @@ export function createDashboardHandlers({ dashboard }) {
       handle: async ({ req, user, principal, decision }) =>
         withEtag(await dashboard.dashboard({ user, role: principal.role, scope: decision.filter ?? null, query: req.query })),
     },
+    get_admin_dashboard_trend: {
+      handle: async ({ req, decision }) => dashboard.trend({ scope: decision.filter ?? null, query: req.query }),
+    },
+    get_admin_dashboard_action_queue: {
+      handle: async ({ principal, decision }) => dashboard.actionQueue({ role: principal.role, scope: decision.filter ?? null }),
+    },
     put_admin_dashboard_preferences: {
       handle: async ({ req, user, principal }) =>
         withEtag(

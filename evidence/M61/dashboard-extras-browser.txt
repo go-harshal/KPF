@@ -1,0 +1,40 @@
+Dashboard chart, action queue and recent orders browser run, 2026-12-10, tools/browser-smoke (real Chrome via Playwright; stand-in API, made-up data; NOT the real API; not in CI).
+portal signed out redirects to => http://localhost:3100/login
+login light => axe violations: 0
+wrong password message => The email address or password is not correct.
+     focus is on the message: True
+mfa step focus => code
+wrong code message => That code is not correct or has expired.
+after mfa url => http://localhost:3100/portal
+cookies => {'__Host-kpf_admin': {'httpOnly': True, 'secure': True, 'sameSite': 'Strict'}, '__Host-kpf_csrf': {'httpOnly': False, 'secure': True, 'sameSite': 'Strict'}}
+js can read session cookie? => False
+js can read csrf cookie? => True
+menu => ['Dashboard', 'Customer approvals Not built yet', 'Customers Not built yet', 'Staff users', 'Areas and PIN codes Not built yet', 'Products Not built yet']
+dashboard cards => ['Orders placed = 128', 'Net order value = ₹2,40,000.50', 'Orders waiting for approval = 12']
+queue => ['Orders awaiting approval = 12', 'Customers awaiting approval = 4', 'Open support tickets = 8']
+trend bars drawn => 10
+trend svg label => Orders and sales trend: ₹1,71,000.00, 87 Orders
+trend table rows => 10
+recent orders => ['KPF-ORD-000000000000 | Waiting for approval | 455001 | ₹1,234.56 | 10 Dec 2026, 4:00 pm', 'KPF-ORD-000000000001 | Confirmed | 455001 | ₹1,234.57 | 10 Dec 2026, 4:00 pm', 'KPF-ORD-000000000002 | Completed | 455001 | ₹1,234.58 | 10 Dec 2026, 4:00 pm']
+dashboard period line => Showing: 1 Dec 2026 – 10 Dec 2026 (India time)
+range TODAY net value => ₹0.00
+custom range over 400 days => That period is not allowed. Choose dates no more than 400 days apart, with the start before the end.
+custom range ok => Loading…
+portal home light => axe violations: 0
+users rows first page => 25
+users rows after load more => 30
+load more still shown? => 0
+users light => axe violations: 0
+rows for Marketing filter => 7
+users dark => axe violations: 0
+hindi heading => स्टाफ उपयोगकर्ता
+users dark hindi => axe violations: 0
+mobile horizontal page scroll? => False
+mobile menu collapsed (links visible)? => 0
+mobile menu open: aria-expanded / visible links => ('true', 17)
+menu closes after choosing => closed
+users mobile => axe violations: 0
+desktop: toggle hidden, menu visible => (False, True)
+after sign out => http://localhost:3100/login
+portal after sign out => http://localhost:3100/login
+console errors => ['Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3100/favicon.ico', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/login', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/mfa', 'Failed to load resource: the server responded with a status of 422 (Unprocessable Entity) @ http://localhost:3100/bff/api/admin/dashboard?range=CUSTOM&from=2024-01-01&to=2026-12-10', 'Failed to load resource: the server responded with a status of 422 (Unprocessable Entity) @ http://localhost:3100/bff/api/admin/dashboard/trend?range=CUSTOM&from=2024-01-01&to=2026-12-10']

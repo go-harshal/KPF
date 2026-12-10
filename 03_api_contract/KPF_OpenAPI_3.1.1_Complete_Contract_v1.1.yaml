@@ -10051,7 +10051,7 @@ paths:
         MARKETING: MARKETING_SCOPE
   /admin/dashboard:
     get:
-      tags:
+      tags: &a15
         - Dashboard
       operationId: get_admin_dashboard
       summary: Aggregated dashboard data for current role
@@ -10063,37 +10063,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardResourceEnvelope"
-        "400":
+        "400": &a16
           $ref: "#/components/responses/BadRequest"
-        "401":
+        "401": &a17
           $ref: "#/components/responses/Unauthorized"
-        "403":
+        "403": &a18
           $ref: "#/components/responses/Forbidden"
-        "404":
+        "404": &a19
           $ref: "#/components/responses/NotFound"
-        "409":
+        "409": &a20
           $ref: "#/components/responses/Conflict"
-        "410":
+        "410": &a21
           $ref: "#/components/responses/Gone"
-        "413":
+        "413": &a22
           $ref: "#/components/responses/PayloadTooLarge"
-        "415":
+        "415": &a23
           $ref: "#/components/responses/UnsupportedMediaType"
-        "422":
+        "422": &a24
           $ref: "#/components/responses/ValidationError"
-        "423":
+        "423": &a25
           $ref: "#/components/responses/Locked"
-        "428":
+        "428": &a26
           $ref: "#/components/responses/PreconditionRequired"
-        "429":
+        "429": &a27
           $ref: "#/components/responses/RateLimited"
-        "500":
+        "500": &a28
           $ref: "#/components/responses/InternalError"
-        "502":
+        "502": &a29
           $ref: "#/components/responses/UpstreamError"
-        "503":
+        "503": &a30
           $ref: "#/components/responses/ServiceUnavailable"
-      security:
+      security: &a31
         - adminSession: []
       parameters:
         - name: range
@@ -10306,7 +10306,7 @@ paths:
         SUPER_ADMIN: ALL
   /admin/exports/{id}:
     get:
-      tags: &a15
+      tags: &a32
         - Exports
       operationId: get_admin_exports_id
       summary: Check job / fetch short-lived file
@@ -10351,7 +10351,7 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - &a16
+        - &a33
           name: id
           in: path
           required: true
@@ -18347,14 +18347,132 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
-  /admin/exports/{id}/download:
+  /admin/dashboard/trend:
     get:
       tags: *a15
+      operationId: get_admin_dashboard_trend
+      summary: Daily orders and sales for the dashboard chart
+      description: One point per day (India time) for the same date range choices as the dashboard. Orders are counted by the day they were placed; cancelled and rejected orders are left out, as in the sales reports. Values are orders and net sales in whole paise (GST included). Marketing sees only orders in its own scope.
+      parameters:
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - TODAY
+              - YESTERDAY
+              - WEEK
+              - MONTH
+              - QUARTER
+              - FINANCIAL_YEAR
+              - CUSTOM
+            default: MONTH
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: First day (YYYY-MM-DD, included). Only with range=CUSTOM.
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Last day (YYYY-MM-DD, included). Only with range=CUSTOM; at most 400 days after from.
+      responses:
+        "200":
+          description: Daily orders and sales for the dashboard chart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTrendResourceEnvelope"
+        "400": *a16
+        "401": *a17
+        "403": *a18
+        "404": *a19
+        "409": *a20
+        "410": *a21
+        "413": *a22
+        "415": *a23
+        "422": *a24
+        "423": *a25
+        "428": *a26
+        "429": *a27
+        "500": *a28
+        "502": *a29
+        "503": *a30
+      security: *a31
+      x-permission-action: trend:list
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: dashboard
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+        - MARKETING
+  /admin/dashboard/action-queue:
+    get:
+      tags: *a15
+      operationId: get_admin_dashboard_action_queue
+      summary: Work waiting for a decision
+      description: "Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only), customers waiting for approval and open tickets (not shown to Marketing). Payments needing review and low-stock items are not included yet: payment review is not built and no low-stock threshold is configured."
+      parameters: []
+      responses:
+        "200":
+          description: Work waiting for a decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionQueueResourceEnvelope"
+        "400": *a16
+        "401": *a17
+        "403": *a18
+        "404": *a19
+        "409": *a20
+        "410": *a21
+        "413": *a22
+        "415": *a23
+        "422": *a24
+        "423": *a25
+        "428": *a26
+        "429": *a27
+        "500": *a28
+        "502": *a29
+        "503": *a30
+      security: *a31
+      x-permission-action: action_queue:list
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: dashboard
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+        - MARKETING
+  /admin/exports/{id}/download:
+    get:
+      tags: *a32
       operationId: get_admin_exports_id_download
       summary: Download an export file
       description: The Excel file of a READY export, only for the person who asked. 404 when the job is not theirs or not ready; 410 EXPORT_EXPIRED after the 15 minutes. Sent with Cache-Control no-store and as an attachment. Downloads are audited.
       parameters:
-        - *a16
+        - *a33
       responses:
         "200":
           description: The Excel file.
@@ -20379,16 +20497,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a18
+        challengeId: &a36
           type: string
-        methods: &a19
+        methods: &a37
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a20
+        expiresAt: &a38
           type: string
           format: date-time
       additionalProperties: false
@@ -21556,7 +21674,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange:
+        dateRange: &a35
           type: object
           required:
             - range
@@ -24905,7 +25023,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a17
+        routes: &a34
           type: array
           items:
             type: object
@@ -24939,7 +25057,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a17
+        routes: *a34
         expectedVersion:
           type: integer
           minimum: 0
@@ -25266,6 +25384,92 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    DashboardTrendResource:
+      type: object
+      required:
+        - dateRange
+        - basis
+        - currency
+        - points
+      properties:
+        dateRange: *a35
+        basis:
+          type: string
+          const: ORDER_DATE
+        currency:
+          type: string
+          const: INR
+        points:
+          type: array
+          description: One point for every day in the range, oldest first; days with no orders carry zeros.
+          items:
+            type: object
+            required:
+              - date
+              - orders
+              - netSalesPaise
+            properties:
+              date:
+                type: string
+                format: date
+              orders:
+                type: integer
+                minimum: 0
+              netSalesPaise:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+      additionalProperties: false
+    ActionQueueResource:
+      type: object
+      required:
+        - items
+        - generatedAt
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - count
+            properties:
+              id:
+                type: string
+                enum:
+                  - ORDERS_AWAITING_APPROVAL
+                  - CUSTOMERS_AWAITING_APPROVAL
+                  - OPEN_TICKETS
+              count:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+        generatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DashboardTrendResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/DashboardTrendResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    ActionQueueResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/ActionQueueResource"
+        requestId:
+          type: string
+      additionalProperties: false
     PublicAcknowledgement:
       type: object
       required:
@@ -25297,9 +25501,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a18
-        methods: *a19
-        expiresAt: *a20
+        challengeId: *a36
+        methods: *a37
+        expiresAt: *a38
         provisioning:
           type: object
           required:
@@ -25323,9 +25527,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a18
-        methods: *a19
-        expiresAt: *a20
+        challengeId: *a36
+        methods: *a37
+        expiresAt: *a38
         recoveryCodes:
           type: array
           minItems: 10

@@ -349,3 +349,60 @@ a {
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: 1rem 0;
+}
+@media (min-width: 64rem) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .dash-grid > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+.panel {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+  background: var(--kpf-surface);
+}
+.panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+.trend {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.trend__bar {
+  fill: var(--kpf-accent-strong);
+}
+.trend__axis {
+  stroke: var(--kpf-control-border);
+  stroke-width: 1;
+}
+.queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--kpf-line);
+}
+.queue li:last-child {
+  border-bottom: 0;
+}
+
+.panel details {
+  margin-top: 0.75rem;
+}

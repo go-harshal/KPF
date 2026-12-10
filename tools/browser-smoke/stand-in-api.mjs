@@ -59,6 +59,54 @@ http
         return role
           ? send(res, 200, { data: { id: 'u1', fullName: 'Asha Verma', email: 'a@b.test', managementRole: role } })
           : send(res, 401, {});
+      if (url.pathname === '/api/v1/admin/dashboard/trend') {
+        if (!role) return send(res, 401, {});
+        if (
+          url.searchParams.get('range') === 'CUSTOM' &&
+          (Date.parse(url.searchParams.get('to')) - Date.parse(url.searchParams.get('from'))) / 86400000 > 400
+        )
+          return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+        const points = Array.from({ length: 10 }, (_, i) => ({
+          date: `2026-12-${String(i + 1).padStart(2, '0')}`,
+          orders: i % 3 === 0 ? 0 : 10 + i,
+          netSalesPaise: i % 3 === 0 ? 0 : 2400000 + i * 100000,
+        }));
+        return send(res, 200, {
+          data: {
+            dateRange: { range: 'MONTH', from: '2026-12-01', to: '2026-12-10', timeZone: 'Asia/Kolkata' },
+            basis: 'ORDER_DATE',
+            currency: 'INR',
+            points,
+          },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname === '/api/v1/admin/dashboard/action-queue') {
+        if (!role) return send(res, 401, {});
+        return send(res, 200, {
+          data: {
+            items: [
+              { id: 'ORDERS_AWAITING_APPROVAL', count: 12 },
+              { id: 'CUSTOMERS_AWAITING_APPROVAL', count: 4 },
+              { id: 'OPEN_TICKETS', count: 8 },
+            ],
+            generatedAt: new Date().toISOString(),
+          },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname === '/api/v1/admin/orders') {
+        if (!role) return send(res, 401, {});
+        const items = Array.from({ length: Math.min(Number(url.searchParams.get('limit') ?? 25), 3) }, (_, i) => ({
+          id: `o${i}`,
+          orderNumber: `KPF-ORD-00000000000${i}`,
+          status: ['PENDING_APPROVAL', 'CONFIRMED', 'COMPLETED'][i],
+          pinCode: '455001',
+          totalPaise: 123456 + i,
+          createdAt: '2026-12-10T10:30:00.000Z',
+        }));
+        return send(res, 200, { items, nextCursor: null, requestId: 'r' });
+      }
       if (url.pathname === '/api/v1/admin/dashboard') {
         if (!role) return send(res, 401, {});
         const range = url.searchParams.get('range') ?? 'MONTH';

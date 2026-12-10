@@ -2262,6 +2262,91 @@ note('N27 draft.36: new operation post_admin_tickets_id_messages lets staff repl
 note(
   'N28 draft.36: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)',
 );
+// ---------------------------------------------------------------- draft.36: dashboard trend and action queue (D-0146)
+{
+  const dash = d.paths['/admin/dashboard'].get;
+  const mk = (summary, description, operationId, schemaName, params) => ({
+    get: {
+      tags: dash.tags,
+      operationId,
+      summary,
+      description,
+      parameters: params,
+      responses: {
+        200: {
+          description: summary,
+          content: { 'application/json': { schema: ref(schemaName + 'Envelope') } },
+        },
+        ...Object.fromEntries(Object.entries(dash.responses).filter(([c]) => c !== '200' && c !== '304')),
+      },
+      security: dash.security,
+    },
+  });
+  S.DashboardTrendResource = {
+    type: 'object',
+    required: ['dateRange', 'basis', 'currency', 'points'],
+    properties: {
+      dateRange: S.DashboardResource.properties.dateRange,
+      basis: { type: 'string', const: 'ORDER_DATE' },
+      currency: { type: 'string', const: 'INR' },
+      points: {
+        type: 'array',
+        description: 'One point for every day in the range, oldest first; days with no orders carry zeros.',
+        items: {
+          type: 'object',
+          required: ['date', 'orders', 'netSalesPaise'],
+          properties: {
+            date: { type: 'string', format: 'date' },
+            orders: { type: 'integer', minimum: 0 },
+            netSalesPaise: { type: 'integer', minimum: 0 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  };
+  S.ActionQueueResource = {
+    type: 'object',
+    required: ['items', 'generatedAt'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'count'],
+          properties: {
+            id: { type: 'string', enum: ['ORDERS_AWAITING_APPROVAL', 'CUSTOMERS_AWAITING_APPROVAL', 'OPEN_TICKETS'] },
+            count: { type: 'integer', minimum: 0 },
+          },
+          additionalProperties: false,
+        },
+      },
+      generatedAt: { type: 'string', format: 'date-time' },
+    },
+    additionalProperties: false,
+  };
+  envelope('DashboardTrendResource');
+  envelope('ActionQueueResource');
+  d.paths['/admin/dashboard/trend'] = mk(
+    'Daily orders and sales for the dashboard chart',
+    'One point per day (India time) for the same date range choices as the dashboard. Orders are counted by the day they were placed; cancelled and rejected orders are left out, as in the sales reports. Values are orders and net sales in whole paise (GST included). Marketing sees only orders in its own scope.',
+    'get_admin_dashboard_trend',
+    'DashboardTrendResource',
+    structuredClone(dash.parameters),
+  );
+  d.paths['/admin/dashboard/action-queue'] = mk(
+    'Work waiting for a decision',
+    'Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only), customers waiting for approval and open tickets (not shown to Marketing). Payments needing review and low-stock items are not included yet: payment review is not built and no low-stock threshold is configured.',
+    'get_admin_dashboard_action_queue',
+    'ActionQueueResource',
+    [],
+  );
+  added.push('get_admin_dashboard_trend', 'get_admin_dashboard_action_queue');
+}
+note(
+  'N29 draft.36: new operations get_admin_dashboard_trend and get_admin_dashboard_action_queue for the dashboard chart and action queue (D-0146)',
+);
 // ---------------------------------------------------------------- draft.36: Excel exports of the sales reports (D-0139)
 {
   const drop = (op, names) => (op.parameters = op.parameters.filter((x) => !names.includes(x.name)));
