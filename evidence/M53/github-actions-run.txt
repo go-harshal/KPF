@@ -1,1 +1,1 @@
-Excel exports (D-0139): awaiting the CI run; evidence is written after the run is read.
+Excel exports (D-0139): GitHub Actions run 48524966621 on a28e00e succeeded in all three jobs; api-db passed including "Excel exports on a real replica set". Earlier run 48524155883 failed: my new collection validator used a nested type list (MongoDB needs a flat list), which stopped every database suite; fixed.
