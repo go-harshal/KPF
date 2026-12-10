@@ -2104,7 +2104,7 @@ d.paths['/admin/cms/{key}/draft'].post.description =
 d.paths['/admin/cms/{key}/publish'].post.description =
   'Publishes the draft as a new version (If-Match required): now, or at publishAt (in the next year). 409 CMS_NO_DRAFT without a draft. The draft is cleared. Super Admin and General Manager, including legal pages.';
 d.paths['/admin/cms/{key}/versions'].get.description =
-  'The draft first (first page only, status DRAFT) and then published versions, newest first. Assistant Manager may read.';
+  'The draft first (first page only, status DRAFT; it is extra, the limit counts published versions) and then published versions, newest first. Assistant Manager may read.';
 d.paths['/admin/cms/{key}/restore'].post.description =
   'Copies an old version into a new live version; history is never changed. 422 VERSION_NOT_FOUND for a version of another key, 409 NOTHING_TO_CHANGE if it is already live. Any draft is kept.';
 note(

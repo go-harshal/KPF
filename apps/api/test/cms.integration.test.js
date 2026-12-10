@@ -356,7 +356,7 @@ describe('CMS content on a real replica set', { skip: URI ? false : 'MONGODB_URI
     const sch = await pub(key, version + 1, { publishAt: hours(2) });
     assert.equal(sch.status, 200, JSON.stringify(sch.json));
     assert.equal((await get(key)).json.data.content.en, 'Old text', 'not live yet');
-    await ctx.db.collection('cmsVersions').updateOne({ key, number: 2 }, { $set: { effectiveAt: new Date(Date.now() - 1000) } });
+    await ctx.db.collection('cmsVersions').updateOne({ key, number: 2 }, { $set: { effectiveAt: new Date() } });
     assert.equal((await get(key)).json.data.content.en, 'New text');
     assert.equal((await get(key)).json.data.version, 2);
   });
@@ -382,10 +382,18 @@ describe('CMS content on a real replica set', { skip: URI ? false : 'MONGODB_URI
     assert.ok(all.json.items[1].versionId);
     assert.equal(all.json.items[1].version, 2, 'the number of that published version');
     const a = await versions(key, '?limit=1');
-    assert.equal(a.json.items.length, 1);
+    assert.deepEqual(
+      a.json.items.map((x) => x.status),
+      ['DRAFT', 'PUBLISHED'],
+      'the draft is extra on the first page: the limit counts published versions',
+    );
     assert.ok(a.json.nextCursor);
     const b = await versions(key, `?limit=1&cursor=${a.json.nextCursor}`);
-    assert.equal(b.json.items[0].content.en, 'One', 'the draft appears on the first page only');
+    assert.deepEqual(
+      b.json.items.map((x) => x.content.en),
+      ['One'],
+    );
+    assert.equal(b.json.nextCursor, null);
     assert.equal((await versions(k())).status, 404);
   });
 

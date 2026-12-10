@@ -13489,7 +13489,7 @@ paths:
         - CMS administration
       operationId: get_admin_cms_key_versions
       summary: Get  admin cms {key} versions
-      description: The draft first (first page only, status DRAFT) and then published versions, newest first. Assistant Manager may read.
+      description: The draft first (first page only, status DRAFT; it is extra, the limit counts published versions) and then published versions, newest first. Assistant Manager may read.
       responses:
         "200":
           description: Filtered, permission-scoped page of records. Sensitive fields are masked before serialization.
