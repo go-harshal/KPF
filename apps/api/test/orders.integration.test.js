@@ -655,12 +655,19 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       const o = await newOrder(who);
       const a = await approve(as('SUPER_ADMIN'), o);
       assert.equal(a.json.data.status, 'PAYMENT_PENDING');
-      await ctx.db
-        .collection('payments')
-        .insertOne(
-          { orderId: new ObjectId(o.id), status: 'CREATED', version: 1, createdAt: new Date() },
-          { bypassDocumentValidation: true },
-        );
+      await ctx.db.collection('payments').insertOne({
+        orderId: new ObjectId(o.id),
+        customerUserId: new ObjectId(who.id),
+        provider: 'RAZORPAY',
+        providerOrderId: `order_${rand(12)}`,
+        status: 'CREATED',
+        amountPaise: 68500,
+        currency: 'INR',
+        priceHash: 'x'.repeat(64),
+        version: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
       const r = await edit(who, a.json.data);
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.data.status, 'PENDING_APPROVAL');
