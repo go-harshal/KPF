@@ -10,4 +10,4 @@ Observed:
 - logout: 204 and both cookies cleared; the API received POST /auth/logout with the cookie and the CSRF value.
 - /login in Hindi (cookie kpf_lang=hi): title and heading rendered in Devanagari text.
 NOT checked: how any page looks in a browser, keyboard use, screen readers, real Hindi glyph rendering, or the real API.
-Unit tests: apps/web/test/bff.test.js, 15 of 15 pass locally. `npm run ci` exit 0, 449 tests.
+Unit tests: apps/web/test/bff.test.js, 15 of 15 pass. GitHub Actions run 48533635784 on 201cde2: verify, mobile and api-db all passed. Local npm run ci exit 0, 449 tests.
