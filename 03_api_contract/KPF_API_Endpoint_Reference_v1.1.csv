@@ -165,7 +165,7 @@ POST,/admin/pricing/classes,post_admin_pricing_classes,Pricing,Post  admin prici
 PATCH,/admin/pricing/classes/{id},patch_admin_pricing_classes_id,Pricing,Patch  admin pricing classes record,PricingClassRequest,PricingClassResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/ads/{id}/pause,post_admin_ads_id_pause,Advertisement administration,Post  admin ads record pause,AdLifecycleRequest,AdvertisementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/ads/{id}/archive,post_admin_ads_id_archive,Advertisement administration,Post  admin ads record archive,AdLifecycleRequest,AdvertisementResourceEnvelope,Admin session cookie,SUPER_ADMIN
-GET,/admin/cms/{key}/versions,get_admin_cms_key_versions,CMS administration,Get  admin cms {key} versions,,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
+GET,/admin/cms/{key}/versions,get_admin_cms_key_versions,CMS administration,Get  admin cms {key} versions,,CmsResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/cms/{key}/restore,post_admin_cms_key_restore,CMS administration,Post  admin cms {key} restore,CmsRestoreRequest,CmsResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/orders/{id}/processing,post_admin_orders_id_processing,Order administration,Post  admin orders record processing,OrderTransitionRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/orders/{id}/hold,post_admin_orders_id_hold,Order administration,Post  admin orders record hold,OrderHoldRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

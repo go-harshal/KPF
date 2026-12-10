@@ -217,3 +217,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.31 (D-0132: advertisements)
 - `AdvertisementResource` gains optional `description` (PRD 17.1 lists it as an ad field); `status` documents that SCHEDULED, ACTIVE and EXPIRED are derived from the dates. `post_admin_ads` and `patch_admin_ads_id` lose a stray `status` query parameter. All seven operations describe the decided behaviour (selection of the one banner, locked fields once published, AD_NOT_READY reasons).
+
+## draft.32 (D-0133: CMS content)
+- New schema `CmsContent` (English required, Hindi may be empty, plain text up to 50000 characters each) used by `CmsDraftRequest` and `CmsResource` (the draft request accepted any JSON for en and hi while the resource said text, a contradiction). `CmsResource` gains `versionId` and `missingTranslation`. `get_admin_cms_key_versions` now returns a page of resources (it returned one). All five operations describe the decided behaviour.

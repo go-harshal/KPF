@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.31",
+    "version": "1.1.0-draft.32",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.31:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.32:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -17035,7 +17035,7 @@
         ],
         "operationId": "get_cms_key",
         "summary": "Fetch published bilingual content",
-        "description": "Fetch published bilingual content. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Public. The newest published version whose time has come, or 404. Hindi falls back to the English text when empty. Keys are lower-case letters, digits, hyphen and underscore, up to 64 characters.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -17123,7 +17123,7 @@
         ],
         "operationId": "post_admin_cms_key_draft",
         "summary": "Save content draft",
-        "description": "Save content draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Saves the working draft. A new key needs no expectedVersion; an existing key needs the current one (412 if stale, 422 if missing). At most 200 keys exist (409 CMS_KEY_LIMIT_REACHED). A draft is never public.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -17254,7 +17254,7 @@
         ],
         "operationId": "post_admin_cms_key_publish",
         "summary": "Publish version",
-        "description": "Publish version. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Publishes the draft as a new version (If-Match required): now, or at publishAt (in the next year). 409 CMS_NO_DRAFT without a draft. The draft is cleared. Super Admin and General Manager, including legal pages.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -20386,14 +20386,14 @@
         ],
         "operationId": "get_admin_cms_key_versions",
         "summary": "Get  admin cms {key} versions",
-        "description": "Get  admin cms {key} versions. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "The draft first (first page only, status DRAFT) and then published versions, newest first. Assistant Manager may read.",
         "responses": {
           "200": {
             "description": "Filtered, permission-scoped page of records. Sensitive fields are masked before serialization.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CmsResourceEnvelope"
+                  "$ref": "#/components/schemas/CmsResourcePageEnvelope"
                 }
               }
             }
@@ -20504,7 +20504,7 @@
         ],
         "operationId": "post_admin_cms_key_restore",
         "summary": "Post  admin cms {key} restore",
-        "description": "Post  admin cms {key} restore. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Copies an old version into a new live version; history is never changed. 422 VERSION_NOT_FOUND for a version of another key, 409 NOTHING_TO_CHANGE if it is already live. Any draft is kept.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -30023,16 +30023,7 @@
         ],
         "properties": {
           "content": {
-            "type": "object",
-            "required": [
-              "en",
-              "hi"
-            ],
-            "properties": {
-              "en": {},
-              "hi": {}
-            },
-            "additionalProperties": false
+            "$ref": "#/components/schemas/CmsContent"
           },
           "expectedVersion": {
             "type": "integer"
@@ -32509,10 +32500,11 @@
             "type": "string"
           },
           "content": {
-            "$ref": "#/components/schemas/BilingualText"
+            "$ref": "#/components/schemas/CmsContent"
           },
           "version": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Admin answers: the version of the content key, which is what If-Match and expectedVersion carry. In the version list and the public read: the number of that published version."
           },
           "status": {
             "type": "string",
@@ -32523,11 +32515,20 @@
           },
           "publishedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The time that version goes or went live; in the future for a scheduled one."
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "versionId": {
+            "type": "string",
+            "description": "Id of the published version row (use it to restore). Absent on a draft."
+          },
+          "missingTranslation": {
+            "type": "boolean",
+            "description": "Sent to editors when the Hindi text is empty."
           }
         },
         "additionalProperties": false
@@ -37460,6 +37461,26 @@
           }
         },
         "additionalProperties": false
+      },
+      "CmsContent": {
+        "type": "object",
+        "required": [
+          "en",
+          "hi"
+        ],
+        "properties": {
+          "en": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "hi": {
+            "type": "string",
+            "maxLength": 50000
+          }
+        },
+        "additionalProperties": false,
+        "description": "Plain text, never markup. English is required; Hindi may be empty while it is translated (the public read then returns the English text and the editor sees missingTranslation). Up to 50000 characters each (proposed limit)."
       },
       "PublicAcknowledgement": {
         "type": "object",

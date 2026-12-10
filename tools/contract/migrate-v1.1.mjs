@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.31
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.32
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.31';
+d.info.version = '1.1.0-draft.32';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,14 +2044,14 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
-// ---------------------------------------------------------------- draft.31: order edits (D-0131)
+// ---------------------------------------------------------------- draft.32: order edits (D-0131)
 d.paths['/orders/{id}'].patch.parameters = d.paths['/orders/{id}'].patch.parameters.filter((p) => p.name !== 'status');
 d.paths['/orders/{id}'].patch.description =
   'The customer changes an order that is not yet paid (PENDING_APPROVAL, CONFIRMED or PAYMENT_PENDING): the full basket, address, customer type and coupon codes are sent and priced again like a quote. The order goes back to PENDING_APPROVAL for review, any open payment is cancelled and its coupon uses are given back and taken again. 409 ORDER_NOT_EDITABLE once paid or in any other state, 409 NOTHING_TO_CHANGE if nothing differs, 412 on a stale expectedVersion, 422 for an unusable line or coupon. Requires Idempotency-Key.';
 d.paths['/admin/orders/{id}'].patch.description =
   'Super Admin or General Manager change the quantities of an approved order that is not yet paid. Lines are named by orderLineId (productId, or productId:variantId); the new price waits as a pending price for the customer to accept (price acceptance), which is the customer consent. A paid order, or one still awaiting approval, is refused with 409 ORDER_STATUS_NOT_ALLOWED. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion. Requires Idempotency-Key.';
-note('N23 draft.31: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
-// ---------------------------------------------------------------- draft.31: advertisements (D-0132)
+note('N23 draft.32: order edit operations describe the decided behaviour, lose a stray query parameter and gain Idempotency-Key (D-0131)');
+// ---------------------------------------------------------------- draft.32: advertisements (D-0132)
 for (const [path, m] of [
   ['/admin/ads', 'post'],
   ['/admin/ads/{id}', 'patch'],
@@ -2075,7 +2075,40 @@ d.paths['/admin/ads/{id}/pause'].post.description =
 d.paths['/admin/ads/{id}/archive'].post.description =
   'The delete: the banner is kept but never shown or edited again (409 AD_ALREADY_ARCHIVED). Super Admin only (PRD 9.4).';
 note(
-  'N24 draft.31: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
+  'N24 draft.32: advertisement resource gains description; stray query parameters removed; operations describe the decided behaviour (D-0132)',
+);
+// ---------------------------------------------------------------- draft.32: CMS content (D-0133)
+S.CmsContent = {
+  type: 'object',
+  required: ['en', 'hi'],
+  properties: { en: { type: 'string', minLength: 1, maxLength: 50000 }, hi: { type: 'string', maxLength: 50000 } },
+  additionalProperties: false,
+  description:
+    'Plain text, never markup. English is required; Hindi may be empty while it is translated (the public read then returns the English text and the editor sees missingTranslation). Up to 50000 characters each (proposed limit).',
+};
+S.CmsResource.properties.content = ref('CmsContent');
+S.CmsResource.properties.versionId = {
+  type: 'string',
+  description: 'Id of the published version row (use it to restore). Absent on a draft.',
+};
+S.CmsResource.properties.missingTranslation = { type: 'boolean', description: 'Sent to editors when the Hindi text is empty.' };
+S.CmsResource.properties.version.description =
+  'Admin answers: the version of the content key, which is what If-Match and expectedVersion carry. In the version list and the public read: the number of that published version.';
+S.CmsResource.properties.publishedAt.description = 'The time that version goes or went live; in the future for a scheduled one.';
+S.CmsDraftRequest.properties.content = ref('CmsContent');
+d.paths['/admin/cms/{key}/versions'].get.responses['200'].content['application/json'].schema = ref('CmsResourcePageEnvelope');
+d.paths['/cms/{key}'].get.description =
+  'Public. The newest published version whose time has come, or 404. Hindi falls back to the English text when empty. Keys are lower-case letters, digits, hyphen and underscore, up to 64 characters.';
+d.paths['/admin/cms/{key}/draft'].post.description =
+  'Saves the working draft. A new key needs no expectedVersion; an existing key needs the current one (412 if stale, 422 if missing). At most 200 keys exist (409 CMS_KEY_LIMIT_REACHED). A draft is never public.';
+d.paths['/admin/cms/{key}/publish'].post.description =
+  'Publishes the draft as a new version (If-Match required): now, or at publishAt (in the next year). 409 CMS_NO_DRAFT without a draft. The draft is cleared. Super Admin and General Manager, including legal pages.';
+d.paths['/admin/cms/{key}/versions'].get.description =
+  'The draft first (first page only, status DRAFT) and then published versions, newest first. Assistant Manager may read.';
+d.paths['/admin/cms/{key}/restore'].post.description =
+  'Copies an old version into a new live version; history is never changed. 422 VERSION_NOT_FOUND for a version of another key, 409 NOTHING_TO_CHANGE if it is already live. Any draft is kept.';
+note(
+  'N25 draft.32: CMS content is plain bilingual text; the version list returns versions; resource gains versionId and missingTranslation (D-0133)',
 );
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
@@ -2551,7 +2584,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.31:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.32:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
