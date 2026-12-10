@@ -463,3 +463,4 @@ CI run 48570096585 on 7cc90aa: verify, mobile, api-db passed (first run b3f0c00 
 
 ## Update 2026-12-10 (orders list A15, D-0148)
 Read-only orders list with status and date filters and Load more. No detail page or actions yet. Browser run on stand-in API passed (evidence/M62). Date-filter unit test awaits CI.
+CI run 48571652691 on 84f1713: verify, mobile, api-db all passed.

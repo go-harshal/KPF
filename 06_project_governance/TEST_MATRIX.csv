@@ -360,5 +360,5 @@ P1-308,D-0146,Dashboard,Money and count formatting from paise (grouping and non-
 P1-309,D-0146,Dashboard,Browser run: cards show; range change reloads; custom range over 400 days shows the error; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M60/dashboard-browser.txt
 P1-310,D-0147,Dashboard trend and queue,Trend gives one point per day with zeros and leaves out cancelled orders; queue counts by role; Marketing sees orders only; customers refused,passed in GitHub Actions run 48570096585,integration,PASS,apps/api/test/dashboard.integration.test.js
 P1-311,D-0147,Dashboard screen,Browser run: chart bars and table fallback; queue; recent orders; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M61/dashboard-extras-browser.txt
-P1-312,D-0148,Orders list,Date filter turns a typed day into the India-time day start and rejects bad input,awaiting the CI run,unit,NOT RUN,apps/web/test/format.test.js
+P1-312,D-0148,Orders list,Date filter turns a typed day into the India-time day start and rejects bad input,passed in GitHub Actions run 48571652691,unit,PASS,apps/web/test/format.test.js
 P1-313,D-0148,Orders list,Browser run: 25 then 30 rows with Load more; status filter; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M62/orders-list-browser.txt
