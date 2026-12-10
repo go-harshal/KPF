@@ -1,0 +1,3 @@
+Stock-race load test: tools/loadtest/stock-race.mjs (200 buyers for 50 units, 3 rounds, then a mixed two-line order check).
+Status: written, lint and prettier clean, NOT YET RUN. There is no MongoDB on the build machine; the script exits 2 without MONGODB_URI.
+It runs in the api-db job of .github/workflows/ci.yml. This file is replaced with the CI result once that run has been read.

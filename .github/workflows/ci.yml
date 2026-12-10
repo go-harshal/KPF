@@ -57,6 +57,8 @@ jobs:
           grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo)' api-test.tap | while read -r line; do echo "::notice title=api-db::$line"; done
           grep -E '^ok .*# SKIP' api-test.tap | while read -r line; do echo "::warning title=api-db skipped::$line"; done
           exit $code
+      - name: Stock race load test (200 buyers for 50 units, 3 rounds)
+        run: node tools/loadtest/stock-race.mjs --buyers 200 --stock 50 --rounds 3
       - name: MongoDB logs on failure
         if: failure()
         run: docker logs kpf-mongo 2>&1 | tail -60

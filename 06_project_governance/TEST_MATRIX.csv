@@ -335,3 +335,5 @@ P1-283,D-0139,Excel exports,Worker builds the file; download headers; banner and
 P1-284,D-0139,Excel exports,Expiry: status EXPIRED; download 410; file removed; lazy expiry,passed in GitHub Actions run 48524966621,integration,PASS,evidence/M53/github-actions-run.txt
 P1-285,D-0139,Excel exports,Failed job gets a short code; stuck job failed; at most 5 unfinished jobs,passed in GitHub Actions run 48524966621,integration,PASS,evidence/M53/github-actions-run.txt
 P1-286,D-0139,Excel exports,Jobs are private to the requester; unknown and malformed ids 404,passed in GitHub Actions run 48524966621,integration,PASS,evidence/M53/github-actions-run.txt
+P1-287,D-0140,Stock race,200 buyers for 50 units over 3 rounds; exactly 50 succeed; balance 0; one movement per order; retries deduct nothing,awaiting the CI run,load,NOT RUN,evidence/M54/stock-race-loadtest.txt
+P1-288,D-0140,Stock race,Two-line orders taking two products in opposite order all finish as ok or INSUFFICIENT_STOCK; neither balance goes negative,awaiting the CI run,load,NOT RUN,evidence/M54/stock-race-loadtest.txt
