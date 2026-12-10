@@ -14,6 +14,63 @@ const USERS = Array.from({ length: 30 }, (_, i) => ({
   status: STATUS[i % 4],
   createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 28), 5, 30)).toISOString(),
 }));
+const orderBoxes = new Map(); // one little state per order id, so each can be decided once
+const boxOf = (id) => {
+  if (!orderBoxes.has(id)) orderBoxes.set(id, { status: 'PENDING_APPROVAL', version: 3, reason: null, keys: new Set() });
+  return orderBoxes.get(id);
+};
+const orderBody = (id) => {
+  const orderBox = boxOf(id);
+  return {
+    data: {
+      id,
+      orderNumber: `KPF-ORD-${String(id.replace(/\D/g, '')).padStart(12, '0')}`,
+      status: orderBox.status,
+      customerId: 'c1',
+      customerName: 'Ravi Patel',
+      customerBusinessName: 'Patel Chicken',
+      pinCode: '455001',
+      selectedCustomerType: 'TRADER',
+      paymentStatus: 'PENDING',
+      lines: [
+        {
+          productId: 'p1',
+          productName: { en: 'Broiler chicken', hi: 'ब्रॉयलर चिकन' },
+          quantity: '12.5',
+          unitCode: 'KG',
+          unitPricePaise: 15000,
+          discountPaise: 5000,
+          gstRateBps: 500,
+          lineTotalPaise: 182500,
+        },
+        {
+          productId: 'p2',
+          productName: { en: 'Eggs tray', hi: 'अंडे की ट्रे' },
+          quantity: '3',
+          unitCode: 'TRAY',
+          unitPricePaise: 21000,
+          discountPaise: 0,
+          gstRateBps: 0,
+          lineTotalPaise: 63000,
+        },
+      ],
+      subtotalPaise: 250500,
+      discountPaise: 5000,
+      gstIncludedPaise: 8690,
+      totalPaise: 245500,
+      currency: 'INR',
+      couponCodes: ['WELCOME5'],
+      ...(['PENDING_APPROVAL', 'REJECTED'].includes(orderBox.status)
+        ? {}
+        : { approvedAt: '2026-12-10T11:30:00.000Z', approvedBy: { id: 'u1', displayName: 'Asha Verma' } }),
+      ...(orderBox.reason ? { statusReason: orderBox.reason } : {}),
+      createdAt: '2026-12-10T10:30:00.000Z',
+      updatedAt: '2026-12-10T11:30:00.000Z',
+      version: orderBox.version,
+    },
+    requestId: 'r',
+  };
+};
 const settingBox = { value: null, version: 0 };
 const settingBody = () => ({
   data: {
@@ -178,55 +235,26 @@ http
       }
       if (url.pathname.startsWith('/api/v1/admin/orders/')) {
         if (!role) return send(res, 401, {});
-        const id = url.pathname.split('/').pop();
+        const parts = url.pathname.split('/');
+        const isDecision = ['approve', 'reject'].includes(parts[parts.length - 1]);
+        const id = isDecision ? parts[parts.length - 2] : parts[parts.length - 1];
         if (id === 'o404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
-        return send(res, 200, {
-          data: {
-            id,
-            orderNumber: 'KPF-ORD-000000000004',
-            status: 'CONFIRMED',
-            customerId: 'c1',
-            customerName: 'Ravi Patel',
-            customerBusinessName: 'Patel Chicken',
-            pinCode: '455001',
-            selectedCustomerType: 'TRADER',
-            paymentStatus: 'PENDING',
-            lines: [
-              {
-                productId: 'p1',
-                productName: { en: 'Broiler chicken', hi: 'ब्रॉयलर चिकन' },
-                quantity: '12.5',
-                unitCode: 'KG',
-                unitPricePaise: 15000,
-                discountPaise: 5000,
-                gstRateBps: 500,
-                lineTotalPaise: 182500,
-              },
-              {
-                productId: 'p2',
-                productName: { en: 'Eggs tray', hi: 'अंडे की ट्रे' },
-                quantity: '3',
-                unitCode: 'TRAY',
-                unitPricePaise: 21000,
-                discountPaise: 0,
-                gstRateBps: 0,
-                lineTotalPaise: 63000,
-              },
-            ],
-            subtotalPaise: 250500,
-            discountPaise: 5000,
-            gstIncludedPaise: 8690,
-            totalPaise: 245500,
-            currency: 'INR',
-            couponCodes: ['WELCOME5'],
-            approvedAt: '2026-12-10T11:30:00.000Z',
-            approvedBy: { id: 'u1', displayName: 'Asha Verma' },
-            createdAt: '2026-12-10T10:30:00.000Z',
-            updatedAt: '2026-12-10T11:30:00.000Z',
-            version: 3,
-          },
-          requestId: 'r',
-        });
+        if (!isDecision) return send(res, 200, orderBody(id));
+        const orderBox = boxOf(id);
+        const key = req.headers['idempotency-key'];
+        if (!key || key.length < 16) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+        console.log('DECISION', parts[parts.length - 1], key.length, b);
+        if (orderBox.keys.has(key)) return send(res, 200, orderBody(id)); // the same attempt again: same answer, nothing decided twice
+        const sent = JSON.parse(b || '{}');
+        if (sent.expectedVersion !== orderBox.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (orderBox.status !== 'PENDING_APPROVAL') return send(res, 409, { code: 'ORDER_NOT_PENDING', status: 409 });
+        if (parts[parts.length - 1] === 'reject' && (typeof sent.reason !== 'string' || sent.reason.trim().length < 5))
+          return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+        orderBox.keys.add(key);
+        orderBox.status = parts[parts.length - 1] === 'approve' ? 'PAYMENT_PENDING' : 'REJECTED';
+        orderBox.reason = sent.reason ?? null;
+        orderBox.version += 1;
+        return send(res, 200, orderBody(id));
       }
       if (url.pathname === '/api/v1/admin/orders') {
         if (!role) return send(res, 401, {});

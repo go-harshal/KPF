@@ -479,3 +479,6 @@ CI run 48586181009 on 278a1db: verify, mobile, api-db all passed (order detail, 
 
 ## Update 2026-12-10 (ticket detail, D-0153)
 Read-only ticket detail with thread. No actions yet. Browser run on stand-in API passed (evidence/M66).
+
+## Update 2026-12-10 (order approve and reject, D-0154)
+Approve and reject on the order detail page with confirmation, reason, version and one-time key. Checked in a browser against a STAND-IN decision rule only; the real approval logic (price re-read, stock) is tested by the API integration tests, not by this screen test. Role-gate unit test awaits CI. Browser run passed (evidence/M67).

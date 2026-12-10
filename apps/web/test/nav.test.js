@@ -38,3 +38,15 @@ test('an unknown role sees nothing; only the screens that exist are marked built
     ['dashboard', 'users', 'orders', 'tickets', 'settings'],
   );
 });
+
+test('only Super Admin and General Manager may decide orders (the buttons follow the policy the API enforces)', () => {
+  const decide = (role) => canOpen(role, 'orders', ['decide']);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(decide), [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});

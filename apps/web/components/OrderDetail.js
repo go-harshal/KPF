@@ -2,17 +2,27 @@
 // Order detail (screen A15, detail view), read only. Everything shown is what the API returns for this person's role; prices, tax and
 // totals are the server's. Approve, reject, edit and payment actions come later with their own screens.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { apiGet, formatWhen } from '../lib/api-client.js';
+import { useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
 
 const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 
-export default function OrderDetail({ lang, id }) {
+const newKey = () =>
+  globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
+
+export default function OrderDetail({ lang, id, canDecide = false }) {
   const t = messages[lang];
   const [order, setOrder] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
+  const [action, setAction] = useState(null); // null | 'approve' | 'reject'
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(''); // '' | approved | rejected | invalid | stale | notAllowed | denied | failed
+  const key = useRef(null); // one Idempotency-Key per attempt, kept for a retry after a failure and dropped when the attempt ends
+  const panel = useRef(null);
+  const note = useRef(null);
 
   useEffect(() => {
     let live = true;
@@ -28,6 +38,46 @@ export default function OrderDetail({ lang, id }) {
       live = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (action) panel.current?.focus();
+  }, [action]);
+  useEffect(() => {
+    if (result) note.current?.focus();
+  }, [result]);
+
+  function begin(kind) {
+    key.current = newKey();
+    setReason('');
+    setResult('');
+    setAction(kind);
+  }
+  function cancel() {
+    key.current = null;
+    setAction(null);
+    setResult('');
+  }
+  async function confirm(e) {
+    e.preventDefault();
+    if (action === 'reject' && (reason.trim().length < 5 || reason.length > 1000)) {
+      setResult('invalid');
+      return;
+    }
+    setBusy(true);
+    const body = action === 'approve' ? { expectedVersion: order.version } : { reason: reason.trim(), expectedVersion: order.version };
+    const res = await apiSend('POST', `/admin/orders/${encodeURIComponent(id)}/${action}`, body, { idempotencyKey: key.current });
+    setBusy(false);
+    if (res.ok) {
+      setOrder((prev) => ({ ...prev, ...res.data }));
+      setResult(action === 'approve' ? 'approved' : 'rejected');
+      key.current = null;
+      setAction(null);
+    } else if (res.status === 412) setResult('stale');
+    else if (res.status === 409) setResult('notAllowed');
+    else if (res.status === 403) setResult('denied');
+    else if (res.status === 422) setResult('invalid');
+    else setResult('failed'); // the same key is kept, so pressing confirm again cannot decide twice
+  }
 
   const name = (b) => b?.[lang] || b?.en || '-';
   const fact = (label, value) => (
@@ -118,6 +168,61 @@ export default function OrderDetail({ lang, id }) {
             {fact(t.od_gstIncluded, formatPaise(order.gstIncludedPaise, lang))}
             {fact(t.ord_total, formatPaise(order.totalPaise, lang))}
           </dl>
+
+          {canDecide && order.status === 'PENDING_APPROVAL' && !action && (
+            <div className="actions">
+              <button type="button" onClick={() => begin('approve')}>
+                {t.od_approve}
+              </button>
+              <button type="button" className="button--secondary" onClick={() => begin('reject')}>
+                {t.od_reject}
+              </button>
+            </div>
+          )}
+          {action && (
+            <form className="panel" onSubmit={confirm} noValidate>
+              <h2 ref={panel} tabIndex={-1}>
+                {action === 'approve' ? t.od_approveTitle : t.od_rejectTitle}
+              </h2>
+              <p>
+                {order.orderNumber} - {formatPaise(order.totalPaise, lang)}
+              </p>
+              <p>{action === 'approve' ? t.od_approveHelp : t.od_rejectHelp}</p>
+              {action === 'reject' && (
+                <label>
+                  {t.od_reasonLabel}
+                  <textarea
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    rows={3}
+                    maxLength={1000}
+                    aria-describedby="od-reason-help"
+                  />
+                </label>
+              )}
+              {action === 'reject' && (
+                <p id="od-reason-help" className="table-note">
+                  {t.od_reasonHelp}
+                </p>
+              )}
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {action === 'approve' ? t.od_approveConfirm : t.od_rejectConfirm}
+                </button>
+                <button type="button" className="button--secondary" onClick={cancel} disabled={busy}>
+                  {t.od_cancel}
+                </button>
+              </div>
+            </form>
+          )}
+          <p
+            role={result === 'approved' || result === 'rejected' ? 'status' : 'alert'}
+            ref={note}
+            tabIndex={-1}
+            className={result && result !== 'approved' && result !== 'rejected' ? 'form-error' : 'table-note'}
+          >
+            {result && t[`od_msg_${result}`]}
+          </p>
 
           {order.pendingPrice && (
             <p className="table-note" role="note">

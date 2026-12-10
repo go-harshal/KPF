@@ -45,12 +45,13 @@ export async function apiSend(
   method,
   path,
   body,
-  { ifMatch, fetchImpl = fetch, cookieText = typeof document === 'undefined' ? '' : document.cookie } = {},
+  { ifMatch, idempotencyKey, fetchImpl = fetch, cookieText = typeof document === 'undefined' ? '' : document.cookie } = {},
 ) {
   const csrf = /(?:^|;\s*)__Host-kpf_csrf=([^;]*)/.exec(cookieText)?.[1];
   const headers = { accept: 'application/json', 'content-type': 'application/json' };
   if (csrf) headers['x-csrf-token'] = decodeURIComponent(csrf);
   if (ifMatch) headers['if-match'] = ifMatch;
+  if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
   let res;
   try {
     res = await fetchImpl(`/bff/api${path}`, { method, headers, body: JSON.stringify(body), credentials: 'same-origin' });
