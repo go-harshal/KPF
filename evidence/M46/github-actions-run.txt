@@ -1,1 +1,1 @@
-Advertisements (D-0132): local npm run ci exit 0. GitHub Actions result to be recorded after the run is read.
+Advertisements (D-0132): GitHub Actions run 48491726272 on 52e9e36 succeeded in all three jobs; api-db ran 484 tests, 484 passed, 0 failed, 0 skipped, including "advertisements on a real replica set". An earlier run (48490974857) failed one test because editing the start date of a published banner was ignored instead of refused; the service was fixed.
