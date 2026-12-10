@@ -23,7 +23,7 @@ export const exportJobsSpec = Object.freeze({
         readyAt: nullable('date'),
         expiresAt: nullable('date'),
         storageKey: nullable('string', { maxLength: 64 }),
-        bytes: nullable(['int', 'long']),
+        bytes: { bsonType: ['int', 'long', 'null'] },
         checksumSha256: nullable('string', { maxLength: 64 }),
         errorCode: nullable('string', { maxLength: 60 }),
         createdAt: bson('date'),
