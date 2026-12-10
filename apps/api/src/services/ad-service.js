@@ -307,7 +307,7 @@ export function createAdService({ client, db, clock = () => new Date() }) {
         if (a.status === 'DRAFT') {
           if (!(await imageOk(c.value.imageAssetId, session))) throw validation([{ path: 'imageAssetId', message: 'IMAGE_NOT_AVAILABLE' }]);
         } else {
-          if (locked({ ...a, ...c.value, startsAt: a.startsAt }) !== locked(a))
+          if (locked({ ...a, ...c.value }) !== locked(a))
             throw conflict(
               'AD_FIELDS_LOCKED',
               'A published advertisement can only have its end date changed. Create a new one for other changes.',
