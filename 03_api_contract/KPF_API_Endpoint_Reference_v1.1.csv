@@ -216,6 +216,7 @@ POST,/admin/cash-collections/{id}/correct,post_admin_cash_collections_id_correct
 POST,/admin/cash-collections/{id}/bank-transaction-number,post_admin_cash_collections_id_bank_transaction_number,Cash collection administration,Record the bank transaction number for counter cash,CashBankNumberRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/users/{id}/mfa/reset,post_admin_users_id_mfa_reset,User administration,Reset a management user's two-step verification,MfaResetRequest,UserResourceEnvelope,Admin session cookie,SUPER_ADMIN
 PUT,/assets/{id}/content,put_assets_id_content,Platform,Send the bytes of an upload,,AssetUploadResourceEnvelope,Bearer token,
+GET,/assets/{id}/content,get_assets_id_content,Platform,Read a stored picture,,,Bearer token,
 GET,/admin/coupons/{id}/assignments,get_admin_coupons_id_assignments,Promotions,List assignments of a coupon,,CouponAssignmentResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 POST,/admin/coupons/{id}/assignments/{assignmentId}/revoke,post_admin_coupons_id_assignments_assignmentId_revoke,Promotions,Revoke a coupon assignment,CouponAssignmentRevokeRequest,CouponAssignmentResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/tickets/{id}/escalate,post_admin_tickets_id_escalate,Support administration,Escalate a ticket to L2 or L3,TicketEscalateRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"

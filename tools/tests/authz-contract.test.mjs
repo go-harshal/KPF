@@ -14,6 +14,7 @@ const { OPERATIONS, POLICY, ROLES } = authz;
 // Contract and engine must say the same thing, which the tests below check.
 const DUAL_AUTH_SIX = [
   'put_assets_id_content',
+  'get_assets_id_content',
   'get_catalogue_categories',
   'get_catalogue_products',
   'get_catalogue_products_id',
@@ -23,7 +24,7 @@ const DUAL_AUTH_SIX = [
 ];
 
 test('every contract operation has exactly one authz map entry and the map lists nothing else', () => {
-  assert.equal(ops.length, 241);
+  assert.equal(ops.length, 242);
   const contractIds = ops.map((o) => o.op.operationId).sort();
   assert.deepEqual(Object.keys(OPERATIONS).sort(), contractIds);
   for (const o of ops) {

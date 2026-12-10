@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.32
+  version: 1.1.0-draft.33
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.32:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.33:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -15374,7 +15374,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a10 []
+      security: &a14 []
       requestBody:
         required: true
         content:
@@ -16758,7 +16758,7 @@ paths:
         SUPER_ADMIN: ALL
   /assets/{id}/content:
     put:
-      tags:
+      tags: &a10
         - Platform
       operationId: put_assets_id_content
       summary: Send the bytes of an upload
@@ -16796,11 +16796,12 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security:
+      security: &a13
         - bearerAuth: []
         - adminSession: []
       parameters:
-        - name: id
+        - &a11
+          name: id
           in: path
           required: true
           schema:
@@ -16850,6 +16851,61 @@ paths:
             - imports
           INVOICE:
             - invoices
+    get:
+      tags: *a10
+      operationId: get_assets_id_content
+      summary: Read a stored picture
+      description: "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff."
+      parameters:
+        - *a11
+      responses:
+        "200":
+          description: The picture.
+          headers:
+            ETag:
+              description: The SHA-256 of the stored file, quoted.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg: &a12
+              schema:
+                type: string
+                format: binary
+            image/png: *a12
+            image/webp: *a12
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security: *a13
+      x-permission-action: self:content:list
+      x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+        - management
+      x-authz-gate: active
+      x-authz-management:
+        rule: capability
+        function: catalogue
+        level: read
+        roles:
+          - SUPER_ADMIN
+          - GENERAL_MANAGER
+          - ASSISTANT_MANAGER
   /admin/coupons/{id}/assignments:
     get:
       tags:
@@ -18019,7 +18075,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a10
+      security: *a14
       x-permission-action: public:health:list
       x-record-scope: public
       x-authz-kind: public
@@ -20233,16 +20289,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a12
+        challengeId: &a16
           type: string
-        methods: &a13
+        methods: &a17
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a14
+        expiresAt: &a18
           type: string
           format: date-time
       additionalProperties: false
@@ -24696,7 +24752,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a11
+        routes: &a15
           type: array
           items:
             type: object
@@ -24730,7 +24786,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a11
+        routes: *a15
         expectedVersion:
           type: integer
           minimum: 0
@@ -25041,9 +25097,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a12
-        methods: *a13
-        expiresAt: *a14
+        challengeId: *a16
+        methods: *a17
+        expiresAt: *a18
         provisioning:
           type: object
           required:
@@ -25067,9 +25123,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a12
-        methods: *a13
-        expiresAt: *a14
+        challengeId: *a16
+        methods: *a17
+        expiresAt: *a18
         recoveryCodes:
           type: array
           minItems: 10

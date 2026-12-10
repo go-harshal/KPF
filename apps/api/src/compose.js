@@ -41,6 +41,7 @@ import { createBootstrapService } from './services/bootstrap-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
 import { createAuditReadService } from './services/audit-read-service.js';
 import { createAdService } from './services/ad-service.js';
+import { createAssetReadService } from './services/asset-read-service.js';
 import { CMS_READ_POLICY, createCmsService } from './services/cms-service.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
@@ -126,6 +127,7 @@ export function buildApp({
   const couponService = createCouponService({ client, db, clock });
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
+  const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
@@ -144,7 +146,7 @@ export function buildApp({
     ...createBankNumberHandlers({ bankNumbers }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
-    ...createAssetHandlers({ assetService, config: env }),
+    ...createAssetHandlers({ assetService, assetRead, config: env }),
     ...createGeographyHandlers({ geography: geographyService }),
     ...createPinAssignmentHandlers({ pinAssignments, clock }),
     ...createOnboardingHandlers({ onboarding }),

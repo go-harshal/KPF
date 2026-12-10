@@ -520,18 +520,19 @@ test('a customer operation that admits management but defines no management beha
   for (const p of [SA, GM, AM, MK]) no(custom.authorize(p, 'get_x_misconfigured'), 'WRONG_PRINCIPAL', p.role);
 });
 
-test('management users cannot use customer operations, except the seven that define a management behaviour (Q-11, D-0067, D-0102)', () => {
+test('management users cannot use customer operations, except the eight that define a management behaviour (Q-11, D-0067, D-0102)', () => {
   for (const id of ['get_orders', 'post_orders', 'get_customers_me_grievances', 'post_customers_me_privacy_requests', 'get_cart']) {
     if (!OPERATIONS[id]) continue;
     for (const p of [SA, GM, AM, MK]) no(az.authorize(p, id, { resource: { ownerId: p.id } }), 'WRONG_PRINCIPAL', `${p.role} ${id}`);
   }
-  // exactly these seven carry a management definition (the seventh, the bytes of an upload, follows the same rule as completing it)
+  // exactly these eight carry a management definition (the seventh, the bytes of an upload, follows the same rule as completing it)
   assert.deepEqual(
     Object.entries(OPERATIONS)
       .filter(([, o]) => o.kind === 'customer' && o.management)
       .map(([id]) => id)
       .sort(),
     [
+      'get_assets_id_content',
       'get_catalogue_categories',
       'get_catalogue_products',
       'get_catalogue_products_id',

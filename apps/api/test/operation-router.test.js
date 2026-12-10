@@ -63,7 +63,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
   const router = buildOperationRouter({ handlers: {}, authorizer, resolvePrincipal, validators });
   const routes = router.stack.filter((l) => l.route).map((l) => l.route);
   assert.equal(routes.length, Object.keys(authz.OPERATIONS).length);
-  assert.equal(routes.length, 241);
+  assert.equal(routes.length, 242);
   const seen = new Set();
   for (const [id, op] of Object.entries(authz.OPERATIONS)) {
     const r = routes.find((x) => x.path === toExpressPath(op.p) && x.methods[op.m.toLowerCase()]);
@@ -77,7 +77,7 @@ test('conformance: every authorisation-map operation has exactly one route, and 
 
 test('conformance: every operation in the v1.1 contract is in the authorisation map, and validators exist for each', () => {
   const ids = [...validators.keys()];
-  assert.equal(ids.length, 241);
+  assert.equal(ids.length, 242);
   for (const id of ids) assert.ok(authz.OPERATIONS[id], `${id} missing from the authorisation map`);
 });
 

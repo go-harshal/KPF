@@ -694,6 +694,16 @@ export const OPERATIONS = Object.freeze({
     gate: 'active',
     owned: true,
   },
+  // The picture itself (D-0134). Who may read which file is decided by the service from the file's purpose; the engine lets in an
+  // active customer, or management with catalogue read.
+  get_assets_id_content: {
+    m: 'GET',
+    p: '/assets/{id}/content',
+    kind: 'customer',
+    principals: ['customer', 'management'],
+    management: { fn: 'catalogue', level: 'read' },
+    gate: 'active',
+  },
   get_admin_audit_events_id: { m: 'GET', p: '/admin/audit-events/{id}', kind: 'management', fn: 'auditLog', level: 'read' },
   post_admin_audit_events_export: {
     m: 'POST',

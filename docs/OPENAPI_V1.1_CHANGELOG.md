@@ -220,3 +220,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.32 (D-0133: CMS content)
 - New schema `CmsContent` (English required, Hindi may be empty, plain text up to 50000 characters each) used by `CmsDraftRequest` and `CmsResource` (the draft request accepted any JSON for en and hi while the resource said text, a contradiction). `CmsResource` gains `versionId` and `missingTranslation`. `get_admin_cms_key_versions` now returns a page of resources (it returned one). All five operations describe the decided behaviour.
+
+## draft.33 (D-0134: serving stored pictures)
+- New operation `get_assets_id_content` (GET `/assets/{id}/content`, 242 operations): returns a stored JPEG, PNG or WebP from the server's own storage (owner ruling 2026-12-10). The uploader, management with catalogue read (product pictures and banners) and a customer (a picture of a published product, or the banner currently shown to them) may read it; everything else is 404.
