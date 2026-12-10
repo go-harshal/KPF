@@ -1,1 +1,1 @@
-Order edits (D-0131): local npm run ci exit 0. GitHub Actions result to be recorded after the run is read.
+Order edits (D-0131): GitHub Actions run 48489331095 on 0f3dbba succeeded in all three jobs; api-db 477 tests, 477 passed, 0 failed, 0 skipped, including "editing an order that is not paid" and "editing an unpaid order with a coupon". Earlier run 48488699758 failed on one test stub that did not satisfy the payments validator (my test, fixed).
