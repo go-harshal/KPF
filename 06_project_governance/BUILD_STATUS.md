@@ -476,3 +476,6 @@ CI run 48581306139 on 40d60de: verify, mobile, api-db all passed (tickets list).
 ## Update 2026-12-10 (order detail, ticket customer name; D-0152)
 Read-only order detail screen; staff ticket views carry customer name. No order history timeline or actions. Ticket integration test awaits CI. Browser run on stand-in API passed (evidence/M65).
 CI run 48586181009 on 278a1db: verify, mobile, api-db all passed (order detail, ticket customer name).
+
+## Update 2026-12-10 (ticket detail, D-0153)
+Read-only ticket detail with thread. No actions yet. Browser run on stand-in API passed (evidence/M66).

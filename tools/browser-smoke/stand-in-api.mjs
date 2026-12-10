@@ -85,6 +85,36 @@ http
           return send(res, 200, settingBody(), { etag: `"${settingBox.version}"` });
         }
       }
+      if (url.pathname.startsWith('/api/v1/admin/tickets/')) {
+        if (!role) return send(res, 401, {});
+        const id = url.pathname.split('/').pop();
+        if (id === 't404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        return send(res, 200, {
+          data: {
+            ticket: {
+              id,
+              title: 'Ticket about order 1',
+              description: 'My order was short by two kilograms.\nPlease check <b>this</b>.',
+              category: 'ORDER',
+              status: 'ASSIGNED',
+              priority: 'HIGH',
+              customerId: 'c1',
+              customerName: 'Ravi Patel',
+              customerBusinessName: 'Patel Chicken',
+              orderId: 'o4',
+              assignee: { id: 'u1', displayName: 'Asha Verma' },
+              escalationLevel: 1,
+              createdAt: '2026-12-10T10:30:00.000Z',
+              updatedAt: '2026-12-10T10:30:00.000Z',
+            },
+            messages: [
+              { id: 'm1', authorType: 'CUSTOMER', body: 'Any update?', createdAt: '2026-12-10T10:40:00.000Z' },
+              { id: 'm2', authorType: 'STAFF', body: 'We are checking the weighing record.', createdAt: '2026-12-10T11:00:00.000Z' },
+            ],
+          },
+          requestId: 'r',
+        });
+      }
       if (url.pathname === '/api/v1/admin/tickets') {
         if (!role) return send(res, 401, {});
         const statuses = ['NEW', 'ASSIGNED', 'ESCALATED', 'RESOLVED'];

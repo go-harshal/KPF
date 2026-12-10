@@ -3,6 +3,7 @@
 // Opening a ticket, replying, assigning and resolving come later, with their own screens. Marketing sees only the tickets it
 // created: the server decides, this screen only shows what comes back.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 
@@ -127,7 +128,9 @@ export default function TicketsList({ lang }) {
             <tbody>
               {rows.map((k) => (
                 <tr key={k.id}>
-                  <th scope="row">{k.title}</th>
+                  <th scope="row">
+                    <Link href={`/portal/tickets/${encodeURIComponent(k.id)}`}>{k.title}</Link>
+                  </th>
                   <td>
                     {k.customerName ? (k.customerBusinessName ? `${k.customerName} (${k.customerBusinessName})` : k.customerName) : '-'}
                   </td>

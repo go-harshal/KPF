@@ -369,3 +369,4 @@ P1-317,D-0149,Settings screen,Browser run: bad value message and focus; first an
 P1-318,D-0151,Tickets list,Browser run: 25 then 30 rows with Load more; priority filter; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M64/tickets-list-browser.txt
 P1-319,D-0152,Tickets,Staff ticket list and detail carry customer name and business name; customer views do not,passed in GitHub Actions run 48586181009,integration,PASS,apps/api/test/tickets.integration.test.js
 P1-320,D-0152,Order detail,Browser run: order detail lines and totals; ticket customer column; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M65/order-detail-browser.txt
+P1-321,D-0153,Ticket detail,Browser run: facts; description and thread as plain text; axe 0 violations,passed in a local browser run (manual; not in CI),manual,PASS,evidence/M66/ticket-detail-browser.txt
