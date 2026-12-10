@@ -71,6 +71,18 @@ with sync_playwright() as p:
     axe(page, 'orders light')
     page.screenshot(path='/tmp/shot_orders_light.png')
     page.get_by_role('link', name='Dashboard', exact=True).click(); page.wait_for_selector('.kpi')
+    # settings page
+    page.get_by_role('link', name='Settings', exact=True).click(); page.wait_for_selector('input[type=text]')
+    out.append(('settings first view', page.inner_text('#set-state'), []))
+    page.fill('input[type=text]', 'abc'); page.get_by_role('button', name='Save', exact=True).click(); page.wait_for_selector('.form-error:not([hidden])')
+    out.append(('settings bad value', page.inner_text('.form-error'), []))
+    out.append(('settings focus on message', page.evaluate("document.activeElement.className"), []))
+    page.fill('input[type=text]', '25'); page.get_by_role('button', name='Save', exact=True).click(); page.wait_for_function("document.querySelector('#set-state').innerText.includes('25')")
+    out.append(('settings after first save', page.inner_text('#set-state'), []))
+    page.fill('input[type=text]', '30'); page.get_by_role('button', name='Save', exact=True).click(); page.wait_for_function("document.querySelector('#set-state').innerText.includes('30')")
+    out.append(('settings after second save (version sent)', page.inner_text('#set-state'), []))
+    axe(page, 'settings light')
+    page.get_by_role('link', name='Dashboard', exact=True).click(); page.wait_for_selector('.kpi')
     # users page
     page.click('text=Staff users'); page.wait_for_selector('table')
     out.append(('users rows first page', page.locator('tbody tr').count(), []))

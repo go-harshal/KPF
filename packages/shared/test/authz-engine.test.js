@@ -368,7 +368,9 @@ test('ledgers, payments, reports, settings and other functions follow the policy
   no(az.authorize(GM, 'post_admin_exports'), 'NO_GRANT');
   no(az.authorize({ ...SA, recentAuthAt: undefined }, 'post_admin_exports'), 'STEP_UP_REQUIRED');
   ok(az.authorize(SA, 'patch_admin_settings_key', { resource: {} }));
-  no(az.authorize(GM, 'get_admin_settings'), 'NO_GRANT');
+  ok(az.authorize(GM, 'get_admin_settings')); // the service, not the engine, limits which keys (low-stock threshold only)
+  ok(az.authorize(GM, 'patch_admin_settings_key', { resource: {} }));
+  no(az.authorize(MK, 'get_admin_settings'), 'NO_GRANT');
   no(az.authorize(GM, 'put_admin_notification_providers_channel'), 'NO_GRANT');
   no(az.authorize({ ...SA, recentAuthAt: undefined }, 'put_admin_notification_providers_channel'), 'STEP_UP_REQUIRED'); // key management
   ok(az.authorize(MK, 'get_admin_dashboard'));

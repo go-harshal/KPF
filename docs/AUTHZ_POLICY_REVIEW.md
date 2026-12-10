@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 19, self 8, customer 53, management 161, deprecated 1, handoff 4. Policy grants by basis: PRD 54, OWNER 27, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 19, self 8, customer 53, management 161, deprecated 1, handoff 4. Policy grants by basis: PRD 55, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -108,6 +108,8 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | grievances | AM | read | ALL |  | OWNER | Q-09: Assistant Manager reads grievances |
 | invoices | SA | create | ALL |  | OWNER | Q-12: only Super Admin may upload invoice files; nobody else is an uploader |
 | settings | SA | read,write | ALL |  | PRD | 6.2 "Configure advance-order and same-day settings, ticket workflow/SLA and campaign parameters" |
+| settings | GM | read,write | ALL |  | PRD | 6.6 settings table "Low-stock/reorder thresholds: Super Admin / General Manager" |
+| settings | AM | read | ALL |  | OWNER | Q-02: Assistant Manager reads what General Manager reads (6.4); the service lists no key for this role |
 | notificationConfig | SA | read,write | ALL |  | PRD | 17 "Super Admin manages providers, sender details, templates, and event-to-role routing" |
 | providerConfig | SA | write | ALL |  | PRD | 17 "Super Admin manages providers"; Blueprint re-authentication list: key management |
 | imports | SA | read,create,write | ALL |  | INFERRED | PRD requires CSV/Excel import and Super Admin validation of templates (19; Appendix B item 11) but names no other role |
@@ -170,6 +172,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | grievances | GM | read,write | ALL | Q-09: General Manager reads and handles grievances |
 | grievances | AM | read | ALL | Q-09: Assistant Manager reads grievances |
 | invoices | SA | create | ALL | Q-12: only Super Admin may upload invoice files; nobody else is an uploader |
+| settings | AM | read | ALL | Q-02: Assistant Manager reads what General Manager reads (6.4); the service lists no key for this role |
 
 ## 4. Owner answers (2026-12-08) and what is still open
 
@@ -275,9 +278,9 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_tickets_id_assign | SA GM AM MK | SA GM | too wide: AM MK |
 | post_admin_tickets_id_reopen | SA GM AM MK | SA GM AM | too wide: MK |
 | post_admin_tickets_id_resolve | SA GM AM MK | SA GM AM | too wide: MK |
-| get_admin_settings | SA GM AM MK | SA | too wide: GM AM MK |
-| patch_admin_settings_key | SA GM AM MK | SA | too wide: GM AM MK |
-| get_admin_settings_key | SA GM AM MK | SA | too wide: GM AM MK |
+| get_admin_settings | SA GM AM MK | SA GM AM | too wide: MK |
+| patch_admin_settings_key | SA GM AM MK | SA GM | too wide: AM MK |
+| get_admin_settings_key | SA GM AM MK | SA GM AM | too wide: MK |
 | get_admin_audit_events | SA | SA GM AM | too narrow: GM AM |
 | post_admin_catalogue_categories_id_archive | SA GM AM MK | SA | too wide: GM AM MK |
 | post_admin_catalogue_products_id_archive | SA GM AM MK | SA | too wide: GM AM MK |
@@ -469,9 +472,9 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_tickets_id_resolve | management | tickets.write | SA GM AM |  |
 | get_notifications | customer |  | customer (active) |  |
 | post_notifications_id_read | customer |  | customer (active) | owned |
-| get_admin_settings | management | settings.read | SA |  |
-| patch_admin_settings_key | management | settings.write | SA | step-up |
-| get_admin_settings_key | management | settings.read | SA |  |
+| get_admin_settings | management | settings.read | SA GM AM |  |
+| patch_admin_settings_key | management | settings.write | SA GM | step-up |
+| get_admin_settings_key | management | settings.read | SA GM AM |  |
 | get_admin_audit_events | management | auditLog.read | SA GM AM |  |
 | post_admin_catalogue_categories_id_archive | management | catalogue.delete | SA | step-up |
 | post_admin_catalogue_products_id_archive | management | catalogue.delete | SA | step-up |

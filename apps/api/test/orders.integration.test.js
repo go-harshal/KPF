@@ -448,6 +448,15 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.deepEqual((await call('GET', '/orders', { token: other.token })).json.items, []);
       const id = mine.json.items[0].id;
       assert.equal((await call('GET', `/orders/${id}`, { token: cust.token })).status, 200);
+      assert.ok(
+        mine.json.items.every((o) => o.customerName === undefined),
+        'the customer list does not carry the staff name fields',
+      );
+      const staffView = await call('GET', '/admin/orders', { token: as('GENERAL_MANAGER') });
+      const staffRow = staffView.json.items.find((o) => o.customerId === cust.id);
+      assert.deepEqual([staffRow.customerName, staffRow.customerBusinessName], ['Cust', 'Biz']);
+      const staffOne = await call('GET', `/admin/orders/${id}`, { token: as('GENERAL_MANAGER') });
+      assert.deepEqual([staffOne.json.data.customerName, staffOne.json.data.customerBusinessName], ['Cust', 'Biz']);
       assert.equal((await call('GET', `/orders/${id}`, { token: other.token })).status, 404);
       assert.equal((await call('GET', `/orders/${'f'.repeat(24)}`, { token: cust.token })).status, 404);
       assert.equal((await call('GET', '/orders?status=NOPE', { token: cust.token })).status, 422);

@@ -14,6 +14,16 @@ const USERS = Array.from({ length: 30 }, (_, i) => ({
   status: STATUS[i % 4],
   createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 28), 5, 30)).toISOString(),
 }));
+const settingBox = { value: null, version: 0 };
+const settingBody = () => ({
+  data: {
+    key: 'LOW_STOCK_THRESHOLD',
+    value: { quantity: settingBox.value },
+    version: settingBox.version,
+    updatedAt: '2026-12-10T10:30:00.000Z',
+  },
+  requestId: 'r',
+});
 const session = (role) => ({ user: { id: 'u1' }, accessToken: 'SECRETTOKEN_ROLE_' + role, expiresInSeconds: 3600 });
 http
   .createServer((req, res) => {
@@ -59,6 +69,22 @@ http
         return role
           ? send(res, 200, { data: { id: 'u1', fullName: 'Asha Verma', email: 'a@b.test', managementRole: role } })
           : send(res, 401, {});
+      if (url.pathname === '/api/v1/admin/settings/LOW_STOCK_THRESHOLD') {
+        if (!role) return send(res, 401, {});
+        if (req.method === 'GET') {
+          if (settingBox.value === null) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          return send(res, 200, settingBody(), { etag: `"${settingBox.version}"` });
+        }
+        if (req.method === 'PATCH') {
+          const q = JSON.parse(b || '{}')?.value?.quantity;
+          if (!Number.isInteger(q) || q < 0 || q > 1000000) return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+          if (settingBox.value !== null && req.headers['if-match'] !== `"${settingBox.version}"`)
+            return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          settingBox.value = q;
+          settingBox.version += 1;
+          return send(res, 200, settingBody(), { etag: `"${settingBox.version}"` });
+        }
+      }
       if (url.pathname === '/api/v1/admin/dashboard/trend') {
         if (!role) return send(res, 401, {});
         if (
@@ -89,6 +115,8 @@ http
               { id: 'ORDERS_AWAITING_APPROVAL', count: 12 },
               { id: 'CUSTOMERS_AWAITING_APPROVAL', count: 4 },
               { id: 'OPEN_TICKETS', count: 8 },
+              { id: 'PAYMENTS_NEEDING_REVIEW', count: 3 },
+              { id: 'LOW_STOCK_ITEMS', count: 5 },
             ],
             generatedAt: new Date().toISOString(),
           },
@@ -102,6 +130,8 @@ http
           id: `o${i}`,
           orderNumber: `KPF-ORD-${String(i).padStart(12, '0')}`,
           status: statuses[i % 3],
+          customerName: 'Ravi Patel',
+          customerBusinessName: 'Patel Chicken',
           selectedCustomerType: 'TRADER',
           paymentStatus: i % 3 === 2 ? 'CAPTURED' : 'PENDING',
           pinCode: '455001',

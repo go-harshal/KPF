@@ -2347,6 +2347,42 @@ note(
 note(
   'N29 draft.36: new operations get_admin_dashboard_trend and get_admin_dashboard_action_queue for the dashboard chart and action queue (D-0146)',
 );
+// ---------------------------------------------------------------- draft.36: settings (low-stock threshold), queue items, customer name (D-0149)
+{
+  const items = S.ActionQueueResource.properties.items.items.properties.id;
+  items.enum = ['ORDERS_AWAITING_APPROVAL', 'CUSTOMERS_AWAITING_APPROVAL', 'OPEN_TICKETS', 'PAYMENTS_NEEDING_REVIEW', 'LOW_STOCK_ITEMS'];
+  d.paths['/admin/dashboard/action-queue'].get.description =
+    'Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only); for staff other than Marketing also customers waiting for approval, open tickets and payments needing review (money received for an order that can no longer be paid, so a refund is due, or a disputed payment). Super Admin and General Manager also get low-stock items once a low-stock threshold is saved: stock lines at or below it.';
+  S.OrderResource.properties.customerName = {
+    type: 'string',
+    description: "The customer's full name. Sent only to staff (the staff order list and detail).",
+  };
+  S.OrderResource.properties.customerBusinessName = {
+    type: 'string',
+    description: "The customer's business name. Sent only to staff (the staff order list and detail).",
+  };
+  S.SettingsPatchRequest.required = ['value'];
+  S.SettingsPatchRequest.properties.expectedVersion.description =
+    'Optional. When sent it must equal the If-Match version. The If-Match header is the control.';
+  S.SettingsPatchRequest.properties.value['x-open-item'] =
+    'Typed per key. Built: LOW_STOCK_THRESHOLD takes exactly { quantity } as a whole number from 0 to 1,000,000 (422 FIELDS_NOT_ALLOWED or QUANTITY_NOT_VALID).';
+  const strip = (op, names) => (op.parameters = op.parameters.filter((x) => !names.includes(x.name)));
+  const list = d.paths['/admin/settings'].get;
+  strip(list, ['category', 'limit', 'cursor']);
+  list.description =
+    'The saved settings the caller may see (not paged). Built key: LOW_STOCK_THRESHOLD, visible to Super Admin and General Manager. A key that was never saved is not listed.';
+  const get = d.paths['/admin/settings/{key}'].get;
+  strip(get, ['category', 'limit', 'cursor']);
+  get.description =
+    'One saved setting with its version in the ETag. 404 for a key that does not exist, was never saved, or is not for the caller. Built key: LOW_STOCK_THRESHOLD (Super Admin and General Manager).';
+  const patch = d.paths['/admin/settings/{key}'].patch;
+  patch.parameters = patch.parameters.filter((x) => x.name !== 'category' && x.$ref !== '#/components/parameters/IfMatch');
+  patch.description =
+    'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value.';
+}
+note(
+  'N30 draft.36: settings built for LOW_STOCK_THRESHOLD; action queue gains payments needing review and low-stock items; staff order views carry customer name (D-0149)',
+);
 // ---------------------------------------------------------------- draft.36: Excel exports of the sales reports (D-0139)
 {
   const drop = (op, names) => (op.parameters = op.parameters.filter((x) => !names.includes(x.name)));

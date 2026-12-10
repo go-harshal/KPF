@@ -314,7 +314,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal(q.status, 200, JSON.stringify(q.json));
     assert.deepEqual(
       q.json.data.items.map((i) => i.id),
-      ['ORDERS_AWAITING_APPROVAL', 'CUSTOMERS_AWAITING_APPROVAL', 'OPEN_TICKETS'],
+      ['ORDERS_AWAITING_APPROVAL', 'CUSTOMERS_AWAITING_APPROVAL', 'OPEN_TICKETS', 'PAYMENTS_NEEDING_REVIEW'],
     );
     assert.equal(q.json.data.items[0].count, 1, 'only the first seeded order is still pending approval');
     const m = await call('GET', '/admin/dashboard/action-queue', { token: as('MARKETING') });
@@ -329,6 +329,74 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal((await call('GET', path, { token: who.token })).status, 403, path);
       assert.equal((await call('GET', path)).status, 401, path);
     }
+  });
+
+  test('low-stock threshold setting and the two queue items it feeds', async () => {
+    const put = (role, body, headers = {}) => call('PATCH', '/admin/settings/LOW_STOCK_THRESHOLD', { token: as(role), body, headers });
+    const queue = async (role) => (await call('GET', '/admin/dashboard/action-queue', { token: as(role) })).json.data.items;
+    const count = (items, id) => items.find((i) => i.id === id)?.count;
+    assert.equal(count(await queue('GENERAL_MANAGER'), 'LOW_STOCK_ITEMS'), undefined, 'no threshold yet, so no low-stock item');
+    // who may touch it
+    assert.equal((await put('MARKETING', { value: { quantity: 20 } })).status, 403);
+    assert.equal((await put('ASSISTANT_MANAGER', { value: { quantity: 20 } })).status, 403, 'read grant only');
+    assert.equal(
+      (await call('PATCH', '/admin/settings/SOMETHING_ELSE', { token: as('SUPER_ADMIN'), body: { value: { a: 1 } } })).status,
+      404,
+    );
+    // values
+    for (const value of [{ quantity: -1 }, { quantity: 1.5 }, { quantity: 1000001 }, { quantity: '5' }, {}, { quantity: 5, extra: 1 }])
+      assert.equal((await put('GENERAL_MANAGER', { value })).status, 422, JSON.stringify(value));
+    // first save, then versions
+    const first = await put('GENERAL_MANAGER', { value: { quantity: 20 } });
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal(first.json.data.version, 1);
+    assert.equal(first.headers.get('etag'), '"1"');
+    assert.equal((await put('GENERAL_MANAGER', { value: { quantity: 30 } })).status, 428);
+    assert.equal((await put('GENERAL_MANAGER', { value: { quantity: 30 } }, { 'If-Match': '"7"' })).status, 412);
+    const second = await put('SUPER_ADMIN', { value: { quantity: 20 }, reason: 'Test' }, { 'If-Match': '"1"' });
+    assert.equal(second.status, 200, JSON.stringify(second.json));
+    assert.equal(second.json.data.version, 2);
+    const got = await call('GET', '/admin/settings/LOW_STOCK_THRESHOLD', { token: as('GENERAL_MANAGER') });
+    assert.deepEqual(got.json.data.value, { quantity: 20 });
+    assert.deepEqual((await call('GET', '/admin/settings', { token: as('ASSISTANT_MANAGER') })).json.items, []);
+    assert.equal((await call('GET', '/admin/settings/LOW_STOCK_THRESHOLD', { token: as('ASSISTANT_MANAGER') })).status, 404);
+    // stock lines at or below 20 units count; 50 units does not
+    const line = (units) => ({
+      locationCode: 'CENTRAL',
+      productId: new ObjectId(),
+      variantId: new ObjectId(),
+      unitCode: 'KG',
+      onHandMicro: units * 1000000,
+      version: 1,
+      updatedAt: new Date(),
+    });
+    const before = count(await queue('GENERAL_MANAGER'), 'LOW_STOCK_ITEMS');
+    await ctx.db.collection('inventoryBalances').insertMany([line(5), line(20), line(50)], { bypassDocumentValidation: true });
+    assert.equal(count(await queue('GENERAL_MANAGER'), 'LOW_STOCK_ITEMS'), before + 2);
+    assert.equal(count(await queue('ASSISTANT_MANAGER'), 'LOW_STOCK_ITEMS'), undefined, 'not shown to Assistant Manager');
+    // payments needing review: a refund is due, or the payment is disputed
+    const pay = (over) => ({
+      orderId: new ObjectId(),
+      customerUserId: new ObjectId(),
+      provider: 'RAZORPAY',
+      providerOrderId: `order_${new ObjectId()}`,
+      status: 'CAPTURED',
+      amountPaise: 1000,
+      currency: 'INR',
+      priceHash: 'x',
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...over,
+    });
+    const p0 = count(await queue('SUPER_ADMIN'), 'PAYMENTS_NEEDING_REVIEW');
+    await ctx.db
+      .collection('payments')
+      .insertMany([pay({ refundRequired: true }), pay({ status: 'DISPUTED' }), pay({})], { bypassDocumentValidation: true });
+    assert.equal(count(await queue('SUPER_ADMIN'), 'PAYMENTS_NEEDING_REVIEW'), p0 + 2);
+    // the change is on the audit trail with old and new value
+    const audit = await ctx.db.collection('auditEvents').find({ action: 'SETTING_CHANGED', targetId: 'LOW_STOCK_THRESHOLD' }).toArray();
+    assert.equal(audit.length, 2);
   });
 
   test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {

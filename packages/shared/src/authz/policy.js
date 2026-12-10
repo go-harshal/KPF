@@ -282,6 +282,13 @@ export const POLICY = Object.freeze({
     SUPER_ADMIN: [
       g(['read', 'write'], 'ALL', PRD, '6.2 "Configure advance-order and same-day settings, ticket workflow/SLA and campaign parameters"'),
     ],
+    // PRD 6.6: low-stock thresholds are Super Admin or General Manager. The engine grants the whole settings function, so the service
+    // lets General Manager reach only the keys that list General Manager (today only LOW_STOCK_THRESHOLD).
+    GENERAL_MANAGER: [g(['read', 'write'], 'ALL', PRD, '6.6 settings table "Low-stock/reorder thresholds: Super Admin / General Manager"')],
+    // Owner rule (2026-12-08): Assistant Manager reads what General Manager reads. The service still shows Assistant Manager no key.
+    ASSISTANT_MANAGER: [
+      g(['read'], 'ALL', OWN, 'Q-02: Assistant Manager reads what General Manager reads (6.4); the service lists no key for this role'),
+    ],
   },
   notificationConfig: {
     SUPER_ADMIN: [

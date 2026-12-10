@@ -49,6 +49,8 @@ import { createNotificationService } from './services/notification-service.js';
 import { createNotificationHandlers } from './handlers/notification-handlers.js';
 import { createDashboardService } from './services/dashboard-service.js';
 import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
+import { createSettingsService } from './services/settings-service.js';
+import { createSettingsHandlers } from './handlers/settings-handlers.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
@@ -133,7 +135,8 @@ export function buildApp({
   const couponService = createCouponService({ client, db, clock });
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
-  const dashboardService = createDashboardService({ db, clock });
+  const settingsService = createSettingsService({ db, clock });
+  const dashboardService = createDashboardService({ db, clock, settings: settingsService });
   const notificationService = createNotificationService({ db, clock });
   const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
   const assetRead = createAssetReadService({ db, storage, adService });
@@ -177,6 +180,7 @@ export function buildApp({
     ...createAdHandlers({ adService }),
     ...createCmsHandlers({ cms: cmsService }),
     ...createDashboardHandlers({ dashboard: dashboardService }),
+    ...createSettingsHandlers({ settings: settingsService }),
     ...createNotificationHandlers({ notifications: notificationService }),
     ...createExportHandlers({ exportService, config: env }),
     ...createOfferHandlers({ offerService }),

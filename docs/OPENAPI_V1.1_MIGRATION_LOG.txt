@@ -34,6 +34,7 @@ N26 draft.36: new operation get_assets_id_content serves stored pictures (owner 
 N27 draft.36: new operation post_admin_tickets_id_messages lets staff reply in a ticket thread (D-0135)
 N28 draft.36: dashboard gains date-range parameters and a typed date range; KPI list returns KPI definitions; sales reports lose paging and gain basis, typed breakdown and parameter limits (D-0137)
 N29 draft.36: new operations get_admin_dashboard_trend and get_admin_dashboard_action_queue for the dashboard chart and action queue (D-0146)
+N30 draft.36: settings built for LOW_STOCK_THRESHOLD; action queue gains payments needing review and low-stock items; staff order views carry customer name (D-0149)
 N29 draft.36: exports gain a download operation; stray query parameters removed; built types and limits described (D-0139)
 M01 x-permission-action on all operations; x-idempotency-required on 58; x-audit-event on 104
 M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 161 management, 53 customer, 8 self, 19 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 86 operations; x-self-approval-policy:false on 16 operations

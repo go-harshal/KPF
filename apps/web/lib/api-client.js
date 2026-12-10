@@ -13,7 +13,7 @@ export async function apiGet(path, { fetchImpl = fetch, onSignedOut = goToSignIn
   }
   if (res.status === 401) onSignedOut();
   const body = await res.json().catch(() => null);
-  if (res.ok) return { ok: true, status: res.status, data: body?.data ?? body, page: body };
+  if (res.ok) return { ok: true, status: res.status, data: body?.data ?? body, page: body, etag: res.headers.get('etag') };
   return { ok: false, status: res.status, data: null, code: body?.code ?? null };
 }
 
@@ -35,4 +35,29 @@ export function formatWhen(iso, lang) {
     timeStyle: 'short',
     timeZone: 'Asia/Kolkata',
   }).format(d);
+}
+
+/**
+ * A change (PATCH or similar) with a JSON body. The CSRF value is read from the cookie the sign-in left for the page and sent back as a
+ * header; the server still checks it. `ifMatch` is the version quoted from an earlier read.
+ */
+export async function apiSend(
+  method,
+  path,
+  body,
+  { ifMatch, fetchImpl = fetch, cookieText = typeof document === 'undefined' ? '' : document.cookie } = {},
+) {
+  const csrf = /(?:^|;\s*)__Host-kpf_csrf=([^;]*)/.exec(cookieText)?.[1];
+  const headers = { accept: 'application/json', 'content-type': 'application/json' };
+  if (csrf) headers['x-csrf-token'] = decodeURIComponent(csrf);
+  if (ifMatch) headers['if-match'] = ifMatch;
+  let res;
+  try {
+    res = await fetchImpl(`/bff/api${path}`, { method, headers, body: JSON.stringify(body), credentials: 'same-origin' });
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK' };
+  }
+  const parsed = await res.json().catch(() => null);
+  if (res.ok) return { ok: true, status: res.status, data: parsed?.data ?? parsed, etag: res.headers.get('etag') };
+  return { ok: false, status: res.status, data: null, code: parsed?.code ?? null };
 }

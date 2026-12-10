@@ -5,7 +5,9 @@ import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { DASHBOARD_PREFERENCES, MAX_SELECTED_KPIS } from '../db/dashboard.js';
+import { INVENTORY_BALANCES } from '../db/inventory.js';
 import { ORDERS } from '../db/orders.js';
+import { PAYMENTS } from '../db/payments.js';
 import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { parseIfMatch } from '../db/version.js';
 import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
@@ -28,11 +30,13 @@ const periodGuard = (fn) => {
   }
 };
 
-export function createDashboardService({ db, clock = () => new Date() }) {
+export function createDashboardService({ db, clock = () => new Date(), settings = null }) {
   const orders = db.collection(ORDERS);
   const profiles = db.collection(CUSTOMER_PROFILES);
   const tickets = db.collection(TICKETS);
   const prefs = db.collection(DASHBOARD_PREFERENCES);
+  const balances = db.collection(INVENTORY_BALANCES);
+  const payments = db.collection(PAYMENTS);
 
   // Marketing's record scope as the engine returns it: onboarded by me AND an assigned PIN code. null means everything.
   function orderScope(scope) {
@@ -208,6 +212,16 @@ export function createDashboardService({ db, clock = () => new Date() }) {
           tickets.countDocuments({ status: { $in: OPEN_TICKET_STATUSES } }),
         ]);
         items.push({ id: 'CUSTOMERS_AWAITING_APPROVAL', count: customers }, { id: 'OPEN_TICKETS', count: open });
+        // Payments needing review (D-0149): money arrived for an order that can no longer be paid (a refund is due) or the payment is
+        // disputed. Shown to the roles that may read payments.
+        items.push({
+          id: 'PAYMENTS_NEEDING_REVIEW',
+          count: await payments.countDocuments({ $or: [{ refundRequired: true }, { status: 'DISPUTED' }] }),
+        });
+        // Low stock (D-0149): stock lines at or below the one threshold the owner set, in whole units. No threshold, no item.
+        const limit = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER' ? await settings?.lowStockThreshold() : null;
+        if (limit !== null && limit !== undefined)
+          items.push({ id: 'LOW_STOCK_ITEMS', count: await balances.countDocuments({ onHandMicro: { $lte: limit * 1_000_000 } }) });
       }
       return { status: 200, data: { items, generatedAt: now.toISOString() } };
     },

@@ -1,0 +1,117 @@
+// Business settings (D-0149; PRD 6.2, 6.6 and the settings table). Only the keys defined below can be saved; any other key is 404.
+// Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
+// another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
+import { ApiError } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { SETTINGS } from '../db/settings.js';
+import { parseIfMatch } from '../db/version.js';
+
+export const LOW_STOCK_MAX = 1_000_000;
+const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
+// A value check returns the cleaned value or throws a message code.
+const KEYS = Object.freeze({
+  LOW_STOCK_THRESHOLD: Object.freeze({
+    roles: MANAGERS,
+    clean(value) {
+      const keys = Object.keys(value);
+      if (keys.length !== 1 || keys[0] !== 'quantity') throw 'FIELDS_NOT_ALLOWED';
+      const q = value.quantity;
+      if (!Number.isInteger(q) || q < 0 || q > LOW_STOCK_MAX) throw 'QUANTITY_NOT_VALID';
+      return { quantity: q };
+    },
+  }),
+});
+const validation = (path, message) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
+    meta: { errors: [{ path, message }] },
+  });
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'There is no such setting.');
+const stale = () => new ApiError(412, 'VERSION_MISMATCH', 'Record changed', 'This setting was changed elsewhere. Reload and try again.');
+const toResource = (row) => ({
+  key: row.key,
+  value: row.value,
+  version: row.version,
+  updatedAt: row.updatedAt.toISOString(),
+  ...(row.updatedBy ? { updatedBy: row.updatedBy } : {}),
+});
+
+export function createSettingsService({ db, clock = () => new Date() }) {
+  const rows = db.collection(SETTINGS);
+  const allowed = (key, role) => Object.hasOwn(KEYS, key) && KEYS[key].roles.includes(role);
+  return Object.freeze({
+    /** The low-stock threshold in whole units, or null while none is set. Used by the dashboard. */
+    async lowStockThreshold() {
+      const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
+      return row ? row.value.quantity : null;
+    },
+    async list({ role }) {
+      const mine = Object.keys(KEYS).filter((k) => allowed(k, role));
+      const found = await rows
+        .find({ key: { $in: mine } })
+        .sort({ key: 1 })
+        .toArray();
+      return { items: found.map(toResource), nextCursor: null };
+    },
+    async get({ role, key }) {
+      if (!allowed(key, role)) throw notFound();
+      const row = await rows.findOne({ key });
+      if (!row) throw notFound();
+      return { status: 200, data: toResource(row), version: row.version };
+    },
+    async save({ actor, key, body, ifMatch, ip, requestId }) {
+      if (!allowed(key, actor.role)) throw notFound();
+      let value;
+      try {
+        value = KEYS[key].clean(body.value);
+      } catch (code) {
+        if (typeof code !== 'string') throw code;
+        throw validation('value', code);
+      }
+      const reason = body.reason ?? null;
+      if (reason !== null && (typeof reason !== 'string' || reason.length > 500)) throw validation('reason', 'REASON_NOT_VALID');
+      const at = clock();
+      const who = { id: String(actor.id), role: actor.role, fullName: actor.fullName };
+      const before = await rows.findOne({ key });
+      let row;
+      if (!before) {
+        // The first save has no earlier version to match, so it needs no If-Match; it is a create (D-0149).
+        try {
+          await rows.insertOne({ key, value, updatedBy: who, version: 1, createdAt: at, updatedAt: at });
+        } catch (err) {
+          if (err?.code !== 11000) throw err;
+          throw stale();
+        }
+        row = await rows.findOne({ key });
+      } else {
+        const expected = parseIfMatch(ifMatch);
+        if (body.expectedVersion !== undefined && body.expectedVersion !== expected)
+          throw validation('expectedVersion', 'DOES_NOT_MATCH_IF_MATCH');
+        row = await rows.findOneAndUpdate(
+          { key, version: expected },
+          { $set: { value, updatedBy: who, updatedAt: at }, $inc: { version: 1 } },
+          { returnDocument: 'after' },
+        );
+        if (!row) throw stale();
+      }
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: who.id,
+          actorRole: who.role,
+          actorName: who.fullName,
+          action: 'SETTING_CHANGED',
+          module: 'settings',
+          targetType: 'setting',
+          targetId: key,
+          before: before ? { value: before.value, version: before.version } : null,
+          after: { value: row.value, version: row.version },
+          ip: ip ?? null,
+          requestId,
+          reason,
+        },
+        { clock },
+      );
+      return { status: 200, data: toResource(row), version: row.version };
+    },
+  });
+}

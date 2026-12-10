@@ -126,6 +126,7 @@ export default function OrdersList({ lang }) {
             <thead>
               <tr>
                 <th scope="col">{t.ord_number}</th>
+                <th scope="col">{t.ordl_customer}</th>
                 <th scope="col">{t.ord_status}</th>
                 <th scope="col">{t.ordl_type}</th>
                 <th scope="col">{t.ord_pin}</th>
@@ -138,6 +139,9 @@ export default function OrdersList({ lang }) {
               {rows.map((o) => (
                 <tr key={o.id}>
                   <th scope="row">{o.orderNumber}</th>
+                  <td>
+                    {o.customerName ? (o.customerBusinessName ? `${o.customerName} (${o.customerBusinessName})` : o.customerName) : '-'}
+                  </td>
                   <td>{t[`ostatus_${o.status}`] ?? o.status}</td>
                   <td>{o.selectedCustomerType ? (t[`ctype_${o.selectedCustomerType}`] ?? o.selectedCustomerType) : '-'}</td>
                   <td>{o.pinCode ?? '-'}</td>

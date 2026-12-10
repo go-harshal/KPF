@@ -272,8 +272,20 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
   }
   const history = (status, at, by, note = null) => ({ status, at, by: by ? actorDoc(by) : null, note });
 
+  // Staff lists and details also carry the customer's name and business name (D-0149), read from the customer's profile in one query.
+  async function withCustomerNames(resources) {
+    const ids = [...new Set(resources.map((r) => r.customerId))].filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+    if (ids.length === 0) return resources;
+    const found = await profiles.find({ userId: { $in: ids } }, { projection: { userId: 1, fullName: 1, businessName: 1 } }).toArray();
+    const by = new Map(found.map((p) => [String(p.userId), p]));
+    return resources.map((r) => {
+      const p = by.get(r.customerId);
+      return p ? { ...r, customerName: p.fullName, customerBusinessName: p.businessName } : r;
+    });
+  }
+
   // Newest first. The cursor carries createdAt and the id.
-  async function pageOf(filter, query) {
+  async function pageOf(filter, query, { names = false } = {}) {
     const limit = parseLimit(query.limit);
     const f = { ...filter };
     if (query.cursor !== undefined) {
@@ -288,7 +300,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return {
-      items: page.map(toOrderResource),
+      items: names ? await withCustomerNames(page.map(toOrderResource)) : page.map(toOrderResource),
       nextCursor:
         rows.length > limit
           ? Buffer.from(JSON.stringify({ t: last.createdAt.getTime(), i: String(last._id) })).toString('base64url')
@@ -646,13 +658,14 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       if (query.from !== undefined) range.$gte = when('from');
       if (query.to !== undefined) range.$lt = when('to');
       if (Object.keys(range).length > 0) filter.createdAt = range;
-      return pageOf(filter, query);
+      return pageOf(filter, query, { names: true });
     },
     async getAdmin({ id, scope = null }) {
       const _id = oidOf(id);
       const o = _id ? await orders.findOne({ ...marketingQuery(scope), _id }) : null;
       if (!o) throw notFound();
-      return { status: 200, data: toOrderResource(o), version: o.version };
+      const [data] = await withCustomerNames([toOrderResource(o)]);
+      return { status: 200, data, version: o.version };
     },
 
     // ------------------------------------------------------------------ customer cancel and price acceptance
