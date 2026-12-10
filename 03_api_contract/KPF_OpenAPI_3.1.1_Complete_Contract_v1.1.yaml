@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.33
+  version: 1.1.0-draft.34
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.33:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.34:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18302,6 +18302,96 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/tickets/{id}/messages:
+    post:
+      tags:
+        - Support
+      operationId: post_admin_tickets_id_messages
+      summary: Reply to a ticket
+      description: "Staff add a message to the thread (1 to 5000 characters; attachments not supported yet). Same level rule as resolve: Assistant Manager at level 1, General Manager up to level 2, Super Admin any. Marketing cannot reply. The ticket status does not change. 409 TICKET_RESOLVED once resolved (reopen it first), 409 TICKET_THREAD_FULL after 500 messages. On a customer ticket the customer sees the message as from staff; on an internal ticket it is an internal note."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "412":
+          description: Precondition failed; `If-Match` version does not match current record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketMessageRequest"
+      x-permission-action: tickets:messages
+      x-record-scope: role-policy
+      x-audit-event:
+        name: tickets.messages
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
 components:
   securitySchemes:
     bearerAuth:

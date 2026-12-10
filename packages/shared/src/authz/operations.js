@@ -586,6 +586,7 @@ export const OPERATIONS = Object.freeze({
   },
   post_admin_tickets_id_assign: { m: 'POST', p: '/admin/tickets/{id}/assign', kind: 'management', fn: 'tickets', level: 'decide' },
   post_admin_tickets_id_reopen: { m: 'POST', p: '/admin/tickets/{id}/reopen', kind: 'management', fn: 'tickets', level: 'write' },
+  post_admin_tickets_id_messages: { m: 'POST', p: '/admin/tickets/{id}/messages', kind: 'management', fn: 'tickets', level: 'write' },
   post_admin_tickets_id_resolve: { m: 'POST', p: '/admin/tickets/{id}/resolve', kind: 'management', fn: 'tickets', level: 'write' },
   get_notifications: { m: 'GET', p: '/notifications', kind: 'customer', principals: ['customer'], gate: 'active' },
   post_notifications_id_read: {

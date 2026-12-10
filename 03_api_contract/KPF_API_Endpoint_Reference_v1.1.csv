@@ -241,3 +241,4 @@ GET,/admin/pricing/class-defaults,get_admin_pricing_class_defaults,Pricing,Defau
 PUT,/admin/pricing/class-defaults,put_admin_pricing_class_defaults,Pricing,Set or remove the default pricing class for a customer type in a PIN code,PriceClassDefaultRequest,PriceClassDefaultResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/inventory/location,get_admin_inventory_location,Inventory,The central stock location,,InventoryLocationResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 PUT,/admin/inventory/location,put_admin_inventory_location,Inventory,Enter and validate the central stock location,InventoryLocationRequest,InventoryLocationResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/tickets/{id}/messages,post_admin_tickets_id_messages,Support,Reply to a ticket,TicketMessageRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"

@@ -50,6 +50,7 @@ export function createTicketHandlers({ ticketService }) {
     get_admin_tickets_id: { load: forStaff, handle: ({ req }) => ticketService.getOne({ id: req.params.id }) },
     post_admin_tickets_id_assign: { load: forStaff, handle: (ctx) => ticketService.assign(staff(ctx)) },
     post_admin_tickets_id_escalate: { load: forStaff, handle: (ctx) => ticketService.escalate(staff(ctx)) },
+    post_admin_tickets_id_messages: { load: forStaff, handle: (ctx) => ticketService.reply(staff(ctx)) },
     post_admin_tickets_id_resolve: { load: forStaff, handle: (ctx) => ticketService.resolve(staff(ctx)) },
     post_admin_tickets_id_reopen: { load: forStaff, handle: (ctx) => ticketService.reopen(staff(ctx)) },
   };

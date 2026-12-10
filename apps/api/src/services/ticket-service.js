@@ -408,6 +408,33 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
       return { status: 200, data: toTicketResource(next, { staff: true }) };
     },
 
+    async reply({ id, body, actor, ip, requestId }) {
+      checkText(body);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const text = typeof body.message === 'string' ? body.message.trim() : '';
+      if (text.length < 1) throw validation([{ path: 'message', message: 'EMPTY' }]);
+      const out = await runInTransaction(client, async (session) => {
+        const at = clock();
+        const t = await tickets.findOne({ _id }, { session });
+        if (!t) throw notFound();
+        if (t.status === 'RESOLVED') throw conflict('TICKET_RESOLVED', 'This ticket is resolved. Reopen it before replying.');
+        const next = await tickets.findOneAndUpdate(
+          { _id, messageCount: { $lt: MAX_TICKET_MESSAGES }, status: { $ne: 'RESOLVED' } },
+          { $set: { updatedAt: at }, $inc: { messageCount: 1, version: 1 } },
+          { session, returnDocument: 'after' },
+        );
+        if (!next) throw conflict('TICKET_THREAD_FULL', 'This ticket cannot take more messages.');
+        await messages.insertOne(
+          { ticketId: _id, authorType: 'STAFF', authorId: String(actor.id), body: text, createdAt: at },
+          { session },
+        );
+        await audit('TICKET_STAFF_REPLIED', t, light(t), light(next), actor, { ip, requestId }, session);
+        return next;
+      });
+      return { status: 200, data: toTicketResource(out, { staff: true }) };
+    },
+
     async resolve({ id, body, actor, ip, requestId }) {
       const text = typeof body.resolution === 'string' ? body.resolution.trim() : '';
       if (text.length < 3) throw validation([{ path: 'resolution', message: 'TOO_SHORT' }]);

@@ -223,3 +223,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.33 (D-0134: serving stored pictures)
 - New operation `get_assets_id_content` (GET `/assets/{id}/content`, 242 operations): returns a stored JPEG, PNG or WebP from the server's own storage (owner ruling 2026-12-10). The uploader, management with catalogue read (product pictures and banners) and a customer (a picture of a published product, or the banner currently shown to them) may read it; everything else is 404.
+
+## draft.34 (D-0135: staff reply to a ticket)
+- New operation `post_admin_tickets_id_messages` (POST `/admin/tickets/{id}/messages`, 243 operations): staff add a message to a ticket thread. Same level rule as resolve (Assistant Manager level 1, General Manager up to 2, Super Admin any; Marketing refused). Closes the gap recorded in D-0130 (owner approved 2026-12-10).

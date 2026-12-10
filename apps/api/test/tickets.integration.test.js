@@ -535,4 +535,66 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
     const actions = (await ctx.db.collection('auditEvents').find({ targetId: t.id }).toArray()).map((e) => e.action).sort();
     assert.deepEqual(actions, ['TICKET_CREATED', 'TICKET_MESSAGE_ADDED', 'TICKET_MESSAGE_ADDED', 'TICKET_REOPENED', 'TICKET_RESOLVED']);
   });
+  const reply = (id, role, message = 'We are looking into it.') =>
+    call('POST', `/admin/tickets/${id}/messages`, { token: role ? as(role) : undefined, body: { message } });
+
+  test('staff reply: the customer sees it as from staff; the status does not change; empty text, attachments, Marketing and anonymous are refused', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    await say(who, t.id, 'Where is my order?');
+    const r = await reply(t.id, 'ASSISTANT_MANAGER', 'We are checking with the farm.');
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.data.status, 'NEW');
+    assert.equal((await dbTicket(t.id)).messageCount, 2);
+    assert.equal((await reply(t.id, 'MARKETING')).status, 403);
+    assert.equal((await reply(t.id, null)).status, 401);
+    assert.equal((await reply(t.id, 'ASSISTANT_MANAGER', '   ')).status, 422);
+    assert.equal(
+      (
+        await call('POST', `/admin/tickets/${t.id}/messages`, {
+          token: as('SUPER_ADMIN'),
+          body: { message: 'hi', attachmentAssetIds: [String(new ObjectId())] },
+        })
+      ).status,
+      422,
+    );
+    for (const bad of ['nope', String(new ObjectId())]) assert.equal((await reply(bad, 'SUPER_ADMIN')).status, 404, bad);
+    const thread = (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data;
+    assert.deepEqual(
+      thread.messages.map((m) => [m.authorType, m.body]),
+      [
+        ['CUSTOMER', 'Where is my order?'],
+        ['STAFF', 'We are checking with the farm.'],
+      ],
+    );
+    assert.equal(JSON.stringify(thread).includes(staff.ASSISTANT_MANAGER.id), false, 'the customer never sees who replied');
+    const other = await customer({ types: ['TRADER'] });
+    assert.equal((await call('GET', `/tickets/${t.id}`, { token: other.token })).status, 404);
+  });
+
+  test('staff reply follows the level rule, stops on a resolved ticket and a full thread, works on an internal ticket, and is audited without the text', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    assert.equal((await act(t.id, 'escalate', { toLevel: 2, reason: 'Large trader' }, 'ASSISTANT_MANAGER')).status, 200);
+    assert.equal((await reply(t.id, 'ASSISTANT_MANAGER')).status, 403, 'level 2 is above an Assistant Manager');
+    assert.equal((await reply(t.id, 'GENERAL_MANAGER')).status, 200);
+    await ctx.db.collection('tickets').updateOne({ _id: new ObjectId(t.id) }, { $set: { messageCount: 500 } });
+    const full = await reply(t.id, 'SUPER_ADMIN');
+    assert.equal(full.status, 409);
+    assert.equal(full.json.code, 'TICKET_THREAD_FULL');
+    await ctx.db.collection('tickets').updateOne({ _id: new ObjectId(t.id) }, { $set: { messageCount: 2 } });
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
+    assert.equal((await reply(t.id, 'SUPER_ADMIN')).json.code, 'TICKET_RESOLVED');
+    const events = await ctx.db.collection('auditEvents').find({ targetId: t.id, action: 'TICKET_STAFF_REPLIED' }).toArray();
+    assert.equal(events.length, 1);
+    assert.equal(JSON.stringify(events).includes('We are looking into it.'), false, 'the text is not in the audit event');
+    const internal = (await staffOpen('ASSISTANT_MANAGER')).json.data;
+    const note = await reply(internal.id, 'ASSISTANT_MANAGER', 'Call the supplier tomorrow.');
+    assert.equal(note.status, 200, JSON.stringify(note.json));
+    const read = await detail(internal.id);
+    assert.deepEqual(
+      read.json.data.messages.map((m) => [m.authorType, m.body]),
+      [['STAFF', 'Call the supplier tomorrow.']],
+    );
+  });
 });
