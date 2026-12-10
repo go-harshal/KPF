@@ -1,0 +1,67 @@
+// Role-aware navigation (D-0144). An entry is shown when the role's grant for that function includes "read" (or the level the entry names) in the authorisation
+// policy the API itself enforces (packages/shared/src/authz/policy.js), so the menu cannot drift from the rules.
+// UX ONLY: the API decides every request, and per-user grants and denials are not known here.
+// `built` is true only for screens that exist; the rest are listed as "Not built yet" so nobody is led to a missing page.
+import { POLICY } from '@kpf/shared/authz-policy';
+
+export const NAV_GROUPS = Object.freeze([
+  {
+    id: 'overview',
+    items: [{ id: 'dashboard', fn: 'dashboard', href: '/portal', built: true, screen: 'A02' }],
+  },
+  {
+    id: 'people',
+    items: [
+      { id: 'onboarding', fn: ['onboardingApproval', 'onboardingDrafts'], href: '/portal/onboarding', screen: 'A04' },
+      { id: 'customers', fn: 'endUsers', href: '/portal/customers', screen: 'A05' },
+      { id: 'users', fn: 'managementAccounts', href: '/portal/users', screen: 'A03' },
+      { id: 'geography', fn: 'areaPin', href: '/portal/geography', screen: 'A06' },
+      // The contract has no operation to READ assignments (D-0144), so this entry follows the write grant instead.
+      { id: 'pinAssignments', fn: 'pinAssignments', levels: ['read', 'write'], href: '/portal/pin-assignments', screen: 'A07' },
+    ],
+  },
+  {
+    id: 'catalogue',
+    items: [
+      { id: 'products', fn: 'catalogue', href: '/portal/products', screen: 'A08' },
+      { id: 'prices', fn: 'basePrice', href: '/portal/prices', screen: 'A10' },
+      { id: 'offers', fn: 'coupons', href: '/portal/offers', screen: 'A11' },
+      { id: 'advertisements', fn: 'advertisements', href: '/portal/advertisements', screen: 'A12' },
+      { id: 'content', fn: 'cms', href: '/portal/content', screen: 'A13' },
+      { id: 'inventory', fn: 'inventory', href: '/portal/inventory', screen: 'A14' },
+    ],
+  },
+  {
+    id: 'sales',
+    items: [
+      { id: 'orders', fn: 'orders', href: '/portal/orders', screen: 'A15' },
+      { id: 'payments', fn: ['payments', 'cashCollection'], href: '/portal/payments', screen: 'A17' },
+      { id: 'refunds', fn: 'refunds', href: '/portal/refunds', screen: 'A18' },
+      { id: 'ledgers', fn: 'ledgers', href: '/portal/ledgers', screen: 'A19' },
+      { id: 'reports', fn: 'reports', href: '/portal/reports', screen: 'A20' },
+    ],
+  },
+  {
+    id: 'service',
+    items: [
+      { id: 'tickets', fn: 'tickets', href: '/portal/tickets', screen: 'A21' },
+      { id: 'notifications', fn: 'notificationConfig', href: '/portal/notifications', screen: 'A22' },
+      { id: 'audit', fn: 'auditLog', href: '/portal/audit', screen: 'A23' },
+      { id: 'dataCentre', fn: ['imports', 'exports'], href: '/portal/data', screen: 'A24' },
+      { id: 'settings', fn: 'settings', href: '/portal/settings', screen: 'A25' },
+    ],
+  },
+]);
+
+/** True when the role holds a grant for the function (or any of several) at one of the levels (default: read). */
+export function canOpen(role, fn, levels = ['read']) {
+  return [fn].flat().some((f) => (POLICY[f]?.[role] ?? []).some((grant) => grant.levels.some((l) => levels.includes(l))));
+}
+
+/** The groups and items the role should see; groups with nothing in them are left out. */
+export function navFor(role) {
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => canOpen(role, i.fn, i.levels)).map((i) => ({ ...i, built: i.built === true })),
+  })).filter((g) => g.items.length > 0);
+}

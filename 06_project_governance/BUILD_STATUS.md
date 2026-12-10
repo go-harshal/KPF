@@ -444,3 +444,7 @@ Create/identify the actual application Git repository and bring the remediated g
 - Built the portal's session layer (`apps/web/lib/bff.js`, routes under `app/bff/`), a sign-in screen with the two-step code, a signed-in portal page that shows name and role, sign-out, a language and theme switcher, and English and Hindi strings. 15 unit tests; local `npm run ci` exit 0, 449 tests. A manual smoke test against a stand-in API is in evidence/M57; it was not run against the real API.
 - Contradiction to know: the Blueprint wants an HttpOnly BFF cookie but the API never set one; the web server now does (D-0143). Also `.env.example` had no web setting; `KPF_API_ORIGIN` was added.
 - NOT done: Super Admin first-claim screen, two-step setup screen, step-up prompt, password reset, session list, nonce CSP, a real-browser look, accessibility testing, Hindi review.
+
+## Update 2026-12-10 (portal shell and menu, D-0144)
+- Portal layout (header, language and theme, user and role, sign-out, menu) and a menu built from the authorisation policy; 22 entries, only the dashboard exists. Found that screen A07 has no read operation in the contract (proposal in D-0144). Local: nav tests 5 of 5; CI result to follow.
+- NOT done: any real screen, a look in a browser, keyboard and screen-reader testing.

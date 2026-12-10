@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { POLICY } from '@kpf/shared/authz-policy';
+import { NAV_GROUPS, canOpen, navFor } from '../lib/nav.js';
+
+const ids = (role) => navFor(role).flatMap((g) => g.items.map((i) => i.id));
+
+test('every navigation entry names a function that exists in the authorisation policy', () => {
+  for (const g of NAV_GROUPS)
+    for (const i of g.items) for (const f of [i.fn].flat()) assert.ok(POLICY[f], `${i.id}: unknown function ${f}`);
+});
+
+test('entry ids and addresses are unique', () => {
+  const all = NAV_GROUPS.flatMap((g) => g.items);
+  assert.equal(new Set(all.map((i) => i.id)).size, all.length);
+  assert.equal(new Set(all.map((i) => i.href)).size, all.length);
+});
+
+test('the menu follows the policy: each shown entry is readable by the role, each hidden entry is not', () => {
+  for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']) {
+    const shown = new Set(ids(role));
+    for (const g of NAV_GROUPS) for (const i of g.items) assert.equal(shown.has(i.id), canOpen(role, i.fn, i.levels), `${role} / ${i.id}`);
+  }
+});
+
+test('Super Admin sees every entry; Marketing sees far fewer and no money or settings screens', () => {
+  assert.equal(ids('SUPER_ADMIN').length, NAV_GROUPS.flatMap((g) => g.items).length);
+  const m = ids('MARKETING');
+  assert.ok(m.length < ids('SUPER_ADMIN').length / 2);
+  for (const hidden of ['prices', 'refunds', 'settings', 'audit', 'users', 'dataCentre']) assert.ok(!m.includes(hidden), hidden);
+});
+
+test('an unknown role sees nothing; only the dashboard is marked built', () => {
+  assert.deepEqual(navFor('NOBODY'), []);
+  const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
+  assert.deepEqual(
+    built.map((i) => i.id),
+    ['dashboard'],
+  );
+});

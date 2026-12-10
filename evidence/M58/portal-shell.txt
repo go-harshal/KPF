@@ -1,0 +1,4 @@
+Portal shell and role-aware menu (D-0144). Written; awaiting the CI run.
+Local: apps/web/test/nav.test.js 5 of 5 pass; design-tokens.test.js 6 of 6 (nav colour pairs added); npm run ci exit 0, 454 tests.
+Manual check (dev server plus the stand-in API, not the real API; processes stopped afterwards): Marketing saw 8 entries (Dashboard, Customer approvals, Customers, Offers and coupons, Orders, Payments and cash, Customer ledgers, Support tickets); Super Admin saw all 22; the current page carried aria-current="page"; group headings switched to Hindi with the language cookie.
+NOT checked: how it looks in a browser, keyboard order, screen readers, narrow-screen layout by eye.

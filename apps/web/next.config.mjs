@@ -11,6 +11,8 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The shared package is plain JavaScript in this repository; Next compiles it with the app.
+  transpilePackages: ['@kpf/shared'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

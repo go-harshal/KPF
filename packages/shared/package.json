@@ -1,1 +1,1 @@
-{ "name": "@kpf/shared", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.js", "exports": { ".": "./src/index.js" }, "scripts": { "test": "node --test \"test/*.test.js\"" } }
+{"name": "@kpf/shared", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.js", "exports": {".": "./src/index.js", "./authz-policy": "./src/authz/policy.js", "./design-tokens": "./src/design/tokens.js"}, "scripts": {"test": "node --test \"test/*.test.js\""}}

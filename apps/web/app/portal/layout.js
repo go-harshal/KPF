@@ -1,0 +1,41 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import NavLinks from '../../components/NavLinks.js';
+import Preferences from '../../components/Preferences.js';
+import SignOutButton from '../../components/SignOutButton.js';
+import { bff } from '../../lib/bff-instance.js';
+import { ADMIN_COOKIE } from '../../lib/bff.js';
+import { messages } from '../../lib/i18n.js';
+import { navFor } from '../../lib/nav.js';
+import { currentLanguage } from '../../lib/server-lang.js';
+
+export const dynamic = 'force-dynamic';
+
+// Every portal page sits in this shell. It asks the API who is signed in; no session sends the person to sign-in.
+// (The API still checks every call. This only decides what to show.)
+export default async function PortalLayout({ children }) {
+  const jar = await cookies();
+  const { status, user } = await bff.me(jar.get(ADMIN_COOKIE)?.value);
+  if (status !== 200 || !user) redirect('/login');
+  const lang = await currentLanguage();
+  const t = messages[lang];
+  const groups = navFor(user.managementRole);
+  return (
+    <div className="shell" lang={lang}>
+      <header className="shell__bar">
+        <strong className="shell__brand">{t.appName}</strong>
+        <Preferences lang={lang} />
+        <span className="shell__who">
+          {user.fullName || user.email} <span className="status status--info">{user.managementRole}</span>
+        </span>
+        <SignOutButton lang={lang} />
+      </header>
+      <aside className="shell__side">
+        <NavLinks groups={groups} labels={t} />
+      </aside>
+      <main id="main" className="shell__main">
+        {children}
+      </main>
+    </div>
+  );
+}
