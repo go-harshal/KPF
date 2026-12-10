@@ -433,4 +433,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - Still to do under the approved hardening: a security review pass.
 
 ## Update 2026-12-10 (hardening: security review pass, D-0141)
-- Router start-up check for rate-limit policies (SEC-099) plus a DB-free wiring test; review observations recorded as SEC-100. The review was targeted (new code plus mechanical searches), not a full threat model. Local results are in evidence/M55; CI result to follow.
+- Router start-up check for rate-limit policies (SEC-099) plus a DB-free wiring test; review observations recorded as SEC-100. The review was targeted (new code plus mechanical searches), not a full threat model. Local results are in evidence/M55; GitHub Actions run 48529821221: all three jobs passed, 519 of 519 api-db tests, and the stock-race load test passed again. The approved hardening list (mutation check, load test, review pass) is now done; remaining limits are in D-0140 and D-0141.
