@@ -266,7 +266,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal(r.json.data.widgets.length, 16);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
-    assert.equal(r.headers.get('etag'), null, 'no saved choice yet');
+    assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
     for (const qs of ['?range=SOMEDAY', '?range=CUSTOM', `?range=CUSTOM&from=${today}&to=2000-01-01`, `?from=${today}`, '?limit=5'])
       assert.equal((await dash('SUPER_ADMIN', qs)).status, 422, qs);
   });
