@@ -1,1 +1,1 @@
-Serving stored pictures (D-0134): awaiting the CI run; evidence is written after the run is read.
+Serving stored pictures (D-0134): GitHub Actions run 48503594982 on 5b2ca61 succeeded in all three jobs; api-db ran 493 tests, 493 passed, 0 failed, 0 skipped, including "stored pictures on a real replica set". Earlier runs 48502026043 and 48502821160 failed: the new read had no rate-limit policy (500), then my test stubs lacked distinct SKUs; both fixed.

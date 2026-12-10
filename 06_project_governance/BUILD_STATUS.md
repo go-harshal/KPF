@@ -405,4 +405,4 @@ Create/identify the actual application Git repository and bring the remediated g
 - D-0132 confirmed by the owner: overlapping banners allowed, one shown per customer. Images will be served from the server's own storage; the serving operation is still to be added to the contract.
 
 ## Update 2026-12-10 (serving stored pictures, D-0134)
-- Contract `1.1.0-draft.33`, 242 operations; handlers 191 of 242. Added the read operation for product pictures and banners. Local `npm run ci` exit 0; the new DB suite skips locally and is awaiting the GitHub Actions run (evidence/M48).
+- Contract `1.1.0-draft.33`, 242 operations; handlers 191 of 242. Added the read operation for product pictures and banners. Local `npm run ci` exit 0; the DB suite skips locally; GitHub Actions run 48503594982 on 5b2ca61 passed all three jobs, 493 of 493 api-db tests (evidence/M48). Two earlier runs failed on my mistakes: a missing rate-limit policy for the new read (500) and test stubs without distinct SKUs.
