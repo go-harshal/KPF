@@ -1,1 +1,1 @@
-Notification inbox (D-0138): awaiting the CI run; evidence is written after the run is read.
+Notification inbox (D-0138): GitHub Actions run 48520882507 on f4b5840 succeeded in all three jobs; api-db passed including "notification inbox on a real replica set".
