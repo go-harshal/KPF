@@ -35,7 +35,20 @@ test('an unknown role sees nothing; only the screens that exist are marked built
   const built = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.built);
   assert.deepEqual(
     built.map((i) => i.id),
-    ['dashboard', 'onboarding', 'customers', 'users', 'geography', 'products', 'inventory', 'orders', 'tickets', 'audit', 'settings'],
+    [
+      'dashboard',
+      'onboarding',
+      'customers',
+      'users',
+      'geography',
+      'products',
+      'content',
+      'inventory',
+      'orders',
+      'tickets',
+      'audit',
+      'settings',
+    ],
   );
 });
 
@@ -102,4 +115,25 @@ test('Marketing may read customers (own scope) but only Super Admin and General 
   assert.deepEqual(roles.map(read), [true, true, true, true, false]);
   assert.deepEqual(roles.map(write), [true, true, false, false, false]);
   assert.ok(ids('MARKETING').includes('customers'));
+});
+
+test('only Super Admin and General Manager may change content; Assistant Manager reads; Marketing has no Content screen', () => {
+  const write = (role) => canOpen(role, 'cms', ['write']);
+  const read = (role) => canOpen(role, 'cms', ['read']);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(write), [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  assert.deepEqual(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING', 'NOBODY', null].map(read), [
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ]);
 });

@@ -20,7 +20,10 @@ export function createCmsHandlers({ cms }) {
       handle: async (ctx) => reply(await cms.publish({ ...args(ctx), expected: parseIfMatch(ctx.req.get('If-Match')) })),
     },
     get_admin_cms_key_versions: {
-      handle: async ({ req }) => ({ status: 200, page: await cms.listVersions({ key: req.params.key, query: req.query }) }),
+      handle: async ({ req }) => {
+        const { version, ...page } = await cms.listVersions({ key: req.params.key, query: req.query });
+        return { status: 200, page, headers: { ETag: etagFor(version) } };
+      },
     },
     post_admin_cms_key_restore: { handle: async (ctx) => reply(await cms.restore(args(ctx))) },
   };

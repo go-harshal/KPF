@@ -558,3 +558,18 @@ fieldset {
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
+
+/* Content screen: a plain list of links, and text shown as written (line breaks kept). */
+.plain-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.pre-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 40rem;
+  margin: 0.5rem 0 0;
+}

@@ -1,0 +1,29 @@
+Browser run of the Content screens (A13: the list of texts, the editor, publish, schedule, restore) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-11. Real Chrome via Playwright, signed in as General Manager (the stand-in's code sign-in gives that role). Super Admin's view (same grants) and Assistant Manager's read-only view were NOT run in a browser; the read-only rule is covered by a unit test of the role grants only.
+The 'clash' step saves text containing RACE, which makes the stand-in bump the key's version first (as if someone else saved), so the save must be refused with the 'someone else changed this text' message.
+The requests the page sent (read from the stand-in log in an earlier identical run): draft with no expectedVersion for the new key; draft with expectedVersion; publish with If-Match "2" and publishNow; publish with publishAt 2027-01-15T10:00:00+05:30; restore with versionId and expectedVersion.
+
+
+content index links => ['Terms & Conditions', 'Privacy Notice']
+content index light => axe violations: 0
+new key: save and publish disabled => (True, True)
+empty English refused before sending => The English text is required.
+content new key with problem => axe violations: 0
+count text => 27 of 50000 characters
+saved: draft heading / publish enabled / versions => ('Draft', False, ['-\tDraft\t11 Dec 2026, 9:57 am\tMissing\t\nView text\n\t'])
+unsaved change: publish disabled and note => (True, True)
+publish panel focus => Publish the saved draft
+content publish panel => axe violations: 0
+published: rows => ['1\tLive now\t11 Dec 2026, 9:57 am\tMissing\t\nView text\n\t']
+clash message focused => Someone else changed this text. Reload to see their version, then make your change again.
+after reload the box holds the live text => Terms of sale, changed.
+past time refused => Choose a time in the future, within one year.
+scheduled: rows => ['2\tScheduled\t15 Jan 2027, 10:00 am\tMissing\t\nView text\n\tRestore', '1\tLive now\t11 Dec 2026, 9:57 am\tMissing\t\nView text\n\t']
+content with versions light => axe violations: 0
+privacy rows (Restore buttons per row) => [('2\tLive now\t1 Dec 2026, 10:30 am\tYes\t View text \t', 0), ('1\tEarlier version\t1 Nov 2026, 10:30 am\tMissing\t View text \tRestore', 1)]
+content restore panel => axe violations: 0
+restored: rows => ['3\tLive now\t11 Dec 2026, 9:57 am\tMissing\t\nView text\n\t', '2\tEarlier version\t1 Dec 2026, 10:30 am\tYes\t\nView text\n\tRestore', '1\tEarlier version\t1 Nov 2026, 10:30 am\tMissing\t\nView text\n\tRestore']
+restored: box holds the restored text => Privacy notice, first text.
+content hindi => axe violations: 0
+content hindi dark => axe violations: 0
+bad key page => That is not a valid content key.

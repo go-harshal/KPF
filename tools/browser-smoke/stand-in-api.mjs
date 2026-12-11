@@ -14,6 +14,41 @@ const USERS = Array.from({ length: 30 }, (_, i) => ({
   status: STATUS[i % 4],
   createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 28), 5, 30)).toISOString(),
 }));
+// CMS content (made-up): terms does not exist yet (the first save creates it); privacy has an earlier and a live version.
+const cmsDocs = new Map([
+  [
+    'privacy',
+    {
+      version: 5,
+      publishedCount: 2,
+      draft: null,
+      versions: [
+        {
+          number: 1,
+          id: 'cv1',
+          content: { en: 'Privacy notice, first text.', hi: '' },
+          effectiveAt: '2026-11-01T05:00:00.000Z',
+          publishedAt: '2026-11-01T05:00:00.000Z',
+        },
+        {
+          number: 2,
+          id: 'cv2',
+          content: { en: 'Privacy notice, second text.\nSecond line.', hi: 'गोपनीयता सूचना, दूसरा पाठ।' },
+          effectiveAt: '2026-12-01T05:00:00.000Z',
+          publishedAt: '2026-12-01T05:00:00.000Z',
+        },
+      ],
+    },
+  ],
+]);
+const cmsResource = (key, content, version, status, extra = {}) => ({
+  key,
+  content,
+  version,
+  status,
+  ...(content.hi.trim() === '' ? { missingTranslation: true } : {}),
+  ...extra,
+});
 const orderBoxes = new Map(); // one little state per order id, so each can be decided once
 const boxOf = (id) => {
   if (!orderBoxes.has(id)) orderBoxes.set(id, { status: 'PENDING_APPROVAL', version: 3, reason: null, keys: new Set() });
@@ -603,6 +638,100 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/cms/')) {
+        if (!role) return send(res, 401, {});
+        const [, , , , , key, action] = url.pathname.split('/');
+        const writer = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        const stale = () => send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        const invalid = (path, message) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors: [{ path, message }] } });
+        const doc = cmsDocs.get(key);
+        if (req.method === 'GET' && action === 'versions') {
+          if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!doc) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const items = [...doc.versions]
+            .reverse()
+            .map((v) =>
+              cmsResource(key, v.content, v.number, 'PUBLISHED', { publishedAt: v.effectiveAt, updatedAt: v.publishedAt, versionId: v.id }),
+            );
+          if (doc.draft) items.unshift(cmsResource(key, doc.draft.content, doc.version, 'DRAFT', { updatedAt: doc.draft.updatedAt }));
+          return send(res, 200, { items, nextCursor: null, requestId: 'r' }, { etag: `"${doc.version}"` });
+        }
+        if (req.method !== 'POST' || !writer) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const sent = JSON.parse(b || '{}');
+        console.log('CMSACT', action, 'if-match=' + req.headers['if-match'], 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        const now = new Date().toISOString();
+        if (action === 'draft') {
+          const c = sent.content;
+          if (!c || typeof c.en !== 'string' || typeof c.hi !== 'string') return invalid('content', 'BOTH_LANGUAGES_REQUIRED');
+          if (c.en.trim() === '') return invalid('content.en', 'ENGLISH_REQUIRED');
+          if (!doc) {
+            if (sent.expectedVersion !== undefined) return stale();
+            const fresh = { version: 1, publishedCount: 0, draft: { content: c, updatedAt: now }, versions: [] };
+            cmsDocs.set(key, fresh);
+            return send(res, 200, { data: cmsResource(key, c, 1, 'DRAFT', { updatedAt: now }), requestId: 'r' }, { etag: '"1"' });
+          }
+          if (sent.expectedVersion === undefined) return invalid('expectedVersion', 'REQUIRED_FOR_EXISTING_KEY');
+          // Someone else saving first is simulated by text that contains RACE.
+          if (c.en.includes('RACE')) doc.version += 1;
+          if (sent.expectedVersion !== doc.version) return stale();
+          doc.draft = { content: c, updatedAt: now };
+          doc.version += 1;
+          return send(
+            res,
+            200,
+            { data: cmsResource(key, c, doc.version, 'DRAFT', { updatedAt: now }), requestId: 'r' },
+            { etag: `"${doc.version}"` },
+          );
+        }
+        if (!doc) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (action === 'publish') {
+          if (req.headers['if-match'] !== `"${doc.version}"`) return stale();
+          if (!doc.draft) return send(res, 409, { code: 'CMS_NO_DRAFT', status: 409 });
+          let at = now;
+          if (sent.publishAt !== undefined) {
+            const d = new Date(sent.publishAt);
+            if (Number.isNaN(d.getTime()) || d <= new Date()) return invalid('publishAt', 'MUST_BE_IN_THE_NEXT_YEAR');
+            at = d.toISOString();
+          }
+          const number = doc.publishedCount + 1;
+          const row = { number, id: 'cv' + number + key, content: doc.draft.content, effectiveAt: at, publishedAt: now };
+          doc.versions.push(row);
+          doc.publishedCount = number;
+          doc.draft = null;
+          doc.version += 1;
+          return send(
+            res,
+            200,
+            {
+              data: cmsResource(key, row.content, doc.version, 'PUBLISHED', { publishedAt: at, updatedAt: now, versionId: row.id }),
+              requestId: 'r',
+            },
+            { etag: `"${doc.version}"` },
+          );
+        }
+        if (action === 'restore') {
+          if (sent.expectedVersion !== doc.version) return stale();
+          const old = doc.versions.find((v) => v.id === sent.versionId);
+          if (!old) return invalid('versionId', 'VERSION_NOT_FOUND');
+          const live = [...doc.versions].filter((v) => new Date(v.effectiveAt) <= new Date()).sort((x, y) => y.number - x.number)[0];
+          if (live && live.id === old.id) return send(res, 409, { code: 'NOTHING_TO_CHANGE', status: 409 });
+          const number = doc.publishedCount + 1;
+          const row = { number, id: 'cv' + number + key, content: old.content, effectiveAt: now, publishedAt: now };
+          doc.versions.push(row);
+          doc.publishedCount = number;
+          doc.version += 1;
+          return send(
+            res,
+            200,
+            {
+              data: cmsResource(key, row.content, doc.version, 'PUBLISHED', { publishedAt: now, updatedAt: now, versionId: row.id }),
+              requestId: 'r',
+            },
+            { etag: `"${doc.version}"` },
+          );
+        }
+        return send(res, 404, { code: 'NOT_FOUND', status: 404 });
       }
       if (url.pathname.startsWith('/api/v1/admin/customers')) {
         if (!role) return send(res, 401, {});

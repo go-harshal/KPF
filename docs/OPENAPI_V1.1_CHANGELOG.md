@@ -232,3 +232,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.36 (D-0139: Excel exports)
 - New operation `get_admin_exports_id_download` (GET `/admin/exports/{id}/download`, 244 operations) sends the Excel file of a READY export. `post_admin_exports` and `get_admin_exports_id` lose stray `status`, `limit` and `cursor` parameters; descriptions state the built types (SALES_MONTHLY, SALES_YEARLY), the 15 minute file life and the access rules.
+
+## draft.37 (D-0164: CMS version list carries the key version)
+- `get_admin_cms_key_versions` answers with an `ETag` header holding the current version of the content key (quoted). It is what `If-Match` (publish) and `expectedVersion` (save draft, restore) carry. Before this a key with no draft had no readable version, so it could not be edited again. No path, schema or operation count changed.

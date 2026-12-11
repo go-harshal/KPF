@@ -361,16 +361,31 @@ describe('CMS content on a real replica set', { skip: URI ? false : 'MONGODB_URI
     assert.equal((await get(key)).json.data.version, 2);
   });
 
+  test('the version list carries the key version in its ETag even when there is no draft, so the key can be edited again', async () => {
+    const { key, version } = await live('One');
+    const list = await versions(key);
+    assert.deepEqual(
+      list.json.items.map((x) => x.status),
+      ['PUBLISHED'],
+    );
+    assert.equal(list.headers.get('etag'), `"${version}"`);
+    const next = await save(key, { ...text('Two draft'), expectedVersion: Number(etag(list).replaceAll('"', '')) });
+    assert.equal(next.status, 200, JSON.stringify(next.json));
+    assert.equal((await versions(key)).headers.get('etag'), etag(next));
+    assert.equal((await versions(key, '', 'MARKETING')).status, 403);
+  });
+
   test('the version list shows the draft first, then published versions newest first, with paging; Assistant Manager reads, Marketing does not', async () => {
     const { key, version } = await live('One');
     await save(key, { ...text('Two'), expectedVersion: version });
     const p2 = await pub(key, version + 1);
-    await save(key, { ...text('Three draft'), expectedVersion: p2.json.data.version });
+    const three = await save(key, { ...text('Three draft'), expectedVersion: p2.json.data.version });
     for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'])
       assert.equal((await versions(key, '', role)).status, 200, role);
     assert.equal((await versions(key, '', 'MARKETING')).status, 403);
     assert.equal((await call('GET', `/admin/cms/${key}/versions`, { token: (await customer({ types: ['TRADER'] })).token })).status, 403);
     const all = await versions(key);
+    assert.equal(all.headers.get('etag'), etag(three), 'the list carries the key version, the same one the draft save answered with');
     assert.deepEqual(
       all.json.items.map((x) => [x.status, x.content.en]),
       [

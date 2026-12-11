@@ -244,6 +244,9 @@ export function createCmsService({ client, db, clock = () => new Date() }) {
         items,
         nextCursor:
           rows.length > limit ? encodeCursor({ createdAt: page[page.length - 1].publishedAt, _id: page[page.length - 1]._id }) : null,
+        // The version of the key itself (what If-Match and expectedVersion carry). Without it a key that has no draft has no
+        // visible version, and nobody could save a new draft for it. The handler sends it in the ETag header.
+        version: doc.version,
       };
     },
 
