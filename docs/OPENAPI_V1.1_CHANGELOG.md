@@ -235,3 +235,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.37 (D-0164: CMS version list carries the key version)
 - `get_admin_cms_key_versions` answers with an `ETag` header holding the current version of the content key (quoted). It is what `If-Match` (publish) and `expectedVersion` (save draft, restore) carry. Before this a key with no draft had no readable version, so it could not be edited again. No path, schema or operation count changed.
+
+## draft.38 (D-0165: the staff product read carries the unit id and GST rate)
+- `ProductResource` gains `unitId` and `gstRateBps`, and `VariantResource` gains `isActive` (the staff screen cannot tell which variants are switched off without it). Editing a product (`patch_admin_catalogue_products_id`) takes the whole product and replaces the unit and the GST rate with what is sent, but the read returned neither, so a screen could not send them back and any edit would have erased the GST rate (and so blocked every price publish with GST_RATE_MISSING). Customer reads are unchanged (they use their own shape).

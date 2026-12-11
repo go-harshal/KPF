@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.37",
+    "version": "1.1.0-draft.38",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.37:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.38:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -6605,7 +6605,7 @@
         ],
         "operationId": "get_admin_catalogue_products_id",
         "summary": "Get  admin catalogue products record",
-        "description": "Get  admin catalogue products record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Get  admin catalogue products record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The answer carries unitId, gstRateBps and each variant isActive flag so an edit can send them back.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -31606,6 +31606,10 @@
           },
           "unitCode": {
             "type": "string"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the variant can be chosen. Staff reads only: customers are never shown an inactive variant."
           }
         },
         "additionalProperties": false
@@ -31692,6 +31696,16 @@
           },
           "version": {
             "type": "integer"
+          },
+          "unitId": {
+            "type": "string",
+            "description": "The unit the product is sold in (unitCode is its code). Staff reads only."
+          },
+          "gstRateBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "GST rate in basis points (500 = 5%), set by Super Admin or General Manager. Absent until set. Staff reads only; customers never receive it here."
           }
         },
         "additionalProperties": false

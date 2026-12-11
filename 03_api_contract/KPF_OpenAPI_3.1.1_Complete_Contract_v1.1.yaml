@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.37
+  version: 1.1.0-draft.38
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.37:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.38:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -4376,7 +4376,7 @@ paths:
         - Catalogue administration
       operationId: get_admin_catalogue_products_id
       summary: Get  admin catalogue products record
-      description: Get  admin catalogue products record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Get  admin catalogue products record. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. The answer carries unitId, gstRateBps and each variant isActive flag so an edit can send them back.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -20830,6 +20830,9 @@ components:
             type: string
         unitCode:
           type: string
+        isActive:
+          type: boolean
+          description: "Whether the variant can be chosen. Staff reads only: customers are never shown an inactive variant."
       additionalProperties: false
     ProductResource:
       type: object
@@ -20891,6 +20894,14 @@ components:
           format: date-time
         version:
           type: integer
+        unitId:
+          type: string
+          description: The unit the product is sold in (unitCode is its code). Staff reads only.
+        gstRateBps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: GST rate in basis points (500 = 5%), set by Super Admin or General Manager. Absent until set. Staff reads only; customers never receive it here.
       additionalProperties: false
     PriceRuleResource:
       type: object

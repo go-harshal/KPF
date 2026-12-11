@@ -146,8 +146,11 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
         ? problemResponse(413, 'BODY_TOO_LARGE', 'Request too large', 'The request is too large.')
         : problemResponse(400, 'BAD_JSON', 'Bad request', 'The request body is not valid JSON.');
 
-  /** Passes an API answer to the browser: tokens removed from JSON, only safe headers, never cached. */
-  async function relay(res, extraCookies = []) {
+  /**
+   * Passes an API answer to the browser: tokens removed from JSON, only safe headers, never cached.
+   * `keepSessionOn401` lists problem codes whose 401 does NOT mean the session ended (a wrong re-authentication code).
+   */
+  async function relay(res, extraCookies = [], keepSessionOn401 = []) {
     const out = new Headers(NO_STORE);
     for (const name of RETURN_RESPONSE_HEADERS) {
       const v = res.headers.get(name);
@@ -155,6 +158,7 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
     }
     const type = (res.headers.get('content-type') ?? '').toLowerCase();
     let response;
+    let keepSession = false;
     if (res.status === 204 || res.status === 304) response = new Response(null, { status: res.status, headers: out });
     else if (type.includes('json')) {
       let parsed;
@@ -163,18 +167,19 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       } catch {
         return unreachable();
       }
+      keepSession = res.status === 401 && keepSessionOn401.includes(parsed?.code);
       response = new Response(JSON.stringify(stripTokens(parsed)), { status: res.status, headers: out });
     } else {
       out.set('x-content-type-options', 'nosniff');
       response = new Response(res.body, { status: res.status, headers: out });
     }
     // A refused session means it ended or was revoked: drop the cookies so the page sends the person to sign in.
-    return withCookies(response, res.status === 401 ? [...clearedCookies(), ...extraCookies] : extraCookies);
+    return withCookies(response, res.status === 401 && !keepSession ? [...clearedCookies(), ...extraCookies] : extraCookies);
   }
 
   /** Sets the cookies when an API answer holds a new session; the body goes on without tokens. */
-  async function relayWithSession(res) {
-    if (res.status !== 200 || !(res.headers.get('content-type') ?? '').includes('json')) return relay(res);
+  async function relayWithSession(res, keepSessionOn401 = []) {
+    if (res.status !== 200 || !(res.headers.get('content-type') ?? '').includes('json')) return relay(res, [], keepSessionOn401);
     let parsed;
     try {
       parsed = await res.clone().json();
@@ -186,7 +191,7 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
     if (parsed?.data?.resultType === 'AUTHENTICATED' && typeof session?.accessToken === 'string' && csrfToken) {
       return relay(res, sessionCookies({ accessToken: session.accessToken, csrfToken, maxAgeSeconds: session.expiresInSeconds }));
     }
-    return relay(res);
+    return relay(res, [], keepSessionOn401);
   }
 
   const guard = (request) => {
@@ -232,7 +237,8 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
           csrf: reauth ? request.headers.get('x-csrf-token') : undefined,
           request,
         });
-        return await relayWithSession(res);
+        // A wrong re-authentication code is a 401 too, but the session behind it is still good: do not sign the person out.
+        return await relayWithSession(res, reauth ? ['MFA_CODE_INVALID'] : []);
       } catch {
         return unreachable();
       }

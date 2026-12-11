@@ -68,3 +68,30 @@ export async function apiSend(
   if (res.ok) return { ok: true, status: res.status, data: parsed?.data ?? parsed, etag: res.headers.get('etag') };
   return { ok: false, status: res.status, data: null, code: parsed?.code ?? null, errors: reasonsOf(parsed) };
 }
+
+/**
+ * Confirms the signed-in person again with an authenticator or recovery code (step-up). On success the server notes the time, and the
+ * action that was refused with STEP_UP_REQUIRED can be sent again. The code is sent once, only to the portal's own relay.
+ */
+export async function reauthenticate(
+  code,
+  { fetchImpl = fetch, cookieText = typeof document === 'undefined' ? '' : document.cookie } = {},
+) {
+  const csrf = /(?:^|;\s*)__Host-kpf_csrf=([^;]*)/.exec(cookieText)?.[1];
+  const headers = { accept: 'application/json', 'content-type': 'application/json' };
+  if (csrf) headers['x-csrf-token'] = decodeURIComponent(csrf);
+  let res;
+  try {
+    res = await fetchImpl('/bff/auth/mfa', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ challengeId: 'reauth', code }),
+      credentials: 'same-origin',
+    });
+  } catch {
+    return { ok: false, status: 0, data: null, code: 'NETWORK' };
+  }
+  const parsed = await res.json().catch(() => null);
+  if (res.ok) return { ok: true, status: res.status, data: parsed?.data ?? parsed };
+  return { ok: false, status: res.status, data: null, code: parsed?.code ?? null };
+}

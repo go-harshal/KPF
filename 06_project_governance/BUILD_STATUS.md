@@ -532,3 +532,7 @@ CI for the mobile commit d17a97d: GitHub Actions run 48711550960, all three jobs
 
 ## Update 2026-12-11 (content screens, D-0164)
 Screen A13: a list of the two texts the customer app reads (Terms, Privacy) and a box for any other key, and an editor with English and Hindi text, save draft, publish now or at a date, version history and restore. Found and fixed an API gap: a key without a draft had no readable version, so it could not be edited again; the version list now returns it in the ETag (contract 1.1.0-draft.37, headers only). Browser run on the STAND-IN API passed (evidence/M76), axe 0 violations. P1-352 to P1-354 await the CI run. Until the owner supplies the Terms and Privacy texts and someone publishes them here, the app's sign-up stays blocked ('not available yet').
+CI for fafc769 (run 48713742943): verify, mobile and api-db all success; P1-352 to P1-354 now PASS.
+
+## Update 2026-12-11 (step-up prompt, product read fix, D-0165)
+Shared 'confirm it is you' prompt for the 26 operations that need a fresh authenticator code (not yet used by a screen). Fixed a relay bug (a mistyped code signed the person out). Contract draft.38: the staff product read returns unitId, gstRateBps and each variant isActive; without them any product edit from a screen would have erased the GST rate. Next: catalogue masters (categories, units), product create/edit with variants, then prices (A10). P1-356 to P1-358 await CI.

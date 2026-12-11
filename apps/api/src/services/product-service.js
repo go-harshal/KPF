@@ -30,6 +30,7 @@ export function toProductResource(p) {
     ...(p.storageInstructions ? { storageInstructions: p.storageInstructions } : {}),
     ...(p.qualityInformation ? { qualityInformation: p.qualityInformation } : {}),
     categoryId: String(p.categoryId),
+    unitId: String(p.unitId),
     unitCode: p.unitCode,
     variants: p.variants.map((v) => ({
       id: String(v._id),
@@ -37,12 +38,14 @@ export function toProductResource(p) {
       name: v.name,
       ...(v.attributes && Object.keys(v.attributes).length > 0 ? { attributes: v.attributes } : {}),
       unitCode: p.unitCode,
+      isActive: v.isActive !== false,
     })),
     visibility: p.visibility,
     status: p.status,
     serviceability: { pinCodeIds: p.serviceability.pinCodeIds.map(String), customerTypes: [...p.serviceability.customerTypes] },
     imageAssetIds: p.imageAssetIds.map(String),
     ...(p.taxCode ? { taxCode: p.taxCode } : {}),
+    ...(p.gstRateBps !== null && p.gstRateBps !== undefined ? { gstRateBps: p.gstRateBps } : {}),
     ...(p.publishedAt ? { publishedAt: p.publishedAt.toISOString() } : {}),
     version: p.version,
   };

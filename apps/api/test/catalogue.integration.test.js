@@ -517,6 +517,12 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal(edited.status, 200, JSON.stringify(edited.json));
       assert.equal(edited.json.data.taxCode, '0105');
       assert.equal(edited.json.data.version, 2);
+      // the staff read carries what an edit has to send back (a rate of 0 is a value, not "missing")
+      assert.equal(edited.json.data.gstRateBps, 0);
+      assert.equal(edited.json.data.unitId, String(unit));
+      const read = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(read.json.data.gstRateBps, 0);
+      assert.equal(read.json.data.unitId, String(unit));
       assert.equal((await call('PATCH', url, { token: T(), body: full, headers: hdr(product) })).status, 412);
       // a draft category blocks publication
       const moved = await call('PATCH', url, { token: T(), body: { ...full, categoryId: draftCat }, headers: hdr(edited) });
@@ -626,12 +632,17 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         added.json.data.variants.map((x) => x.code),
         ['A', 'B'],
       );
+      assert.deepEqual(
+        added.json.data.variants.map((x) => x.isActive),
+        [true, true],
+      );
       const idA = added.json.data.variants[0].id;
       const again = await call('POST', url, {
         token: T(),
         body: { variants: [{ code: 'A', name: bi('Alpha two'), isActive: false }], expectedVersion: added.json.data.version },
       });
       assert.equal(again.json.data.variants.length, 2, 'nothing is removed');
+      assert.equal(again.json.data.variants.find((x) => x.code === 'A').isActive, false, 'the read shows a switched-off variant');
       assert.equal(again.json.data.variants[0].id, idA, 'the variant keeps its id');
       assert.equal(again.json.data.variants[0].name.en, 'Alpha two');
       assert.equal(

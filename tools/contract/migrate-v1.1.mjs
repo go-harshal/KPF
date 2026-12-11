@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.37
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.38
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.37';
+d.info.version = '1.1.0-draft.38';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,29 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.38: the staff product read carries the unit id and GST rate (D-0165)
+// Editing a product sends the whole product again, and the server replaces unitId and gstRateBps with what is sent. The read returned
+// neither, so a screen could not send them back: saving any edit would have erased the GST rate (and so blocked every price publish).
+S.ProductResource.properties.unitId = {
+  type: 'string',
+  description: 'The unit the product is sold in (unitCode is its code). Staff reads only.',
+};
+S.ProductResource.properties.gstRateBps = {
+  type: 'integer',
+  minimum: 0,
+  maximum: 10000,
+  description:
+    'GST rate in basis points (500 = 5%), set by Super Admin or General Manager. Absent until set. Staff reads only; customers never receive it here.',
+};
+S.VariantResource.properties.isActive = {
+  type: 'boolean',
+  description: 'Whether the variant can be chosen. Staff reads only: customers are never shown an inactive variant.',
+};
+d.paths['/admin/catalogue/products/{id}'].get.description +=
+  ' The answer carries unitId, gstRateBps and each variant isActive flag so an edit can send them back.';
+note(
+  'N27 draft.38: the staff product read returns unitId, gstRateBps and each variant isActive flag, so editing a product cannot erase the GST rate (D-0165)',
+);
 // ---------------------------------------------------------------- draft.37: the version list carries the key version (D-0164)
 d.paths['/admin/cms/{key}/versions'].get.responses['200'].headers = {
   ETag: {
@@ -2912,7 +2935,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.37:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.38:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

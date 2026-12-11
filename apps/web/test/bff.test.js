@@ -172,6 +172,23 @@ test('mfa: completing a challenge sets cookies; reauth needs the session cookie 
   assert.equal(calls[1].headers['x-csrf-token'], 'CSRFVAL');
 });
 
+test('mfa: a wrong re-authentication code keeps the session; a refused session during re-authentication still signs out', async () => {
+  const problem = (code) => json(401, { type: 'x', title: 't', status: 401, code });
+  const headers = { cookie: `${ADMIN_COOKIE}=TOK`, 'x-csrf-token': 'CSRFVAL' };
+  const send = (answer, challengeId) => {
+    const { bff } = setup(() => answer);
+    return bff.mfa(req('/bff/auth/mfa', { method: 'POST', body: { challengeId, code: '000000' }, headers }));
+  };
+  const wrong = await send(problem('MFA_CODE_INVALID'), 'reauth');
+  assert.equal(wrong.status, 401);
+  assert.equal(cookiesOf(wrong).length, 0, 'the cookies stay: only the code was wrong');
+  const ended = await send(problem('UNAUTHENTICATED'), 'reauth');
+  assert.equal(ended.status, 401);
+  assert.ok(cookiesOf(ended).every((c) => c.includes('Max-Age=0')) && cookiesOf(ended).length === 2, 'a refused session is still cleared');
+  const loginWrong = await send(problem('MFA_CODE_INVALID'), 'c1');
+  assert.equal(cookiesOf(loginWrong).length, 2, 'a sign-in challenge has no session to keep, so nothing changes there');
+});
+
 test('logout: calls the API when there is a session, always clears the cookies, even if the API is down', async () => {
   const { bff, calls } = setup(() => {
     throw new Error('down');
