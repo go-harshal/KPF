@@ -1,4 +1,6 @@
 import http from 'node:http';
+// Product ids are 24 hex characters like the real ones: 'b0' + 22 digits (the number of the product).
+const P = (n) => 'b0' + String(n).padStart(22, '0');
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json', ...headers });
   res.end(JSON.stringify(body));
@@ -69,7 +71,7 @@ const orderBody = (id) => {
       paymentStatus: 'PENDING',
       lines: [
         {
-          productId: 'p1',
+          productId: P(1),
           productName: { en: 'Broiler chicken', hi: 'ब्रॉयलर चिकन' },
           quantity: '12.5',
           unitCode: 'KG',
@@ -79,7 +81,7 @@ const orderBody = (id) => {
           lineTotalPaise: 182500,
         },
         {
-          productId: 'p2',
+          productId: P(2),
           productName: { en: 'Eggs tray', hi: 'अंडे की ट्रे' },
           quantity: '3',
           unitCode: 'TRAY',
@@ -220,14 +222,14 @@ const prodEdits = new Map(); // what a staff edit stored over the made-up produc
 let createdCount = 0;
 const prodBoxes = new Map(); // state per product id: p0..p29; p4 can never be published (the stand-in lists what is missing)
 const prodBox = (id) => {
-  if (!prodBoxes.has(id)) prodBoxes.set(id, { status: Number(id.slice(1)) % 3 === 0 ? 'PUBLISHED' : 'DRAFT', version: 4 });
+  if (!prodBoxes.has(id)) prodBoxes.set(id, { status: Number(id.slice(2)) % 3 === 0 ? 'PUBLISHED' : 'DRAFT', version: 4 });
   return prodBoxes.get(id);
 };
 // Stock (made-up data). Balances for p0..p27 (p5 and p9 are empty), 30 movements, three exceptions.
 const BALANCES = Array.from({ length: 28 }, (_, i) => ({
   locationCode: 'CENTRAL',
-  productId: 'p' + i,
-  ...(i === 3 ? { variantId: 'v1' } : {}),
+  productId: P(i),
+  ...(i === 3 ? { variantId: '0f0000000000000000000001' } : {}),
   unitCode: 'KG',
   onHandQuantity: i === 5 || i === 9 ? '0' : i === 2 ? '1234567.500' : String(20 + i) + '.250',
   availableQuantity: i === 5 || i === 9 ? '0' : i === 2 ? '1234567.500' : String(20 + i) + '.250',
@@ -243,8 +245,8 @@ const MOVEMENTS = Array.from({ length: 30 }, (_, i) => {
   const negative = type === 'SALE_ISSUE' || type === 'ADJUSTMENT_OUT';
   return {
     id: 'm' + String(i).padStart(2, '0'),
-    productId: 'p' + (i % 4),
-    ...(i % 4 === 3 ? { variantId: 'v1' } : {}),
+    productId: P(i % 4),
+    ...(i % 4 === 3 ? { variantId: '0f0000000000000000000001' } : {}),
     movementType: type,
     quantity: (negative ? '-' : '') + (5 + i) + '.000',
     unitCode: 'KG',
@@ -264,7 +266,7 @@ const EXCEPTIONS = [
     id: 'x1',
     orderId: 'o1',
     orderLineId: 'ol1',
-    productId: 'p1',
+    productId: P(1),
     requiredQuantity: '12.000',
     availableQuantity: '4.500',
     unitCode: 'KG',
@@ -276,8 +278,8 @@ const EXCEPTIONS = [
     id: 'x2',
     orderId: 'o2',
     orderLineId: 'ol2',
-    productId: 'p3',
-    variantId: 'v1',
+    productId: P(3),
+    variantId: '0f0000000000000000000001',
     requiredQuantity: '3',
     availableQuantity: '0',
     unitCode: 'KG',
@@ -288,7 +290,7 @@ const EXCEPTIONS = [
   {
     id: 'x3',
     orderId: 'o3',
-    productId: 'p2',
+    productId: P(2),
     requiredQuantity: '8.000',
     availableQuantity: '2.000',
     unitCode: 'KG',
@@ -354,7 +356,7 @@ const CUSTOMERS = Array.from({ length: 30 }, (_, i) => ({
 const CUSTOMER_HIDDEN = new Map(); // what a staff edit stored but the API does not return
 
 const prodBody = (id) => {
-  const n = Number(id.slice(1));
+  const n = Number(id.slice(2));
   const box = prodBox(id);
   return {
     id,
@@ -367,8 +369,15 @@ const prodBody = (id) => {
     variants:
       n % 2
         ? [
-            { id: 'v1', code: 'WHOLE', name: { en: 'Whole', hi: 'पूरा' }, attributes: { cut: 'whole' }, unitCode: 'KG', isActive: true },
-            { id: 'v2', code: 'CURRY', name: { en: 'Curry cut', hi: 'करी कट' }, unitCode: 'KG', isActive: true },
+            {
+              id: '0f0000000000000000000001',
+              code: 'WHOLE',
+              name: { en: 'Whole', hi: 'पूरा' },
+              attributes: { cut: 'whole' },
+              unitCode: 'KG',
+              isActive: true,
+            },
+            { id: '0f0000000000000000000002', code: 'CURRY', name: { en: 'Curry cut', hi: 'करी कट' }, unitCode: 'KG', isActive: true },
           ]
         : [],
     visibility: 'VISIBLE',
@@ -428,7 +437,7 @@ const GEO = [
     version: 1,
   },
   {
-    id: 'g7',
+    id: '0a0000000000000000000001',
     level: 'PIN_CODE',
     parentId: 'g6',
     code: '455001',
@@ -437,7 +446,85 @@ const GEO = [
     sortOrder: 0,
     version: 1,
   },
+  {
+    id: '0a0000000000000000000002',
+    level: 'PIN_CODE',
+    parentId: 'g6',
+    code: '455003',
+    name: { en: '455003', hi: '४५५००३' },
+    status: 'ACTIVE',
+    sortOrder: 1,
+    version: 1,
+  },
 ];
+// Pricing (made-up data). Classes and rules; the rule status is worked out from the clock, as the real API does.
+const PRICING_CLASSES = [
+  { id: '0b0000000000000000000001', code: 'WHOLESALE', name: { en: 'Wholesale', hi: 'थोक' }, status: 'ACTIVE', version: 1 },
+  { id: '0b0000000000000000000002', code: 'RETAIL', name: { en: 'Retail', hi: 'खुदरा' }, status: 'INACTIVE', version: 1 },
+];
+const RULES = [
+  {
+    id: '0d0000000000000000000001',
+    productId: P(1),
+    customerType: 'TRADER',
+    pinCodeId: '0a0000000000000000000001',
+    pricingClassId: '0b0000000000000000000001',
+    unitCode: 'KG',
+    unitPricePaise: 25050,
+    effectiveFrom: '2020-01-01T00:00:00.000Z',
+    state: 'PUBLISHED',
+    version: 2,
+  },
+  {
+    id: '0d0000000000000000000002',
+    productId: P(1),
+    customerType: 'SHOP_OWNER',
+    pinCodeId: '0a0000000000000000000001',
+    unitCode: 'KG',
+    quantitySlabs: [
+      { minimumQuantity: '1', maximumQuantity: '10', unitPricePaise: 26000 },
+      { minimumQuantity: '10', unitPricePaise: 25500 },
+    ],
+    effectiveFrom: '2099-01-01T00:00:00.000Z',
+    state: 'PUBLISHED',
+    version: 2,
+  },
+  {
+    id: '0d0000000000000000000003',
+    productId: P(3),
+    customerType: 'TRADER',
+    pinCodeId: '0a0000000000000000000002',
+    unitCode: 'KG',
+    unitPricePaise: 19900,
+    effectiveFrom: '2099-06-01T00:00:00.000Z',
+    effectiveTo: '2099-12-01T00:00:00.000Z',
+    state: 'DRAFT',
+    version: 1,
+  },
+  {
+    // a draft whose start time has already passed: it cannot be published as it is
+    id: '0d0000000000000000000004',
+    productId: P(1),
+    customerType: 'TRADER',
+    pinCodeId: '0a0000000000000000000002',
+    unitCode: 'KG',
+    unitPricePaise: 24000,
+    effectiveFrom: '2020-02-01T00:00:00.000Z',
+    state: 'DRAFT',
+    version: 1,
+  },
+];
+const ruleStatus = (r) => {
+  if (r.state !== 'PUBLISHED') return r.state;
+  const now = Date.now();
+  if (r.effectiveTo && now >= Date.parse(r.effectiveTo)) return 'EXPIRED';
+  return now < Date.parse(r.effectiveFrom) ? 'SCHEDULED' : 'ACTIVE';
+};
+const ruleBody = (r) => {
+  const { state, ...rest } = r;
+  void state;
+  return { ...rest, status: ruleStatus(r) };
+};
 const geoErrors = (b, isPatch) => {
   const out = [];
   if (!b.name || !b.name.en || !b.name.hi) out.push('NAME_NOT_VALID');
@@ -1013,7 +1100,7 @@ http
         const parts = url.pathname.split('/');
         const action = ['publish', 'unpublish', 'variants', 'archive'].includes(parts[parts.length - 1]) ? parts[parts.length - 1] : null;
         const id = action ? parts[parts.length - 2] : parts[parts.length - 1];
-        if (id === 'p404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (id === P(404)) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
         const box = prodBox(id);
         if (!action && req.method === 'GET') return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
         console.log(
@@ -1112,7 +1199,7 @@ http
           if (req.headers['if-match'] !== `"${box.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
           if (box.status !== 'DRAFT') return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
           if (sent.publishNow !== true) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
-          if (id === 'p4')
+          if (id === P(4))
             return send(res, 409, {
               code: 'PUBLISH_BLOCKED',
               status: 409,
@@ -1155,7 +1242,7 @@ http
         const skus = [...Array(30).keys()].map((n) => 'SKU-' + String(n).padStart(4, '0'));
         for (const e of prodEdits.values()) if (e.sku) skus.push(e.sku);
         if (skus.includes(sent.sku)) return send(res, 409, { code: 'SKU_IN_USE', status: 409 });
-        const id = 'p' + (100 + createdCount++);
+        const id = P(100 + createdCount++);
         prodBoxes.set(id, { status: 'DRAFT', version: 1 });
         prodEdits.set(id, {
           sku: sent.sku,
@@ -1178,7 +1265,7 @@ http
       if (url.pathname === '/api/v1/admin/catalogue/products') {
         if (!role) return send(res, 401, {});
         const q = url.searchParams;
-        let rows = Array.from({ length: 30 }, (_, i) => prodBody('p' + i));
+        let rows = Array.from({ length: 30 }, (_, i) => prodBody(P(i)));
         if (q.get('status')) rows = rows.filter((x) => x.status === q.get('status'));
         if (q.get('categoryId')) rows = rows.filter((x) => x.categoryId === q.get('categoryId'));
         const limit = Number(q.get('limit') ?? 25);
@@ -1186,6 +1273,174 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/pricing/')) {
+        if (!role) return send(res, 401, {});
+        if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const parts = url.pathname.split('/'); // '', api, v1, admin, pricing, kind, id, action
+        const kind = parts[5];
+        const id = parts[6];
+        const action = parts[7];
+        const sent = b ? JSON.parse(b) : {};
+        const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        const canWrite = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        if (kind === 'classes') {
+          if (req.method === 'GET') return send(res, 200, { items: PRICING_CLASSES, nextCursor: null, requestId: 'r' });
+          console.log(
+            'PRCACT',
+            req.method,
+            'classes',
+            'if-match=' + req.headers['if-match'],
+            'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+            b,
+          );
+          if (!canWrite) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const errors = [];
+          if (typeof sent.code !== 'string' || !/^[A-Z0-9_-]{2,40}$/.test(sent.code)) errors.push({ path: 'code', message: 'CODE_FORMAT' });
+          if (!sent.name?.en?.trim() || !sent.name?.hi?.trim()) errors.push({ path: 'name', message: 'NAME_BOTH_LANGUAGES' });
+          if (!['ACTIVE', 'INACTIVE'].includes(sent.status)) errors.push({ path: 'status', message: 'STATUS_NOT_VALID' });
+          if (!id) {
+            if (errors.length) return refuse(errors);
+            if (PRICING_CLASSES.some((c) => c.code === sent.code)) return send(res, 409, { code: 'CODE_IN_USE', status: 409 });
+            const made = {
+              id: '0b' + String(PRICING_CLASSES.length + 1).padStart(22, '0'),
+              code: sent.code,
+              name: sent.name,
+              ...(sent.description ? { description: sent.description } : {}),
+              status: sent.status,
+              version: 1,
+            };
+            PRICING_CLASSES.push(made);
+            return send(res, 200, { data: made, requestId: 'r' }, { etag: '"1"' });
+          }
+          const row = PRICING_CLASSES.find((c) => c.id === id);
+          if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          if (req.headers['if-match'] !== `"${row.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (sent.code !== row.code) errors.push({ path: 'code', message: 'CODE_IS_FIXED' });
+          if (errors.length) return refuse(errors);
+          Object.assign(row, { name: sent.name, status: sent.status });
+          if (sent.description) row.description = sent.description;
+          else delete row.description;
+          row.version += 1;
+          return send(res, 200, { data: row, requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        if (kind === 'rules') {
+          if (req.method === 'GET') {
+            const q = url.searchParams;
+            let rows = RULES;
+            for (const f of ['productId', 'pinCodeId', 'pricingClassId', 'customerType'])
+              if (q.get(f)) rows = rows.filter((r) => r[f] === q.get(f));
+            return send(res, 200, { items: rows.map(ruleBody), nextCursor: null, requestId: 'r' });
+          }
+          console.log(
+            'PRCACT',
+            req.method,
+            'rules' + (action ? '/' + action : ''),
+            'if-match=' + req.headers['if-match'],
+            'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+            b,
+          );
+          if (!canWrite) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          // the product, unit, variant, PIN code, customer type and class a rule names must fit together
+          const links = (v) => {
+            const errors = [];
+            const pb = /^b0\d{22}$/.test(v.productId ?? '') ? prodBody(v.productId) : null;
+            if (!pb) return [{ path: 'productId', message: 'PRODUCT_NOT_FOUND' }];
+            if (v.unitCode !== pb.unitCode) errors.push({ path: 'unitCode', message: 'UNIT_DIFFERS_FROM_PRODUCT' });
+            if (v.variantId && !pb.variants.some((x) => x.id === v.variantId && x.isActive))
+              errors.push({ path: 'variantId', message: 'VARIANT_NOT_FOUND_OR_INACTIVE' });
+            if (!pb.serviceability.pinCodeIds.includes(v.pinCodeId))
+              errors.push({ path: 'pinCodeId', message: 'PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE' });
+            if (!pb.serviceability.customerTypes.includes(v.customerType))
+              errors.push({ path: 'customerType', message: 'PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE' });
+            if (v.pricingClassId && PRICING_CLASSES.find((c) => c.id === v.pricingClassId)?.status !== 'ACTIVE')
+              errors.push({ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' });
+            return errors;
+          };
+          const pick = (v) => ({
+            productId: v.productId,
+            ...(v.variantId ? { variantId: v.variantId } : {}),
+            customerType: v.customerType,
+            pinCodeId: v.pinCodeId,
+            ...(v.pricingClassId ? { pricingClassId: v.pricingClassId } : {}),
+            unitCode: v.unitCode,
+            ...(v.unitPricePaise !== undefined ? { unitPricePaise: v.unitPricePaise } : {}),
+            ...(v.quantitySlabs ? { quantitySlabs: v.quantitySlabs } : {}),
+            effectiveFrom: new Date(v.effectiveFrom).toISOString(),
+            ...(v.effectiveTo ? { effectiveTo: new Date(v.effectiveTo).toISOString() } : {}),
+          });
+          if (!id) {
+            const errors = links(sent);
+            if (errors.length) return refuse(errors);
+            const made = { id: '0d' + String(RULES.length + 1).padStart(22, '0'), ...pick(sent), state: 'DRAFT', version: 1 };
+            RULES.push(made);
+            return send(res, 200, { data: ruleBody(made), requestId: 'r' }, { etag: '"1"' });
+          }
+          const row = RULES.find((r) => r.id === id);
+          if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          if (req.headers['if-match'] !== `"${row.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (action === 'publish') {
+            if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            if (row.state !== 'DRAFT') return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
+            const problems = [];
+            if (prodBody(row.productId).gstRateBps === undefined) problems.push('GST_RATE_MISSING');
+            if (Date.parse(row.effectiveFrom) < Date.now()) problems.push('EFFECTIVE_FROM_IN_PAST');
+            if (problems.length)
+              return send(res, 409, {
+                code: 'PUBLISH_BLOCKED',
+                status: 409,
+                meta: { errors: problems.map((m) => ({ path: 'rule', message: m })) },
+              });
+            const clash = RULES.find(
+              (o) =>
+                o.id !== row.id &&
+                o.state === 'PUBLISHED' &&
+                o.productId === row.productId &&
+                o.customerType === row.customerType &&
+                o.pinCodeId === row.pinCodeId &&
+                (o.pricingClassId ?? '') === (row.pricingClassId ?? '') &&
+                (o.variantId ?? '') === (row.variantId ?? '') &&
+                (!o.effectiveTo || Date.parse(o.effectiveTo) > Date.parse(row.effectiveFrom)) &&
+                (!row.effectiveTo || Date.parse(row.effectiveTo) > Date.parse(o.effectiveFrom)),
+            );
+            if (clash) return send(res, 409, { code: 'PRICE_WINDOW_OVERLAP', status: 409 });
+            stepUp.fresh = false;
+            row.state = 'PUBLISHED';
+            row.version += 1;
+            return send(res, 200, { data: ruleBody(row), requestId: 'r' }, { etag: `"${row.version}"` });
+          }
+          if (row.state === 'PUBLISHED') {
+            // a published rule keeps its price: only the end time may change
+            const next = pick(sent);
+            const same = (k) => JSON.stringify(next[k]) === JSON.stringify(row[k]);
+            const fixed = [
+              'productId',
+              'variantId',
+              'customerType',
+              'pinCodeId',
+              'pricingClassId',
+              'unitCode',
+              'unitPricePaise',
+              'quantitySlabs',
+              'effectiveFrom',
+            ];
+            if (!fixed.every(same)) return send(res, 409, { code: 'PRICE_CHANGE_NEEDS_NEW_RULE', status: 409 });
+            if (next.effectiveTo && Date.parse(next.effectiveTo) <= Date.now())
+              return refuse([{ path: 'effectiveTo', message: 'END_IN_THE_PAST' }]);
+            if (next.effectiveTo) row.effectiveTo = next.effectiveTo;
+            else delete row.effectiveTo;
+          } else {
+            const errors = links(sent);
+            if (errors.length) return refuse(errors);
+            const next = pick(sent);
+            for (const k of ['variantId', 'pricingClassId', 'unitPricePaise', 'quantitySlabs', 'effectiveTo']) delete row[k];
+            Object.assign(row, next);
+          }
+          row.version += 1;
+          return send(res, 200, { data: ruleBody(row), requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        return send(res, 404, { code: 'NOT_FOUND', status: 404 });
       }
       if (url.pathname.startsWith('/api/v1/admin/geo/nodes')) {
         if (!role) return send(res, 401, {});

@@ -1,0 +1,56 @@
+Browser run of the price screens (price rules: list, filters, create, edit, change end time, publish with the authenticator re-check; pricing classes: list, create, edit) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-11. Real Chrome via Playwright, signed in as Super Admin (the stand-in's password sign-in gives that role). General Manager and Assistant Manager views were NOT run in the browser; their grants are covered only by the unit test in apps/web/test/nav.test.js (basePrice) and by the contract's policy tests.
+The stand-in mirrors the rules read from the API code: a rule needs product, customer type, PIN code, unit and start; the unit equals the product's unit; the product must serve that PIN and customer type; a published rule can change only its end time; publish is refused when the product has no GST rate, the start has passed, or another published rule overlaps; the re-check (code 123456) is needed for publish. It is NOT the real API: the real checks (variant active, class active, per-gram refusal, end-in-the-past, etc.) were not exercised here.
+The stand-in uses the re-check up after one successful critical action and has a test-only route to expire it; the real API keeps a 15-minute window for critical actions.
+This run also changed the stand-in's ids to 24 hex characters (products, PIN nodes, variants, classes, rules) because the form correctly refuses the short fake ids ('p1', 'v1') that earlier runs used; and a second made-up PIN, 455003, was added (the A06 smoke already adds 455002). An earlier run of this block failed only because of those short ids and a missing re-check step in the test script, not because of a defect in the screens.
+Axe (WCAG 2.2 AA tags) was run only on the states shown below as 'axe violations: N' (not on every state): 0 violations in each; 79 axe runs in the whole script (catalogue, users, content and prices), 0 violations anywhere. Console errors in the whole script: 5, all expected (favicon 404, wrong password 401, wrong code 401, two 422 from the dashboard custom-range step).
+Known limits of this run: one browser (Chrome), one viewport (1440x900) apart from the older users 'mobile' check, no screen reader, no keyboard-only walk-through recorded, Hindi text is an unreviewed draft, Hindi/dark checked only by axe plus one row and one heading. No price rule can be made against the real API until the owner supplies served PIN codes (the list is empty by owner instruction, D-0103) and PIN codes are assigned to products (not built, D-0144).
+
+prices menu => ['Price rules [current]', 'Pricing classes']
+price rules rows => ['Broiler chicken 1 | Trader | 455001 | Wholesale | ₹250.50 per KG | From 1 Jan 2020, 5:30 am, no end time | In force | Change end time', 'Broiler chicken 1 | Shop Owner | 455001 | - | 1 to 10 KG: ₹260.00; 10 KG and more: ₹255.00 | From 1 Jan 2099, 5:30 am, no end time | Scheduled | Change end time', 'Broiler chicken 3 | Trader | 455003 | - | ₹199.00 per KG | 1 Jun 2099, 5:30 am to 1 Dec 2099, 5:30 am | Draft | EditPublish', 'Broiler chicken 1 | Trader | 455003 | - | ₹240.00 per KG | From 1 Feb 2020, 5:30 am, no end time | Draft | EditPublish']
+price rules list light => axe violations: 0
+filter trader: rows => 3
+filter trader + PIN 455003: rows => ['Broiler chicken 3 | Trader | 455003 | - | ₹199.00 per KG | 1 Jun 2099, 5:30 am to 1 Dec 2099, 5:30 am | Draft | EditPublish', 'Broiler chicken 1 | Trader | 455003 | - | ₹240.00 per KG | From 1 Feb 2020, 5:30 am, no end time | Draft | EditPublish']
+rule form focus => New price rule
+price rule form new light => axe violations: 0
+rule empty form problems => ['Choose one from the list.']
+price rule form with problems => axe violations: 0
+rule form after product: unit / gst note => ('KG', 'GST rate set on the product: 5%.')
+rule form types => ['Choose…', 'Trader', 'Shop Owner']
+rule form pins => ['Choose…', '455001', '455003']
+rule form variants => ['No variant (the product itself)', 'WHOLE · Whole', 'CURRY · Curry cut', 'WING · Wings']
+rule form classes (a switched-off class is not offered) => ['No class', 'Wholesale']
+rule price format problem => Write rupees with at most two decimals, such as 250 or 250.50.
+rule bands that do not touch => Each band must start where the one before it ends.
+price rule form bands with problem => axe violations: 0
+rule end before start => The end must be after the start.
+rule created: message / rows => ('Price rule created as a draft.', 'Broiler chicken 1 | Trader | 455001 | Wholesale | ₹275.50 per KG | From 1 Mar 2099, 9:30 am, no end time | Draft | EditPublish')
+rule product with nothing served => ['This product is not sold to any customer type yet. Edit the product first.', 'This product serves no PIN code yet, so no price rule can be made for it.']
+publish panel focus / facts => ('Publish this price rule?', ['Product = Broiler chicken 1', 'Customer type = Trader', 'PIN code = 455001', 'Price = ₹275.50 per KG', 'Time = From 1 Mar 2099, 9:30 am, no end time'])
+price rule publish panel light => axe violations: 0
+publish: wrong code keeps the person signed in => http://localhost:3100/portal/prices
+publish refused: overlap => Another published rule already covers part of this time for the same product, customer type, PIN code and class.
+rule edit prefilled: price / from / class => ('275.50', '2099-03-01T09:30', '0b0000000000000000000001')
+price rule form edit light => axe violations: 0
+rule published: row => Broiler chicken 1	Trader	455001	-	₹275.50 per KG	From 1 Mar 2099, 9:30 am, no end time	Scheduled	Change end time
+end time panel: fields shown => (0, 1, 'A published rule keeps its price. Only the end time can change. To change the price, create a new rule that starts when this one ends.')
+price rule end time panel light => axe violations: 0
+end time changed: row => Broiler chicken 1	Trader	455001	-	₹275.50 per KG	1 Mar 2099, 9:30 am to 1 Apr 2099, 9:30 am	Scheduled	Change end time
+published row has no edit or publish => ['Change end time']
+publish blocked: reasons => This rule cannot be published yet:
+
+The start time has already passed. Change it to a later time.
+price rules list with blocked message => axe violations: 0
+classes: menu / rows => (['Price rules', 'Pricing classes [current]'], ['WHOLESALE | Wholesale | Active | Edit', 'RETAIL | Retail | Switched off | Edit'])
+pricing classes list light => axe violations: 0
+class empty form problems => ['Use capital letters, digits, dash or underscore, within the length shown.']
+pricing class form with problems => axe violations: 0
+class duplicate code => That code is already used.
+class created: rows => ['WHOLESALE | Wholesale | Active | Edit', 'RETAIL | Retail | Switched off | Edit', 'BULK | Bulk | Active | Edit']
+class edit: code disabled / status => (True, 'ACTIVE')
+class edited: rows => ['WHOLESALE | Wholesale | Active | Edit', 'RETAIL | Retail | Switched off | Edit', 'BULK | Bulk | Switched off | Edit']
+pricing classes hindi dark => axe violations: 0
+price rules hindi dark => axe violations: 0
+hindi rule row => ब्रॉयलर चिकन | व्यापारी | 455001 | थोक | ₹250.50 प्रति KG | 1 जन॰ 2020, 5:30 am से, समाप्ति का कोई समय नहीं | लागू | समाप्ति समय बदलें
+price rule form hindi dark => axe violations: 0
+hindi rule form heading => नया मूल्य नियम

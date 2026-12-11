@@ -42,6 +42,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'users',
       'geography',
       'products',
+      'prices',
       'content',
       'inventory',
       'orders',
@@ -136,4 +137,13 @@ test('only Super Admin and General Manager may change content; Assistant Manager
     false,
     false,
   ]);
+});
+
+test('base prices: Super Admin and General Manager create, edit and publish; Assistant Manager only reads; Marketing sees nothing', () => {
+  const levels = (role) => ['read', 'create', 'write', 'decide'].map((l) => canOpen(role, 'basePrice', [l]));
+  assert.deepEqual(levels('SUPER_ADMIN'), [true, true, true, true]);
+  assert.deepEqual(levels('GENERAL_MANAGER'), [true, true, true, true]);
+  assert.deepEqual(levels('ASSISTANT_MANAGER'), [true, false, false, false]);
+  assert.deepEqual(levels('MARKETING'), [false, false, false, false]);
+  assert.deepEqual(levels('NOBODY'), [false, false, false, false]);
 });

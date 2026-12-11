@@ -49,3 +49,8 @@ export function dayStart(day, plusDays = 0) {
   const t = new Date(`${day}T00:00:00+05:30`).getTime();
   return Number.isNaN(t) ? undefined : new Date(t + plusDays * DAY_MS).toISOString();
 }
+
+/** Puts values into a message that has {name} places, e.g. fill('Band {n}', { n: 2 }). A place with no value is left as written. */
+export function fill(template, values = {}) {
+  return String(template).replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole));
+}
