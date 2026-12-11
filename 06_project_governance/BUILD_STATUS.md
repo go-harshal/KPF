@@ -563,3 +563,4 @@ NOT checked: the new unit rows until the CI run of this commit is read; nothing 
 Findings for the owner: publishing an offer has no authenticator re-check in the policy (a price rule does); there is no pause or delete, an offer is stopped by setting its end to now; the API has no customer search, so the pick list reads up to 500 customers; the design's minimum quantity or value is refused by the API; an offer can only name PIN codes that exist in geography (the served-PIN list is empty by instruction D-0103).
 Not built: preview of the offer copy, bundle, free item and delivery discounts, minimums.
 Next: advertisements (A12), price history and class defaults, Super Admin first-claim and user screens, further order actions, stock opening balance and adjustments; PIN assignment once the owner decides D-0144.
+CI for 9faf420 (offers, A11), GitHub Actions run 48728558791: verify, mobile and api-db all passed. P1-365 and P1-366 are now PASS.
