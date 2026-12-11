@@ -1,0 +1,36 @@
+Advertisements (A12) and picture upload, real Chrome against the stand-in server (not the real API), Super Admin, 2026-12-11
+Run exit 0. Lines for the ads screens:
+399:ads rows => ['Welcome campaign | Every customer | 1 Dec 2026, 9:30 am to 31 Dec 2099, 5:30 am | Live | ViewChange the end timePauseArchive', 'Seasonal offer | Restaurant | No dates set | Draft | ViewEditPublishArchive', 'Old Diwali banner | Shop Owner | 1 Oct 2025, 5:30 am to 1 Nov 2025, 5:30 am | Ended | ViewChange the end timeArchive', 'Paused winter banner | Trader | 5 Dec 2026, 9:30 am to 
+400:ads thumbnails loaded through the relay => [320, 320, 320, 320, 320]
+401:ads list light => axe violations: 0
+402:ads filter live: rows => ['Welcome campaign | Every customer | 1 Dec 2026, 9:30 am to 31 Dec 2099, 5:30 am | Live | ViewChange the end timePauseArchive']
+403:ad details => ('Advertisement details', 'Title (English) / Welcome campaign / Title (Hindi) / स्वागत अभियान / Text (English) / New here? Take 10% off your first order. / Text (Hindi) / नए हैं? पहले ऑर्डर पर 10% की छूट। / Audience / Every customer / Schedule / 1 Dec 2026, 9:30 am to 31 Dec 2099, 5:30 am / Button and destination
+404:ad details light => axe violations: 0
+405:ad form focus => New advertisement
+406:ad form new light => axe violations: 0
+407:ad empty form problems => ['Choose a picture first.', 'Write this in both English and Hindi.', 'Write this in both English and Hindi.', 'Write this in both English and Hindi.', 'Write this in both English and Hindi.', 'Choose where the button leads.']
+408:ad form with problems => axe violations: 0
+409:upload svg => Only JPEG, PNG and WebP pictures can be used.
+410:upload too large => The picture is larger than the allowed size.
+411:upload corrupt => The file is damaged or is not a valid picture.
+412:upload good => ('banner.png was accepted.', '/bff/api/assets/ID/content')
+413:ad form with picture => axe violations: 0
+414:ad mistakes => ['Write this in both English and Hindi.', 'Write this in both English and Hindi.', 'Write this in both English and Hindi.', 'Choose where the button leads.']
+415:ad form filled => axe violations: 0
+416:ad created: row => Spring banner | Restaurant | No dates set | Draft | ViewEditPublishArchive
+417:ad publish panel focus => Publish this advertisement
+418:ad publish blocked: reasons => This advertisement cannot be published yet. Fix these and try again: /  / The start time is not set. / The end time is not set. / The button destination is not chosen.
+419:ad publish blocked => axe violations: 0
+420:ad edit prefilled => ('Seasonal offer', 'INTERNAL_PAGE')
+421:ad published: row => Seasonal offer | Restaurant | 1 Mar 2098, 9:00 am to 1 Apr 2098, 9:00 am | Scheduled | ViewChange the end timePauseArchive
+422:ad paused: row buttons => ['View', 'Publish again', 'Change the end time', 'Archive']
+423:ad end panel: boxes => (1, '2099-06-30T05:30')
+424:ad end time panel => axe violations: 0
+425:ad end in the past => The end time is already past.
+426:ad archive panel => axe violations: 0
+427:ad archived: row buttons => ['View']
+428:ads hindi dark => axe violations: 0
+429:hindi ad row => स्वागत अभियान | हर ग्राहक | 1 दिस॰ 2026, 9:30 am से 31 दिस॰ 2099, 5:30 am तक | चालू | देखेंसमाप्ति समय बदलेंरोकेंसंग्रहीत करें
+430:ad form hindi dark => axe violations: 0
+431:hindi ad form heading => नया विज्ञापन
+432:console errors => ['Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:3100/favicon.ico', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/login', 'Failed to load resource: the server responded with a status of 401 (Unauthorized) @ http://localhost:3100/bff/auth/mfa', 'Failed to lo

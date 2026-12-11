@@ -515,6 +515,98 @@ const COUPONS = [
     version: 3,
   },
 ];
+// Pictures and advertisements, made-up data. The real API holds a file in three steps (intent, bytes, complete); the stand-in keeps only
+// the status of each. Every picture it serves is the same small green PNG.
+const ASSET = (n) => '5a' + String(n).padStart(22, '0');
+const ADID = (n) => 'ad' + String(n).padStart(22, '0');
+const BANNER_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAUAAAABkCAIAAAB4uH5pAAAA7klEQVR42u3TQQkAAAwDsTqZpEmZ/990FAJRcHCZW6BUJAADAwYGDAwGBgwMGBgwMBgYMDBgYDAwYGDAwICBwcCAgQEDAwYGAwMGBgwMBgYMDBgYMDAYGDAwYGDAwGBgwMCAgcHAgIEBAwMGBgMDBgYMDAZWAQwMGBgwMBgYMDBgYMDAYGDAwICBwcCAgQEDAwYGAwMGBgwMGBgMDBgYMDAYGDAwYGDAwGBgwMCAgQEDg4EBAwMGBgMDBgYMDBgYDAwYGDAwGBgwMGBgwMBgYMDAgIEBA4OBAQMDBgYDAwYGDAwYGAwMGBgwMGBg6PcTHO9GSDV20QAAAABJRU5ErkJggg==',
+  'base64',
+);
+const ASSETS = new Map([
+  [ASSET(1), { status: 'AVAILABLE' }],
+  [ASSET(2), { status: 'AVAILABLE' }],
+]);
+let assetCount = 10;
+const ADS = [
+  {
+    id: ADID(1),
+    title: { en: 'Welcome campaign', hi: 'स्वागत अभियान' },
+    description: { en: 'New here? Take 10% off your first order.', hi: 'नए हैं? पहले ऑर्डर पर 10% की छूट।' },
+    imageAssetId: ASSET(1),
+    targeting: { customerTypes: [], customerIds: [], pinCodeIds: [] },
+    startsAt: '2026-12-01T04:00:00.000Z',
+    endsAt: '2099-12-31T00:00:00.000Z',
+    cta: { label: { en: 'See the offer', hi: 'ऑफ़र देखें' }, destinationType: 'OFFER', destinationId: KID(1) },
+    state: 'PUBLISHED',
+    version: 4,
+  },
+  {
+    id: ADID(2),
+    title: { en: 'Seasonal offer', hi: 'मौसमी ऑफ़र' },
+    imageAssetId: ASSET(2),
+    targeting: { customerTypes: ['RESTAURANT'], customerIds: [], pinCodeIds: [] },
+    cta: { label: { en: 'Open the app page', hi: 'ऐप का पन्ना खोलें' }, destinationType: 'INTERNAL_PAGE' },
+    state: 'DRAFT',
+    version: 1,
+  },
+  {
+    id: ADID(3),
+    title: { en: 'Old Diwali banner', hi: 'पुराना दीवाली बैनर' },
+    imageAssetId: ASSET(1),
+    targeting: { customerTypes: ['SHOP_OWNER'], customerIds: [], pinCodeIds: [] },
+    startsAt: '2025-10-01T00:00:00.000Z',
+    endsAt: '2025-11-01T00:00:00.000Z',
+    cta: { label: { en: 'See the product', hi: 'उत्पाद देखें' }, destinationType: 'PRODUCT', destinationId: P(3) },
+    state: 'PUBLISHED',
+    version: 3,
+  },
+  {
+    id: ADID(4),
+    title: { en: 'Paused winter banner', hi: 'रुका हुआ सर्दी बैनर' },
+    imageAssetId: ASSET(2),
+    targeting: { customerTypes: ['TRADER'], customerIds: [], pinCodeIds: [] },
+    startsAt: '2026-12-05T04:00:00.000Z',
+    endsAt: '2099-06-30T00:00:00.000Z',
+    cta: { label: { en: 'See the offer', hi: 'ऑफ़र देखें' }, destinationType: 'OFFER', destinationId: KID(1) },
+    state: 'PAUSED',
+    version: 5,
+  },
+  {
+    id: ADID(5),
+    title: { en: 'Ready banner', hi: 'तैयार बैनर' },
+    imageAssetId: ASSET(1),
+    targeting: { customerTypes: ['CUSTOMER'], customerIds: [], pinCodeIds: [] },
+    startsAt: '2098-01-01T04:00:00.000Z',
+    endsAt: '2098-02-01T04:00:00.000Z',
+    cta: { label: { en: 'See the offer', hi: 'ऑफ़र देखें' }, destinationType: 'OFFER', destinationId: KID(1) },
+    state: 'DRAFT',
+    version: 2,
+  },
+];
+let adCount = 10;
+const adStatus = (a) => {
+  if (a.state !== 'PUBLISHED') return a.state;
+  const now = Date.now();
+  if (a.endsAt && Date.parse(a.endsAt) <= now) return 'EXPIRED';
+  if (a.startsAt && Date.parse(a.startsAt) > now) return 'SCHEDULED';
+  return 'ACTIVE';
+};
+const adBody = (a) => {
+  const { state, ...rest } = a;
+  void state;
+  return { ...rest, status: adStatus(a) };
+};
+// What the real API lists when a banner cannot be published yet (apps/api/src/services/ad-service.js, publishBlockers).
+function adBlockers(a) {
+  const e = [];
+  if (!a.startsAt) e.push({ path: 'startsAt', message: 'START_REQUIRED' });
+  if (!a.endsAt) e.push({ path: 'endsAt', message: 'END_REQUIRED' });
+  else if (Date.parse(a.endsAt) <= Date.now()) e.push({ path: 'endsAt', message: 'END_IN_PAST' });
+  if (ASSETS.get(a.imageAssetId)?.status !== 'AVAILABLE') e.push({ path: 'imageAssetId', message: 'IMAGE_NOT_AVAILABLE' });
+  if (!a.cta.destinationId) e.push({ path: 'cta.destinationId', message: 'DESTINATION_REQUIRED' });
+  return e;
+}
 const ASSIGNMENTS = [
   {
     id: AID(1),
@@ -1375,6 +1467,187 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname === '/api/v1/admin/assets/upload-intents' && req.method === 'POST') {
+        if (!role) return send(res, 401, {});
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const sent = JSON.parse(b || '{}');
+        const refuse = (reason, status = 422) => send(res, status, { code: 'UPLOAD_REJECTED', status, meta: { reason } });
+        console.log('UPLOAD intent', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        if (sent.purpose !== 'AD_BANNER') return refuse('PURPOSE_NOT_SUPPORTED');
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(sent.contentType)) return refuse('TYPE_NOT_ALLOWED');
+        if (!Number.isInteger(sent.sizeBytes) || sent.sizeBytes < 1) return refuse('SIZE_NOT_VALID');
+        if (sent.sizeBytes > 5 * 1024 * 1024) return refuse('FILE_TOO_LARGE');
+        const id = ASSET(assetCount++);
+        const token = 'standin-token-' + id;
+        ASSETS.set(id, { status: 'PENDING_UPLOAD', token, type: sent.contentType, size: sent.sizeBytes, name: String(sent.fileName) });
+        return send(res, 200, {
+          data: {
+            id,
+            uploadUrl: `http://127.0.0.1:3999/api/v1/assets/${id}/content`,
+            requiredHeaders: { 'Content-Type': sent.contentType, 'X-Upload-Token': token },
+            expiresAt: new Date(Date.now() + 900000).toISOString(),
+            maxBytes: 5 * 1024 * 1024,
+            checksumRequired: true,
+            status: 'PENDING_UPLOAD',
+          },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname.startsWith('/api/v1/assets/')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/'); // '', api, v1, assets, id, 'content' | 'complete'
+        const asset = ASSETS.get(parts[4]);
+        if (!asset) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        const refuse = (reason, status = 422) => send(res, status, { code: 'UPLOAD_REJECTED', status, meta: { reason } });
+        if (parts[5] === 'content' && req.method === 'GET') {
+          if (asset.status !== 'AVAILABLE') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          res.writeHead(200, {
+            'content-type': 'image/png',
+            'content-length': BANNER_PNG.length,
+            'cache-control': 'private, max-age=3600',
+          });
+          return res.end(BANNER_PNG);
+        }
+        console.log(
+          'UPLOAD',
+          req.method,
+          parts[5],
+          'token=' + (req.headers['x-upload-token'] ? 'yes' : 'NO'),
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          'type=' + req.headers['content-type'],
+          'length=' + req.headers['content-length'],
+        );
+        if (parts[5] === 'content' && req.method === 'PUT') {
+          if (req.headers['x-upload-token'] !== asset.token) return send(res, 403, { code: 'UPLOAD_TOKEN_INVALID', status: 403 });
+          if (req.headers['content-type'] !== asset.type) return refuse('TYPE_MISMATCH');
+          if (Number(req.headers['content-length']) !== asset.size) return refuse('SIZE_MISMATCH');
+          asset.status = 'UPLOADED';
+          return send(res, 200, { data: { id: parts[4], status: 'UPLOADED' }, requestId: 'r' });
+        }
+        if (parts[5] === 'complete' && req.method === 'POST') {
+          const sent = JSON.parse(b || '{}');
+          if (sent.uploadToken !== asset.token) return send(res, 403, { code: 'UPLOAD_TOKEN_INVALID', status: 403 });
+          if (!/^[a-f0-9]{64}$/i.test(sent.checksumSha256 ?? '')) return refuse('CHECKSUM_MISMATCH');
+          if (asset.status !== 'UPLOADED') return send(res, 409, { code: 'UPLOAD_NOT_RECEIVED', status: 409 });
+          if (asset.name.startsWith('corrupt')) {
+            asset.status = 'REJECTED';
+            return refuse('NOT_A_VALID_FILE');
+          }
+          asset.status = 'AVAILABLE';
+          return send(res, 200, { data: { id: parts[4], status: 'AVAILABLE' }, requestId: 'r' });
+        }
+        return send(res, 405, { code: 'METHOD_NOT_ALLOWED', status: 405 });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/ads')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/'); // '', api, v1, admin, ads, id, action
+        const id = parts[5];
+        const action = parts[6];
+        const sent = b ? JSON.parse(b) : {};
+        const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        const manager = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        const okAd = (a, status = 200) => send(res, status, { data: adBody(a), requestId: 'r' }, { etag: `"${a.version}"` });
+        // The whole banner the contract sends: the same checks as the real API's checkAd, in the same order.
+        const checkAd = (x) => {
+          if (!x.title?.en?.trim() || !x.title?.hi?.trim()) return { path: 'title', message: 'BOTH_LANGUAGES_REQUIRED' };
+          if (!/^[0-9a-f]{24}$/.test(x.imageAssetId ?? '')) return { path: 'imageAssetId', message: 'ID_NOT_VALID' };
+          if (!x.targeting) return { path: 'targeting', message: 'TARGETING_NOT_VALID' };
+          if (x.startsAt && x.endsAt && Date.parse(x.endsAt) <= Date.parse(x.startsAt))
+            return { path: 'endsAt', message: 'END_BEFORE_START' };
+          if (!x.cta?.label?.en?.trim() || !x.cta?.label?.hi?.trim()) return { path: 'cta.label', message: 'BOTH_LANGUAGES_REQUIRED' };
+          if (!['OFFER', 'PRODUCT', 'INTERNAL_PAGE'].includes(x.cta?.destinationType))
+            return { path: 'cta.destinationType', message: 'DESTINATION_TYPE_NOT_VALID' };
+          return null;
+        };
+        if (!id) {
+          if (req.method === 'GET') {
+            const q = url.searchParams;
+            let rows = ADS.map(adBody);
+            if (q.get('status')) rows = rows.filter((r) => r.status === q.get('status'));
+            return send(res, 200, { items: rows, nextCursor: null, requestId: 'r' });
+          }
+          console.log('ADACT POST ads', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (!manager) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const bad = checkAd(sent);
+          if (bad) return refuse([bad]);
+          if (ASSETS.get(sent.imageAssetId)?.status !== 'AVAILABLE')
+            return refuse([{ path: 'imageAssetId', message: 'IMAGE_NOT_AVAILABLE' }]);
+          const made = { id: ADID(adCount++), ...sent, state: 'DRAFT', version: 1 };
+          ADS.push(made);
+          return okAd(made, 201);
+        }
+        const row = ADS.find((a) => a.id === id);
+        if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        console.log(
+          'ADACT',
+          req.method,
+          'ads' + (action ? '/' + action : ''),
+          'if-match=' + req.headers['if-match'],
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          b,
+        );
+        if (!manager) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const version = Number(String(req.headers['if-match'] ?? '').replace(/"/g, ''));
+        const stale = () => send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        const conflict = (code, errors) => send(res, 409, { code, status: 409, ...(errors ? { meta: { errors } } : {}) });
+        if (req.method === 'PATCH') {
+          if (!version) return send(res, 428, { code: 'PRECONDITION_REQUIRED', status: 428 });
+          if (version !== row.version) return stale();
+          const bad = checkAd(sent);
+          if (bad) return refuse([bad]);
+          if (row.state === 'ARCHIVED') return conflict('AD_NOT_EDITABLE');
+          if (row.state === 'DRAFT') {
+            if (ASSETS.get(sent.imageAssetId)?.status !== 'AVAILABLE')
+              return refuse([{ path: 'imageAssetId', message: 'IMAGE_NOT_AVAILABLE' }]);
+            Object.assign(row, {
+              title: sent.title,
+              description: sent.description,
+              imageAssetId: sent.imageAssetId,
+              targeting: sent.targeting,
+              startsAt: sent.startsAt,
+              endsAt: sent.endsAt,
+              cta: sent.cta,
+            });
+          } else {
+            const same =
+              JSON.stringify([sent.title, sent.description ?? null, sent.imageAssetId, sent.targeting, sent.startsAt ?? null, sent.cta]) ===
+              JSON.stringify([row.title, row.description ?? null, row.imageAssetId, row.targeting, row.startsAt ?? null, row.cta]);
+            if (!same) return conflict('AD_FIELDS_LOCKED');
+            if (!sent.endsAt) return refuse([{ path: 'endsAt', message: 'REQUIRED' }]);
+            if (Date.parse(sent.endsAt) <= Date.now()) return refuse([{ path: 'endsAt', message: 'END_IN_PAST' }]);
+            row.endsAt = sent.endsAt;
+          }
+          row.version += 1;
+          return okAd(row);
+        }
+        if (req.method === 'POST' && action === 'publish') {
+          if (!version) return send(res, 428, { code: 'PRECONDITION_REQUIRED', status: 428 });
+          if (version !== row.version) return stale();
+          if (!['DRAFT', 'PAUSED'].includes(row.state)) return conflict('AD_NOT_PUBLISHABLE');
+          const blockers = adBlockers(row);
+          if (blockers.length) return conflict('AD_NOT_READY', blockers);
+          row.state = 'PUBLISHED';
+          row.version += 1;
+          return okAd(row);
+        }
+        if (req.method === 'POST' && (action === 'pause' || action === 'archive')) {
+          if (!Number.isInteger(sent.expectedVersion)) return refuse([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+          if (sent.expectedVersion !== row.version) return stale();
+          if (action === 'archive') {
+            if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            if (row.state === 'ARCHIVED') return conflict('AD_ALREADY_ARCHIVED');
+            stepUp.fresh = false;
+            row.state = 'ARCHIVED';
+          } else {
+            if (row.state !== 'PUBLISHED' || adStatus(row) === 'EXPIRED') return conflict('AD_NOT_RUNNING');
+            row.state = 'PAUSED';
+          }
+          row.version += 1;
+          return okAd(row);
+        }
+        return send(res, 405, { code: 'METHOD_NOT_ALLOWED', status: 405 });
       }
       if (url.pathname.startsWith('/api/v1/admin/coupons')) {
         if (!role) return send(res, 401, {});

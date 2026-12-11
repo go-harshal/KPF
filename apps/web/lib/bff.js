@@ -7,6 +7,10 @@
 export const ADMIN_COOKIE = '__Host-kpf_admin';
 export const CSRF_COOKIE = '__Host-kpf_csrf';
 export const MAX_BODY_BYTES = 1024 * 1024;
+// The bytes of one picture (PUT /assets/{id}/content). The API enforces the real cap for the purpose (5 MiB by default) before it reads a
+// byte; this is only the portal's own ceiling, the same as the API's hard ceiling for any upload (D-0102).
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const UPLOAD_PATH = /^\/api\/v1\/assets\/[a-f0-9]{24}\/content$/;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -100,11 +104,11 @@ export function sameOrigin(request) {
   }
 }
 
-async function readBody(request) {
+async function readBody(request, limit = MAX_BODY_BYTES) {
   const declared = Number(request.headers.get('content-length') ?? 0);
-  if (declared > MAX_BODY_BYTES) return { tooLarge: true };
+  if (declared > limit) return { tooLarge: true };
   const buf = new Uint8Array(await request.arrayBuffer());
-  if (buf.byteLength > MAX_BODY_BYTES) return { tooLarge: true };
+  if (buf.byteLength > limit) return { tooLarge: true };
   return { bytes: buf };
 }
 
@@ -278,14 +282,28 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       if (search.length > 2000) return problemResponse(414, 'URL_TOO_LONG', 'Request too long', 'The address is too long.');
       const token = parseCookies(request.headers.get('cookie'))[ADMIN_COOKIE];
       if (!token) return problemResponse(401, 'UNAUTHENTICATED', 'Sign in required', 'Sign in to continue.');
+      // The one route that carries raw bytes: a picture upload. It alone gets the upload token header and a bigger body limit.
+      const isUpload = method === 'PUT' && UPLOAD_PATH.test(path);
+      const extraHeaders = {};
+      if (isUpload) {
+        const uploadToken = request.headers.get('x-upload-token');
+        if (uploadToken) extraHeaders['x-upload-token'] = uploadToken;
+      }
       let body;
       if (METHODS_WITH_BODY.has(method)) {
-        const b = await readBody(request);
+        const b = await readBody(request, isUpload ? MAX_UPLOAD_BYTES : MAX_BODY_BYTES);
         if (b.tooLarge) return bodyProblem(413);
         if (b.bytes.byteLength) body = b.bytes;
       }
       try {
-        const res = await upstream(path + search, { method, body, token, csrf: request.headers.get('x-csrf-token'), request });
+        const res = await upstream(path + search, {
+          method,
+          headers: extraHeaders,
+          body,
+          token,
+          csrf: request.headers.get('x-csrf-token'),
+          request,
+        });
         return await relay(res);
       } catch {
         return unreachable();

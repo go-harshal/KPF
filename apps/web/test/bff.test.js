@@ -4,6 +4,7 @@ import {
   ADMIN_COOKIE,
   CSRF_COOKIE,
   MAX_BODY_BYTES,
+  MAX_UPLOAD_BYTES,
   createBff,
   parseApiOrigin,
   parseCookies,
@@ -247,6 +248,42 @@ test('proxy: mutating calls need the same site, carry the CSRF header and idempo
   assert.equal(calls[0].headers['x-csrf-token'], 'CS');
   assert.equal(calls[0].headers['idempotency-key'], 'k1');
   assert.deepEqual(JSON.parse(new TextDecoder().decode(calls[0].init.body)), { a: 1 });
+});
+
+test('proxy: the picture upload route alone carries the upload token and may be larger than a JSON call', async () => {
+  const { bff, calls } = setup(() => json(200, { data: { id: 'a'.repeat(24), status: 'UPLOADED' } }));
+  const id = 'a1'.repeat(12);
+  const bytes = new Uint8Array(MAX_BODY_BYTES + 10).fill(7);
+  const put = (path, headers = {}, body = bytes) =>
+    bff.proxy(
+      new Request(`http://portal.test${path}`, {
+        method: 'PUT',
+        headers: { host: 'portal.test', 'content-type': 'image/png', cookie: `${ADMIN_COOKIE}=T`, 'x-csrf-token': 'CS', ...headers },
+        body,
+      }),
+      path.replace('/bff/api/', '').split('/'),
+    );
+  const ok = await put(`/bff/api/assets/${id}/content`, { 'x-upload-token': 'one-time-token-0123456789' });
+  assert.equal(ok.status, 200);
+  assert.equal(calls[0].headers['x-upload-token'], 'one-time-token-0123456789');
+  assert.equal(calls[0].headers['content-type'], 'image/png');
+  assert.equal(calls[0].headers['x-csrf-token'], 'CS');
+  assert.equal(calls[0].init.body.byteLength, MAX_BODY_BYTES + 10);
+  // Any other path: the header is not passed on and the ordinary limit holds.
+  const other = await put('/bff/api/admin/x', { 'x-upload-token': 'one-time-token-0123456789' }, new Uint8Array(10));
+  assert.equal(other.status, 200);
+  assert.equal(calls[1].headers['x-upload-token'], undefined);
+  assert.equal((await put('/bff/api/admin/x')).status, 413);
+  // The picture route still has a ceiling.
+  assert.equal(MAX_UPLOAD_BYTES, 25 * 1024 * 1024);
+  const before = calls.length;
+  const huge = await put(`/bff/api/assets/${id}/content`, { 'content-length': String(MAX_UPLOAD_BYTES + 1) }, new Uint8Array(1));
+  assert.equal(huge.status, 413);
+  assert.equal(calls.length, before, 'nothing is sent on when the declared size is over the ceiling');
+  // A path that is not a 24-character id is an ordinary call.
+  const odd = await put('/bff/api/assets/abc/content', { 'x-upload-token': 'one-time-token-0123456789' }, new Uint8Array(5));
+  assert.equal(odd.status, 200);
+  assert.equal(calls[calls.length - 1].headers['x-upload-token'], undefined);
 });
 
 test('proxy: a 401 from the API clears the cookies; a file download streams through with its headers', async () => {

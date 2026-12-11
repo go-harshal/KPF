@@ -44,6 +44,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'products',
       'prices',
       'offers',
+      'advertisements',
       'content',
       'inventory',
       'orders',
@@ -161,4 +162,13 @@ test('offers: Super Admin and General Manager create, edit and give; only they t
   assert.deepEqual(given('ASSISTANT_MANAGER'), [true, false, false]);
   assert.deepEqual(given('MARKETING'), [true, true, false]);
   assert.deepEqual(coupons('NOBODY'), [false, false, false]);
+});
+
+test('advertisements: Super Admin and General Manager create and change; only Super Admin archives; Assistant Manager reads; Marketing has no access', () => {
+  const grants = (role) => ['read', 'create', 'write', 'delete'].map((level) => canOpen(role, 'advertisements', [level]));
+  assert.deepEqual(grants('SUPER_ADMIN'), [true, true, true, true]);
+  assert.deepEqual(grants('GENERAL_MANAGER'), [true, true, true, false]);
+  assert.deepEqual(grants('ASSISTANT_MANAGER'), [true, false, false, false]);
+  assert.deepEqual(grants('MARKETING'), [false, false, false, false]);
+  assert.deepEqual(grants(null), [false, false, false, false]);
 });
