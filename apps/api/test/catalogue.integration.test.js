@@ -161,6 +161,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       const list = await call('GET', '/admin/catalogue/units', { token: as('SUPER_ADMIN') });
       const g = list.json.items.find((u) => u.code === 'G');
       const url = `/admin/catalogue/units/${g.id}`;
+      assert.equal(g.version, 1, 'the unit read carries the version an edit needs as If-Match');
       const body = { code: 'G', name: bi('Gram (g)'), precision: 1, baseUnitCode: 'KG', conversionFactor: '0.001', isActive: true };
       const probe = await call('PATCH', url, { token: as('SUPER_ADMIN'), body, headers: { 'If-Match': '"1"' } });
       assert.equal(probe.status, 200, JSON.stringify(probe.json));

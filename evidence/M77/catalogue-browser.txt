@@ -1,0 +1,69 @@
+Browser run of the catalogue screens (categories, units, product create/edit with variants, archive with the authenticator re-check) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-11. Real Chrome via Playwright, signed in as Super Admin (the stand-in's password sign-in gives that role). General Manager and Assistant Manager views were NOT run in the browser; their grants are covered by the unit tests only.
+The stand-in mirrors the contract's rules it can: version checks (If-Match / expectedVersion), the step-up refusal (403 STEP_UP_REQUIRED) and the re-check (code 123456 accepted, anything else 401 MFA_CODE_INVALID), replace-semantics on a product edit (a missing GST rate is erased), and the publish-blocked list for a published product. Ids are 24-hex like the real ones. It is not the real server: nothing here proves the API integration (that is the CI api-db job).
+The stand-in uses the re-check up after one successful critical action and has a test-only route to expire it; the real API keeps a time window (24 h standard, 15 min critical), so the real prompt will appear less often.
+Axe (WCAG 2.2 AA tags) was run only on the states shown below as 'axe violations: N' (not on every state): 0 violations in each; 66 axe runs in the whole script, 0 violations anywhere.
+Known limits of this run: one browser (Chrome), one viewport (1440x900), no screen reader, no keyboard-only walk-through recorded, Hindi text is an unreviewed draft, Hindi/dark checked only by axe plus one heading.
+One flake seen: in an earlier run, right after a dev-server restart, the older Content screen's 'Save draft' stayed disabled and the click timed out (a run before this one). It did not repeat in the next two runs; the cause was not established.
+
+categories rows => ['BROILER | Broiler | - | 0 | Published |  / Edit / Archive', 'EGGS | Eggs | - | 1 | Draft |  / Edit / Publish / Archive']
+catalogue menu => ['Products', 'Categories [current]', 'Units']
+categories list light => axe violations: 0
+category form focus => New category
+category empty form problems => ['Use capital letters, digits, dash or underscore, within the length shown.']
+category form with problems => axe violations: 0
+category created: message / rows => ('Category created. It is a draft until it is published.', 'EGGS | Eggs | - | 1 | Draft | \nEdit\nPublish\nArchive')
+duplicate category code => That code is already used.
+category published: row => LAYER	Layer	-	5	Published	
+Edit
+Archive
+step-up cancelled => Not done: the confirmation was cancelled.
+archive reason too short => Write a reason of 3 to 500 characters.
+step-up prompt focus => Confirm it is you
+step-up prompt light => axe violations: 0
+wrong code: message / still signed in => ('That code was not accepted. Check it and try again.', 'http://localhost:3100/portal/categories')
+short code refused before sending => The code uses letters and digits only, 6 to 20 of them.
+archived after the right code: message / row => ('Category archived.', 'LAYER\tLayer\t-\t5\tArchived\t')
+archived row has no edit or archive => 0
+category in use => Products that are not archived are in this category.
+category edit: code disabled / name prefilled => (True, 'Broiler')
+category edit saved => BROILER	Broiler RACE	-	0	Published	
+Edit
+Archive
+units rows => ['KG | Kilogram | 3 | - | Active | Edit', 'BIRD | Bird | 0 | - | Active | Edit']
+units list light => axe violations: 0
+unit: base without factor => ['Give both the base unit and the factor, or neither.']
+unit created row => G	Gram	0	KG × 0.001	Active	Edit
+unit edit: code, base and factor locked => (True, True, True)
+unit edit form light => axe violations: 0
+unit edited row => G	Gram (g)	1	KG × 0.001	Active	Edit
+products menu / new link => (['Products', 'Categories', 'Units'], 1)
+product form new light => axe violations: 0
+product empty form problems => ['Use capital letters, digits, dash or underscore: 2 to 64 characters, starting with a letter or digit.']
+product form with problems => axe violations: 0
+product gst problem => Write the rate as a number with at most two decimals, such as 5 or 2.5.
+product half-filled description => Fill in both English and Hindi.
+after create: message / sku disabled / heading => ('The product was created as a draft. Add its variants below, then publish it from the product page.', True, 'Edit product: Live bird')
+after create: tax code and gst empty (nothing assumed) => ('', '')
+after create: tax code hint => 4 to 8 digits. The owner or the tax adviser supplies it; nothing is filled in for you. Leave it empty until it is known.
+duplicate sku => That SKU is already used.
+edit prefilled: sku disabled / name / tax / gst / types => (True, 'Broiler chicken 2', '0207', '5', 2)
+edit: tax code hint => 4 to 8 digits. The owner or the tax adviser supplies it; nothing is filled in for you. Leave it empty until it is known.
+product edit form light => axe violations: 0
+product edit saved: heading / gst kept => ('Edit product: Broiler chicken 2 (edited)', '5')
+published product loses its gst rate: refused with reasons => This would break what publishing needs, so it was not saved.
+
+No GST rate is set. The owner must supply it.
+variants: rows / existing code disabled => (['Customer types that can buy it', 'Variant 1', 'Variant 2'], True)
+variant problems => ['Variant 3: Use capital letters, digits, dash or underscore, within the length shown.']
+variants with problems => axe violations: 0
+variants saved: rows => (['Customer types that can buy it', 'Variant 1', 'Variant 2', 'Variant 3'], True)
+detail links/buttons => (1, ['Sign out', 'Archive product', 'Publish product', ''])
+product archived: status fact / edit link left => ('Status\nArchived', 0)
+product form hindi dark => axe violations: 0
+categories hindi dark => axe violations: 0
+units hindi dark => axe violations: 0
+unit form hindi dark => axe violations: 0
+hindi unit form heading => नई इकाई
+console errors (whole run): 5 = favicon 404; wrong password 401; wrong sign-in code 401; two 422 from the dashboard custom range step. None from the catalogue screens.
+

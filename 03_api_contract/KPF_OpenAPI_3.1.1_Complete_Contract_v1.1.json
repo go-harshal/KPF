@@ -35523,6 +35523,11 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The version of the unit. Editing a unit (PATCH) needs it as If-Match; no other read gave it."
           }
         },
         "additionalProperties": false

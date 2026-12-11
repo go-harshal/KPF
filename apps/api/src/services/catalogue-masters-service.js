@@ -28,6 +28,7 @@ export const toUnitResource = (u) => ({
   ...(u.baseUnitCode ? { baseUnitCode: u.baseUnitCode, conversionFactor: u.conversionFactor.toString() } : {}),
   precision: u.precision,
   isActive: u.isActive,
+  version: u.version,
 });
 export const toPricingClassResource = (c) => ({
   id: String(c._id),

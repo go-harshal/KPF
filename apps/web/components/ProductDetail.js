@@ -8,8 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import { textIn } from './ProductsList.js';
+import useStepUp from './use-step-up.js';
 
-export default function ProductDetail({ lang, id, canWrite = false }) {
+export default function ProductDetail({ lang, id, canWrite = false, canArchive = false }) {
   const t = messages[lang];
   const [product, setProduct] = useState(null);
   const [etag, setEtag] = useState(null);
@@ -22,6 +23,7 @@ export default function ProductDetail({ lang, id, canWrite = false }) {
   const [reasons, setReasons] = useState([]);
   const note = useRef(null);
   const panel = useRef(null);
+  const { guard, panel: stepUp } = useStepUp(lang);
 
   const read = useCallback(async () => {
     const res = await apiGet(`/admin/catalogue/products/${encodeURIComponent(id)}`);
@@ -66,10 +68,30 @@ export default function ProductDetail({ lang, id, canWrite = false }) {
   async function confirm(e) {
     e.preventDefault();
     const reason = text.trim();
-    if (mode === 'unpublish' && (reason.length < 3 || reason.length > 500)) return setResult('reasonInvalid');
+    if ((mode === 'unpublish' || mode === 'archive') && (reason.length < 3 || reason.length > 500)) return setResult('reasonInvalid');
     if (mode === 'publish' && reason.length > 500) return setResult('reasonInvalid');
     setBusy(true);
     setReasons([]);
+    if (mode === 'archive') {
+      // Archiving is Super Admin only and needs a fresh authenticator code: the prompt appears if the API asks for it.
+      guard(
+        () => apiSend('POST', `/admin/catalogue/products/${encodeURIComponent(id)}/archive`, { expectedVersion: product.version, reason }),
+        async (res) => {
+          if (res.ok) {
+            const fresh = await read();
+            setMode(null);
+            setResult(fresh ? 'archived' : 'refreshFailed');
+          } else if (res.code === 'STEP_UP_CANCELLED') setResult('cancelled');
+          else if (res.status === 409) setResult('notAllowed');
+          else if (res.status === 412 || res.status === 428) setResult('stale');
+          else if (res.status === 403) setResult('denied');
+          else if (res.status === 422) setResult('invalid');
+          else setResult('failed');
+          setBusy(false);
+        },
+      );
+      return;
+    }
     const res =
       mode === 'publish'
         ? await apiSend(
@@ -107,7 +129,7 @@ export default function ProductDetail({ lang, id, canWrite = false }) {
   const p = product;
   const types = p?.serviceability?.customerTypes ?? [];
   const pins = p?.serviceability?.pinCodeIds ?? [];
-  const good = result === 'published' || result === 'unpublished';
+  const good = result === 'published' || result === 'unpublished' || result === 'archived';
 
   return (
     <section aria-labelledby="prdd-h">
@@ -184,6 +206,21 @@ export default function ProductDetail({ lang, id, canWrite = false }) {
             </div>
           )}
 
+          {canWrite && !mode && p.status !== 'ARCHIVED' && (
+            <div className="actions">
+              <Link href={`/portal/products/${encodeURIComponent(id)}/edit`} className="button--link">
+                {t.prdd_edit}
+              </Link>
+            </div>
+          )}
+          {canArchive && !mode && p.status !== 'ARCHIVED' && (
+            <div className="actions">
+              <button type="button" className="button--secondary" onClick={() => begin('archive')}>
+                {t.prdd_archive}
+              </button>
+            </div>
+          )}
+          {stepUp}
           {canWrite && !mode && p.status === 'DRAFT' && (
             <div className="actions">
               <button type="button" onClick={() => begin('publish')}>

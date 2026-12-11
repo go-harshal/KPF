@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import { CatalogueNav } from './CatalogueUi.js';
 
 const STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
 const VISIBILITIES = ['VISIBLE', 'HIDDEN'];
@@ -12,7 +13,7 @@ const PAGE = 25;
 
 export const textIn = (bilingual, lang) => bilingual?.[lang] || bilingual?.en || bilingual?.hi || '-';
 
-export default function ProductsList({ lang }) {
+export default function ProductsList({ lang, canWrite = false }) {
   const t = messages[lang];
   const [status, setStatus] = useState('');
   const [visibility, setVisibility] = useState('');
@@ -72,7 +73,15 @@ export default function ProductsList({ lang }) {
 
   return (
     <section aria-labelledby="prd-h">
+      <CatalogueNav lang={lang} current="products" />
       <h1 id="prd-h">{t.prd_title}</h1>
+      {canWrite && (
+        <p>
+          <Link href="/portal/products/new" className="button--link">
+            {t.prdf_new}
+          </Link>
+        </p>
+      )}
       <p>{t.prd_intro}</p>
       <div className="filters">
         <label>

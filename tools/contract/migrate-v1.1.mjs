@@ -2064,8 +2064,13 @@ S.VariantResource.properties.isActive = {
 };
 d.paths['/admin/catalogue/products/{id}'].get.description +=
   ' The answer carries unitId, gstRateBps and each variant isActive flag so an edit can send them back.';
+S.UnitResource.properties.version = {
+  type: 'integer',
+  minimum: 1,
+  description: 'The version of the unit. Editing a unit (PATCH) needs it as If-Match; no other read gave it.',
+};
 note(
-  'N27 draft.38: the staff product read returns unitId, gstRateBps and each variant isActive flag, so editing a product cannot erase the GST rate (D-0165)',
+  'N27 draft.38: the staff product read returns unitId, gstRateBps and each variant isActive flag, and the unit read returns its version, so editing a product cannot erase the GST rate and a unit can be edited (D-0165)',
 );
 // ---------------------------------------------------------------- draft.37: the version list carries the key version (D-0164)
 d.paths['/admin/cms/{key}/versions'].get.responses['200'].headers = {

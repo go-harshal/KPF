@@ -206,9 +206,18 @@ const ticketOf = (id, box) => ({
   updatedAt: '2026-12-10T10:30:00.000Z',
 });
 const CATEGORIES = [
-  { id: 'cat1', code: 'BROILER', name: { en: 'Broiler', hi: 'ब्रॉयलर' }, status: 'PUBLISHED' },
-  { id: 'cat2', code: 'EGGS', name: { en: 'Eggs', hi: 'अंडे' }, status: 'DRAFT' },
+  { id: '0c0000000000000000000001', code: 'BROILER', name: { en: 'Broiler', hi: 'ब्रॉयलर' }, sortOrder: 0, status: 'PUBLISHED', version: 1 },
+  { id: '0c0000000000000000000002', code: 'EGGS', name: { en: 'Eggs', hi: 'अंडे' }, sortOrder: 1, status: 'DRAFT', version: 1 },
 ];
+// Units and the "recent authenticator check" for the catalogue editing screens (made-up state; the real API checks all of it).
+const UNITS = [
+  { id: '0e0000000000000000000001', code: 'KG', name: { en: 'Kilogram', hi: 'किलोग्राम' }, precision: 3, isActive: true, version: 1 },
+  { id: '0e0000000000000000000002', code: 'BIRD', name: { en: 'Bird', hi: 'पक्षी' }, precision: 0, isActive: true, version: 1 },
+];
+const stepUp = { fresh: false }; // set by a good re-authentication, used up by one critical action
+const stepUpNeeded = (res) => send(res, 403, { code: 'STEP_UP_REQUIRED', status: 403, meta: { stepUpTier: 'critical' } });
+const prodEdits = new Map(); // what a staff edit stored over the made-up product
+let createdCount = 0;
 const prodBoxes = new Map(); // state per product id: p0..p29; p4 can never be published (the stand-in lists what is missing)
 const prodBox = (id) => {
   if (!prodBoxes.has(id)) prodBoxes.set(id, { status: Number(id.slice(1)) % 3 === 0 ? 'PUBLISHED' : 'DRAFT', version: 4 });
@@ -352,21 +361,26 @@ const prodBody = (id) => {
     sku: 'SKU-' + String(n).padStart(4, '0'),
     name: { en: 'Broiler chicken ' + n, hi: n === 1 ? 'ब्रॉयलर चिकन' : 'ब्रॉयलर चिकन ' + n },
     description: { en: 'Fresh dressed chicken.', hi: 'ताज़ा साफ़ किया हुआ चिकन।' },
-    categoryId: n % 2 ? 'cat2' : 'cat1',
+    categoryId: n % 2 ? '0c0000000000000000000002' : '0c0000000000000000000001',
+    unitId: '0e0000000000000000000001',
     unitCode: 'KG',
     variants:
       n % 2
         ? [
-            { id: 'v1', code: 'WHOLE', name: { en: 'Whole', hi: 'पूरा' }, attributes: { cut: 'whole' }, unitCode: 'KG' },
-            { id: 'v2', code: 'CURRY', name: { en: 'Curry cut', hi: 'करी कट' }, unitCode: 'KG' },
+            { id: 'v1', code: 'WHOLE', name: { en: 'Whole', hi: 'पूरा' }, attributes: { cut: 'whole' }, unitCode: 'KG', isActive: true },
+            { id: 'v2', code: 'CURRY', name: { en: 'Curry cut', hi: 'करी कट' }, unitCode: 'KG', isActive: true },
           ]
         : [],
     visibility: 'VISIBLE',
     status: box.status,
-    serviceability: { pinCodeIds: n === 4 ? [] : ['pin1', 'pin2'], customerTypes: n === 4 ? [] : ['TRADER', 'SHOP_OWNER'] },
+    serviceability: {
+      pinCodeIds: n === 4 ? [] : ['0a0000000000000000000001', '0a0000000000000000000002'],
+      customerTypes: n === 4 ? [] : ['TRADER', 'SHOP_OWNER'],
+    },
     imageAssetIds: [],
-    ...(n === 4 ? {} : { taxCode: '0207' }),
+    ...(n === 4 ? {} : { taxCode: '0207', gstRateBps: 500 }),
     ...(box.status === 'PUBLISHED' ? { publishedAt: '2026-12-09T09:00:00.000Z' } : {}),
+    ...(prodEdits.get(id) ?? {}),
     version: box.version,
   };
 };
@@ -451,6 +465,11 @@ http
       const url = new URL(req.url, 'http://x');
       console.log(req.method, req.url);
       const role = req.headers.cookie?.match(/ROLE_(\w+)/)?.[1];
+      if (url.pathname === '/__test/expire-step-up') {
+        // test helper only (the real API has no such route): makes the next critical action ask for the authenticator code again
+        stepUp.fresh = false;
+        return send(res, 200, { ok: true });
+      }
       if (url.pathname === '/api/v1/auth/admin/login') {
         const { password } = JSON.parse(b);
         if (password === 'bad') return send(res, 401, { code: 'INVALID_CREDENTIALS', status: 401 });
@@ -473,7 +492,14 @@ http
         );
       }
       if (url.pathname === '/api/v1/auth/admin/mfa/challenge') {
-        const { code } = JSON.parse(b);
+        const { code, challengeId } = JSON.parse(b);
+        if (challengeId === 'reauth') {
+          if (!role) return send(res, 401, { code: 'UNAUTHENTICATED', status: 401 });
+          console.log('REAUTH code-sent=' + (code ? 'yes' : 'no'), 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'));
+          if (code !== '123456') return send(res, 401, { code: 'MFA_CODE_INVALID', status: 401 });
+          stepUp.fresh = true;
+          return send(res, 200, { data: { challengeId: 's1', methods: ['TOTP'], expiresAt: '2026-12-11T10:00:00.000Z' }, requestId: 'r' });
+        }
         return code === '123456'
           ? send(
               res,
@@ -859,20 +885,227 @@ http
       }
       if (url.pathname.startsWith('/api/v1/admin/catalogue/categories')) {
         if (!role) return send(res, 401, {});
-        const last = url.pathname.split('/').pop();
-        const one = CATEGORIES.find((c) => c.id === last);
-        if (last !== 'categories')
-          return one ? send(res, 200, { data: one, requestId: 'r' }) : send(res, 404, { code: 'NOT_FOUND', status: 404 });
-        return send(res, 200, { items: CATEGORIES, nextCursor: null, requestId: 'r' });
+        const parts = url.pathname.split('/'); // '', api, v1, admin, catalogue, categories, [id], [action]
+        const [, , , , , , id, action] = parts;
+        const sent = b ? JSON.parse(b) : {};
+        const row = id ? CATEGORIES.find((c) => c.id === id) : null;
+        if (req.method === 'GET') {
+          if (!id) return send(res, 200, { items: CATEGORIES, nextCursor: null, requestId: 'r' });
+          return row ? send(res, 200, { data: row, requestId: 'r' }) : send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        }
+        console.log(
+          'CATACT',
+          req.method,
+          action ?? '-',
+          'if-match=' + req.headers['if-match'],
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          b,
+        );
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        const bad = () => {
+          const errors = [];
+          if (typeof sent.code !== 'string' || !/^[A-Z0-9_-]{2,40}$/.test(sent.code)) errors.push({ path: 'code', message: 'CODE_FORMAT' });
+          if (!sent.name?.en?.trim() || !sent.name?.hi?.trim()) errors.push({ path: 'name', message: 'NAME_BOTH_LANGUAGES' });
+          return errors;
+        };
+        if (!id) {
+          const errors = bad();
+          if (errors.length) return refuse(errors);
+          if (CATEGORIES.some((c) => c.code === sent.code)) return send(res, 409, { code: 'CODE_IN_USE', status: 409 });
+          const made = {
+            id: '0c' + String(CATEGORIES.length + 1).padStart(22, '0'),
+            code: sent.code,
+            name: sent.name,
+            ...(sent.description ? { description: sent.description } : {}),
+            ...(sent.parentId ? { parentId: sent.parentId } : {}),
+            sortOrder: sent.sortOrder ?? 0,
+            status: 'DRAFT',
+            version: 1,
+          };
+          CATEGORIES.push(made);
+          return send(res, 201, { data: made, requestId: 'r' }, { etag: '"1"' });
+        }
+        if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (action === 'archive') {
+          if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          if (sent.expectedVersion !== row.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (typeof sent.reason !== 'string' || sent.reason.trim().length < 3) return refuse([{ path: 'reason', message: 'REASON' }]);
+          if (row.status === 'INACTIVE') return send(res, 409, { code: 'ALREADY_INACTIVE', status: 409 });
+          if (CATEGORIES.some((c) => c.parentId === row.id && c.status !== 'INACTIVE'))
+            return send(res, 409, { code: 'HAS_ACTIVE_CHILDREN', status: 409 });
+          if (row.id === '0c0000000000000000000001' || row.id === '0c0000000000000000000002')
+            return send(res, 409, { code: 'CATEGORY_IN_USE', status: 409 });
+          stepUp.fresh = false;
+          row.status = 'INACTIVE';
+          row.version += 1;
+          return send(res, 200, { data: row, requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        if (req.headers['if-match'] !== `"${row.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (action === 'publish') {
+          if (row.status === 'PUBLISHED') return send(res, 409, { code: 'ALREADY_PUBLISHED', status: 409 });
+          const parent = row.parentId ? CATEGORIES.find((c) => c.id === row.parentId) : null;
+          if (parent && parent.status !== 'PUBLISHED') return send(res, 409, { code: 'PARENT_NOT_PUBLISHED', status: 409 });
+          row.status = 'PUBLISHED';
+        } else {
+          const errors = bad();
+          if (sent.code !== row.code) errors.push({ path: 'code', message: 'CODE_IS_FIXED' });
+          if (errors.length) return refuse(errors);
+          Object.assign(row, { name: sent.name, sortOrder: sent.sortOrder ?? 0 });
+          if (sent.description) row.description = sent.description;
+          else delete row.description;
+          if (sent.parentId) row.parentId = sent.parentId;
+          else delete row.parentId;
+        }
+        row.version += 1;
+        return send(res, 200, { data: row, requestId: 'r' }, { etag: `"${row.version}"` });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/catalogue/units')) {
+        if (!role) return send(res, 401, {});
+        const [, , , , , , id] = url.pathname.split('/');
+        const sent = b ? JSON.parse(b) : {};
+        if (req.method === 'GET') return send(res, 200, { items: UNITS, nextCursor: null, requestId: 'r' });
+        console.log(
+          'UNITACT',
+          req.method,
+          'if-match=' + req.headers['if-match'],
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          b,
+        );
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const errors = [];
+        if (typeof sent.code !== 'string' || !/^[A-Z0-9_]{1,20}$/.test(sent.code)) errors.push({ path: 'code', message: 'CODE_FORMAT' });
+        if (!sent.name?.en?.trim() || !sent.name?.hi?.trim()) errors.push({ path: 'name', message: 'NAME_BOTH_LANGUAGES' });
+        if (sent.baseUnitCode && !UNITS.some((u) => u.code === sent.baseUnitCode && !u.baseUnitCode))
+          errors.push({ path: 'baseUnitCode', message: 'BASE_UNIT_NOT_FOUND' });
+        if (!id) {
+          if (errors.length) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+          if (UNITS.some((u) => u.code === sent.code)) return send(res, 409, { code: 'CODE_IN_USE', status: 409 });
+          const made = {
+            id: '0e' + String(UNITS.length + 1).padStart(22, '0'),
+            code: sent.code,
+            name: sent.name,
+            ...(sent.baseUnitCode ? { baseUnitCode: sent.baseUnitCode, conversionFactor: sent.conversionFactor } : {}),
+            precision: sent.precision,
+            isActive: sent.isActive !== false,
+            version: 1,
+          };
+          UNITS.push(made);
+          return send(res, 200, { data: made, requestId: 'r' }, { etag: '"1"' });
+        }
+        const row = UNITS.find((u) => u.id === id);
+        if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (req.headers['if-match'] !== `"${row.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (sent.code !== row.code) errors.push({ path: 'code', message: 'CODE_IS_FIXED' });
+        if (
+          (sent.baseUnitCode ?? null) !== (row.baseUnitCode ?? null) ||
+          (sent.conversionFactor ?? null) !== (row.conversionFactor ?? null)
+        )
+          errors.push({ path: 'code', message: 'CONVERSION_IS_FIXED' });
+        if (errors.length) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        Object.assign(row, { name: sent.name, precision: sent.precision, isActive: sent.isActive !== false });
+        row.version += 1;
+        return send(res, 200, { data: row, requestId: 'r' }, { etag: `"${row.version}"` });
       }
       if (url.pathname.startsWith('/api/v1/admin/catalogue/products/')) {
         if (!role) return send(res, 401, {});
         const parts = url.pathname.split('/');
-        const action = ['publish', 'unpublish'].includes(parts[parts.length - 1]) ? parts[parts.length - 1] : null;
+        const action = ['publish', 'unpublish', 'variants', 'archive'].includes(parts[parts.length - 1]) ? parts[parts.length - 1] : null;
         const id = action ? parts[parts.length - 2] : parts[parts.length - 1];
         if (id === 'p404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
         const box = prodBox(id);
-        if (!action) return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        if (!action && req.method === 'GET') return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        console.log(
+          'PEDIT',
+          req.method,
+          action ?? '-',
+          'if-match=' + req.headers['if-match'],
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          b,
+        );
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const sentBody = b ? JSON.parse(b) : {};
+        const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        if (!action) {
+          // PATCH: the whole product is replaced by what is sent (as the real API does), so a missing gstRateBps erases the rate
+          if (req.headers['if-match'] !== `"${box.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          const cur = prodBody(id);
+          if (sentBody.sku !== cur.sku) return refuse([{ path: 'sku', message: 'SKU_IS_FIXED' }]);
+          const unit = UNITS.find((u) => u.id === sentBody.unitId);
+          if (!unit) return refuse([{ path: 'unitId', message: 'UNIT_NOT_FOUND' }]);
+          if (!CATEGORIES.some((c) => c.id === sentBody.categoryId && c.status !== 'INACTIVE'))
+            return refuse([{ path: 'categoryId', message: 'CATEGORY_NOT_FOUND' }]);
+          const next = {
+            name: sentBody.name,
+            description: sentBody.description,
+            storageInstructions: sentBody.storageInstructions,
+            qualityInformation: sentBody.qualityInformation,
+            categoryId: sentBody.categoryId,
+            unitId: unit.id,
+            unitCode: unit.code,
+            visibility: sentBody.visibility,
+            serviceability: sentBody.serviceability,
+            imageAssetIds: sentBody.imageAssetIds ?? [],
+            taxCode: sentBody.taxCode,
+            gstRateBps: sentBody.gstRateBps,
+          };
+          if (cur.status === 'PUBLISHED') {
+            const missing = [];
+            if (!next.taxCode) missing.push('TAX_CODE_MISSING');
+            if (next.gstRateBps === undefined) missing.push('GST_RATE_MISSING');
+            if (next.serviceability.customerTypes.length === 0) missing.push('NO_CUSTOMER_TYPE');
+            if (next.serviceability.pinCodeIds.length === 0) missing.push('NO_PIN_CODE');
+            if (missing.length)
+              return send(res, 409, {
+                code: 'PUBLISH_BLOCKED',
+                status: 409,
+                meta: { errors: missing.map((m) => ({ path: 'product', message: m })) },
+              });
+          }
+          prodEdits.set(id, { ...(prodEdits.get(id) ?? {}), ...next });
+          box.version += 1;
+          return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        }
+        if (action === 'variants') {
+          if (sentBody.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          const cur = prodBody(id).variants;
+          const merged = cur.map((v) => ({ ...v }));
+          for (const v of sentBody.variants ?? []) {
+            const at = merged.findIndex((x) => x.code === v.code);
+            if (at >= 0)
+              merged[at] = { ...merged[at], name: v.name, isActive: v.isActive, ...(v.attributes ? { attributes: v.attributes } : {}) };
+            else
+              merged.push({
+                id: 'nv' + merged.length,
+                code: v.code,
+                name: v.name,
+                isActive: v.isActive,
+                unitCode: prodBody(id).unitCode,
+                ...(v.attributes ? { attributes: v.attributes } : {}),
+              });
+          }
+          if (prodBody(id).status === 'PUBLISHED' && merged.length > 0 && !merged.some((v) => v.isActive))
+            return send(res, 409, {
+              code: 'PUBLISH_BLOCKED',
+              status: 409,
+              meta: { errors: [{ path: 'variants', message: 'NO_ACTIVE_VARIANT' }] },
+            });
+          prodEdits.set(id, { ...(prodEdits.get(id) ?? {}), variants: merged });
+          box.version += 1;
+          return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        }
+        if (action === 'archive') {
+          if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          if (sentBody.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (typeof sentBody.reason !== 'string' || sentBody.reason.trim().length < 3)
+            return refuse([{ path: 'reason', message: 'REASON' }]);
+          stepUp.fresh = false;
+          box.status = 'ARCHIVED';
+          box.version += 1;
+          return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+        }
         console.log('PACT', action, 'if-match=' + req.headers['if-match'], 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
         const sent = JSON.parse(b || '{}');
         if (action === 'publish') {
@@ -900,6 +1133,47 @@ http
         }
         box.version += 1;
         return send(res, 200, { data: prodBody(id), requestId: 'r' }, { etag: `"${box.version}"` });
+      }
+      if (url.pathname === '/api/v1/admin/catalogue/products' && req.method === 'POST') {
+        if (!role) return send(res, 401, {});
+        console.log('PCREATE', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        if (role !== 'SUPER_ADMIN' && role !== 'GENERAL_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const sent = JSON.parse(b || '{}');
+        const unit = UNITS.find((u) => u.id === sent.unitId);
+        if (!unit)
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'unitId', message: 'UNIT_NOT_FOUND' }] },
+          });
+        if (!CATEGORIES.some((c) => c.id === sent.categoryId && c.status !== 'INACTIVE'))
+          return send(res, 422, {
+            code: 'VALIDATION_ERROR',
+            status: 422,
+            meta: { errors: [{ path: 'categoryId', message: 'CATEGORY_NOT_FOUND' }] },
+          });
+        const skus = [...Array(30).keys()].map((n) => 'SKU-' + String(n).padStart(4, '0'));
+        for (const e of prodEdits.values()) if (e.sku) skus.push(e.sku);
+        if (skus.includes(sent.sku)) return send(res, 409, { code: 'SKU_IN_USE', status: 409 });
+        const id = 'p' + (100 + createdCount++);
+        prodBoxes.set(id, { status: 'DRAFT', version: 1 });
+        prodEdits.set(id, {
+          sku: sent.sku,
+          name: sent.name,
+          description: sent.description,
+          storageInstructions: sent.storageInstructions,
+          qualityInformation: sent.qualityInformation,
+          categoryId: sent.categoryId,
+          unitId: unit.id,
+          unitCode: unit.code,
+          variants: [],
+          visibility: sent.visibility,
+          serviceability: sent.serviceability,
+          imageAssetIds: sent.imageAssetIds ?? [],
+          taxCode: sent.taxCode,
+          gstRateBps: sent.gstRateBps,
+        });
+        return send(res, 201, { data: prodBody(id), requestId: 'r' }, { etag: '"1"' });
       }
       if (url.pathname === '/api/v1/admin/catalogue/products') {
         if (!role) return send(res, 401, {});

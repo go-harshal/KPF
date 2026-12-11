@@ -9,10 +9,12 @@ export const dynamic = 'force-dynamic';
 export default async function ProductPage({ params }) {
   const { id } = await params;
   const lang = await currentLanguage();
-  const canWrite = canOpen(await currentRole(), 'catalogue', ['write']);
+  const role = await currentRole();
+  const canWrite = canOpen(role, 'catalogue', ['write']);
+  const canArchive = canOpen(role, 'catalogue', ['delete']);
   return (
     <div lang={lang}>
-      <ProductDetail lang={lang} id={id} canWrite={canWrite} />
+      <ProductDetail lang={lang} id={id} canWrite={canWrite} canArchive={canArchive} />
     </div>
   );
 }
