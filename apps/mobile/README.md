@@ -12,10 +12,13 @@ This package is NOT part of the root npm workspaces (React Native and hoisted `n
     npm run bundle:ios
 
 ## What has and has not been verified
-- Verified (2026-12-07): Jest, ESLint, Metro bundles for Android and iOS.
+- Verified (2026-12-11): Jest (62 tests), ESLint, Metro bundles for Android and iOS. Run the same commands in CI (job `mobile`).
 - NOT verified: native Android build (needs the Android SDK, not present in the build environment), native iOS build (needs macOS and Xcode), any device or emulator run.
 
 ## Open items
 - `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046, chosen under owner delegation). It is permanent once the first Play or App Store Connect record exists. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first store upload.
 - `android/app/debug.keystore` is the public React Native debug key shipped by the template. Never commit a release keystore.
-- The screen is a scaffold. Screens M01 to M25 are not started.
+- Built: M01 to M08 (start-up, welcome, sign-up, verify email, account status, sign-in, password reset). Not started: M09 to M25. See D-0163 for the choices and the deliberate design deviations.
+- `src/config.js` has `API_BASE_URL = null` because no server domain exists yet (OPEN-19). Until it is set the app shows 'not connected to a server' and makes no network call. Plain http is accepted only in a development build.
+- Noto Sans and Noto Sans Devanagari are not bundled yet; the platform font is used (deviation from the PRD font rule, D-0163).
+- Jest replaces `react-native-keychain` and `@react-native-async-storage/async-storage` with in-memory versions (`jest/`), so storage on a real device is not tested.
