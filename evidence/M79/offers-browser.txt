@@ -1,0 +1,46 @@
+Browser run of the offers and coupons screens (list, filters, new offer with mistakes and pick lists, duplicate code, publish refused with reasons, edit a draft, a saved value that cannot be blanked, publish, change the end time of a live offer, give an offer to customers, take it back, ended offer) against the STAND-IN API with made-up data. Not the real API.
+Date: 2026-12-11. Real Chrome via Playwright, signed in as Super Admin (the stand-in's password sign-in gives that role). General Manager, Assistant Manager and Marketing views were NOT run in the browser: Marketing's single-customer give (radio choice) and its own-customers list were never shown on screen; the grants are covered only by apps/web/test/nav.test.js and the contract's policy tests.
+The stand-in mirrors the rules read from the API code (apps/api/src/services/coupon-service.js and coupon-rules.js): a draft may be incomplete; publish lists every missing item; a published offer changes only its end time (the whole coupon is sent back unchanged); a taken coupon code is 409; assigning needs an Idempotency-Key, a live offer and approved active customers; taking back needs a reason of 3 to 500 characters. It is NOT the real API: the real checks (for example a customer who is not approved, the Marketing scope, an offer made by someone else) were not exercised here.
+This run also changed the stand-in's customer ids to 24 hex characters ('c0' + 22 digits) and the pick lists read them from the stand-in's customer list. The 'Ramesh K Patel' name comes from an older step of the same script that edits that customer.
+Axe (WCAG 2.2 AA tags) was run only on the states shown below as 'axe violations: N' (not on every state): 0 violations in each; 92 axe runs in the whole script (catalogue, users, content, prices and offers), 0 violations anywhere. Console errors in the whole script: 5, all expected (favicon 404, wrong password 401, wrong code 401, two 422 from the dashboard custom-range step).
+Known limits of this run: one browser (Chrome), one viewport (1440x900), no screen reader, no keyboard-only walk-through recorded, Hindi text is an unreviewed draft, Hindi/dark checked only by axe plus one row and one heading. The pick lists read at most 500 products, PIN codes and customers (the API has no search for customers); only the Super Admin view with 30 made-up customers was run. No offer can be aimed at real PIN codes until the owner supplies them (the served-PIN list is empty by owner instruction, D-0103).
+Things this run showed and what was done: (1) the 'give the offer' form first listed a customer who already had the offer, because it appeared before the list of who has it had loaded; the app now shows the form only after that list has loaded (fixed, then re-run). (2) My stand-in answered the take-back call with the list of assignments, so the screen said it was taken back while nothing had changed; that was a defect in the stand-in only (fixed). (3) Test-script races, not app defects: a click on a price rule row before the list was read again was refused as stale (412) by the app, which is the intended protection; a product edit filled before its GST box had loaded (one run, did not repeat); and the older Content screen's 'Save draft' stayed disabled once after a dev-server restart (the second time this has been seen; it does not show in the app on every run, cause still not found, the script now fills again until the form notices).
+
+offers rows => ['Welcome offer · WELCOME10 · Percentage off | 10% off | new customers only | 1 Jan 2020, 5:30 am to 31 Dec 2099, 5:30 am | Used 3 of 100; 1 per customer; at most ₹200.00 off; Can be combined with other coupons | Live | Change the end timeCustomers', 'Festive 50 · Fixed amount off | ₹50.00 off | Trader | No dates set | Used 0 | Draft | EditPublish', 'Old Diwali offer · DIWALI25 · Percentage off listed products | 5% off the listed products | Shop Owner | 1 Oct 2025, 5:30 am to 1 Nov 2025, 5:30 am | Used 12 of 50; 2 per customer; at most ₹100.00 off; Only coupon on the basket | Ended | Customers']
+offers list light => axe violations: 0
+filter draft: rows => ['Festive 50 · Fixed amount off | ₹50.00 off | Trader | No dates set | Used 0 | Draft | EditPublish']
+filter product offers: rows => 1
+offer form focus => New offer
+offer form new light => axe violations: 0
+offer empty form problems => ['Fill in both English and Hindi.', 'Fill in both English and Hindi.', 'Choose a discount type.']
+offer form with problems => axe violations: 0
+offer mistakes => {'code': 'Use capital letters, digits, dash or underscore, within the length shown.', 'value': 'Write the rate as a number with at most two decimals, such as 5 or 2.5.', 'until': 'The end must be after the start.', 'total': 'Write a whole number of 1 or more, digits only.', 'cap': 'Write rupees with at most two decimals, such as 250 or 250.50.'}
+offer form with several problems => axe violations: 0
+offer pick lists => {'pins': '0 chosen.', 'customers': '0 chosen.', 'products': '0 chosen.'}
+offer picked => {'pins': '1 chosen.', 'customers': '1 chosen.'}
+offer form picked => axe violations: 0
+offer created: row => Spring offer · SPRING-5 · Percentage off | 5% off | Trader; PIN codes: 1; Named customers: 1 | No dates set | Used 0 | Draft | EditPublish
+offer duplicate code => This coupon code is already used.
+offer publish panel focus => Publish this offer?
+offer publish panel light => axe violations: 0
+offer publish blocked: reasons => This offer cannot be published yet: /  / The start time is not set. / The end time is not set. / The total number of uses is not set. / The number of uses per customer is not set. / The largest discount on one order is not set. / Say whether it can be combined with other coupons.
+offers list with blocked message => axe violations: 0
+offer edit prefilled => ('Spring offer', 'SPRING-5', '5', 'PERCENTAGE')
+offer saved value cannot be blanked => A saved value cannot be removed here. Change it to another value.
+offer form edit light => axe violations: 0
+offer draft completed: row => Spring offer · SPRING-5 · Percentage off | 5% off | Trader; PIN codes: 1; Named customers: 1 | 1 Dec 2026, 9:00 am to 31 Dec 2099, 9:00 am | Used 0 of 200; 2 per customer; at most ₹150.00 off; Only coupon on the basket | Draft | EditPublish
+offer published: row buttons => ['Change the end time', 'Customers']
+offer end panel: boxes => (1, '2099-12-31T05:30')
+offer end time panel light => axe violations: 0
+offer end changed: row => Welcome offer · WELCOME10 · Percentage off | 10% off | new customers only | 1 Jan 2020, 5:30 am to 1 Jan 2098, 10:00 am | Used 3 of 100; 1 per customer; at most ₹200.00 off; Can be combined with other coupons | Live | Change the end timeCustomers
+offer customers: rows => ['Ramesh K Patel | Ravi Kumar | 5 Dec 2026, 3:30 pm | Has it | Take back', 'Customer 9 | Ravi Kumar | 4 Dec 2026, 3:30 pm | Taken back · 6 Dec 2026, 3:30 pm · Given by mistake | ']
+offer customers: offered choices => ['Customer 8 · customer8@example.test', 'Customer 9 · Patel Poultry Mart 9 · customer9@example.test', 'Customer 10 · customer10@example.test', 'Customer 11 · customer11@example.test']
+offer customers panel light => axe violations: 0
+offer given: rows => ['Ramesh K Patel | Ravi Kumar | 5 Dec 2026, 3:30 pm | Has it | Take back', 'Customer 9 | Ravi Kumar | 4 Dec 2026, 3:30 pm | Taken back · 6 Dec 2026, 3:30 pm · Given by mistake | ', 'Customer 8 | Ravi Kumar | 11 Dec 2026, 11:55 am | Has it | Take back']
+offer take back panel light => axe violations: 0
+offer taken back: rows => ['Ramesh K Patel | Ravi Kumar | 5 Dec 2026, 3:30 pm | Has it | Take back', 'Customer 9 | Ravi Kumar | 4 Dec 2026, 3:30 pm | Taken back · 6 Dec 2026, 3:30 pm · Given by mistake | ', 'Customer 8 | Ravi Kumar | 11 Dec 2026, 11:55 am | Taken back · 11 Dec 2026, 11:55 am · Given to the wrong customer | ']
+ended offer customers: no give form => (0, True)
+offers hindi dark => axe violations: 0
+hindi offer row => स्वागत ऑफ़र · WELCOME10 · प्रतिशत छूट | 10% छूट | केवल नए ग्राहक | 1 जन॰ 2020, 5:30 am से 1 जन॰ 2098, 10:00 am तक | 100 में से 3 उपयोग; प्रति ग्राहक 1; अधिकतम ₹200.00 की छूट; अन्य कूपन के साथ जोड़ा जा सकता है | चालू | समाप्ति समय बदलेंग्राहक
+offer form hindi dark => axe violations: 0
+hindi offer form heading => नया ऑफ़र

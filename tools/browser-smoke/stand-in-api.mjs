@@ -1,5 +1,7 @@
 import http from 'node:http';
 // Product ids are 24 hex characters like the real ones: 'b0' + 22 digits (the number of the product).
+// Customer ids are 24 hex characters too: 'c0' + 22 digits.
+const CID = (n) => 'c0' + String(n).padStart(22, '0');
 const P = (n) => 'b0' + String(n).padStart(22, '0');
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json', ...headers });
@@ -63,7 +65,7 @@ const orderBody = (id) => {
       id,
       orderNumber: `KPF-ORD-${String(id.replace(/\D/g, '')).padStart(12, '0')}`,
       status: orderBox.status,
-      customerId: 'c1',
+      customerId: CID(1),
       customerName: 'Ravi Patel',
       customerBusinessName: 'Patel Chicken',
       pinCode: '455001',
@@ -198,7 +200,7 @@ const ticketOf = (id, box) => ({
   category: 'ORDER',
   status: box.status,
   priority: 'HIGH',
-  customerId: 'c1',
+  customerId: CID(1),
   customerName: 'Ravi Patel',
   customerBusinessName: 'Patel Chicken',
   orderId: 'o4',
@@ -304,7 +306,7 @@ const EXCEPTIONS = [
 
 // Customers (made-up data). c0 is active with two addresses; c1 waits for approval; c2 was rejected; c3 is suspended.
 const CUSTOMERS = Array.from({ length: 30 }, (_, i) => ({
-  id: 'c' + i,
+  id: CID(i),
   fullName: i === 0 ? 'Ramesh Patel' : 'Customer ' + i,
   email: 'customer' + i + '@example.test',
   mobileMasked: '98XXXXXX' + String(10 + i),
@@ -458,6 +460,106 @@ const GEO = [
   },
 ];
 // Pricing (made-up data). Classes and rules; the rule status is worked out from the clock, as the real API does.
+// Offers (coupons), made-up data. Offer 1 is live (new customers, 10%), offer 2 is an incomplete draft, offer 3 ended in 2025.
+const KID = (n) => '1c' + String(n).padStart(22, '0');
+const AID = (n) => '1a' + String(n).padStart(22, '0');
+const COUPONS = [
+  {
+    id: KID(1),
+    name: { en: 'Welcome offer', hi: 'स्वागत ऑफ़र' },
+    code: 'WELCOME10',
+    discountType: 'PERCENTAGE',
+    discountValue: 1000,
+    targeting: { customerTypes: [], customerIds: [], pinCodeIds: [], newUsersOnly: true },
+    validFrom: '2020-01-01T00:00:00.000Z',
+    validUntil: '2099-12-31T00:00:00.000Z',
+    status: 'PUBLISHED',
+    usageLimit: 100,
+    perCustomerLimit: 1,
+    maxDiscountPaise: 20000,
+    productIds: [],
+    stackingPolicy: 'STACKABLE',
+    redeemedCount: 3,
+    createdByRole: 'SUPER_ADMIN',
+    version: 2,
+  },
+  {
+    id: KID(2),
+    name: { en: 'Festive 50', hi: 'त्योहार 50' },
+    discountType: 'FIXED_AMOUNT',
+    discountValue: 5000,
+    targeting: { customerTypes: ['TRADER'], customerIds: [], pinCodeIds: [], newUsersOnly: false },
+    status: 'DRAFT',
+    productIds: [],
+    redeemedCount: 0,
+    createdByRole: 'GENERAL_MANAGER',
+    version: 1,
+  },
+  {
+    id: KID(3),
+    name: { en: 'Old Diwali offer', hi: 'पुराना दीवाली ऑफ़र' },
+    code: 'DIWALI25',
+    discountType: 'PRODUCT_SPECIFIC',
+    discountValue: 500,
+    targeting: { customerTypes: ['SHOP_OWNER'], customerIds: [], pinCodeIds: [], newUsersOnly: false },
+    validFrom: '2025-10-01T00:00:00.000Z',
+    validUntil: '2025-11-01T00:00:00.000Z',
+    status: 'PUBLISHED',
+    usageLimit: 50,
+    perCustomerLimit: 2,
+    maxDiscountPaise: 10000,
+    productIds: [P(1)],
+    stackingPolicy: 'EXCLUSIVE',
+    redeemedCount: 12,
+    createdByRole: 'SUPER_ADMIN',
+    version: 3,
+  },
+];
+const ASSIGNMENTS = [
+  {
+    id: AID(1),
+    couponId: KID(1),
+    customerId: CID(0),
+    status: 'ACTIVE',
+    assignedBy: { id: 'u2', displayName: 'Ravi Kumar', role: 'SUPER_ADMIN' },
+    assignedAt: '2026-12-05T10:00:00.000Z',
+  },
+  {
+    id: AID(2),
+    couponId: KID(1),
+    customerId: CID(9),
+    status: 'REVOKED',
+    assignedBy: { id: 'u2', displayName: 'Ravi Kumar', role: 'SUPER_ADMIN' },
+    assignedAt: '2026-12-04T10:00:00.000Z',
+    revokedAt: '2026-12-06T10:00:00.000Z',
+    revokedBy: { id: 'u2', displayName: 'Ravi Kumar', role: 'SUPER_ADMIN' },
+    revokeReason: 'Given by mistake',
+  },
+];
+let couponCount = 10;
+const couponBody = (c) => ({
+  ...c,
+  status: c.status === 'PUBLISHED' && c.validUntil && Date.parse(c.validUntil) <= Date.now() ? 'EXPIRED' : c.status,
+});
+// What the real API lists when a draft cannot be published yet (apps/api/src/services/coupon-rules.js, publishBlockers).
+function couponBlockers(c) {
+  const e = [];
+  if (!['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC'].includes(c.discountType)) e.push('TYPE_NOT_SUPPORTED_YET');
+  else if (!Number.isInteger(c.discountValue)) e.push('VALUE_REQUIRED');
+  if (c.discountType === 'PRODUCT_SPECIFIC' && c.productIds.length === 0) e.push('PRODUCTS_REQUIRED');
+  if (!c.validFrom) e.push('START_REQUIRED');
+  if (!c.validUntil) e.push('END_REQUIRED');
+  else if (Date.parse(c.validUntil) <= Date.now()) e.push('ALREADY_ENDED');
+  if (!Number.isInteger(c.usageLimit)) e.push('TOTAL_CAP_REQUIRED');
+  if (!Number.isInteger(c.perCustomerLimit)) e.push('PER_CUSTOMER_CAP_REQUIRED');
+  if (!Number.isInteger(c.maxDiscountPaise)) e.push('MAX_DISCOUNT_REQUIRED');
+  if (!c.code) e.push('CODE_REQUIRED');
+  if (!c.stackingPolicy) e.push('STACKING_POLICY_REQUIRED');
+  const g = c.targeting;
+  if (g.customerTypes.length + g.customerIds.length + g.pinCodeIds.length === 0 && !g.newUsersOnly) e.push('TARGETING_REQUIRED');
+  return e;
+}
+
 const PRICING_CLASSES = [
   { id: '0b0000000000000000000001', code: 'WHOLESALE', name: { en: 'Wholesale', hi: 'थोक' }, status: 'ACTIVE', version: 1 },
   { id: '0b0000000000000000000002', code: 'RETAIL', name: { en: 'Retail', hi: 'खुदरा' }, status: 'INACTIVE', version: 1 },
@@ -1273,6 +1375,144 @@ http
         const items = rows.slice(start, start + limit);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/coupons')) {
+        if (!role) return send(res, 401, {});
+        const parts = url.pathname.split('/'); // '', api, v1, admin, coupons, id, action, assignmentId, 'revoke'
+        const id = parts[5];
+        const action = parts[6];
+        const sent = b ? JSON.parse(b) : {};
+        const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
+        const manager = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        if (!id) {
+          if (req.method === 'GET') {
+            const q = url.searchParams;
+            let rows = COUPONS.map(couponBody);
+            if (role === 'MARKETING') rows = rows.filter((r) => ['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(r.createdByRole));
+            if (q.get('type')) rows = rows.filter((r) => r.discountType === q.get('type'));
+            if (q.get('status')) rows = rows.filter((r) => r.status === q.get('status'));
+            return send(res, 200, { items: rows, nextCursor: null, requestId: 'r' });
+          }
+          console.log('OFFACT POST coupons', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (!manager) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!sent.name?.en?.trim() || !sent.name?.hi?.trim()) return refuse([{ path: 'name', message: 'NAME_BOTH_LANGUAGES' }]);
+          if (!sent.discountType) return refuse([{ path: 'discountType', message: 'REQUIRED' }]);
+          if (!sent.targeting) return refuse([{ path: 'targeting', message: 'REQUIRED' }]);
+          if (sent.minimumQuantity !== undefined || sent.minimumOrderPaise !== undefined)
+            return refuse([{ path: 'minimumQuantity', message: 'MINIMUMS_NOT_USED' }]);
+          const code = sent.code ? String(sent.code).trim().toUpperCase() : undefined;
+          if (code && COUPONS.some((c) => c.code === code)) return send(res, 409, { code: 'COUPON_CODE_TAKEN', status: 409 });
+          const made = {
+            id: KID(couponCount++),
+            ...sent,
+            ...(code ? { code } : {}),
+            productIds: sent.productIds ?? [],
+            status: 'DRAFT',
+            redeemedCount: 0,
+            createdByRole: role,
+            version: 1,
+          };
+          COUPONS.push(made);
+          return send(res, 201, { data: couponBody(made), requestId: 'r' }, { etag: '"1"' });
+        }
+        const row = COUPONS.find((c) => c.id === id);
+        if (!row) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (action === 'assignments' && !parts[7]) {
+          const mine = ASSIGNMENTS.filter((a) => a.couponId === id);
+          return send(res, 200, { items: mine, nextCursor: null, requestId: 'r' });
+        }
+        console.log(
+          'OFFACT',
+          req.method,
+          'coupons' + (action ? '/' + action : ''),
+          'if-match=' + req.headers['if-match'],
+          'idem=' + (req.headers['idempotency-key'] ? 'yes' : 'NO'),
+          'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+          b,
+        );
+        if (action === 'assign') {
+          if (!manager && role !== 'MARKETING') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!req.headers['idempotency-key']) return refuse([{ path: 'Idempotency-Key', message: 'REQUIRED' }]);
+          if (sent.couponId !== id) return refuse([{ path: 'couponId', message: 'DIFFERS_FROM_PATH' }]);
+          if (!Array.isArray(sent.customerIds) || sent.customerIds.length < 1)
+            return refuse([{ path: 'customerIds', message: 'LIST_NOT_VALID' }]);
+          if (role === 'MARKETING' && sent.customerIds.length !== 1)
+            return refuse([{ path: 'customerIds', message: 'MARKETING_ONE_CUSTOMER' }]);
+          const live = couponBody(row);
+          if (live.status !== 'PUBLISHED') return send(res, 409, { code: 'COUPON_NOT_ASSIGNABLE', status: 409 });
+          const notActive = sent.customerIds.flatMap((cid, n) =>
+            CUSTOMERS.find((c) => c.id === cid && c.status === 'ACTIVE')
+              ? []
+              : [{ path: `customerIds[${n}]`, message: 'CUSTOMER_NOT_ACTIVE' }],
+          );
+          if (notActive.length) return refuse(notActive);
+          for (const cid of sent.customerIds)
+            if (!ASSIGNMENTS.some((a) => a.couponId === id && a.customerId === cid && a.status === 'ACTIVE'))
+              ASSIGNMENTS.push({
+                id: AID(10 + ASSIGNMENTS.length),
+                couponId: id,
+                customerId: cid,
+                status: 'ACTIVE',
+                assignedBy: { id: 'u2', displayName: role === 'MARKETING' ? 'Meena Joshi' : 'Ravi Kumar', role },
+                assignedAt: new Date().toISOString(),
+              });
+          return send(res, 200, { data: couponBody(row), requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        if (parts[7] && parts[8] === 'revoke') {
+          if (!manager) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!req.headers['idempotency-key']) return refuse([{ path: 'Idempotency-Key', message: 'REQUIRED' }]);
+          const a = ASSIGNMENTS.find((x) => x.id === parts[7] && x.couponId === id);
+          if (!a) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const reason = typeof sent.reason === 'string' ? sent.reason.trim() : '';
+          if (reason.length < 3 || reason.length > 500) return refuse([{ path: 'reason', message: 'REASON_LENGTH' }]);
+          if (a.status !== 'ACTIVE') return send(res, 409, { code: 'ASSIGNMENT_NOT_ACTIVE', status: 409 });
+          Object.assign(a, {
+            status: 'REVOKED',
+            revokedAt: new Date().toISOString(),
+            revokedBy: { id: 'u2', displayName: 'Ravi Kumar', role },
+            revokeReason: reason,
+          });
+          return send(res, 200, { data: a, requestId: 'r' });
+        }
+        if (!manager) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        if (req.headers['if-match'] !== `"${row.version}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        if (action === 'publish') {
+          if (row.status !== 'DRAFT') return send(res, 409, { code: 'COUPON_NOT_DRAFT', status: 409 });
+          const problems = couponBlockers(row);
+          if (problems.length)
+            return send(res, 409, {
+              code: 'COUPON_NOT_READY',
+              status: 409,
+              meta: { errors: problems.map((m) => ({ path: 'coupon', message: m })) },
+            });
+          row.status = 'PUBLISHED';
+          row.version += 1;
+          return send(res, 200, { data: couponBody(row), requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        if (req.method === 'PATCH') {
+          const code = sent.code ? String(sent.code).trim().toUpperCase() : undefined;
+          if (code && COUPONS.some((c) => c.id !== id && c.code === code))
+            return send(res, 409, { code: 'COUPON_CODE_TAKEN', status: 409 });
+          if (row.status !== 'DRAFT') {
+            const same =
+              ['name', 'discountType', 'discountValue', 'targeting', 'productIds'].every(
+                (f) => JSON.stringify(sent[f] ?? row[f]) === JSON.stringify(row[f]),
+              ) &&
+              ['code', 'validFrom', 'usageLimit', 'perCustomerLimit', 'maxDiscountPaise', 'stackingPolicy'].every(
+                (f) => (sent[f] ?? row[f]) === row[f],
+              );
+            if (!same) return send(res, 409, { code: 'COUPON_FIELDS_LOCKED', status: 409 });
+            if (!sent.validUntil) return refuse([{ path: 'validUntil', message: 'REQUIRED' }]);
+            if (row.validFrom && Date.parse(sent.validUntil) <= Date.parse(row.validFrom))
+              return refuse([{ path: 'validUntil', message: 'END_BEFORE_START' }]);
+            row.validUntil = new Date(sent.validUntil).toISOString();
+          } else {
+            Object.assign(row, sent, code ? { code } : {});
+          }
+          row.version += 1;
+          return send(res, 200, { data: couponBody(row), requestId: 'r' }, { etag: `"${row.version}"` });
+        }
+        return send(res, 404, { code: 'NOT_FOUND', status: 404 });
       }
       if (url.pathname.startsWith('/api/v1/admin/pricing/')) {
         if (!role) return send(res, 401, {});

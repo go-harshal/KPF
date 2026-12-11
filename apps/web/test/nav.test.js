@@ -43,6 +43,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'geography',
       'products',
       'prices',
+      'offers',
       'content',
       'inventory',
       'orders',
@@ -146,4 +147,18 @@ test('base prices: Super Admin and General Manager create, edit and publish; Ass
   assert.deepEqual(levels('ASSISTANT_MANAGER'), [true, false, false, false]);
   assert.deepEqual(levels('MARKETING'), [false, false, false, false]);
   assert.deepEqual(levels('NOBODY'), [false, false, false, false]);
+});
+
+test('offers: Super Admin and General Manager create, edit and give; only they take back; Assistant Manager and Marketing read; Marketing may give one of its own', () => {
+  const coupons = (role) => ['read', 'create', 'write'].map((l) => canOpen(role, 'coupons', [l]));
+  const given = (role) => ['read', 'create', 'decide'].map((l) => canOpen(role, 'couponAssignments', [l]));
+  assert.deepEqual(coupons('SUPER_ADMIN'), [true, true, true]);
+  assert.deepEqual(coupons('GENERAL_MANAGER'), [true, true, true]);
+  assert.deepEqual(coupons('ASSISTANT_MANAGER'), [true, false, false]);
+  assert.deepEqual(coupons('MARKETING'), [true, false, false]);
+  assert.deepEqual(given('SUPER_ADMIN'), [true, true, true]);
+  assert.deepEqual(given('GENERAL_MANAGER'), [true, true, true]);
+  assert.deepEqual(given('ASSISTANT_MANAGER'), [true, false, false]);
+  assert.deepEqual(given('MARKETING'), [true, true, false]);
+  assert.deepEqual(coupons('NOBODY'), [false, false, false]);
 });

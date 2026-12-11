@@ -602,3 +602,14 @@ select {
 .field {
   min-width: 0;
 }
+
+/* A short scrolling list of check boxes (offers: products, PIN codes, customers). */
+.tick-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+}

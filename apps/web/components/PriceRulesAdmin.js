@@ -10,6 +10,7 @@ import { apiGet, apiSend, query } from '../lib/api-client.js';
 import { bpsToPercent, quoted } from '../lib/catalogue-form.js';
 import { fill } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
+import { loadAll } from '../lib/lookups.js';
 import { rateText, windowText } from '../lib/price-display.js';
 import { CUSTOMER_TYPES, MAX_SLABS, checkRuleForm, emptyRule, emptySlab, ruleServerProblems, ruleToForm } from '../lib/price-form.js';
 import { Field, FormProblems, failureText, forField } from './CatalogueUi.js';
@@ -18,23 +19,7 @@ import { textIn } from './ProductsList.js';
 import useStepUp from './use-step-up.js';
 
 const PAGE = 25;
-const LOOKUP_PAGE = 100;
-const LOOKUP_PAGES = 5;
 const BOXES = ['productId', 'variantId', 'customerType', 'pinCodeId', 'pricingClassId', 'unitCode', 'price', 'slabs', 'from', 'to'];
-
-/** Every page of a short list (up to LOOKUP_PAGES pages), for a drop-down. `truncated` says there was more. */
-async function loadAll(path, params) {
-  let cursor;
-  const items = [];
-  for (let i = 0; i < LOOKUP_PAGES; i++) {
-    const res = await apiGet(`${path}${query({ ...params, limit: LOOKUP_PAGE, cursor })}`);
-    if (!res.ok) return { ok: false, items, truncated: false };
-    items.push(...(res.page?.items ?? []));
-    cursor = res.page?.nextCursor;
-    if (!cursor) return { ok: true, items, truncated: false };
-  }
-  return { ok: true, items, truncated: true };
-}
 
 export default function PriceRulesAdmin({ lang, canCreate = false, canWrite = false, canDecide = false }) {
   const t = messages[lang];
