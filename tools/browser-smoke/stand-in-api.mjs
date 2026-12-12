@@ -244,6 +244,50 @@ const BALANCES = Array.from({ length: 28 }, (_, i) => ({
   updatedAt: '2026-12-09T10:00:00.000Z',
   version: 1,
 }));
+const LOC = { name: '', address: '', validated: false, version: 0 };
+const OPENED = new Set(BALANCES.map((x) => `${x.productId}:${x.variantId ?? ''}`)); // these products already have opening stock
+const adjBody = (a) => ({ ...a, unitCode: 'KG' });
+const ADJ = [
+  {
+    id: 'ad1',
+    productId: P(1),
+    quantityDelta: '-3.5',
+    reason: 'Spoiled in the cold room',
+    status: 'PENDING_APPROVAL',
+    createdBy: { id: 'u5', displayName: 'Meena Joshi', role: 'GENERAL_MANAGER' },
+    version: 1,
+  },
+  {
+    id: 'ad2',
+    productId: P(4),
+    quantityDelta: '2',
+    reason: 'Counted two extra',
+    status: 'PENDING_APPROVAL',
+    createdBy: { id: 'u1', displayName: 'Asha Verma', role: 'SUPER_ADMIN' },
+    version: 1,
+  },
+  {
+    id: 'ad3',
+    productId: P(6),
+    quantityDelta: '-9999999',
+    reason: 'Wrote off by mistake',
+    status: 'PENDING_APPROVAL',
+    createdBy: { id: 'u5', displayName: 'Meena Joshi', role: 'GENERAL_MANAGER' },
+    version: 1,
+  },
+  {
+    id: 'ad0',
+    productId: P(2),
+    quantityDelta: '1.5',
+    reason: 'Earlier correction',
+    status: 'POSTED',
+    createdBy: { id: 'u5', displayName: 'Meena Joshi', role: 'GENERAL_MANAGER' },
+    approvedBy: { id: 'u1', displayName: 'Asha Verma', role: 'SUPER_ADMIN' },
+    postedAt: '2026-12-08T10:00:00.000Z',
+    version: 3,
+  },
+];
+const ADJ_KEYS = new Map();
 const RECEIPT_KEYS = new Map();
 const RECEIPT_LOST = new Set();
 const MOVE_TYPES = ['OPENING_BALANCE', 'RECEIPT', 'SALE_ISSUE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'];
@@ -1097,6 +1141,111 @@ http
           return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
         };
         const tail = url.pathname.slice('/api/v1/admin/inventory/'.length);
+        if (tail === 'location') {
+          if (req.method === 'GET')
+            return send(res, 200, {
+              data: {
+                locationCode: 'CENTRAL',
+                ...LOC,
+                ...(LOC.validated ? { validatedBy: { id: 'u1', displayName: 'Asha Verma', role: 'SUPER_ADMIN' } } : {}),
+              },
+              requestId: 'r',
+            });
+          if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          stepUp.fresh = false;
+          const sent = JSON.parse(b || '{}');
+          console.log('LOCPUT', b);
+          if (sent.expectedVersion !== LOC.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          Object.assign(LOC, { name: sent.name, address: sent.address, validated: Boolean(sent.validated), version: LOC.version + 1 });
+          return send(res, 200, {
+            data: {
+              locationCode: 'CENTRAL',
+              ...LOC,
+              ...(LOC.validated ? { validatedBy: { id: 'u1', displayName: 'Asha Verma', role: 'SUPER_ADMIN' } } : {}),
+            },
+            requestId: 'r',
+          });
+        }
+        if (tail === 'opening-balance' && req.method === 'POST') {
+          if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          stepUp.fresh = false;
+          const sent = JSON.parse(b || '{}');
+          console.log('OPENPOST', 'key=' + (key ? 'yes' : 'NO'), 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (!LOC.validated) return send(res, 409, { code: 'LOCATION_NOT_VALIDATED', status: 409 });
+          if (sent.source !== 'OPENING_BALANCE')
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: [{ path: 'source', message: 'SOURCE_MUST_BE_OPENING_BALANCE' }] },
+            });
+          const slot = `${sent.productId}:${sent.variantId ?? ''}`;
+          if (OPENED.has(slot)) return send(res, 409, { code: 'OPENING_BALANCE_ALREADY_POSTED', status: 409 });
+          OPENED.add(slot);
+          const movement = {
+            id: 'mo' + OPENED.size,
+            productId: sent.productId,
+            ...(sent.variantId ? { variantId: sent.variantId } : {}),
+            movementType: 'OPENING_BALANCE',
+            quantity: sent.quantity,
+            unitCode: sent.unitCode,
+            reason: sent.reason,
+            createdBy: { id: 'u1', displayName: 'Asha Verma', role },
+            postedAt: new Date().toISOString(),
+          };
+          MOVEMENTS.unshift(movement);
+          return send(res, 200, { data: movement, requestId: 'r' });
+        }
+        if (tail === 'adjustments' && req.method === 'GET') {
+          let rows = ADJ;
+          if (q.get('status')) rows = rows.filter((x) => x.status === q.get('status'));
+          return pageOf(rows.map(adjBody));
+        }
+        if (tail === 'adjustments' && req.method === 'POST') {
+          if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const sent = JSON.parse(b || '{}');
+          console.log('ADJPOST', 'key=' + (key ? 'yes' : 'NO'), 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (ADJ_KEYS.has(key)) return send(res, 201, { data: adjBody(ADJ_KEYS.get(key)), requestId: 'r' });
+          const adj = {
+            id: 'ad' + (ADJ.length + 10),
+            productId: sent.productId,
+            ...(sent.variantId ? { variantId: sent.variantId } : {}),
+            quantityDelta: sent.quantityDelta,
+            reason: sent.reason,
+            status: 'PENDING_APPROVAL',
+            createdBy: { id: 'u1', displayName: 'Asha Verma', role },
+            version: 1,
+          };
+          ADJ.unshift(adj);
+          ADJ_KEYS.set(key, adj);
+          return send(res, 201, { data: adjBody(adj), requestId: 'r' }, { etag: '"1"' });
+        }
+        if (tail.startsWith('adjustments/') && tail.endsWith('/approve') && req.method === 'POST') {
+          if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const adj = ADJ.find((x) => x.id === tail.split('/')[1]);
+          if (!adj) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const sent = JSON.parse(b || '{}');
+          console.log('ADJAPPROVE', adj.id, 'key=' + (key ? 'yes' : 'NO'), 'if-match=' + req.headers['if-match'], b);
+          if (adj.createdBy.id === 'u1') return send(res, 403, { code: 'SELF_APPROVAL', status: 403 });
+          if (adj.status !== 'PENDING_APPROVAL') return send(res, 409, { code: 'ADJUSTMENT_NOT_PENDING', status: 409 });
+          if (sent.expectedVersion !== adj.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (adj.quantityDelta.startsWith('-') && Number(adj.quantityDelta) < -1000000)
+            return send(res, 409, { code: 'INSUFFICIENT_STOCK', status: 409 });
+          Object.assign(adj, {
+            status: 'POSTED',
+            approvedBy: { id: 'u1', displayName: 'Asha Verma', role },
+            postedAt: new Date().toISOString(),
+            version: adj.version + 1,
+          });
+          return send(res, 200, { data: adjBody(adj), requestId: 'r' }, { etag: `"${adj.version}"` });
+        }
         if (tail === 'receipts' && req.method === 'POST') {
           if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
           const key = req.headers['idempotency-key'];

@@ -1,10 +1,12 @@
-// The three stock screens share one small menu. The current page is marked with aria-current, not by colour alone.
+// The stock screens share one small menu. The current page is marked with aria-current, not by colour alone.
 import Link from 'next/link';
 import { messages } from '../lib/i18n.js';
 
 const LINKS = [
   ['levels', '/portal/inventory', 'inv_nav_levels'],
   ['movements', '/portal/inventory/movements', 'inv_nav_movements'],
+  ['opening', '/portal/inventory/opening', 'inv_nav_opening'],
+  ['adjustments', '/portal/inventory/adjustments', 'inv_nav_adjustments'],
   ['exceptions', '/portal/inventory/exceptions', 'inv_nav_exceptions'],
 ];
 
