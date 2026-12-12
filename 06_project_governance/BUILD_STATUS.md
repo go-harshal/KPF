@@ -574,3 +574,5 @@ Opening stock and stock adjustment screens built (D-0173). Browser run on the st
 CI for 164334f (run 48970018689): verify, mobile and api-db all passed. P1-376 is now PASS. (Run 48966941982 for eefd1aa also passed.)
 Stock counts screen built (D-0174). Also fixed a real accessibility fault found by the browser run: lists of problems were inside an element with role=alert, which strips the list meaning; they are now wrapped in a plain alert region on the opening stock, adjustment and count screens. Next: further order actions.
 CI for 01343b8 (run 48991485627): verify, mobile and api-db all passed. P1-378 is now PASS.
+
+Further order actions built (D-0175): edit quantities, cancel, hold, resume, ready for pickup, collected and complete, on the order detail page for Super Admin and General Manager. Tested with unit tests and a browser run against the stand-in API (122 accessibility checks, 0 violations); not tried on the real API in a browser. Not built: reprice, actual quantity, partial fulfilment, refunds.

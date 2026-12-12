@@ -1,18 +1,20 @@
 'use client';
 // Order detail (screen A15, detail view), read only. Everything shown is what the API returns for this person's role; prices, tax and
-// totals are the server's. Approve, reject, edit and payment actions come later with their own screens.
+// totals are the server's. Approve and reject are here; edit, hold, cancel and the pickup steps are in OrderActions. Payment actions
+// come later with their own screens.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
+import OrderActions from './OrderActions.js';
 
 const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function OrderDetail({ lang, id, canDecide = false }) {
+export default function OrderDetail({ lang, id, canDecide = false, canWrite = false }) {
   const t = messages[lang];
   const [order, setOrder] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
@@ -223,6 +225,14 @@ export default function OrderDetail({ lang, id, canDecide = false }) {
           >
             {result && t[`od_msg_${result}`]}
           </p>
+
+          <OrderActions
+            lang={lang}
+            order={order}
+            canWrite={canWrite}
+            onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))}
+            productName={(l) => name(l.productName)}
+          />
 
           {order.pendingPrice && (
             <p className="table-note" role="note">

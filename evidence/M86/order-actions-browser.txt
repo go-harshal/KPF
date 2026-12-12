@@ -1,0 +1,17 @@
+Browser run, real Chrome, stand-in API (not the real API). Order actions (D-0175). Run date 2026-12-12.
+processing order: buttons => ['Ready for pickup', 'Put on hold']
+order action panel => axe violations: 0
+ready: message => The order was updated.
+hold without reason => The reason needs 3 to 500 characters.
+order action problem => axe violations: 0
+after hold => ['On hold', ['Resume processing']]
+resume goes back to where it was held => Ready for pickup
+completed: buttons left => 0
+approved unpaid: buttons => ['Change quantities', 'Cancel order']
+edit with nothing changed => ['The reason needs 3 to 500 characters.']
+order edit form => axe violations: 0
+after edit => ['Confirmed', 'The quantities were changed. The customer must accept the new price before paying.']
+after cancel => ['Cancelled', 0]
+paid order: buttons => 0
+All axe checks in the whole run: 122 with 0 violations; exit 0.
+Not covered: real API; General Manager view; Assistant Manager and Marketing (no buttons); screen reader; keyboard-only; Safari/Edge; Hindi wording of the new texts.

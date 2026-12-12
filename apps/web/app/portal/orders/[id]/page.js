@@ -9,10 +9,12 @@ export const dynamic = 'force-dynamic';
 export default async function OrderPage({ params }) {
   const { id } = await params;
   const lang = await currentLanguage();
-  const canDecide = canOpen(await currentRole(), 'orders', ['decide']);
+  const role = await currentRole();
+  const canDecide = canOpen(role, 'orders', ['decide']);
+  const canWrite = canOpen(role, 'orders', ['write']);
   return (
     <div lang={lang}>
-      <OrderDetail lang={lang} id={id} canDecide={canDecide} />
+      <OrderDetail lang={lang} id={id} canDecide={canDecide} canWrite={canWrite} />
     </div>
   );
 }

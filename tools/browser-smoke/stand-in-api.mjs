@@ -60,7 +60,17 @@ const cmsResource = (key, content, version, status, extra = {}) => ({
 });
 const orderBoxes = new Map(); // one little state per order id, so each can be decided once
 const boxOf = (id) => {
-  if (!orderBoxes.has(id)) orderBoxes.set(id, { status: 'PENDING_APPROVAL', version: 3, reason: null, keys: new Set() });
+  // o10 starts approved and unpaid, o11 in processing, o12 on hold: the further order actions are tried on these.
+  const seeded = { o10: 'PAYMENT_PENDING', o11: 'PROCESSING', o12: 'ON_HOLD', o13: 'PAYMENT_PENDING' }[id];
+  if (!orderBoxes.has(id))
+    orderBoxes.set(id, {
+      status: seeded ?? 'PENDING_APPROVAL',
+      version: 3,
+      reason: null,
+      keys: new Set(),
+      quantities: {},
+      paid: id === 'o13',
+    });
   return orderBoxes.get(id);
 };
 const orderBody = (id) => {
@@ -75,12 +85,12 @@ const orderBody = (id) => {
       customerBusinessName: 'Patel Chicken',
       pinCode: '455001',
       selectedCustomerType: 'TRADER',
-      paymentStatus: 'PENDING',
+      paymentStatus: orderBox.paid ? 'CAPTURED' : 'PENDING',
       lines: [
         {
           productId: P(1),
           productName: { en: 'Broiler chicken', hi: 'ब्रॉयलर चिकन' },
-          quantity: '12.5',
+          quantity: orderBox.quantities[P(1)] ?? '12.5',
           unitCode: 'KG',
           unitPricePaise: 15000,
           discountPaise: 5000,
@@ -90,7 +100,7 @@ const orderBody = (id) => {
         {
           productId: P(2),
           productName: { en: 'Eggs tray', hi: 'अंडे की ट्रे' },
-          quantity: '3',
+          quantity: orderBox.quantities[P(2)] ?? '3',
           unitCode: 'TRAY',
           unitPricePaise: 21000,
           discountPaise: 0,
@@ -2385,6 +2395,52 @@ http
         const isDecision = ['approve', 'reject'].includes(parts[parts.length - 1]);
         const id = isDecision ? parts[parts.length - 2] : parts[parts.length - 1];
         if (id === 'o404') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        const STEPS = {
+          'ready-for-pickup': ['PROCESSING', 'READY_FOR_PICKUP'],
+          collected: ['READY_FOR_PICKUP', 'COLLECTED'],
+          complete: ['COLLECTED', 'COMPLETED'],
+          hold: ['PROCESSING,READY_FOR_PICKUP', 'ON_HOLD'],
+          processing: ['ON_HOLD,STOCK_EXCEPTION', 'PROCESSING'],
+          cancel: ['PENDING_APPROVAL,CONFIRMED,PAYMENT_PENDING', 'CANCELLED'],
+        };
+        const last = parts[parts.length - 1];
+        if (req.method === 'POST' && STEPS[last]) {
+          const box = boxOf(parts[parts.length - 2]);
+          const key = req.headers['idempotency-key'];
+          if (!key || key.length < 16) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          console.log('STEP', last, b);
+          if (box.keys.has(key)) return send(res, 200, orderBody(parts[parts.length - 2]));
+          const sent = JSON.parse(b || '{}');
+          if (sent.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (['hold', 'cancel'].includes(last) && (typeof sent.reason !== 'string' || sent.reason.trim().length < 3))
+            return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+          if (!STEPS[last][0].split(',').includes(box.status)) return send(res, 409, { code: 'ORDER_STATUS_NOT_ALLOWED', status: 409 });
+          if (last === 'cancel' && box.paid) return send(res, 409, { code: 'PAID_ORDER_NEEDS_REFUND', status: 409 });
+          if (last === 'hold') box.heldFrom = box.status;
+          box.keys.add(key);
+          box.status = last === 'processing' && box.heldFrom ? box.heldFrom : STEPS[last][1];
+          box.reason = last === 'cancel' ? sent.reason : box.reason;
+          box.version += 1;
+          return send(res, 200, orderBody(parts[parts.length - 2]));
+        }
+        if (req.method === 'PATCH') {
+          const box = boxOf(id);
+          const key = req.headers['idempotency-key'];
+          if (!key || key.length < 16) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          console.log('EDIT', b);
+          const sent = JSON.parse(b || '{}');
+          if (sent.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(box.status) || box.paid)
+            return send(res, 409, { code: 'ORDER_STATUS_NOT_ALLOWED', status: 409 });
+          const bad = (sent.lines ?? []).flatMap((l, i) =>
+            Number(l.quantity) > 1000 ? [{ path: `lines[${i}].quantity`, message: 'QUANTITY_NOT_VALID' }] : [],
+          );
+          if (bad.length) return send(res, 422, { code: 'VALIDATION_FAILED', status: 422, errors: bad });
+          for (const l of sent.lines ?? []) box.quantities[l.orderLineId] = l.quantity;
+          box.status = 'CONFIRMED';
+          box.version += 1;
+          return send(res, 200, orderBody(id));
+        }
         if (!isDecision) return send(res, 200, orderBody(id));
         const orderBox = boxOf(id);
         const key = req.headers['idempotency-key'];

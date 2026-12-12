@@ -429,3 +429,5 @@ P1-377,D-0173,Inventory,"Opening stock and adjustments screens: location unconfi
 P1-378,D-0174,Inventory,"Stock count form rules: time not in the future, 1 to 200 lines, one per product and variant, variant required, zero allowed, never negative, decimals within the unit",passed in GitHub Actions run 48991485627,unit,PASS,apps/web/test/stock-entry.test.js
 P1-379,D-0174,Inventory,"Stock counts screen: submitted list; mistakes named per line; saved as draft; submit; lines before and after reconcile; reconcile by another person; own count refused; stock shortfall refused; Hindi dark; 0 accessibility violations",passed in a local browser run (manual; not in CI),manual,PASS,evidence/M85/counts-browser.txt
 
+P1-380,D-0175,Orders,"Order actions rules: which actions per status; reason and note limits; edit sends only changed lines; failure keys",awaiting the CI run,unit,NOT RUN,apps/web/test/order-actions.test.js
+P1-381,D-0175,Orders,"Order actions in a browser: pickup steps, hold and resume, edit, cancel, paid order shows none; 0 accessibility violations",passed in a local browser run (manual; not in CI),manual,PASS,evidence/M86/order-actions-browser.txt
