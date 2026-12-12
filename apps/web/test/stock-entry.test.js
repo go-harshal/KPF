@@ -73,3 +73,63 @@ test('location: a name and an address; confirming is a separate choice', () => {
   assert.deepEqual(checkLocationForm({ name: '', address: 'abcd' }).problems, ['NAME_LENGTH', 'ADDRESS_LENGTH']);
   assert.equal(checkLocationForm({ name: 'F', address: 'abcde' }).body.validated, false);
 });
+
+test('a stock count: time not in the future, lines named once, zero allowed, never negative', async () => {
+  const { checkCountForm, countedProblem } = await import('../lib/stock-entry.js');
+  const { scheduleIso } = await import('../lib/content-rules.js');
+  const products = new Map([
+    [plain.id, plain],
+    [withVariants.id, withVariants],
+  ]);
+  const prec = (code) => (code === 'KG' ? 3 : 0);
+  const now = new Date('2026-12-12T12:00:00+05:30');
+  assert.equal(countedProblem('0', 3), null);
+  assert.equal(countedProblem('0.000', 3), null);
+  assert.equal(countedProblem('-1', 3), 'QUANTITY_NOT_VALID');
+  assert.equal(countedProblem('1.2345', 3), 'QUANTITY_PRECISION');
+  const ok = checkCountForm(
+    {
+      countedAt: '2026-12-12T09:30',
+      lines: [
+        { productId: plain.id, variantId: '', countedQuantity: '0' },
+        { productId: withVariants.id, variantId: 'c'.repeat(24), countedQuantity: ' 12 ' },
+      ],
+    },
+    products,
+    prec,
+    scheduleIso,
+    now,
+  );
+  assert.deepEqual(ok.body, {
+    countedAt: '2026-12-12T09:30:00+05:30',
+    lines: [
+      { productId: plain.id, countedQuantity: '0', unitCode: 'KG' },
+      { productId: withVariants.id, variantId: 'c'.repeat(24), countedQuantity: '12', unitCode: 'BIRD' },
+    ],
+  });
+  const bad = checkCountForm(
+    {
+      countedAt: '2026-12-13T09:30',
+      lines: [
+        { productId: plain.id, countedQuantity: '1' },
+        { productId: plain.id, countedQuantity: '1' },
+        { productId: withVariants.id, countedQuantity: '2' },
+        { productId: '', countedQuantity: '1' },
+      ],
+    },
+    products,
+    prec,
+    scheduleIso,
+    now,
+  );
+  assert.deepEqual(bad.problems, [
+    { code: 'COUNT_TIME_IN_FUTURE', line: 0 },
+    { code: 'DUPLICATE_LINE', line: 2 },
+    { code: 'VARIANT_REQUIRED', line: 3 },
+    { code: 'PRODUCT_REQUIRED', line: 4 },
+  ]);
+  assert.deepEqual(checkCountForm({ countedAt: '', lines: [] }, products, prec, scheduleIso, now).problems, [
+    { code: 'DATE_TIME_NOT_VALID', line: 0 },
+    { code: 'LINES_REQUIRED', line: 0 },
+  ]);
+});

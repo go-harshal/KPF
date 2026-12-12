@@ -192,11 +192,13 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             <textarea value={form.reason} onChange={set('reason')} rows={2} maxLength={500} />
           </label>
           {problems.length > 0 && !approving && (
-            <ul className="reasons" role="alert">
-              {problems.map((m) => (
-                <li key={m}>{t[`sr_problem_${m}`] ?? m}</li>
-              ))}
-            </ul>
+            <div role="alert">
+              <ul className="reasons">
+                {problems.map((m) => (
+                  <li key={m}>{t[`sa_problem_${m}`] ?? t[`sr_problem_${m}`] ?? m}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <div className="actions">
             <button type="submit" disabled={busy} aria-disabled={busy}>

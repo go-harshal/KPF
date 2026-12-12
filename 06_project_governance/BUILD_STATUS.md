@@ -572,3 +572,4 @@ Staff account detail screen built (D-0172): view, edit, deactivate, reactivate a
 CI for 489894a and cf821c3 (run 48966603747): verify, mobile and api-db all passed. P1-374 is now PASS.
 Opening stock and stock adjustment screens built (D-0173). Browser run on the stand-in passed with 0 accessibility violations (P1-377, manual); unit tests P1-376 await the CI run. Not built in the web: stock counts, adjustment evidence pictures. Next: stock counts, further order actions.
 CI for 164334f (run 48970018689): verify, mobile and api-db all passed. P1-376 is now PASS. (Run 48966941982 for eefd1aa also passed.)
+Stock counts screen built (D-0174). Also fixed a real accessibility fault found by the browser run: lists of problems were inside an element with role=alert, which strips the list meaning; they are now wrapped in a plain alert region on the opening stock, adjustment and count screens. Next: further order actions.

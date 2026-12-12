@@ -288,6 +288,58 @@ const ADJ = [
   },
 ];
 const ADJ_KEYS = new Map();
+const U5 = { id: 'u5', displayName: 'Meena Joshi', role: 'GENERAL_MANAGER' };
+const U1 = { id: 'u1', displayName: 'Asha Verma', role: 'SUPER_ADMIN' };
+const COUNTS = [
+  {
+    id: 'sc1',
+    status: 'SUBMITTED',
+    countedAt: '2026-12-11T06:30:00.000Z',
+    lines: [
+      { productId: P(0), unitCode: 'KG', countedQuantity: '10' },
+      { productId: P(1), unitCode: 'KG', countedQuantity: '3.2' },
+    ],
+    createdBy: U5,
+    version: 2,
+  },
+  {
+    id: 'sc2',
+    status: 'SUBMITTED',
+    countedAt: '2026-12-11T07:30:00.000Z',
+    lines: [{ productId: P(2), unitCode: 'KG', countedQuantity: '5' }],
+    createdBy: U1,
+    version: 2,
+  },
+  {
+    id: 'sc5',
+    status: 'SUBMITTED',
+    countedAt: '2026-12-11T08:30:00.000Z',
+    lines: [{ productId: P(5), unitCode: 'KG', countedQuantity: '0' }],
+    createdBy: U5,
+    version: 2,
+    tooMuch: true,
+  },
+  {
+    id: 'sc3',
+    status: 'DRAFT',
+    countedAt: '2026-12-10T06:30:00.000Z',
+    lines: [{ productId: P(3), unitCode: 'KG', countedQuantity: '0' }],
+    createdBy: U1,
+    version: 1,
+  },
+  {
+    id: 'sc4',
+    status: 'RECONCILED',
+    countedAt: '2026-12-09T06:30:00.000Z',
+    lines: [{ productId: P(4), unitCode: 'KG', countedQuantity: '8', expectedQuantity: '9.5', varianceQuantity: '-1.5' }],
+    createdBy: U5,
+    approvedBy: U1,
+    reconciledAt: '2026-12-09T09:00:00.000Z',
+    version: 3,
+  },
+];
+const COUNT_KEYS = new Map();
+
 const RECEIPT_KEYS = new Map();
 const RECEIPT_LOST = new Set();
 const MOVE_TYPES = ['OPENING_BALANCE', 'RECEIPT', 'SALE_ISSUE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'];
@@ -1141,6 +1193,57 @@ http
           return send(res, 200, { items: rows.slice(start, start + limit), nextCursor, requestId: 'r' });
         };
         const tail = url.pathname.slice('/api/v1/admin/inventory/'.length);
+        if (tail === 'stock-counts' && req.method === 'GET') {
+          let rows = COUNTS;
+          if (q.get('status')) rows = rows.filter((x) => x.status === q.get('status'));
+          return pageOf(rows);
+        }
+        if (tail === 'stock-counts' && req.method === 'POST') {
+          if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const sent = JSON.parse(b || '{}');
+          console.log('COUNTPOST', 'key=' + (key ? 'yes' : 'NO'), 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (COUNT_KEYS.has(key)) return send(res, 201, { data: COUNT_KEYS.get(key), requestId: 'r' });
+          const count = {
+            id: 'sc' + (COUNTS.length + 10),
+            status: 'DRAFT',
+            countedAt: new Date(sent.countedAt).toISOString(),
+            lines: sent.lines.map((l) => ({ ...l })),
+            createdBy: U1,
+            version: 1,
+          };
+          COUNTS.unshift(count);
+          COUNT_KEYS.set(key, count);
+          return send(res, 201, { data: count, requestId: 'r' }, { etag: '"1"' });
+        }
+        if (/^stock-counts\/[^/]+\/(submit|reconcile)$/.test(tail) && req.method === 'POST') {
+          if (role === 'ASSISTANT_MANAGER') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          const key = req.headers['idempotency-key'];
+          if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const [, id, kind] = tail.split('/');
+          const c = COUNTS.find((x) => x.id === id);
+          if (!c) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const sent = JSON.parse(b || '{}');
+          console.log('COUNTACT', kind, id, 'key=' + (key ? 'yes' : 'NO'), 'if-match=' + req.headers['if-match'], b);
+          if (kind === 'submit') {
+            if (c.status !== 'DRAFT') return send(res, 409, { code: 'STOCK_COUNT_NOT_DRAFT', status: 409 });
+            if (sent.expectedVersion !== c.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+            Object.assign(c, { status: 'SUBMITTED', version: c.version + 1 });
+          } else {
+            if (c.createdBy.id === 'u1') return send(res, 403, { code: 'SELF_APPROVAL', status: 403 });
+            if (c.status !== 'SUBMITTED') return send(res, 409, { code: 'STOCK_COUNT_NOT_SUBMITTED', status: 409 });
+            if (sent.expectedVersion !== c.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+            if (c.tooMuch) return send(res, 409, { code: 'INSUFFICIENT_STOCK', status: 409 });
+            c.lines = c.lines.map((l) => ({
+              ...l,
+              expectedQuantity: '4',
+              varianceQuantity: String(Number((Number(l.countedQuantity) - 4).toFixed(3))),
+            }));
+            Object.assign(c, { status: 'RECONCILED', approvedBy: U1, reconciledAt: new Date().toISOString(), version: c.version + 1 });
+          }
+          return send(res, 200, { data: c, requestId: 'r' }, { etag: `"${c.version}"` });
+        }
         if (tail === 'location') {
           if (req.method === 'GET')
             return send(res, 200, {

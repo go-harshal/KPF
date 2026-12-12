@@ -208,11 +208,13 @@ export default function StockOpening({ lang, canConfigure = false }) {
                 {t.sr_locCheck}
               </label>
               {locProblems.length > 0 && (
-                <ul className="reasons" role="alert">
-                  {locProblems.map((m) => (
-                    <li key={m}>{t[`sr_problem_${m}`] ?? m}</li>
-                  ))}
-                </ul>
+                <div role="alert">
+                  <ul className="reasons">
+                    {locProblems.map((m) => (
+                      <li key={m}>{t[`sr_problem_${m}`] ?? m}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <div className="actions">
                 <button type="submit" disabled={busy} aria-disabled={busy}>
@@ -284,11 +286,13 @@ export default function StockOpening({ lang, canConfigure = false }) {
               <textarea value={form.reason} onChange={set('reason')} rows={2} maxLength={500} />
             </label>
             {problems.length > 0 && (
-              <ul className="reasons" role="alert">
-                {problems.map((m) => (
-                  <li key={m}>{t[`sr_problem_${m}`] ?? m}</li>
-                ))}
-              </ul>
+              <div role="alert">
+                <ul className="reasons">
+                  {problems.map((m) => (
+                    <li key={m}>{t[`sr_problem_${m}`] ?? m}</li>
+                  ))}
+                </ul>
+              </div>
             )}
             <div className="actions">
               <button type="submit" disabled={busy} aria-disabled={busy}>

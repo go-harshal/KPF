@@ -7,6 +7,7 @@ const LINKS = [
   ['movements', '/portal/inventory/movements', 'inv_nav_movements'],
   ['opening', '/portal/inventory/opening', 'inv_nav_opening'],
   ['adjustments', '/portal/inventory/adjustments', 'inv_nav_adjustments'],
+  ['counts', '/portal/inventory/counts', 'inv_nav_counts'],
   ['exceptions', '/portal/inventory/exceptions', 'inv_nav_exceptions'],
 ];
 

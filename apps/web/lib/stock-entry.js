@@ -79,3 +79,49 @@ export function checkLocationForm(form) {
   if (address.length < 5 || address.length > 500) problems.push('ADDRESS_LENGTH');
   return problems.length ? { body: null, problems } : { body: { name, address, validated: Boolean(form.validated) }, problems: [] };
 }
+
+/** Like quantityProblem, but zero is allowed: a shelf can really be empty. Never negative. */
+export function countedProblem(text, precision) {
+  const t = trimmed(text);
+  if (!QUANTITY.test(t)) return 'QUANTITY_NOT_VALID';
+  const [whole, frac = ''] = t.split('.');
+  if (frac.replace(/0+$/, '').length > precision) return 'QUANTITY_PRECISION';
+  if (whole.replace(/^0+/, '').length > 9) return 'QUANTITY_TOO_LARGE';
+  return null;
+}
+
+export const MAX_COUNT_LINES = 200;
+
+/**
+ * A stock count: when it was counted (Indian time typed in a date-time box, not in the future) and 1 to 200 lines, one per product and
+ * variant, each with the quantity found on the shelf (zero allowed). `products` maps a product id to its product; `precisionOf` gives a
+ * unit's decimal places. Returns { body, problems } where each problem is { code, line } (line is 1-based, or 0 for the whole form).
+ */
+export function checkCountForm(form, products, precisionOf, toIso, now) {
+  const problems = [];
+  const at = toIso(form.countedAt);
+  if (!at) problems.push({ code: 'DATE_TIME_NOT_VALID', line: 0 });
+  else if (new Date(at) > now) problems.push({ code: 'COUNT_TIME_IN_FUTURE', line: 0 });
+  if (form.lines.length < 1) problems.push({ code: 'LINES_REQUIRED', line: 0 });
+  if (form.lines.length > MAX_COUNT_LINES) problems.push({ code: 'TOO_MANY_LINES', line: 0 });
+  const seen = new Set();
+  const lines = [];
+  form.lines.forEach((l, i) => {
+    const n = i + 1;
+    const product = products.get(l.productId);
+    if (!product) return problems.push({ code: 'PRODUCT_REQUIRED', line: n });
+    if (hasVariants(product) && !l.variantId) return problems.push({ code: 'VARIANT_REQUIRED', line: n });
+    const key = `${l.productId}:${hasVariants(product) ? l.variantId : ''}`;
+    if (seen.has(key)) problems.push({ code: 'DUPLICATE_LINE', line: n });
+    seen.add(key);
+    const q = countedProblem(l.countedQuantity, precisionOf(product.unitCode));
+    if (q) return problems.push({ code: q, line: n });
+    lines.push({
+      productId: product.id,
+      ...(hasVariants(product) ? { variantId: l.variantId } : {}),
+      countedQuantity: trimmed(l.countedQuantity),
+      unitCode: product.unitCode,
+    });
+  });
+  return problems.length ? { body: null, problems } : { body: { countedAt: at, lines }, problems: [] };
+}
