@@ -571,3 +571,4 @@ CI for dd41dd4 (run 48960477216) and e2c5ee8 (run 48964026167, with the real-dat
 Staff account detail screen built (D-0172): view, edit, deactivate, reactivate and Super Admin two-step reset. Browser run on the stand-in passed with 0 accessibility violations (P1-375, manual); unit tests P1-374 await the CI run. Creating and deleting users stay blocked. Next: stock opening balance and adjustments, further order actions.
 CI for 489894a and cf821c3 (run 48966603747): verify, mobile and api-db all passed. P1-374 is now PASS.
 Opening stock and stock adjustment screens built (D-0173). Browser run on the stand-in passed with 0 accessibility violations (P1-377, manual); unit tests P1-376 await the CI run. Not built in the web: stock counts, adjustment evidence pictures. Next: stock counts, further order actions.
+CI for 164334f (run 48970018689): verify, mobile and api-db all passed. P1-376 is now PASS. (Run 48966941982 for eefd1aa also passed.)
