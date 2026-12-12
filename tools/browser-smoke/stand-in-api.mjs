@@ -1805,6 +1805,26 @@ http
         const sent = b ? JSON.parse(b) : {};
         const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
         const canWrite = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        if (kind === 'history') {
+          if (req.method !== 'GET') return send(res, 405, { code: 'METHOD_NOT_ALLOWED', status: 405 });
+          const q = url.searchParams;
+          const day = (n) => new Date(Date.UTC(2026, 11, n, 5, 0)).toISOString();
+          const entries = RULES.flatMap((r, i) => [
+            {
+              ...ruleBody(r),
+              changedAt: day(2 + i),
+              changeAction: 'PUBLISH',
+              changedByUserId: 'u0',
+              changeReason: i === 0 ? 'Winter price' : undefined,
+            },
+            { ...ruleBody(r), changedAt: day(1 + i), changeAction: 'CREATE', changedByUserId: 'u1' },
+          ]);
+          let rows = entries.sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+          if (q.get('productId')) rows = rows.filter((r) => r.productId === q.get('productId'));
+          if (q.get('from')) rows = rows.filter((r) => r.changedAt >= q.get('from'));
+          if (q.get('to')) rows = rows.filter((r) => r.changedAt < q.get('to'));
+          return send(res, 200, { items: rows, nextCursor: null, requestId: 'r' });
+        }
         if (kind === 'class-defaults') {
           if (req.method === 'GET') {
             const q = url.searchParams;

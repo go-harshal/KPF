@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.38
+  version: 1.1.0-draft.39
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.38:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.39:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -5558,7 +5558,7 @@ paths:
         - Pricing
       operationId: get_admin_pricing_history
       summary: Price history
-      description: Price history. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Price history. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Newest change first. Each entry is the rule as it stood after the change, plus changedAt, changeAction, changedByUserId and (for a publish that had one) changeReason.
       responses:
         "200":
           description: Filtered, permission-scoped page. Sensitive fields are masked before serialization.
@@ -20954,6 +20954,24 @@ components:
             - CANCELLED
         version:
           type: integer
+        changedAt:
+          type: string
+          format: date-time
+          description: "Price history entries only: when this change was made."
+        changeAction:
+          type: string
+          enum:
+            - CREATE
+            - UPDATE
+            - END_DATE_CHANGE
+            - PUBLISH
+          description: "Price history entries only: what the change was. END_DATE_CHANGE is a published rule given a new end."
+        changedByUserId:
+          type: string
+          description: "Price history entries only: the staff user who made the change."
+        changeReason:
+          type: string
+          description: "Price history entries only: the reason written when the rule was published, if any."
       additionalProperties: false
     PriceQuoteResource:
       type: object

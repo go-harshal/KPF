@@ -1,4 +1,4 @@
-// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.38
+// Deterministic migration: contract v1.0.0 -> v1.1.0-draft.39
 // Reads the untouched v1.0 YAML and writes the v1.1 YAML. Re-runnable. No hand-edited output.
 import fs from 'node:fs';
 import { parse, stringify } from 'yaml';
@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.38';
+d.info.version = '1.1.0-draft.39';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,24 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.39: the price history says who changed what and when (D-0171)
+// The history read returned only the rule as it stood after each change. The service keeps the change time, the action, the person and the
+// reason for publishing, so the four are added as optional fields that appear on history entries only.
+Object.assign(S.PriceRuleResource.properties, {
+  changedAt: { type: 'string', format: 'date-time', description: 'Price history entries only: when this change was made.' },
+  changeAction: {
+    type: 'string',
+    enum: ['CREATE', 'UPDATE', 'END_DATE_CHANGE', 'PUBLISH'],
+    description: 'Price history entries only: what the change was. END_DATE_CHANGE is a published rule given a new end.',
+  },
+  changedByUserId: { type: 'string', description: 'Price history entries only: the staff user who made the change.' },
+  changeReason: { type: 'string', description: 'Price history entries only: the reason written when the rule was published, if any.' },
+});
+d.paths['/admin/pricing/history'].get.description +=
+  ' Newest change first. Each entry is the rule as it stood after the change, plus changedAt, changeAction, changedByUserId and (for a publish that had one) changeReason.';
+note(
+  'N28 draft.39: price history entries also carry changedAt, changeAction, changedByUserId and changeReason, so the screen can say who changed a price and when (D-0171)',
+);
 // ---------------------------------------------------------------- draft.38: the staff product read carries the unit id and GST rate (D-0165)
 // Editing a product sends the whole product again, and the server replaces unitId and gstRateBps with what is sent. The read returned
 // neither, so a screen could not send them back: saving any edit would have erased the GST rate (and so blocked every price publish).
@@ -2940,7 +2958,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.38:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.39:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

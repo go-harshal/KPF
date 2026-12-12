@@ -1,0 +1,9 @@
+314:prices menu => ['Price rules [current]', 'Pricing classes', 'Default classes', 'Price history']
+444:history menu => ['Price rules', 'Pricing classes', 'Default classes', 'Price history [current]']
+445:history rows => ['6 Dec 2026, 10:30 am | प्रिया शर्मा 0 | Published | Broiler chicken 1 | Trader | 455001 | - | ₹275.50 per KG | 1 Mar 2099, 9:30 am to 1 Apr 2099, 9:30 am', '5 Dec 2026, 10:30 am | प्रिया शर्मा 0 | Published | Broiler chicken 1 | Trader | 455003 | - | ₹240.00 per KG | From 1 Feb 2020, 5:30 am, no end time', '5 Dec 2026, 10:30 am | Staff Person 1 | Rule created | Broiler chicken 1 | Trader | 455001 | - | ₹275.50 per KG | 1 Mar 2099, 9:30 am to 1 Apr 2099, 9:30 am', '4 Dec 2026, 10:30 am | प्रिया शर्मा 0 | Published | Broiler chicken 3 | Trader | 455003 | - | ₹199.00 per KG | 1 Jun 2099, 5:30 am to 1
+446:history has no buttons in the table => 0
+447:history light => axe violations: 0
+448:history filter product: rows and status => (2, ['Showing: 2'])
+449:history hindi dark => axe violations: 0
+450:hindi history first row => 6 दिस॰ 2026, 10:30 am | प्रिया शर्मा 0 | प्रकाशित | ब्रॉयलर चिकन | व्यापारी | 455001 | - | ₹275.50 प्रति KG | 1 मार्च 2099, 9:30 am से 1 अप्रैल 2099, 9:30 am तक
+Note: this run also had one axe finding on the content restore panel (document-title, 1 node) that did not appear in the two earlier runs; it is not on this screen and was not investigated further.

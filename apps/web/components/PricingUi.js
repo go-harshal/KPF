@@ -6,6 +6,7 @@ const LINKS = [
   ['rules', '/portal/prices', 'prc_nav_rules'],
   ['classes', '/portal/prices/classes', 'prc_nav_classes'],
   ['defaults', '/portal/prices/defaults', 'prc_nav_defaults'],
+  ['history', '/portal/prices/history', 'prc_nav_history'],
 ];
 
 /** The current page is marked with aria-current, not by colour alone. */

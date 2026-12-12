@@ -239,3 +239,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.38 (D-0165: the staff product read carries the unit id and GST rate)
 - `ProductResource` gains `unitId` and `gstRateBps`, and `VariantResource` gains `isActive` (the staff screen cannot tell which variants are switched off without it). Editing a product (`patch_admin_catalogue_products_id`) takes the whole product and replaces the unit and the GST rate with what is sent, but the read returned neither, so a screen could not send them back and any edit would have erased the GST rate (and so blocked every price publish with GST_RATE_MISSING). Customer reads are unchanged (they use their own shape).
 - `UnitResource` gains `version`. Editing a unit needs it as `If-Match`, and nothing returned it, so a screen could never save an edit to a unit.
+
+## draft.39 (D-0171: price history entries say who changed what and when)
+- `PriceRuleResource` gains four optional fields that appear on `get_admin_pricing_history` entries only: `changedAt`, `changeAction` (CREATE, UPDATE, END_DATE_CHANGE, PUBLISH), `changedByUserId` and `changeReason`. Before this the history showed rules with no change time or person. No path, operation or required field changed.

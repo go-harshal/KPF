@@ -280,8 +280,8 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       return { items: shown.map((r) => toPriceRuleResource(r, now)), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
     },
 
-    // GET /admin/pricing/history: each entry is shown as the rule as it stood after that change (the contract's page item is a
-    // rule; who changed it, when and why are kept in the database and the audit log but the contract has no field for them).
+    // GET /admin/pricing/history: each entry is the rule as it stood after that change plus when, what, who and (for a publish) why
+    // (contract draft.39).
     async history({ query = {} }) {
       const limit = parseLimit(query.limit);
       const filter = {};
@@ -311,7 +311,13 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       const shown = more ? rows.slice(0, limit) : rows;
       const last = shown[shown.length - 1];
       return {
-        items: shown.map((h) => toPriceRuleResource(h.after, h.changedAt)),
+        items: shown.map((h) => ({
+          ...toPriceRuleResource(h.after, h.changedAt),
+          changedAt: h.changedAt.toISOString(),
+          changeAction: h.action,
+          changedByUserId: String(h.changedBy),
+          ...(h.reason ? { changeReason: h.reason } : {}),
+        })),
         nextCursor: more ? encodeCursor({ createdAt: last.changedAt, _id: last._id }) : null,
       };
     },

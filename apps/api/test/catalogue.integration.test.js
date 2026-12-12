@@ -1002,6 +1002,11 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal(all.status, 200, JSON.stringify(all.json));
       assert.equal(all.json.items.length, 2);
       assert.ok(all.json.nextCursor);
+      for (const entry of all.json.items) {
+        assert.ok(!Number.isNaN(Date.parse(entry.changedAt)), 'each entry says when it was changed');
+        assert.ok(['CREATE', 'UPDATE', 'END_DATE_CHANGE', 'PUBLISH'].includes(entry.changeAction), entry.changeAction);
+        assert.match(entry.changedByUserId, /^[a-f0-9]{24}$/);
+      }
       const next = await call(
         'GET',
         `/admin/pricing/history?productId=${withRate}&limit=2&cursor=${encodeURIComponent(all.json.nextCursor)}`,
