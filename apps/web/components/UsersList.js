@@ -1,7 +1,8 @@
 'use client';
 // Staff users list (screen A03). Server-side filtering and cursor paging: the page asks the API for 25 at a time and never holds
-// the whole list. Read only; creating or changing users comes with the rest of A03 once the API settles the first-password step (D-0110).
+// the whole list. Each name opens the account page; adding a new user waits on the API's first-password step (D-0110).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 
@@ -120,7 +121,9 @@ export default function UsersList({ lang }) {
             <tbody>
               {rows.map((u) => (
                 <tr key={u.id}>
-                  <th scope="row">{u.fullName || '-'}</th>
+                  <th scope="row">
+                    <Link href={`/portal/users/${u.id}`}>{u.fullName || u.email}</Link>
+                  </th>
                   <td>{u.email}</td>
                   <td>{u.mobileMasked ?? '-'}</td>
                   <td>{u.managementRole ? (t[`role_${u.managementRole}`] ?? u.managementRole) : '-'}</td>

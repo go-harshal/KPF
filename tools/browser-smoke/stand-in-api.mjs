@@ -18,6 +18,11 @@ const USERS = Array.from({ length: 30 }, (_, i) => ({
   status: STATUS[i % 4],
   createdAt: new Date(Date.UTC(2026, 10, 1 + (i % 28), 5, 30)).toISOString(),
 }));
+USERS[10].status = 'ACTIVE'; // an active Assistant Manager to deactivate (the list tests do not depend on its status)
+USERS[10].reportsToUserId = 'u1';
+const userVersions = new Map(); // id -> version; every staff change bumps it
+const mfaReset = new Set(); // ids whose authenticator was reset in this run
+const userBody = (u) => ({ ...u, version: userVersions.get(u.id) ?? 1, updatedAt: '2026-12-10T06:00:00.000Z' });
 // CMS content (made-up): terms does not exist yet (the first save creates it); privacy has an earlier and a live version.
 const cmsDocs = new Map([
   [
@@ -2194,6 +2199,55 @@ http
           data: { dateRange: { range, from, to, timeZone: 'Asia/Kolkata' }, role, generatedAt: new Date().toISOString(), widgets },
           requestId: 'r',
         });
+      }
+      {
+        const m = url.pathname.match(/^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset))?$/);
+        if (m) {
+          if (!role) return send(res, 401, {});
+          if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });
+          const u = USERS.find((x) => x.id === m[1]);
+          if (!u) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const ver = userVersions.get(u.id) ?? 1;
+          const out = () => send(res, 200, { data: userBody(u), requestId: 'r' }, { etag: `"${userVersions.get(u.id) ?? 1}"` });
+          if (req.method === 'GET') return out();
+          const sent = JSON.parse(b || '{}');
+          console.log(
+            'USRACT',
+            req.method,
+            m[2] ?? 'patch',
+            u.id,
+            'if-match=' + req.headers['if-match'],
+            'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
+            JSON.stringify(sent),
+          );
+          if (m[2] === 'mfa/reset') {
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            stepUp.fresh = false;
+            if (u.id === 'u0') return send(res, 403, { code: 'SELF_MFA_RESET_REFUSED', status: 403 });
+            if (mfaReset.has(u.id)) return send(res, 409, { code: 'MFA_NOT_ENROLLED', status: 409 });
+            mfaReset.add(u.id);
+            return out();
+          }
+          if (req.headers['if-match'] !== `"${ver}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (m[2] === 'reactivate') {
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            stepUp.fresh = false;
+          }
+          if (m[2]) {
+            if (u.id === 'u0') return send(res, 409, { code: 'SELF_ACTION_REFUSED', status: 409 });
+            if (m[2] === 'deactivate' ? u.status !== 'ACTIVE' : u.status !== 'DEACTIVATED')
+              return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
+            u.status = m[2] === 'deactivate' ? 'DEACTIVATED' : 'ACTIVE';
+          } else {
+            if (sent.mobile && sent.mobile.endsWith('000000000')) return send(res, 409, { code: 'USER_DETAILS_IN_USE', status: 409 });
+            if (sent.fullName) u.fullName = sent.fullName;
+            if (sent.mobile) u.mobileMasked = '+91 ******' + sent.mobile.slice(-4);
+            if (sent.role) u.managementRole = sent.role;
+            if (sent.reportsToUserId !== undefined) u.reportsToUserId = sent.reportsToUserId || undefined;
+          }
+          userVersions.set(u.id, ver + 1);
+          return out();
+        }
       }
       if (url.pathname === '/api/v1/admin/users') {
         if (!role) return send(res, 401, {});
