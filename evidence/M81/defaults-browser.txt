@@ -1,0 +1,12 @@
+Default pricing classes (A10), real Chrome against the stand-in server (not the real API), Super Admin, 2026-12-12. Run exit 0.
+defaults menu => ['Price rules', 'Pricing classes', 'Default classes [current]']
+defaults rows => ['455001 | Trader | Wholesale (WHOLESALE) | 2 Dec 2026, 10:30 am | Edit']
+defaults list light => axe violations: 0
+defaults form focus => Default class
+defaults form light => axe violations: 0
+defaults empty form problems => ['This is required.', 'This is required.']
+defaults after set => ['455001 | Trader | Wholesale (WHOLESALE) | 2 Dec 2026, 10:30 am | Edit', '455003 | Restaurant | Wholesale (WHOLESALE) | 12 Dec 2026, 3:23 pm | Edit']
+defaults edit: fixed boxes => (True, True, '0b0000000000000000000001')
+defaults filter empty => No default classes are set for this filter.
+defaults hindi dark => axe violations: 0
+hindi defaults row => ['455001 | व्यापारी | थोक (WHOLESALE) | 2 दिस॰ 2026, 10:30 am | संपादित करें']

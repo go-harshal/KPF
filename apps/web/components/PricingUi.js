@@ -5,6 +5,7 @@ import { messages } from '../lib/i18n.js';
 const LINKS = [
   ['rules', '/portal/prices', 'prc_nav_rules'],
   ['classes', '/portal/prices/classes', 'prc_nav_classes'],
+  ['defaults', '/portal/prices/defaults', 'prc_nav_defaults'],
 ];
 
 /** The current page is marked with aria-current, not by colour alone. */

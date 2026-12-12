@@ -656,6 +656,14 @@ const PRICING_CLASSES = [
   { id: '0b0000000000000000000001', code: 'WHOLESALE', name: { en: 'Wholesale', hi: 'थोक' }, status: 'ACTIVE', version: 1 },
   { id: '0b0000000000000000000002', code: 'RETAIL', name: { en: 'Retail', hi: 'खुदरा' }, status: 'INACTIVE', version: 1 },
 ];
+const CLASS_DEFAULTS = [
+  {
+    pinCodeId: '0a0000000000000000000001',
+    customerType: 'TRADER',
+    pricingClassId: '0b0000000000000000000001',
+    updatedAt: '2026-12-02T05:00:00.000Z',
+  },
+];
 const RULES = [
   {
     id: '0d0000000000000000000001',
@@ -1797,6 +1805,41 @@ http
         const sent = b ? JSON.parse(b) : {};
         const refuse = (errors) => send(res, 422, { code: 'VALIDATION_ERROR', status: 422, meta: { errors } });
         const canWrite = role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER';
+        if (kind === 'class-defaults') {
+          if (req.method === 'GET') {
+            const q = url.searchParams;
+            const rows = CLASS_DEFAULTS.filter(
+              (d) =>
+                (!q.get('pinCodeId') || d.pinCodeId === q.get('pinCodeId')) &&
+                (!q.get('customerType') || d.customerType === q.get('customerType')),
+            );
+            return send(res, 200, { items: rows, nextCursor: null, requestId: 'r' });
+          }
+          console.log('PRCACT', req.method, 'class-defaults', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+          if (!canWrite) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+          if (req.method !== 'PUT') return send(res, 405, { code: 'METHOD_NOT_ALLOWED', status: 405 });
+          const errors = [];
+          if (!/^[0-9a-f]{24}$/.test(sent.pinCodeId ?? '')) errors.push({ path: 'pinCodeId', message: 'ID_NOT_VALID' });
+          if (!['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'].includes(sent.customerType))
+            errors.push({ path: 'customerType', message: 'CUSTOMER_TYPE_NOT_VALID' });
+          if (sent.pricingClassId !== undefined && PRICING_CLASSES.find((c) => c.id === sent.pricingClassId)?.status !== 'ACTIVE')
+            errors.push({ path: 'pricingClassId', message: 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE' });
+          if (errors.length) return refuse(errors);
+          const at = CLASS_DEFAULTS.findIndex((d) => d.pinCodeId === sent.pinCodeId && d.customerType === sent.customerType);
+          if (sent.pricingClassId === undefined) {
+            if (at >= 0) CLASS_DEFAULTS.splice(at, 1);
+            return send(res, 200, { data: { pinCodeId: sent.pinCodeId, customerType: sent.customerType }, requestId: 'r' });
+          }
+          const row = {
+            pinCodeId: sent.pinCodeId,
+            customerType: sent.customerType,
+            pricingClassId: sent.pricingClassId,
+            updatedAt: new Date().toISOString(),
+          };
+          if (at >= 0) CLASS_DEFAULTS[at] = row;
+          else CLASS_DEFAULTS.push(row);
+          return send(res, 200, { data: row, requestId: 'r' });
+        }
         if (kind === 'classes') {
           if (req.method === 'GET') return send(res, 200, { items: PRICING_CLASSES, nextCursor: null, requestId: 'r' });
           console.log(
