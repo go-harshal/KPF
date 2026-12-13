@@ -947,6 +947,7 @@ const settingBody = () => ({
   },
   requestId: 'r',
 });
+const kpiPrefs = { ids: null, version: 0 }; // this person's saved dashboard cards (stand-in)
 const session = (role) => ({ user: { id: 'u1' }, accessToken: 'SECRETTOKEN_ROLE_' + role, expiresInSeconds: 3600 });
 http
   .createServer((req, res) => {
@@ -2802,6 +2803,70 @@ http
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
       }
+      if (url.pathname === '/api/v1/admin/reports/kpi-catalogue') {
+        if (!role) return send(res, 401, {});
+        return send(res, 200, {
+          items: [
+            {
+              id: 'orders_placed',
+              label: { en: 'Orders placed', hi: 'दिए गए ऑर्डर' },
+              format: 'NUMBER',
+              permissionKey: 'orders',
+              roles: [],
+            },
+            {
+              id: 'net_order_value',
+              label: { en: 'Net order value', hi: 'शुद्ध ऑर्डर मूल्य' },
+              format: 'CURRENCY',
+              permissionKey: 'orders',
+              roles: [],
+              description: 'Orders after discount, GST included.',
+            },
+            {
+              id: 'orders_pending_approval',
+              label: { en: 'Orders waiting for approval', hi: 'अनुमोदन की प्रतीक्षा में ऑर्डर' },
+              format: 'NUMBER',
+              permissionKey: 'orders',
+              roles: [],
+            },
+            { id: 'tickets_open', label: { en: 'Open tickets', hi: 'खुले टिकट' }, format: 'NUMBER', permissionKey: 'tickets', roles: [] },
+          ],
+          nextCursor: null,
+          requestId: 'r',
+        });
+      }
+      if (url.pathname === '/api/v1/admin/dashboard/preferences' && req.method === 'PUT') {
+        if (!role) return send(res, 401, {});
+        const body = JSON.parse(b);
+        const known = ['orders_placed', 'net_order_value', 'orders_pending_approval', 'tickets_open'];
+        console.log(
+          'PREFS if-match=' +
+            (req.headers['if-match'] ?? 'none') +
+            ' ids=' +
+            body.selectedKpiIds.join(',') +
+            ' pos=' +
+            body.layout.map((l) => l.position).join(','),
+        );
+        if (body.selectedKpiIds.some((id) => !known.includes(id))) return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
+        if (kpiPrefs.version && req.headers['if-match'] !== '"' + kpiPrefs.version + '"')
+          return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        kpiPrefs.ids = body.selectedKpiIds;
+        kpiPrefs.version += 1;
+        const cards = { orders_placed: 128, net_order_value: 24000050, orders_pending_approval: 12, tickets_open: 4 };
+        return send(
+          res,
+          200,
+          {
+            data: {
+              role,
+              generatedAt: new Date().toISOString(),
+              widgets: kpiPrefs.ids.map((id) => ({ id, label: { en: id }, format: 'NUMBER', value: cards[id] })),
+            },
+            requestId: 'r',
+          },
+          { etag: '"' + kpiPrefs.version + '"' },
+        );
+      }
       if (url.pathname === '/api/v1/admin/dashboard') {
         if (!role) return send(res, 401, {});
         const range = url.searchParams.get('range') ?? 'MONTH';
@@ -2809,7 +2874,7 @@ http
         const to = url.searchParams.get('to') ?? '2026-12-10';
         if (range === 'CUSTOM' && (Date.parse(to) - Date.parse(from)) / 86400000 > 400)
           return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
-        const widgets = [
+        const everyCard = [
           { id: 'orders_placed', label: { en: 'Orders placed', hi: 'दिए गए ऑर्डर' }, format: 'NUMBER', value: 128 },
           {
             id: 'net_order_value',
@@ -2823,11 +2888,18 @@ http
             format: 'NUMBER',
             value: 12,
           },
+          { id: 'tickets_open', label: { en: 'Open tickets', hi: 'खुले टिकट' }, format: 'NUMBER', value: 4 },
         ];
-        return send(res, 200, {
-          data: { dateRange: { range, from, to, timeZone: 'Asia/Kolkata' }, role, generatedAt: new Date().toISOString(), widgets },
-          requestId: 'r',
-        });
+        const widgets = kpiPrefs.ids ? kpiPrefs.ids.map((id) => everyCard.find((c) => c.id === id)) : everyCard;
+        return send(
+          res,
+          200,
+          {
+            data: { dateRange: { range, from, to, timeZone: 'Asia/Kolkata' }, role, generatedAt: new Date().toISOString(), widgets },
+            requestId: 'r',
+          },
+          kpiPrefs.version ? { etag: '"' + kpiPrefs.version + '"' } : {},
+        );
       }
       {
         const m = url.pathname.match(/^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset))?$/);

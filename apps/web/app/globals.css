@@ -659,3 +659,24 @@ select {
 .recovery-codes code {
   user-select: all;
 }
+
+/* Choosing dashboard cards: each row is a name and its buttons, wrapping on a narrow screen. */
+.kpi-chooser {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+}
+.kc-list {
+  padding-left: 1.5rem;
+}
+.kc-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.kc-name {
+  flex: 1 1 14rem;
+}

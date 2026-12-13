@@ -1,0 +1,30 @@
+Browser run, real Chrome, stand-in API (not the real API; cards and figures are made up). Dashboard card chooser (D-0182). 2026-12-13.
+cards before (none saved: all) => ['Orders placed', 'Net order value', 'Orders waiting for approval', 'Open tickets']
+open: focus => Choose your dashboard cards
+open: shown => ['Orders placed', 'Net order value', 'Orders waiting for approval', 'Open tickets']
+chooser open => axe violations: 0
+after move: shown => ['Net order value', 'Orders placed', 'Orders waiting for approval', 'Open tickets']
+     Orders placed is now number 2 of 4.
+after move: focus still on the moved card button => Move Orders placed down
+first row Up disabled => True
+after remove: focus => Shown, in order (3)
+after remove: not shown list => ['Open tickets']
+chooser changed => axe violations: 0
+after save: cards => ['Net order value', 'Orders placed', 'Orders waiting for approval']
+after save: focus => Choose cards
+reopen: shown => ['Net order value', 'Orders placed', 'Orders waiting for approval']
+reopen: save disabled until a change => True
+second tab saved: cards => ['Orders placed', 'Orders waiting for approval']
+stale save: message => Your cards were changed somewhere else. Close this panel, open it again and redo your change.
+     focus on message: True
+cancel: focus back on the open button => Choose cards
+hindi: title => डैशबोर्ड के कार्ड चुनें
+narrow: horizontal overflow => False
+chooser hindi narrow => axe violations: 0
+console errors (page errors only) => []
+exit 0
+Server calls seen by the stand-in:
+PREFS if-match=none ids=net_order_value,orders_placed,orders_pending_approval pos=0,1,2
+PREFS if-match="1" ids=orders_placed,orders_pending_approval pos=0,1
+PREFS if-match="1" ids=net_order_value,orders_pending_approval pos=0,1
+Not covered: the real API (catalogue per role, Marketing); Hindi wording; screen reader; keyboard-only beyond the one move; Safari/Edge.

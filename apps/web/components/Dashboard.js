@@ -7,6 +7,7 @@ import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { formatDay, formatKpi } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
 import ActionQueue from './ActionQueue.js';
+import KpiChooser from './KpiChooser.js';
 import RecentOrders from './RecentOrders.js';
 import TrendChart from './TrendChart.js';
 
@@ -18,6 +19,7 @@ export default function Dashboard({ lang }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [data, setData] = useState(null);
+  const [etag, setEtag] = useState(null); // the version of this person's saved card choices; null while none are saved
   const [trend, setTrend] = useState(null);
   const [queue, setQueue] = useState(null);
   const [recent, setRecent] = useState(null);
@@ -38,6 +40,7 @@ export default function Dashboard({ lang }) {
       if (ticket !== latest.current) return;
       if (res.ok) {
         setData(res.data);
+        setEtag(res.etag ?? null);
         setTrend(tr.ok ? tr.data : null);
         setQueue(qu.ok ? qu.data : null);
         setRecent(rc.ok ? (rc.page?.items ?? []) : null);
@@ -96,6 +99,19 @@ export default function Dashboard({ lang }) {
         )}
       </div>
 
+      {data && (
+        <KpiChooser
+          lang={lang}
+          widgets={data?.widgets ?? []}
+          etag={etag}
+          onSaved={(fresh, newTag) => {
+            // The save answers with the dashboard for this month; take it as it is and reload the chosen period.
+            setData((d) => ({ ...(d ?? {}), widgets: fresh.widgets }));
+            setEtag(newTag ?? null);
+            if (range !== 'CUSTOM') load({ range });
+          }}
+        />
+      )}
       <p role="status" aria-live="polite" className="table-note">
         {state === 'loading' && t.users_loading}
         {state === 'ready' && shown && `${t.dash_period}: ${formatDay(shown.from, lang)} – ${formatDay(shown.to, lang)} (${t.dash_ist})`}
