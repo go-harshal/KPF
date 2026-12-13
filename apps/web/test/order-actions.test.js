@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { actionPath, checkEdit, failureKey, isUnpaid, orderActions, startQuantities, transitionBody } from '../lib/order-actions.js';
+import {
+  actionPath,
+  checkActual,
+  checkEdit,
+  checkPartial,
+  unitChoices,
+  failureKey,
+  isUnpaid,
+  orderActions,
+  startQuantities,
+  transitionBody,
+} from '../lib/order-actions.js';
 
 const order = (status, extra = {}) => ({
   id: 'o1',
@@ -17,8 +28,8 @@ const order = (status, extra = {}) => ({
 test('which actions an order offers, by state; nobody without write sees any', () => {
   const w = { canWrite: true };
   assert.deepEqual(orderActions(order('PENDING_APPROVAL'), w), ['cancel']);
-  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'reprice', 'cancel']);
-  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'reprice', 'cancel']);
+  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'partial', 'actual', 'reprice', 'cancel']);
+  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'partial', 'actual', 'reprice', 'cancel']);
   assert.deepEqual(orderActions(order('PROCESSING'), w), ['ready_for_pickup', 'hold']);
   assert.deepEqual(orderActions(order('READY_FOR_PICKUP'), w), ['collected', 'hold']);
   assert.deepEqual(orderActions(order('COLLECTED'), w), ['complete']);
@@ -77,4 +88,42 @@ test('failures map to a stable text key', () => {
   assert.equal(failureKey(409, 'WHATEVER'), 'conflict');
   assert.equal(failureKey(422, ''), 'invalid');
   assert.equal(failureKey(500, ''), 'failed');
+});
+
+test('actual quantity: one line per unit; a shared unit is refused before sending', () => {
+  const o = order('CONFIRMED');
+  assert.deepEqual(unitChoices(o), [
+    { unitCode: 'KG', usable: true },
+    { unitCode: 'BIRD', usable: true },
+  ]);
+  assert.deepEqual(checkActual(o, 'KG', ' 12.35 ', ' scale 2 ').body, {
+    measuredQuantity: '12.35',
+    unitCode: 'KG',
+    measurementSource: 'MANUAL',
+    reason: 'scale 2',
+  });
+  assert.deepEqual(checkActual(o, 'KG', '12', '').body, { measuredQuantity: '12', unitCode: 'KG', measurementSource: 'MANUAL' });
+  assert.deepEqual(checkActual(o, '', '12', '').problems, [{ code: 'UNIT_REQUIRED', line: 0 }]);
+  assert.deepEqual(checkActual(o, 'KG', '0', '').problems, [{ code: 'QUANTITY_NOT_VALID', line: 0 }]);
+  assert.deepEqual(
+    checkActual(o, 'KG', 'abc', 'x'.repeat(501)).problems.map((p) => p.code),
+    ['QUANTITY_NOT_VALID', 'REASON_LENGTH_MAX'],
+  );
+  const shared = { ...o, lines: [...o.lines, { productId: 'p3', quantity: '1', unitCode: 'KG' }] };
+  assert.equal(unitChoices(shared)[0].usable, false);
+  assert.equal(checkActual(shared, 'KG', '3', '').problems[0].code, 'MORE_THAN_ONE_LINE_WITH_THIS_UNIT');
+});
+
+test('partial fulfilment: only lower quantities, never zero, with a consent reference', () => {
+  const o = order('CONFIRMED');
+  const ok = checkPartial(o, { p1: '2', 'p2:v1': '6' }, ' Phone call 12 Dec, Ravi ');
+  assert.deepEqual(ok.body, {
+    lines: [{ orderLineId: 'p2:v1', fulfilledQuantity: '6', unitCode: 'BIRD' }],
+    customerConsentReference: 'Phone call 12 Dec, Ravi',
+  });
+  assert.deepEqual(checkPartial(o, { p1: '3', 'p2:v1': '10' }, 'r').problems, [{ code: 'MUST_BE_LOWER', line: 1 }]);
+  assert.deepEqual(checkPartial(o, { p1: '0', 'p2:v1': '10' }, 'r').problems, [{ code: 'QUANTITY_NOT_VALID', line: 1 }]);
+  assert.deepEqual(checkPartial(o, { p1: '2', 'p2:v1': '10' }, 'r').problems, [{ code: 'NOTHING_CHANGED', line: 0 }]);
+  assert.deepEqual(checkPartial(o, { p1: '1', 'p2:v1': '10' }, '  ').problems, [{ code: 'CONSENT_REFERENCE_LENGTH', line: 0 }]);
+  assert.equal(checkPartial(o, { p1: '1', 'p2:v1': '10' }, 'x'.repeat(201)).problems[0].code, 'CONSENT_REFERENCE_LENGTH');
 });

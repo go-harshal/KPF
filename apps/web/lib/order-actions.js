@@ -21,7 +21,7 @@ export function orderActions(order, { canWrite }) {
       return ['cancel'];
     case 'CONFIRMED':
     case 'PAYMENT_PENDING':
-      return unpaid ? ['edit', 'reprice', 'cancel'] : [];
+      return unpaid ? ['edit', 'partial', 'actual', 'reprice', 'cancel'] : [];
     case 'PROCESSING':
       return ['ready_for_pickup', 'hold'];
     case 'READY_FOR_PICKUP':
@@ -86,4 +86,48 @@ export function failureKey(status, code) {
       : 'conflict';
   if (status === 422) return 'invalid';
   return 'failed';
+}
+
+const DECIMAL = /^\d+(\.\d+)?$/;
+const nonZero = (q) => DECIMAL.test(q) && /[1-9]/.test(q);
+
+/** Units that appear on exactly one line: the API applies a measured weight to "the line sold in that unit" and refuses a shared unit. */
+export function unitChoices(order) {
+  const count = {};
+  for (const l of order.lines) count[l.unitCode] = (count[l.unitCode] ?? 0) + 1;
+  return Object.keys(count).map((unitCode) => ({ unitCode, usable: count[unitCode] === 1 }));
+}
+
+/** The measured quantity of the one line sold in `unitCode`. Returns { body, problems }; a problem is { code, line }. */
+export function checkActual(order, unitCode, measured, reason) {
+  const problems = [];
+  const choice = unitChoices(order).find((u) => u.unitCode === unitCode);
+  if (!choice) problems.push({ code: 'UNIT_REQUIRED', line: 0 });
+  else if (!choice.usable) problems.push({ code: 'MORE_THAN_ONE_LINE_WITH_THIS_UNIT', line: 0 });
+  const q = String(measured ?? '').trim();
+  if (!nonZero(q)) problems.push({ code: 'QUANTITY_NOT_VALID', line: 0 });
+  const r = String(reason ?? '').trim();
+  if (r.length > 500) problems.push({ code: 'REASON_LENGTH_MAX', line: 0 });
+  if (problems.length) return { body: null, problems };
+  return { body: { measuredQuantity: q, unitCode, measurementSource: 'MANUAL', ...(r ? { reason: r } : {}) }, problems: [] };
+}
+
+/**
+ * Partial fulfilment: lines whose quantity goes DOWN (never to zero; to drop everything, cancel). Only changed lines are sent. The
+ * customer's agreement is written down as a reference (1 to 200 characters), because the customer must agree (PRD 12.4).
+ */
+export function checkPartial(order, quantities, reference) {
+  const problems = [];
+  const lines = [];
+  order.lines.forEach((l, i) => {
+    const key = lineKey(l);
+    const q = String(quantities[key] ?? '').trim();
+    if (!nonZero(q)) return problems.push({ code: 'QUANTITY_NOT_VALID', line: i + 1 });
+    if (Number(q) > Number(l.quantity)) return problems.push({ code: 'MUST_BE_LOWER', line: i + 1 });
+    if (Number(q) < Number(l.quantity)) lines.push({ orderLineId: key, fulfilledQuantity: q, unitCode: l.unitCode });
+  });
+  const ref = String(reference ?? '').trim();
+  if (ref.length < 1 || ref.length > 200) problems.push({ code: 'CONSENT_REFERENCE_LENGTH', line: 0 });
+  if (!problems.length && lines.length === 0) problems.push({ code: 'NOTHING_CHANGED', line: 0 });
+  return problems.length ? { body: null, problems } : { body: { lines, customerConsentReference: ref }, problems: [] };
 }

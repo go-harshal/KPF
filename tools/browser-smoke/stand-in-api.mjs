@@ -61,7 +61,7 @@ const cmsResource = (key, content, version, status, extra = {}) => ({
 const orderBoxes = new Map(); // one little state per order id, so each can be decided once
 const boxOf = (id) => {
   // o10 starts approved and unpaid, o11 in processing, o12 on hold: the further order actions are tried on these.
-  const seeded = { o10: 'PAYMENT_PENDING', o11: 'PROCESSING', o12: 'ON_HOLD', o13: 'PAYMENT_PENDING' }[id];
+  const seeded = { o10: 'PAYMENT_PENDING', o11: 'PROCESSING', o12: 'ON_HOLD', o13: 'PAYMENT_PENDING', o14: 'PAYMENT_PENDING' }[id];
   if (!orderBoxes.has(id))
     orderBoxes.set(id, {
       status: seeded ?? 'PENDING_APPROVAL',
@@ -2423,6 +2423,37 @@ http
           box.reason = last === 'cancel' ? sent.reason : box.reason;
           box.version += 1;
           return send(res, 200, orderBody(parts[parts.length - 2]));
+        }
+        if (req.method === 'POST' && ['set-actual-quantity', 'partial-fulfilment'].includes(last)) {
+          const oid = parts[parts.length - 2];
+          const box = boxOf(oid);
+          const key = req.headers['idempotency-key'];
+          if (!key || key.length < 16) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          console.log('QTY', last, b);
+          const sent = JSON.parse(b || '{}');
+          if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(box.status) || box.paid)
+            return send(res, 409, { code: 'ORDER_STATUS_NOT_ALLOWED', status: 409 });
+          if (last === 'set-actual-quantity') {
+            const id1 = { KG: P(1), TRAY: P(2) }[sent.unitCode];
+            if (!id1)
+              return send(res, 422, {
+                code: 'VALIDATION_FAILED',
+                status: 422,
+                errors: [{ path: 'unitCode', message: 'NO_LINE_WITH_THIS_UNIT' }],
+              });
+            box.quantities[id1] = sent.measuredQuantity;
+          } else {
+            const bad = (sent.lines ?? []).flatMap((l, i) =>
+              Number(l.fulfilledQuantity) >= 12.5 && l.orderLineId === P(1)
+                ? [{ path: `lines[${i}].fulfilledQuantity`, message: 'MUST_BE_LOWER_AND_ABOVE_ZERO' }]
+                : [],
+            );
+            if (bad.length) return send(res, 422, { code: 'VALIDATION_FAILED', status: 422, errors: bad });
+            for (const l of sent.lines ?? []) box.quantities[l.orderLineId] = l.fulfilledQuantity;
+          }
+          box.status = 'CONFIRMED';
+          box.version += 1;
+          return send(res, 200, orderBody(oid));
         }
         if (req.method === 'PATCH') {
           const box = boxOf(id);

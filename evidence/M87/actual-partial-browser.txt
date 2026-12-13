@@ -1,0 +1,11 @@
+Browser run, real Chrome, stand-in API (not the real API). Actual quantity and partial fulfilment (D-0176). 2026-12-13.
+reprice message => The order was changed. The customer must accept the new price before paying.
+o14 buttons => ['Change quantities', 'Partial fulfilment', 'Enter actual quantity', 'Price again', 'Cancel order']
+actual: nothing chosen => ['Choose the unit of the line you measured.', 'Enter an amount above zero: digits and one decimal point only.']
+order actual quantity form => axe violations: 0
+actual: after => The order was changed. The customer must accept the new price before paying.
+partial: raising refused => ['Line 1: Partial fulfilment can only lower the amount. To raise it, use change quantities.']
+order partial fulfilment problem => axe violations: 0
+partial: after => The order was changed. The customer must accept the new price before paying.
+Whole run: exit 0; axe checks with violations: 0 of 124.
+Not covered: real API; General Manager view; screen reader; keyboard-only; Safari/Edge; Hindi wording.
