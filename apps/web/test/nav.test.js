@@ -52,6 +52,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'grievances',
       'privacy',
       'audit',
+      'dataCentre',
       'settings',
     ],
   );

@@ -580,3 +580,5 @@ Further order actions built (D-0175): edit quantities, cancel, hold, resume, rea
 Actual quantity and partial fulfilment built (D-0176). Open for the owner: PRD 11.3 says a paid order with a stock problem is resolved by partial fulfilment, but the API only changes unpaid orders.
 
 Grievances and data-rights requests screens built (D-0178). Owner ruling D-0177 recorded: paid stock problems are settled manually outside the app. Customer suspend and reactivate has no API operation and no PRD rule, so it stays unbuilt.
+
+Sales exports screen built (D-0179). Notification templates, routing and providers and the imports have no API yet, so no screen: owner decision on events, placeholders and wording is needed first.

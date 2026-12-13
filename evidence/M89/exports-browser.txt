@@ -1,0 +1,12 @@
+Browser run, real Chrome, stand-in API (not the real API; the stand-in file is a dummy, not a real workbook). Sales exports (D-0179). 2026-12-13.
+data centre exports => axe violations: 0
+exports: report choices => ['Monthly sales', 'Yearly sales (financial year)']
+exports: yearly choices => ['Monthly sales', 'Yearly sales (financial year)', '2026-27']
+exports: authenticator prompt => shown
+exports: after asking => The file was asked for. It appears below when it is ready.
+exports: job row => Monthly sales | 13 Dec 2026, 3:30 pm | Ready | 13 Dec 2026, 3:45 pm | Save the file
+data centre exports ready => axe violations: 0
+exports: saved file name => KPF-sales-monthly-000001.xlsx
+Request sent: EXPORT {"exportType":"SALES_MONTHLY","filters":{"year":"2026","month":"12","customerType":"TRADER"},"format":"XLSX","watermark":true}
+Whole run: exit 0; axe checks with violations: 0 of 133.
+Not covered: real API and a real Excel file; Hindi wording; screen reader; keyboard-only; Safari/Edge; expiry after 15 minutes; the 5-file limit. In the yearly-choices line the selector read the report list too; the year list starts at 2026-27.

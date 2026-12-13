@@ -139,6 +139,16 @@ const rightsPriv = new Map(
     },
   ].map((x) => [x.id, x]),
 );
+// Export jobs for the data centre screen: asking makes a QUEUED job, the next read PROCESSING, the one after READY.
+const exportJobs = new Map();
+const viewJob = (job) => {
+  const j = { ...job };
+  delete j.reads;
+  return {
+    ...j,
+    ...(j.status === 'READY' ? { expiresAt: '2026-12-13T10:15:00.000Z', downloadUrl: 'http://stand-in/x' } : {}),
+  };
+};
 const orderBoxes = new Map(); // one little state per order id, so each can be decided once
 const boxOf = (id) => {
   // o10 starts approved and unpaid, o11 in processing, o12 on hold: the further order actions are tried on these.
@@ -2469,6 +2479,51 @@ http
         const items = rows.slice(start, start + limit).map(regBody);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/exports')) {
+        if (!role) return send(res, 401, {});
+        if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const parts = url.pathname.split('/').slice(5); // [] | [id] | [id, 'download']
+        if (req.method === 'POST' && parts.length === 0) {
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          stepUp.fresh = false;
+          if (!req.headers['idempotency-key']) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          const sent = JSON.parse(b || '{}');
+          console.log('EXPORT', b);
+          if (!['SALES_MONTHLY', 'SALES_YEARLY'].includes(sent.exportType) || sent.watermark !== true)
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: [{ path: 'exportType', message: 'EXPORT_TYPE_NOT_AVAILABLE' }] },
+            });
+          const id = 'e0' + String(exportJobs.size + 1).padStart(22, '0');
+          exportJobs.set(id, {
+            id,
+            exportType: sent.exportType,
+            status: 'QUEUED',
+            createdAt: '2026-12-13T10:00:00.000Z',
+            watermarked: true,
+            reads: 0,
+          });
+          return send(res, 202, { data: viewJob(exportJobs.get(id)), requestId: 'r' });
+        }
+        const job = exportJobs.get(parts[0]);
+        if (!job) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (parts.length === 1) {
+          job.reads += 1;
+          if (job.reads === 1) job.status = 'PROCESSING';
+          if (job.reads >= 2 && job.status !== 'EXPIRED') job.status = 'READY';
+          return send(res, 200, { data: viewJob(job), requestId: 'r' });
+        }
+        if (job.status !== 'READY') return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (!stepUp.fresh) return stepUpNeeded(res);
+        stepUp.fresh = false;
+        console.log('EXPORT_DOWNLOAD', job.id);
+        res.writeHead(200, {
+          'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'content-disposition': 'attachment; filename="x.xlsx"',
+        });
+        return res.end(Buffer.from('PK-stand-in-not-a-real-workbook'));
       }
       if (url.pathname.startsWith('/api/v1/admin/grievances') || url.pathname.startsWith('/api/v1/admin/privacy-requests')) {
         if (!role) return send(res, 401, {});
