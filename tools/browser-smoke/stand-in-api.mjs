@@ -58,6 +58,87 @@ const cmsResource = (key, content, version, status, extra = {}) => ({
   ...(content.hi.trim() === '' ? { missingTranslation: true } : {}),
   ...extra,
 });
+// Grievances and data-rights requests for the rights screens: g1 is open and overdue, g2 acknowledged, g3 resolved.
+const rightsGr = new Map(
+  [
+    {
+      id: 'g1',
+      referenceNumber: 'GRV-2026-0001',
+      title: 'Wrong weight on my order',
+      description: 'I was charged for 12 kg but received less.',
+      status: 'OPEN',
+      dueAt: '2026-12-01T10:00:00.000Z',
+      createdAt: '2026-11-28T09:00:00.000Z',
+      escalationLevel: 1,
+      version: 1,
+      category: 'ORDER',
+      priority: 'HIGH',
+    },
+    {
+      id: 'g2',
+      referenceNumber: 'GRV-2026-0002',
+      title: 'Late reply to my ticket',
+      description: 'Nobody answered for a week.',
+      status: 'ACKNOWLEDGED',
+      acknowledgedAt: '2026-12-05T10:00:00.000Z',
+      complaintCopyIssuedAt: '2026-12-05T10:00:05.000Z',
+      dueAt: '2027-01-04T10:00:00.000Z',
+      createdAt: '2026-12-04T09:00:00.000Z',
+      escalationLevel: 1,
+      version: 2,
+      category: 'SERVICE',
+      priority: 'NORMAL',
+    },
+    {
+      id: 'g3',
+      referenceNumber: 'GRV-2026-0003',
+      title: 'Price differed',
+      description: 'Shown price was lower.',
+      status: 'RESOLVED',
+      resolution: 'Explained the pin-wise price; credit given on next order.',
+      resolvedAt: '2026-12-02T10:00:00.000Z',
+      createdAt: '2026-11-25T09:00:00.000Z',
+      escalationLevel: 2,
+      version: 4,
+      category: 'PRICE',
+      priority: 'LOW',
+    },
+  ].map((x) => [x.id, x]),
+);
+const rightsPriv = new Map(
+  [
+    {
+      id: 'aa00000000000000000000p1',
+      requestType: 'ERASURE',
+      status: 'RECEIVED',
+      receivedAt: '2026-12-10T09:00:00.000Z',
+      dueAt: '2026-12-01T00:00:00.000Z',
+      customerId: CID(1),
+      legalHoldApplied: false,
+      version: 1,
+    },
+    {
+      id: 'aa00000000000000000000p2',
+      requestType: 'ACCESS',
+      status: 'IN_PROGRESS',
+      receivedAt: '2026-12-08T09:00:00.000Z',
+      customerId: CID(2),
+      legalHoldApplied: false,
+      version: 3,
+    },
+    {
+      id: 'aa00000000000000000000p3',
+      requestType: 'CORRECTION',
+      status: 'FULFILLED',
+      receivedAt: '2026-11-20T09:00:00.000Z',
+      completedAt: '2026-11-22T09:00:00.000Z',
+      outcomeSummary: 'Name corrected.',
+      customerId: CID(3),
+      legalHoldApplied: false,
+      version: 4,
+    },
+  ].map((x) => [x.id, x]),
+);
 const orderBoxes = new Map(); // one little state per order id, so each can be decided once
 const boxOf = (id) => {
   // o10 starts approved and unpaid, o11 in processing, o12 on hold: the further order actions are tried on these.
@@ -2388,6 +2469,80 @@ http
         const items = rows.slice(start, start + limit).map(regBody);
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
+      }
+      if (url.pathname.startsWith('/api/v1/admin/grievances') || url.pathname.startsWith('/api/v1/admin/privacy-requests')) {
+        if (!role) return send(res, 401, {});
+        const priv = url.pathname.startsWith('/api/v1/admin/privacy-requests');
+        const store = priv ? rightsPriv : rightsGr;
+        const parts = url.pathname.split('/').slice(5); // [] | [id] | [id, step]
+        if (parts.length === 0) {
+          let items = [...store.values()];
+          const wanted = url.searchParams.get('status');
+          if (wanted) items = items.filter((x) => x.status === wanted);
+          return send(res, 200, { items, nextCursor: null, requestId: 'r' });
+        }
+        const rec = store.get(parts[0]);
+        if (!rec) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (parts.length === 1) return send(res, 200, { data: rec, requestId: 'r' });
+        const sent = JSON.parse(b || '{}');
+        console.log('RIGHTS', parts[1], b);
+        if (sent.expectedVersion !== rec.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+        const bump = (patch) => {
+          Object.assign(rec, patch, { version: rec.version + 1 });
+          return send(res, 200, { data: rec, requestId: 'r' });
+        };
+        if (!priv) {
+          if (parts[1] === 'acknowledge') {
+            if (rec.status !== 'OPEN') return send(res, 409, { code: 'GRIEVANCE_NOT_OPEN', status: 409 });
+            return bump({
+              status: 'ACKNOWLEDGED',
+              acknowledgedAt: '2026-12-13T10:00:00.000Z',
+              complaintCopyIssuedAt: '2026-12-13T10:00:01.000Z',
+              dueAt: '2027-01-12T10:00:00.000Z',
+            });
+          }
+          if (parts[1] === 'escalate') {
+            if (rec.status === 'RESOLVED') return send(res, 409, { code: 'GRIEVANCE_CLOSED', status: 409 });
+            return bump({ escalationLevel: rec.escalationLevel + 1 });
+          }
+          if (parts[1] === 'resolve') {
+            if (rec.status !== 'ACKNOWLEDGED') return send(res, 409, { code: 'GRIEVANCE_NOT_ACKNOWLEDGED', status: 409 });
+            if (!sent.resolution || sent.resolution.length < 3) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+            const { dueAt, ...rest } = rec;
+            void dueAt;
+            store.set(parts[0], {
+              ...rest,
+              status: 'RESOLVED',
+              resolution: sent.resolution,
+              resolvedAt: '2026-12-13T10:05:00.000Z',
+              version: rec.version + 1,
+            });
+            return send(res, 200, { data: store.get(parts[0]), requestId: 'r' });
+          }
+        } else if (parts[1] === 'process') {
+          const MAP = {
+            VERIFY_IDENTITY: ['RECEIVED', 'IDENTITY_VERIFICATION'],
+            START: ['IDENTITY_VERIFICATION', 'IN_PROGRESS'],
+            FULFIL: ['IN_PROGRESS', 'FULFILLED'],
+            PARTIALLY_FULFIL: ['IN_PROGRESS', 'PARTIALLY_FULFILLED'],
+            REJECT: ['RECEIVED,IDENTITY_VERIFICATION,IN_PROGRESS', 'REJECTED'],
+          };
+          const m = MAP[sent.action];
+          if (!m) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+          if (!m[0].split(',').includes(rec.status))
+            return send(res, 409, {
+              code: sent.action === 'START' && rec.status === 'RECEIVED' ? 'IDENTITY_NOT_VERIFIED' : 'PRIVACY_REQUEST_STATE',
+              status: 409,
+            });
+          if (!req.headers['idempotency-key']) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+          return bump({
+            status: m[1],
+            ...(sent.reason ? { reason: sent.reason } : {}),
+            ...(sent.outcomeSummary ? { outcomeSummary: sent.outcomeSummary } : {}),
+            ...(sent.legalHoldReason ? { legalHoldApplied: true } : {}),
+          });
+        }
+        return send(res, 404, { code: 'NOT_FOUND', status: 404 });
       }
       if (url.pathname.startsWith('/api/v1/admin/orders/')) {
         if (!role) return send(res, 401, {});

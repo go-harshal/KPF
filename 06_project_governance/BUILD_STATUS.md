@@ -578,3 +578,5 @@ CI for 01343b8 (run 48991485627): verify, mobile and api-db all passed. P1-378 i
 Further order actions built (D-0175): edit quantities, cancel, hold, resume, ready for pickup, collected and complete, on the order detail page for Super Admin and General Manager. Tested with unit tests and a browser run against the stand-in API (122 accessibility checks, 0 violations); not tried on the real API in a browser. Price again added. Not built: actual quantity, partial fulfilment, refunds.
 
 Actual quantity and partial fulfilment built (D-0176). Open for the owner: PRD 11.3 says a paid order with a stock problem is resolved by partial fulfilment, but the API only changes unpaid orders.
+
+Grievances and data-rights requests screens built (D-0178). Owner ruling D-0177 recorded: paid stock problems are settled manually outside the app. Customer suspend and reactivate has no API operation and no PRD rule, so it stays unbuilt.

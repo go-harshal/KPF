@@ -1,0 +1,24 @@
+Browser run, real Chrome, stand-in API (not the real API). Grievances and data-rights requests (D-0178). 2026-12-13.
+grievances rows => ['GRV-2026-0001\tWrong weight on my order\tOpen\t1\t1 Dec 2026, 3:30 pm - overdue\t28 Nov 2026, 2:30 pm', 'GRV-2026-0002\tLate reply to my ticket\tAcknowledged\t1\t4 Jan 2027, 3:30 pm\t4 Dec 2026, 2:30 pm', 'GRV-2026-0003\tPrice differed\tResolved\t2\t-\t25 Nov 2026, 2:30 pm']
+grievances list => axe violations: 0
+grievance g1 buttons => ['Acknowledge', 'Escalate']
+grievance detail => axe violations: 0
+grievance acknowledge panel => axe violations: 0
+after acknowledge => ['Done. The record is updated.', 'Status | Acknowledged | Level | 1 / 3 | Due | 12 Jan 2027, 3:30 pm | Received | 28 Nov 2026, 2:30 pm | Category | ORDER | Priority | High | Acknowledged | 13 Dec 2026, 3:30 pm | Complaint copy queued | 13 Dec 2026, 3:30 pm']
+escalate without reason => ['The reason needs 3 to 500 characters.']
+grievance problem => axe violations: 0
+resolve too short => ['The resolution needs 3 to 2,000 characters.']
+after resolve => [['I was charged for 12 kg but received less.', 'Refund of the difference was agreed by phone.'], 0]
+resolved grievance buttons => 0
+privacy rows => ['000000p1\tErase my data\tReceived\t1 Dec 2026, 5:30 am - overdue\t10 Dec 2026, 2:30 pm', '000000p2\tSee my data\tIn progress\t-\t8 Dec 2026, 2:30 pm', '000000p3\tCorrect my data\tFulfilled\t-\t20 Nov 2026, 2:30 pm']
+privacy list => axe violations: 0
+privacy p1 buttons => []
+privacy detail => axe violations: 0
+General Manager sees no data-rights buttons => 0
+privacy p1 buttons (Super Admin) => ['Identity verified', 'Reject']
+after verify => ['Start the work', 'Reject']
+partly fulfil without reason => ['The reason needs 3 to 500 characters.']
+privacy problem => axe violations: 0
+after partly fulfil => ['Status | Partly fulfilled | Request | Erase my data | Due | 1 Dec 2026, 5:30 am | Received | 10 Dec 2026, 2:30 pm | Customer | 00000001 | Legal hold applied | Yes', 0]
+Whole run: exit 0; axe checks with violations: 0 of 131.
+Not covered: real API; Assistant Manager view; screen reader; keyboard-only; Safari/Edge; Hindi wording. Known rough edge: the grievance category is shown as the API's code (for example ORDER).
