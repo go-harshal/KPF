@@ -13,3 +13,5 @@ python3 tools/browser-smoke/portal_smoke.py                       # needs: pip i
 
 An automated scan finds only part of the accessibility problems; it does not replace testing with a keyboard and a screen reader.
 The stand-in API answers like the real one only for the few calls the portal makes. Stop the two background processes when done.
+
+`portal_setup_smoke.py` is a shorter run (about a minute) of only the first-time Super Admin set-up pages (`/setup`), against the same stand-in API.

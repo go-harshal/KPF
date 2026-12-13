@@ -982,6 +982,47 @@ http
           { 'x-csrf-token': 'csrf-value-0123456789' },
         );
       }
+      if (url.pathname === '/api/v1/auth/admin/bootstrap/claim') {
+        // Stand-in for the one-time claim: the token 'X' x 40 is the good one, 'W' x 40 stands for a password the server refuses.
+        const c = JSON.parse(b);
+        if (c.setupToken === 'W'.repeat(40)) return send(res, 422, { code: 'PASSWORD_REJECTED', status: 422 });
+        if (c.setupToken !== 'X'.repeat(40) || c.newPassword.length < 14)
+          return send(res, 401, { code: 'BOOTSTRAP_CLAIM_INVALID', status: 401 });
+        console.log('CLAIM device=' + c.deviceName);
+        return send(
+          res,
+          201,
+          { data: { ...session('SUPER_ADMIN'), activationOnly: true, mfaRequired: true }, requestId: 'r' },
+          { 'x-csrf-token': 'csrf-value-0123456789' },
+        );
+      }
+      if (url.pathname === '/api/v1/auth/admin/mfa/enrol') {
+        if (!role) return send(res, 401, { code: 'UNAUTHENTICATED', status: 401 });
+        console.log('ENROL csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'));
+        return send(res, 200, {
+          data: {
+            challengeId: 'enrol1',
+            methods: ['TOTP'],
+            expiresAt: '2026-12-13T12:00:00.000Z',
+            provisioning: { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/KPF:owner?secret=JBSWY3DPEHPK3PXP&issuer=KPF' },
+          },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname === '/api/v1/auth/admin/mfa/confirm') {
+        if (!role) return send(res, 401, { code: 'UNAUTHENTICATED', status: 401 });
+        const { code } = JSON.parse(b);
+        if (code !== '123456') return send(res, 401, { code: 'MFA_CODE_INVALID', status: 401 });
+        return send(res, 200, {
+          data: {
+            challengeId: 'enrol1',
+            methods: ['TOTP'],
+            expiresAt: '2026-12-13T12:00:00.000Z',
+            recoveryCodes: Array.from({ length: 10 }, (_, i) => `rc${i + 1}aa-demo${i + 1}bb`),
+          },
+          requestId: 'r',
+        });
+      }
       if (url.pathname === '/api/v1/auth/admin/mfa/challenge') {
         const { code, challengeId } = JSON.parse(b);
         if (challengeId === 'reauth') {

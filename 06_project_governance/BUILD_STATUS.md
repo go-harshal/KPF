@@ -584,3 +584,5 @@ Grievances and data-rights requests screens built (D-0178). Owner ruling D-0177 
 Sales exports screen built (D-0179). Notification templates, routing and providers and the imports have no API yet, so no screen: owner decision on events, placeholders and wording is needed first.
 
 Sales reports screen built (D-0180).
+
+First-time Super Admin set-up screens built (D-0181): claim, authenticator key, confirm code, recovery codes. Also fixed a real fault found in the browser run: a wrong code while confirming the authenticator signed the person out. No QR code is drawn (no library added). Not tried against the real API.

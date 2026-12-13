@@ -223,6 +223,36 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       }
     },
 
+    // The one-time claim of the Super Admin account (first set-up). The API answers 201 with a restricted activation session, which can
+    // only enrol the authenticator; the token is kept in the HttpOnly cookie like any other session and never reaches the page.
+    async claim(request) {
+      const g = guard(request);
+      if (g) return g;
+      const b = await jsonBody(request);
+      if (b.error) return bodyProblem(b.error);
+      try {
+        const res = await upstream('/api/v1/auth/admin/bootstrap/claim', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: b.bytes,
+          request,
+        });
+        if (res.status === 201 && (res.headers.get('content-type') ?? '').includes('json')) {
+          const parsed = await res.clone().json();
+          const csrfToken = res.headers.get('x-csrf-token');
+          if (typeof parsed?.data?.accessToken === 'string' && csrfToken)
+            return relay(
+              res,
+              sessionCookies({ accessToken: parsed.data.accessToken, csrfToken, maxAgeSeconds: parsed.data.expiresInSeconds }),
+            );
+        }
+        // A refused claim is a 401 too, but there was no session to end: leave any cookies alone.
+        return await relay(res, [], ['BOOTSTRAP_CLAIM_INVALID']);
+      } catch {
+        return unreachable();
+      }
+    },
+
     // Finishes a sign-in with the one-time challenge, or (challengeId "reauth") confirms identity again for a sensitive action.
     async mfa(request) {
       const g = guard(request);
@@ -304,7 +334,8 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
           csrf: request.headers.get('x-csrf-token'),
           request,
         });
-        return await relay(res);
+        // A wrong authenticator code while confirming the set-up is a 401 too, but the activation session is still good.
+        return await relay(res, [], path === '/api/v1/auth/admin/mfa/confirm' ? ['MFA_CODE_INVALID'] : []);
       } catch {
         return unreachable();
       }

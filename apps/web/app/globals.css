@@ -633,3 +633,29 @@ select {
   margin-bottom: 0.25rem;
   border-radius: var(--kpf-radius);
 }
+
+/* First-time set-up: the setup key and the recovery codes are meant to be read and typed, so they are large, spaced and selectable. */
+.setup-key {
+  display: block;
+  padding: 0.75rem;
+  border: 1px solid var(--kpf-line);
+  border-radius: var(--kpf-radius);
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.setup-key--uri {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+  padding-left: 2rem;
+  font-size: 1.125rem;
+}
+.recovery-codes code {
+  user-select: all;
+}

@@ -1,0 +1,31 @@
+Browser run, real Chrome, stand-in API (not the real API; the claim, key and recovery codes are made up by the stand-in). First-time Super Admin set-up (D-0181). 2026-12-13.
+claim: heading focus => H2:First-time set-up: claim the Super Admin account
+claim form => axe violations: 0
+claim: empty form problems => ['Enter a valid e-mail address.', 'Enter the one-time setup token (32 to 512 characters).', 'The password must be at least 14 characters.', 'Enter a device name of 2 to 100 characters.']
+     focus on message: True
+claim with problems => axe violations: 0
+claim: wrong token => The token, e-mail address or time did not match. Check them, or ask for a new setup token.
+claim: refused claim sets no session cookie => []
+claim: password refused => The server refused this password as too easy to guess. Choose a different one. The token was not used up.
+after claim: cookies => {'__Host-kpf_admin': True, '__Host-kpf_csrf': False}
+after claim: token not in page => False
+enrol: heading focus => Set up your authenticator
+enrol step => axe violations: 0
+confirm: key shown in groups => JBSW Y3DP EHPK 3PXP
+confirm: heading focus => Add the key to your authenticator app
+confirm step => axe violations: 0
+confirm: wrong code => That code is not right. Check the time on your phone and try the next code.
+codes: count => 10
+codes: setup key gone from page => False
+codes: finish disabled until saved => True
+codes step => axe violations: 0
+codes: file name => kpf-recovery-codes.txt
+codes: finish enabled after tick => False
+finish goes to => http://localhost:3100/portal
+hindi claim heading => पहली बार सेटअप: सुपर एडमिन खाता प्राप्त करें
+narrow: horizontal overflow => False
+claim hindi narrow => axe violations: 0
+login with no authenticator goes to => http://localhost:3100/setup/authenticator
+console errors => ['Failed to load resource: the server responded with a status of 404 (Not Found)', 'Failed to load resource: the server responded with a status of 401 (Unauthorized)', 'Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)', 'Failed to load resource: the server responded with a status of 401 (Unauthorized)']
+exit 0
+Not covered: the real API and a real authenticator app; a QR code (none is drawn; the key and link are shown as text); Hindi wording; screen reader; keyboard-only; Safari/Edge.

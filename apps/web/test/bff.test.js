@@ -331,3 +331,54 @@ test('me: returns the user for a good token and nothing for a refused one', asyn
   assert.equal(calls[0].headers.cookie, `${ADMIN_COOKIE}=TOK`);
   assert.deepEqual(await bff.me('TOK'), { status: 401, user: null });
 });
+
+test('claim: a 201 activation session sets the cookies and hides the token; a refused claim sets none and passes the problem through', async () => {
+  let n = 0;
+  const { bff, calls } = setup(() =>
+    ++n === 1
+      ? json(
+          201,
+          { data: { user: { id: 'u1' }, accessToken: 'tok-claim-999', expiresInSeconds: 900, activationOnly: true }, requestId: 'r' },
+          { 'x-csrf-token': 'csrf-claim-123456789' },
+        )
+      : json(401, { code: 'BOOTSTRAP_CLAIM_INVALID', status: 401 }),
+  );
+  const ok = await bff.claim(
+    req('/bff/auth/claim', {
+      method: 'POST',
+      body: { email: 'a@b.test', setupToken: 'x'.repeat(40), newPassword: 'p'.repeat(14), deviceName: 'Portal' },
+    }),
+  );
+  assert.equal(ok.status, 201);
+  const text = await ok.text();
+  assert.ok(!text.includes('tok-claim-999'));
+  assert.equal(JSON.parse(text).data.activationOnly, true);
+  const set = cookiesOf(ok);
+  assert.equal(set.length, 2);
+  assert.match(set[0], /^__Host-kpf_admin=tok-claim-999; HttpOnly;.*Max-Age=900/);
+  assert.equal(calls[0].url, `${ORIGIN}/api/v1/auth/admin/bootstrap/claim`);
+  const bad = await bff.claim(
+    req('/bff/auth/claim', {
+      method: 'POST',
+      body: { email: 'a@b.test', setupToken: 'y'.repeat(40), newPassword: 'p'.repeat(14), deviceName: 'Portal' },
+    }),
+  );
+  assert.equal(bad.status, 401);
+  assert.deepEqual(cookiesOf(bad), []);
+  assert.equal(
+    (await bff.claim(req('/bff/auth/claim', { method: 'POST', body: {}, headers: { origin: 'http://evil.test' } }))).status,
+    403,
+  );
+});
+
+test('proxy: a wrong code at mfa/confirm keeps the session; any other 401 still ends it', async () => {
+  const { bff } = setup(() => json(401, { code: 'MFA_CODE_INVALID', status: 401 }));
+  const hdr = { cookie: `${ADMIN_COOKIE}=tok; ${CSRF_COOKIE}=c`, 'x-csrf-token': 'c' };
+  const call = (segs) => bff.proxy(req(`/bff/api/${segs}`, { method: 'POST', body: { code: '1' }, headers: hdr }), segs.split('/'));
+  const kept = await call('auth/admin/mfa/confirm');
+  assert.equal(kept.status, 401);
+  assert.deepEqual(cookiesOf(kept), []);
+  const ended = await call('admin/orders');
+  assert.equal(ended.status, 401);
+  assert.equal(cookiesOf(ended).length, 2);
+});

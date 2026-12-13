@@ -23,7 +23,7 @@ async function post(path, body) {
 export default function SignInForm({ lang }) {
   const t = messages[lang];
   const router = useRouter();
-  const [step, setStep] = useState('password'); // password | code | setup
+  const [step, setStep] = useState('password'); // password | code
   const [challenge, setChallenge] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,8 @@ export default function SignInForm({ lang }) {
       return;
     }
     if (result?.session?.activationOnly) {
-      setStep('setup');
+      // The account exists but has no authenticator yet: go on with the set-up from where it stopped.
+      router.replace('/setup/authenticator');
       return;
     }
     router.replace('/portal');
@@ -83,13 +84,6 @@ export default function SignInForm({ lang }) {
       {error}
     </p>
   );
-
-  if (step === 'setup')
-    return (
-      <p className="notice" role="status">
-        {t.setupRequired}
-      </p>
-    );
 
   if (step === 'code')
     return (
