@@ -588,3 +588,5 @@ Sales reports screen built (D-0180).
 First-time Super Admin set-up screens built (D-0181): claim, authenticator key, confirm code, recovery codes. Also fixed a real fault found in the browser run: a wrong code while confirming the authenticator signed the person out. No QR code is drawn (no library added). Not tried against the real API.
 
 Dashboard card chooser built (D-0182): choose, order and save KPI cards. Browser run found and fixed a button-name fault and a lost-focus fault. Not tried against the real API.
+
+Customer app: catalogue and product screens built, browse only (D-0183). Cart, checkout and orders (M12 onward) are not built. Not run on a phone.

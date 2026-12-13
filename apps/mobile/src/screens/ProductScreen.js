@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useAuth } from '../app/AuthProvider.js';
+import AppText from '../components/AppText.js';
+import Brand from '../components/Brand.js';
+import Button from '../components/Button.js';
+import ChoiceGroup from '../components/ChoiceGroup.js';
+import Notice from '../components/Notice.js';
+import Screen from '../components/Screen.js';
+import TextField from '../components/TextField.js';
+import { reasonsOf } from '../api/client.js';
+import { catalogueFailure, cleanQuantity, formatPaise, pickText, priceQuery } from '../catalogue/rules.js';
+import { usePreferences } from '../i18n/LanguageProvider.js';
+
+/**
+ * M11. One product: its text, the selling options (variants) and a price check for a chosen quantity. The price always comes from the
+ * server for this account's type and address; there is no price on the phone to fall back to. No cart exists in this version, so
+ * there is no "Add to cart": the page says so instead of showing a button that does nothing.
+ */
+export default function ProductScreen({ navigation, route }) {
+  const { t, language } = usePreferences();
+  const { api } = useAuth();
+  const { id, customerType } = route.params ?? {};
+  const [product, setProduct] = useState(null);
+  const [phase, setPhase] = useState('loading'); // loading | ready | failed
+  const [failure, setFailure] = useState(null);
+  const [variantId, setVariantId] = useState(undefined);
+  const [quantity, setQuantity] = useState('1');
+  const [quote, setQuote] = useState(null);
+  const [quoteFailure, setQuoteFailure] = useState(null);
+  const [quoting, setQuoting] = useState(false);
+  const [qError, setQError] = useState(null);
+
+  const load = useCallback(async () => {
+    setPhase('loading');
+    const res = await api.get(`/catalogue/products/${encodeURIComponent(id)}`, { auth: 'required', query: { customerType } });
+    if (!res.ok) {
+      setFailure(catalogueFailure(res.status, res.code, reasonsOf(res)));
+      setPhase('failed');
+      return;
+    }
+    setProduct(res.data);
+    setVariantId(res.data.variants?.length === 1 ? res.data.variants[0].id : undefined);
+    setPhase('ready');
+  }, [api, id, customerType]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // A changed choice makes an earlier price stale: it is dropped, never shown beside the new choice.
+  const pickVariant = v => {
+    setVariantId(v);
+    setQuote(null);
+    setQuoteFailure(null);
+  };
+  const typeQuantity = q => {
+    setQuantity(q);
+    setQuote(null);
+    setQuoteFailure(null);
+    setQError(null);
+  };
+
+  async function checkPrice() {
+    const clean = cleanQuantity(quantity);
+    if (!clean) return setQError('QUANTITY_INVALID');
+    if (product.variants?.length > 0 && !variantId) return setQuoteFailure('chooseOption');
+    setQuoting(true);
+    setQuote(null);
+    setQuoteFailure(null);
+    const res = await api.get(`/catalogue/products/${encodeURIComponent(id)}/price`, {
+      auth: 'required',
+      query: priceQuery({ variantId, quantity: clean, unitCode: product.unitCode, customerType }),
+    });
+    setQuoting(false);
+    if (res.ok) setQuote(res.data);
+    else setQuoteFailure(catalogueFailure(res.status, res.code, reasonsOf(res)));
+  }
+
+  const variants = product?.variants ?? [];
+  return (
+    <Screen>
+      <Brand />
+      <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} testID="product-back" />
+      {phase === 'loading' ? <ActivityIndicator accessibilityLabel={t('loading')} /> : null}
+      {phase === 'failed' ? (
+        <>
+          <Notice kind="danger" title={t('cat_failedTitle')}>
+            {t(`cat_err_${failure ?? 'failed'}`)}
+          </Notice>
+          <Button kind="secondary" label={t('retry')} onPress={load} testID="product-retry" />
+        </>
+      ) : null}
+      {phase === 'ready' ? (
+        <>
+          <AppText variant="heading" testID="product-heading">
+            {pickText(product.name, language)}
+          </AppText>
+          <AppText variant="small">{`${t('cat_sku')}: ${product.sku} · ${t('cat_unit')}: ${product.unitCode}`}</AppText>
+          {pickText(product.description, language) ? <AppText>{pickText(product.description, language)}</AppText> : null}
+          {pickText(product.storageInstructions, language) ? (
+            <View>
+              <AppText variant="small">{t('cat_storage')}</AppText>
+              <AppText>{pickText(product.storageInstructions, language)}</AppText>
+            </View>
+          ) : null}
+          {pickText(product.qualityInformation, language) ? (
+            <View>
+              <AppText variant="small">{t('cat_quality')}</AppText>
+              <AppText>{pickText(product.qualityInformation, language)}</AppText>
+            </View>
+          ) : null}
+
+          {variants.length > 1 ? (
+            <ChoiceGroup
+              label={t('cat_option')}
+              options={variants.map(v => ({ value: v.id, label: pickText(v.name, language) }))}
+              value={variantId}
+              onChange={pickVariant}
+            />
+          ) : null}
+          {variants.length === 1 ? <AppText>{`${t('cat_option')}: ${pickText(variants[0].name, language)}`}</AppText> : null}
+
+          <TextField
+            testID="product-quantity"
+            label={`${t('cat_quantity')} (${product.unitCode})`}
+            value={quantity}
+            onChangeText={typeQuantity}
+            keyboardType="decimal-pad"
+            error={qError ?? undefined}
+            hint={t('cat_quantityHint')}
+          />
+          <Button label={t('cat_checkPrice')} onPress={checkPrice} busy={quoting} testID="product-check-price" />
+
+          {quote ? (
+            <Notice kind="success" title={t('cat_priceTitle')} testID="product-quote">
+              {`${t('cat_unitPrice')}: ${formatPaise(quote.unitPricePaise)}\n${t('cat_lineTotal')}: ${formatPaise(quote.lineTotalPaise)}${quote.gstIncluded === false ? '' : `\n${t('cat_gstIncluded')}`}`}
+            </Notice>
+          ) : null}
+          {quoteFailure ? (
+            <Notice kind={quoteFailure === 'noPrice' ? 'warning' : 'danger'} title={t('cat_priceTitle')} testID="product-quote-error">
+              {t(`cat_err_${quoteFailure}`)}
+            </Notice>
+          ) : null}
+          <Notice kind="info" title={t('cat_noOrderTitle')}>
+            {t('cat_noOrderBody')}
+          </Notice>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

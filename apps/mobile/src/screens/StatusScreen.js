@@ -21,7 +21,7 @@ const VARIANTS = {
  * ordering is shown). Also the stop for rejected and suspended accounts. An ACTIVE account sees a plain note, because the ordering
  * screens are not built into this version of the app.
  */
-export default function StatusScreen() {
+export default function StatusScreen({ navigation }) {
   const { t, reason } = usePreferences();
   const { state, api, logout, refreshSession } = useAuth();
   const { colors } = useTheme();
@@ -67,6 +67,7 @@ export default function StatusScreen() {
     <Screen
       footer={
         <View style={styles.actions}>
+          {status === 'ACTIVE' ? <Button label={t('cat_open')} onPress={() => navigation.navigate('Catalogue')} testID="status-open-catalogue" /> : null}
           <Button kind="secondary" label={t('refreshStatus')} onPress={refresh} busy={busy} testID="status-refresh" />
           <Button kind="text" label={t('signOut')} onPress={logout} testID="status-sign-out" />
         </View>

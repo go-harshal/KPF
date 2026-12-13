@@ -48,6 +48,9 @@ test('"Refresh status" shows an approval that happened on the server, without si
   current = 'ACTIVE';
   await press(renderer, 'status-refresh');
   expect(textOf(renderer)).toContain('Your account is active.');
+  // An approved account can open the catalogue (browse only) from here; a pending one has no such button.
+  await press(renderer, 'status-open-catalogue');
+  expect(textOf(renderer)).toContain('Product catalogue');
   expect(textOf(renderer)).not.toContain('NOT ACTIVATED');
 });
 

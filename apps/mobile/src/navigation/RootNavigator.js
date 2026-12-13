@@ -2,10 +2,12 @@ import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../app/AuthProvider.js';
 import AddressScreen from '../screens/AddressScreen.js';
+import CatalogueScreen from '../screens/CatalogueScreen.js';
 import BootScreen from '../screens/BootScreen.js';
 import ConsentScreen from '../screens/ConsentScreen.js';
 import DocumentScreen from '../screens/DocumentScreen.js';
 import LoginScreen from '../screens/LoginScreen.js';
+import ProductScreen from '../screens/ProductScreen.js';
 import ProfileScreen from '../screens/ProfileScreen.js';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen.js';
 import StatusScreen from '../screens/StatusScreen.js';
@@ -22,7 +24,7 @@ export function groupFor(state) {
   return 'boot'; // booting, notConfigured, offline
 }
 
-/** Anyone signed in sees only the status screen for now: nothing else is built, and a pending account must not see more. */
+/** A signed-in account that is not ACTIVE sees only the status screen. An ACTIVE one opens on the catalogue (browse only). */
 export default function RootNavigator() {
   const { state } = useAuth();
   const { colors, dark } = useTheme();
@@ -32,6 +34,7 @@ export default function RootNavigator() {
     colors: { ...base.colors, background: colors.canvas, card: colors.surface, text: colors.ink, border: colors.line, primary: colors.primary },
   };
   const group = groupFor(state);
+  const active = state.user?.status === 'ACTIVE'; // only an approved account sees products; the others stop at the status screen
   return (
     <NavigationContainer theme={theme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -46,6 +49,12 @@ export default function RootNavigator() {
             <Stack.Screen name="Consent" component={ConsentScreen} />
             <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
             <Stack.Screen name="Document" component={DocumentScreen} />
+          </>
+        ) : null}
+        {group === 'signedIn' && active ? (
+          <>
+            <Stack.Screen name="Catalogue" component={CatalogueScreen} />
+            <Stack.Screen name="Product" component={ProductScreen} />
           </>
         ) : null}
         {group === 'signedIn' ? <Stack.Screen name="Status" component={StatusScreen} /> : null}
