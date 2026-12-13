@@ -2480,6 +2480,44 @@ http
         const nextCursor = start + limit < rows.length ? String(start + limit) : null;
         return send(res, 200, { items, nextCursor, requestId: 'r' });
       }
+      if (url.pathname === '/api/v1/admin/reports/sales/monthly' || url.pathname === '/api/v1/admin/reports/sales/yearly') {
+        if (!role) return send(res, 401, {});
+        if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const monthly = url.pathname.endsWith('monthly');
+        const q = url.searchParams;
+        console.log('REPORT', monthly ? 'monthly' : 'yearly', q.toString());
+        if (monthly ? !q.get('year') || !q.get('month') : !/^\d{4}-\d{2}$/.test(q.get('financialYear') ?? ''))
+          return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+        const only = q.get('customerType');
+        const types = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'].filter((c) => !only || c === only);
+        const breakdown = [
+          ...types.map((c, i) => ({
+            dimension: 'CUSTOMER_TYPE',
+            key: c,
+            orders: 10 * (i + 1),
+            grossSalesPaise: 1000000 * (i + 1),
+            discountPaise: 50000 * (i + 1),
+            netSalesPaise: 950000 * (i + 1),
+          })),
+          { dimension: 'PIN_CODE', key: '455001', orders: 12, grossSalesPaise: 1500000, discountPaise: 70000, netSalesPaise: 1430000 },
+        ];
+        const sum = (k) => breakdown.filter((r) => r.dimension === 'CUSTOMER_TYPE').reduce((a, r) => a + r[k], 0);
+        return send(res, 200, {
+          data: {
+            period: monthly ? `${q.get('year')}-${String(q.get('month')).padStart(2, '0')}` : q.get('financialYear'),
+            basis: 'ORDER_DATE',
+            totalOrders: sum('orders'),
+            grossSalesPaise: sum('grossSalesPaise'),
+            discountPaise: sum('discountPaise'),
+            refundPaise: 0,
+            netSalesPaise: sum('netSalesPaise'),
+            currency: 'INR',
+            breakdown,
+            generatedAt: '2026-12-13T10:00:00.000Z',
+          },
+          requestId: 'r',
+        });
+      }
       if (url.pathname.startsWith('/api/v1/admin/exports')) {
         if (!role) return send(res, 401, {});
         if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });

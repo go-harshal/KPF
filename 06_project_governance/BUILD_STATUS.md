@@ -582,3 +582,5 @@ Actual quantity and partial fulfilment built (D-0176). Open for the owner: PRD 1
 Grievances and data-rights requests screens built (D-0178). Owner ruling D-0177 recorded: paid stock problems are settled manually outside the app. Customer suspend and reactivate has no API operation and no PRD rule, so it stays unbuilt.
 
 Sales exports screen built (D-0179). Notification templates, routing and providers and the imports have no API yet, so no screen: owner decision on events, placeholders and wording is needed first.
+
+Sales reports screen built (D-0180).
