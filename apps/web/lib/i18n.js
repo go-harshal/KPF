@@ -1641,6 +1641,10 @@ export const messages = {
     oa_msg_conflict: 'The order could not be changed in its present state. Reload the page and look again.',
     oa_msg_invalid: 'Check what you typed and try again.',
     oa_msg_failed: 'The change could not be sent. Press the button again to retry; it will not be applied twice.',
+    oa_reprice: 'Price again',
+    oa_help_reprice:
+      "Work out the prices again from today's published prices and coupon rules, keeping the same quantities. If the total changes, the customer must accept it before paying.",
+    oa_go_reprice: 'Price again now',
   },
   hi: {
     appName: 'केपीएफ प्रबंधन पोर्टल',
@@ -3261,6 +3265,10 @@ export const messages = {
     oa_msg_conflict: 'ऑर्डर अपनी मौजूदा स्थिति में नहीं बदला जा सका। पेज फिर से खोलकर देखें।',
     oa_msg_invalid: 'जो लिखा है उसे जाँचकर फिर कोशिश करें।',
     oa_msg_failed: 'बदलाव भेजा नहीं जा सका। फिर कोशिश के लिए बटन दबाएँ; यह दो बार लागू नहीं होगा।',
+    oa_reprice: 'कीमत फिर निकालें',
+    oa_help_reprice:
+      'आज की प्रकाशित कीमतों और कूपन नियमों से उन्हीं मात्राओं की कीमत फिर निकालें। कुल बदलने पर भुगतान से पहले ग्राहक को उसे स्वीकार करना होगा।',
+    oa_go_reprice: 'अभी कीमत निकालें',
   },
 };
 

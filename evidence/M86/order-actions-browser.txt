@@ -15,3 +15,8 @@ after cancel => ['Cancelled', 0]
 paid order: buttons => 0
 All axe checks in the whole run: 122 with 0 violations; exit 0.
 Not covered: real API; General Manager view; Assistant Manager and Marketing (no buttons); screen reader; keyboard-only; Safari/Edge; Hindi wording of the new texts.
+
+Later run (2026-12-13): added Price again; same page, run exit 0.
+approved unpaid: buttons => ['Change quantities', 'Price again', 'Cancel order']
+reprice message => The order was updated.
+Accessibility checks with violations: 0

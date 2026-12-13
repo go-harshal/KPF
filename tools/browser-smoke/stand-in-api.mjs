@@ -2402,6 +2402,7 @@ http
           hold: ['PROCESSING,READY_FOR_PICKUP', 'ON_HOLD'],
           processing: ['ON_HOLD,STOCK_EXCEPTION', 'PROCESSING'],
           cancel: ['PENDING_APPROVAL,CONFIRMED,PAYMENT_PENDING', 'CANCELLED'],
+          reprice: ['CONFIRMED,PAYMENT_PENDING', 'CONFIRMED'],
         };
         const last = parts[parts.length - 1];
         if (req.method === 'POST' && STEPS[last]) {
@@ -2412,7 +2413,7 @@ http
           if (box.keys.has(key)) return send(res, 200, orderBody(parts[parts.length - 2]));
           const sent = JSON.parse(b || '{}');
           if (sent.expectedVersion !== box.version) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
-          if (['hold', 'cancel'].includes(last) && (typeof sent.reason !== 'string' || sent.reason.trim().length < 3))
+          if (['hold', 'cancel', 'reprice'].includes(last) && (typeof sent.reason !== 'string' || sent.reason.trim().length < 3))
             return send(res, 422, { code: 'VALIDATION_FAILED', status: 422 });
           if (!STEPS[last][0].split(',').includes(box.status)) return send(res, 409, { code: 'ORDER_STATUS_NOT_ALLOWED', status: 409 });
           if (last === 'cancel' && box.paid) return send(res, 409, { code: 'PAID_ORDER_NEEDS_REFUND', status: 409 });

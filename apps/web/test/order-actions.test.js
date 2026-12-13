@@ -17,8 +17,8 @@ const order = (status, extra = {}) => ({
 test('which actions an order offers, by state; nobody without write sees any', () => {
   const w = { canWrite: true };
   assert.deepEqual(orderActions(order('PENDING_APPROVAL'), w), ['cancel']);
-  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'cancel']);
-  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'cancel']);
+  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'reprice', 'cancel']);
+  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'reprice', 'cancel']);
   assert.deepEqual(orderActions(order('PROCESSING'), w), ['ready_for_pickup', 'hold']);
   assert.deepEqual(orderActions(order('READY_FOR_PICKUP'), w), ['collected', 'hold']);
   assert.deepEqual(orderActions(order('COLLECTED'), w), ['complete']);
@@ -45,6 +45,11 @@ test('status steps: hold and cancel need a reason; the others take an optional n
   assert.deepEqual(transitionBody('complete', order('COLLECTED'), '  '), { body: { expectedVersion: 4 }, problem: null });
   assert.deepEqual(transitionBody('ready_for_pickup', order('PROCESSING'), 'Bay 2').body, { expectedVersion: 4, notes: 'Bay 2' });
   assert.equal(transitionBody('collected', order('READY_FOR_PICKUP'), 'x'.repeat(501)).problem, 'NOTE_LENGTH');
+  assert.equal(transitionBody('reprice', order('CONFIRMED'), 'x').problem, 'REASON_LENGTH');
+  assert.deepEqual(transitionBody('reprice', order('CONFIRMED'), 'Price list changed').body, {
+    expectedVersion: 4,
+    reason: 'Price list changed',
+  });
   assert.equal(actionPath('ready_for_pickup'), 'ready-for-pickup');
   assert.equal(actionPath('hold'), 'hold');
 });

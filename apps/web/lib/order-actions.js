@@ -3,7 +3,7 @@
 export const PAYMENT_NOT_PAID = [undefined, null, 'CREATED', 'PENDING', 'FAILED', 'CANCELLED'];
 const PATH = { ready_for_pickup: 'ready-for-pickup' };
 /** Actions that need a reason typed by the person (3 to 500 characters); the others take an optional note. */
-const NEEDS_REASON = ['hold', 'cancel'];
+const NEEDS_REASON = ['hold', 'cancel', 'reprice'];
 
 export const actionPath = (kind) => PATH[kind] ?? kind;
 export const needsReason = (kind) => NEEDS_REASON.includes(kind);
@@ -21,7 +21,7 @@ export function orderActions(order, { canWrite }) {
       return ['cancel'];
     case 'CONFIRMED':
     case 'PAYMENT_PENDING':
-      return unpaid ? ['edit', 'cancel'] : [];
+      return unpaid ? ['edit', 'reprice', 'cancel'] : [];
     case 'PROCESSING':
       return ['ready_for_pickup', 'hold'];
     case 'READY_FOR_PICKUP':
