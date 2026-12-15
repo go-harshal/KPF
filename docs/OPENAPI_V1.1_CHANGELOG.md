@@ -242,3 +242,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.39 (D-0171: price history entries say who changed what and when)
 - `PriceRuleResource` gains four optional fields that appear on `get_admin_pricing_history` entries only: `changedAt`, `changeAction` (CREATE, UPDATE, END_DATE_CHANGE, PUBLISH), `changedByUserId` and `changeReason`. Before this the history showed rules with no change time or person. No path, operation or required field changed.
+
+## draft.40 (D-0186: the import job carries the commit token)
+- `ImportJobResource` gains four optional fields: `importType`, `fileAssetId`, `committedRows` and `validationToken` (shown only while the job is VALIDATED). The commit has always required a `validationToken`, but no response returned one, so no client could commit. No path, operation or required field changed. Descriptions of the three import operations state the decided behaviour: only OPENING_STOCK is built (other types answer 422 `IMPORT_TYPE_NOT_AVAILABLE`), validation is always a dry run, and commit needs a recent second check.

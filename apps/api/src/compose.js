@@ -45,6 +45,8 @@ import { createAssetReadService } from './services/asset-read-service.js';
 import { CMS_READ_POLICY, createCmsService } from './services/cms-service.js';
 import { createExportService } from './services/export-service.js';
 import { createExportHandlers } from './handlers/export-handlers.js';
+import { createImportHandlers } from './handlers/import-handlers.js';
+import { createImportService } from './services/import-service.js';
 import { createNotificationService } from './services/notification-service.js';
 import { createNotificationConfigHandlers, createNotificationHandlers } from './handlers/notification-handlers.js';
 import { createNotificationConfigService } from './services/notification-config-service.js';
@@ -141,6 +143,7 @@ export function buildApp({
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
   const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
+  const importService = createImportService({ client, db, storage, inventory, clock });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
@@ -186,6 +189,7 @@ export function buildApp({
     ...createNotificationHandlers({ notifications: notificationService }),
     ...createNotificationConfigHandlers({ notificationConfig: notificationConfigService }),
     ...createExportHandlers({ exportService, config: env }),
+    ...createImportHandlers({ importService }),
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),
     ...createDeviceHandlers({ devices }),

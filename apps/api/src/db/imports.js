@@ -1,0 +1,45 @@
+// Import jobs (D-0186; PRD 19.1). A job reads one uploaded CSV file. Only opening stock can be imported today.
+const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
+const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
+
+export const IMPORT_JOBS = 'importJobs';
+export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK']);
+export const IMPORT_TYPES_BUILT = Object.freeze(['OPENING_STOCK']);
+export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'FAILED']);
+
+export const importJobsSpec = Object.freeze({
+  name: IMPORT_JOBS,
+  validator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['importType', 'fileAssetId', 'createdBy', 'status', 'version', 'createdAt', 'updatedAt'],
+      properties: {
+        importType: { enum: [...IMPORT_TYPES] },
+        fileAssetId: bson('objectId'),
+        createdBy: bson('objectId'),
+        status: { enum: [...IMPORT_STATUSES] },
+        rowCount: bson('int'),
+        validRows: bson('int'),
+        rejectedRows: bson('int'),
+        committedRows: bson('int'),
+        // at most 100 row problems are kept; the counts above are always complete
+        errors: bson('array', { maxItems: 100 }),
+        // the rows that passed validation (at most OPENING_STOCK_MAX_ROWS), posted by the commit
+        rows: bson('array', { maxItems: 600 }),
+        tokenHash: nullable('string', { maxLength: 64 }),
+        validatedAt: nullable('date'),
+        lockUntil: nullable('date'),
+        completedAt: nullable('date'),
+        version: bson('int', { minimum: 1 }),
+        createdAt: bson('date'),
+        updatedAt: bson('date'),
+      },
+    },
+  },
+  indexes: [
+    // one file feeds one job, so a file can never be posted twice through two jobs
+    { key: { fileAssetId: 1 }, options: { name: 'uniq_file', unique: true } },
+    { key: { createdAt: -1, _id: -1 }, options: { name: 'by_newest' } },
+  ],
+});
+export const IMPORT_SPECS = Object.freeze([importJobsSpec]);

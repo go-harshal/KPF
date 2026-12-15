@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.39
+  version: 1.1.0-draft.40
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.39:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.40:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -14689,7 +14689,7 @@ paths:
         - Data import
       operationId: post_admin_imports
       summary: Post  admin imports
-      description: Post  admin imports. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Creates an import job for an uploaded file. The file must be an AVAILABLE upload with purpose IMPORT_FILE made by the same person and not used by another job. Only OPENING_STOCK can be imported today; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE. Nothing is read or written yet: validate next."
       responses:
         "202":
           description: Accepted for asynchronous processing or secure handoff creation.
@@ -14856,7 +14856,7 @@ paths:
         - Data import
       operationId: post_admin_imports_id_validate
       summary: Post  admin imports record validate
-      description: Post  admin imports record validate. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Reads the file and checks every row without writing anything (a dry run; dryRun false answers 422). mapping names the file column for each field (sku, variantCode, quantity). The job becomes VALIDATED with row counts, up to 100 row errors and a validationToken. Opening stock rows are refused when the product is unknown, a variant is missing or wrong, the quantity is not valid for the unit, the same item appears twice, or opening stock was already posted for it.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14942,7 +14942,7 @@ paths:
         - Data import
       operationId: post_admin_imports_id_commit
       summary: Post  admin imports record commit
-      description: Post  admin imports record commit. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Posts the valid rows of a VALIDATED job after a recent second check. validationToken must be the one the job returned and confirmed must be true. 409 LOCATION_NOT_VALIDATED until the Super Admin has confirmed the farm location. Each row is posted once (a retry never posts it twice); rejected rows are not posted. The job becomes COMMITTED.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -22046,6 +22046,23 @@ components:
           items:
             type: object
             additionalProperties: true
+        importType:
+          type: string
+          enum:
+            - CUSTOMERS
+            - PRODUCTS
+            - PRICES
+            - OPENING_STOCK
+          description: What the file holds.
+        fileAssetId:
+          type: string
+          description: The uploaded file (purpose IMPORT_FILE) this job reads.
+        validationToken:
+          type: string
+          description: Present only while status is VALIDATED. Send it with the commit. A new validation makes a new token and the old one stops working.
+        committedRows:
+          type: integer
+          description: Rows posted by the commit.
       additionalProperties: false
     ExportJobResource:
       type: object

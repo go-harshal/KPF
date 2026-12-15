@@ -1,0 +1,21 @@
+screen open => axe violations: 0
+template => opening-stock-template.csv = 'sku,variant_code,quantity\n'
+xlsx refused => Choose a CSV file. The file name must end in .csv.
+guessed columns => ['SKU', 'Variant_Code', 'Qty']
+missing column explained => Choose the column that holds the product code.
+counts => 6 rows read: 2 can be posted, 4 are refused.
+refused rows => ['4\tVariant code\tThis product has variants: give the variant code.', '5\tProduct code (SKU)\tNo product has this code.', '6\tQuantity\tThe quantity must be a number above zero.', '7\tProduct code (SKU)\tThis product and variant appear more than once in the file.']
+post disabled before confirming => True
+result shown => axe violations: 0
+location refusal => The farm location has not been validated yet, so opening stock cannot be posted. Validate it on the stock screen first.
+     focus on message: True
+posted => 
+     6 rows read: 2 can be posted, 4 are refused. 2 rows were posted.
+recent list => ['15 Dec 2026, 9:03 pm\tPosted\t6\t2']
+after posting => axe violations: 0
+second file => ['1 rows read: 0 can be posted, 1 are refused.', '2\tProduct code (SKU)\tOpening stock was already posted for this product and variant.']
+post button when no row passed => True
+narrow: page overflows sideways => False
+hindi narrow => axe violations: 0
+page errors => []
+exit 0

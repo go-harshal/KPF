@@ -592,3 +592,5 @@ Dashboard card chooser built (D-0182): choose, order and save KPI cards. Browser
 Customer app: catalogue and product screens built, browse only (D-0183). Cart, checkout and orders (M12 onward) are not built. Not run on a phone.
 
 Notification set-up built (D-0184, D-0185): wording, channels per event and providers, Super Admin only. Nothing sends messages yet; providers cannot be switched on until a secret manager exists; SMS not built (contract conflict). PRD 11.3 amended. Browser run: 0 accessibility violations incl. Hindi narrow; fixed an error text that was too pale. Integration test runs in CI only.
+
+Data imports built for opening stock (D-0186): upload, column match, check (writes nothing), post with a second authenticator check. Contract draft.40 adds the commit token the commit always needed. Customers, products, prices, ledgers, Excel files, reject-file download and rollback are not built. Browser run: 0 accessibility violations incl. Hindi narrow. Database test runs in CI only.

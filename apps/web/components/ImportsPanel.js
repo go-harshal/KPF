@@ -1,0 +1,318 @@
+'use client';
+// Data centre, imports (A24, D-0186): bring in opening stock from a CSV file. Choose the file, say which column is which, check it
+// (nothing is written), then post the rows that passed after a fresh authenticator check. Only opening stock is built. The token the
+// check returns is kept in memory only, for this one step. Super Admin only.
+import { useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
+import {
+  buildValidateRequest,
+  canPost,
+  checkCsvFile,
+  fileProblemKey,
+  guessMapping,
+  headingsOf,
+  IMPORT_FIELDS,
+  importFailure,
+  TEMPLATE_CSV,
+  TEMPLATE_FILE_NAME,
+} from '../lib/import-rules.js';
+import { messages } from '../lib/i18n.js';
+import { uploadPicture } from '../lib/upload.js';
+import useStepUp from './use-step-up.js';
+
+const newKey = () =>
+  globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
+
+function saveTemplate() {
+  const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = TEMPLATE_FILE_NAME;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export default function ImportsPanel({ lang }) {
+  const t = messages[lang];
+  const { guard, panel: stepUp } = useStepUp(lang);
+  const [file, setFile] = useState(null);
+  const [headings, setHeadings] = useState([]);
+  const [choice, setChoice] = useState({});
+  const [job, setJob] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problems, setProblems] = useState([]);
+  const [message, setMessage] = useState({ kind: '', key: '' });
+  const [recent, setRecent] = useState([]);
+  const createKey = useRef({ file: null, key: '' });
+  const note = useRef(null);
+
+  async function loadRecent() {
+    const res = await apiGet('/admin/imports?limit=10');
+    if (res.ok) setRecent(res.page?.items ?? []);
+  }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading the list once the page opens
+    loadRecent();
+  }, []);
+  useEffect(() => {
+    if (message.key) note.current?.focus();
+  }, [message]);
+
+  const say = (kind, key) => setMessage({ kind, key });
+
+  async function choose(e) {
+    const f = e.target.files?.[0] ?? null;
+    setJob(null);
+    setConfirmed(false);
+    setProblems([]);
+    say('', '');
+    setFile(null);
+    setHeadings([]);
+    setChoice({});
+    if (!f) return;
+    const verdict = checkCsvFile(f);
+    if (!verdict.ok) return say('danger', fileProblemKey(verdict));
+    let head = [];
+    try {
+      head = headingsOf(await f.slice(0, 4096).text());
+    } catch {
+      return say('danger', 'im_msg_unreadable');
+    }
+    if (head.length === 0) return say('danger', 'im_msg_noheadings');
+    setFile(f);
+    setHeadings(head);
+    setChoice(guessMapping(head));
+  }
+
+  async function upload(e) {
+    e.preventDefault();
+    if (!file) return;
+    const request = buildValidateRequest(choice);
+    if (request.problems) return setProblems(request.problems);
+    setProblems([]);
+    say('', '');
+    setBusy(true);
+    let current = job;
+    if (!current) {
+      const sent = await uploadPicture(file, 'IMPORT_FILE', { check: checkCsvFile, contentType: 'text/csv' });
+      if (!sent.ok) {
+        setBusy(false);
+        return say('danger', fileProblemKey(sent));
+      }
+      if (createKey.current.file !== sent.assetId) createKey.current = { file: sent.assetId, key: newKey() };
+      const made = await apiSend(
+        'POST',
+        '/admin/imports',
+        { importType: 'OPENING_STOCK', fileAssetId: sent.assetId, dryRun: true },
+        { idempotencyKey: createKey.current.key },
+      );
+      if (!made.ok) {
+        setBusy(false);
+        return say('danger', `im_msg_${importFailure(made.status, made.code)}`);
+      }
+      current = made.data;
+    }
+    const checked = await apiSend('POST', `/admin/imports/${encodeURIComponent(current.id)}/validate`, request.body);
+    setBusy(false);
+    if (!checked.ok) {
+      setJob(current);
+      return say('danger', `im_msg_${importFailure(checked.status, checked.code)}`);
+    }
+    setJob(checked.data);
+    setConfirmed(false);
+    say(checked.data.status === 'FAILED' ? 'danger' : 'ok', checked.data.status === 'FAILED' ? 'im_msg_filefailed' : 'im_msg_checked');
+    loadRecent();
+  }
+
+  function post() {
+    if (!canPost(job, confirmed)) return;
+    say('', '');
+    setBusy(true);
+    const key = newKey();
+    guard(
+      () =>
+        apiSend(
+          'POST',
+          `/admin/imports/${encodeURIComponent(job.id)}/commit`,
+          { validationToken: job.validationToken, confirmed: true },
+          { idempotencyKey: key },
+        ),
+      (res) => {
+        setBusy(false);
+        if (!res.ok) return say('danger', `im_msg_${importFailure(res.status, res.code)}`);
+        setJob(res.data);
+        setConfirmed(false);
+        say('ok', 'im_msg_posted');
+        loadRecent();
+      },
+    );
+  }
+
+  function again() {
+    setFile(null);
+    setHeadings([]);
+    setChoice({});
+    setJob(null);
+    setConfirmed(false);
+    setProblems([]);
+    say('', '');
+    createKey.current = { file: null, key: '' };
+  }
+
+  const done = job?.status === 'COMMITTED';
+  const errors = job?.errors ?? [];
+  return (
+    <section aria-labelledby="im-h" className="panel">
+      <h2 id="im-h">{t.im_title}</h2>
+      <p>{t.im_intro}</p>
+      <p>
+        <button type="button" className="button--quiet" onClick={saveTemplate}>
+          {t.im_template}
+        </button>
+      </p>
+      {!done && (
+        <form onSubmit={upload} noValidate aria-labelledby="im-h">
+          <label>
+            {t.im_file}
+            <input type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} />
+          </label>
+          {file && (
+            <>
+              <h3>{t.im_columns}</h3>
+              {IMPORT_FIELDS.map((f) => (
+                <label key={f.id}>
+                  {t[`im_field_${f.id}`]}
+                  {f.required ? '' : ` (${t.im_optional})`}
+                  <select value={choice[f.id] ?? ''} onChange={(e) => setChoice((c) => ({ ...c, [f.id]: e.target.value }))} disabled={busy}>
+                    <option value="">{f.required ? t.im_pick : t.im_none}</option>
+                    {headings.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {problems.length > 0 && (
+                <div role="alert">
+                  <ul className="reasons">
+                    {problems.map((p) => (
+                      <li key={p}>{t[`im_problem_${p}`] ?? p}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {busy ? t.users_loading : job ? t.im_check_again : t.im_check}
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      )}
+      <p
+        role={message.kind === 'danger' ? 'alert' : 'status'}
+        ref={note}
+        tabIndex={-1}
+        className={message.kind === 'danger' ? 'form-error' : 'table-note'}
+      >
+        {message.key && t[message.key]}
+      </p>
+      {job && job.status !== 'UPLOADED' && (
+        <div aria-labelledby="im-result">
+          <h3 id="im-result">{t.im_result}</h3>
+          <p>
+            {t.im_counts
+              .replace('{rows}', String(job.rowCount ?? 0))
+              .replace('{valid}', String(job.validRows ?? 0))
+              .replace('{rejected}', String(job.rejectedRows ?? 0))}
+            {done ? ` ${t.im_posted.replace('{n}', String(job.committedRows ?? 0))}` : ''}
+          </p>
+          {errors.length > 0 && (
+            <div className="table-wrap" tabIndex={0} role="region" aria-label={t.im_problems}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.im_line}</th>
+                    <th scope="col">{t.im_column}</th>
+                    <th scope="col">{t.im_why}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {errors.map((er, i) => (
+                    <tr key={`${er.line}-${er.code}-${i}`}>
+                      <th scope="row">{er.line > 0 ? er.line : '-'}</th>
+                      <td>{er.field ? (t[`im_field_${er.field}`] ?? er.field) : '-'}</td>
+                      <td>{t[`im_code_${er.code}`] ?? er.code}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {job.status === 'VALIDATED' && (
+            <>
+              <p className="table-note">{t.im_rejected_note}</p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
+                  disabled={busy || job.validRows < 1}
+                />
+                {t.im_confirm.replace('{n}', String(job.validRows ?? 0))}
+              </label>
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={post}
+                  disabled={busy || !canPost(job, confirmed)}
+                  aria-disabled={busy || !canPost(job, confirmed)}
+                >
+                  {t.im_post.replace('{n}', String(job.validRows ?? 0))}
+                </button>
+              </div>
+            </>
+          )}
+          {(done || job.status === 'FAILED') && (
+            <div className="actions">
+              <button type="button" onClick={again}>
+                {t.im_another}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {recent.length > 0 && (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t.im_recent}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{t.im_started}</th>
+                <th scope="col">{t.ord_status}</th>
+                <th scope="col">{t.im_rows}</th>
+                <th scope="col">{t.im_postedcol}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map((j) => (
+                <tr key={j.id}>
+                  <th scope="row">{formatWhen(j.createdAt, lang)}</th>
+                  <td>{t[`im_status_${j.status}`] ?? j.status}</td>
+                  <td>{j.rowCount ?? '-'}</td>
+                  <td>{j.committedRows ?? '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="table-note">{t.im_limits}</p>
+      {stepUp}
+    </section>
+  );
+}

@@ -1,0 +1,375 @@
+// Data imports (D-0186; PRD 19.1). Super Admin only. Three steps: create a job for an uploaded file, validate it (a dry run that
+// writes nothing), commit it (posts the valid rows, needs a recent second check and the token the validation returned).
+// Only OPENING_STOCK is built. Rows are posted through the inventory service, one at a time, each with its own idempotency key
+// made from the job and the file line, so a retry or a second commit never posts a row twice. Not built: rollback of a batch
+// (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock adjustment instead).
+import { ObjectId } from 'mongodb';
+import { ApiError, geographyRules } from '@kpf/shared';
+import { appendAuditEvent } from '../db/audit.js';
+import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
+import { IMPORT_JOBS, IMPORT_TYPES, IMPORT_TYPES_BUILT } from '../db/imports.js';
+import { PRODUCTS, UNITS } from '../db/catalogue.js';
+import { constantTimeEqual, randomToken, sha256Hex } from '../security/tokens.js';
+import { StorageError } from '../uploads/storage.js';
+import { checkMapping, checkRow, OPENING_STOCK_MAX_ROWS, readRow } from '../imports/opening-stock-rules.js';
+import { parseLimit } from './session-service.js';
+
+const MAX_ERRORS = 100;
+const LOCK_MS = 10 * 60 * 1000;
+const FILE_MAX_BYTES = geographyRules.IMPORT_MAX_BYTES;
+const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+const conflict = (code, detail) => new ApiError(409, code, 'Conflict', detail);
+const validation = (errors) =>
+  new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', { meta: { errors } });
+const oidOf = (v) => (typeof v === 'string' && /^[a-f0-9]{24}$/.test(v) ? new ObjectId(v) : null);
+const iso = (d) => new Date(d).toISOString();
+
+export function createImportService({ client, db, storage, inventory, clock = () => new Date() }) {
+  const jobs = db.collection(IMPORT_JOBS);
+  const assets = db.collection('fileAssets');
+  const products = db.collection(PRODUCTS);
+  const units = db.collection(UNITS);
+  const movements = db.collection('inventoryMovements');
+
+  const audit = (action, job, actor, ctx, before, after, reason = null) =>
+    appendAuditEvent(
+      db,
+      {
+        actorUserId: String(actor.id),
+        actorRole: actor.role,
+        actorName: actor.fullName ?? null,
+        action,
+        module: 'imports',
+        targetType: 'importJob',
+        targetId: String(job._id),
+        before,
+        after,
+        ip: ctx.ip ?? null,
+        requestId: ctx.requestId,
+        reason,
+      },
+      { clock },
+    );
+
+  const toResource = (j, { withToken = false } = {}) => ({
+    id: String(j._id),
+    type: j.importType,
+    importType: j.importType,
+    fileAssetId: String(j.fileAssetId),
+    status: j.status,
+    ...(j.rowCount !== undefined ? { rowCount: j.rowCount, validRows: j.validRows, rejectedRows: j.rejectedRows } : {}),
+    ...(j.committedRows !== undefined ? { committedRows: j.committedRows } : {}),
+    createdAt: iso(j.createdAt),
+    ...(j.completedAt ? { completedAt: iso(j.completedAt) } : {}),
+    ...(j.errors?.length ? { errors: j.errors } : {}),
+    ...(withToken ? { validationToken: withToken } : {}),
+  });
+
+  async function loadJob(id) {
+    const _id = oidOf(id);
+    const job = _id ? await jobs.findOne({ _id }) : null;
+    if (!job) throw notFound();
+    return job;
+  }
+
+  return Object.freeze({
+    async list({ query }) {
+      const limit = parseLimit(query.limit);
+      const filter = {};
+      if (query.cursor !== undefined) {
+        const c = oidOf(query.cursor);
+        if (!c) throw validation([{ path: 'cursor', message: 'CURSOR_NOT_VALID' }]);
+        filter._id = { $lt: c };
+      }
+      const rows = await jobs
+        .find(filter)
+        .sort({ _id: -1 })
+        .limit(limit + 1)
+        .toArray();
+      const items = rows.slice(0, limit).map((j) => toResource(j));
+      return { items, nextCursor: rows.length > limit ? String(rows[limit - 1]._id) : null };
+    },
+
+    async get({ id }) {
+      const job = await loadJob(id);
+      return { data: toResource(job) };
+    },
+
+    async create({ actor, body, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!IMPORT_TYPES.includes(body.importType)) throw validation([{ path: 'importType', message: 'IMPORT_TYPE_NOT_KNOWN' }]);
+      if (body.dryRun !== undefined && body.dryRun !== true) throw validation([{ path: 'dryRun', message: 'DRY_RUN_REQUIRED' }]);
+      if (!IMPORT_TYPES_BUILT.includes(body.importType))
+        throw new ApiError(422, 'IMPORT_TYPE_NOT_AVAILABLE', 'Not available', 'This kind of import is not built yet.', {
+          meta: { errors: [{ path: 'importType', message: 'IMPORT_TYPE_NOT_AVAILABLE' }] },
+        });
+      const assetId = oidOf(body.fileAssetId);
+      if (!assetId) throw validation([{ path: 'fileAssetId', message: 'ID_NOT_VALID' }]);
+      const asset = await assets.findOne({ _id: assetId });
+      // A file the person did not upload looks the same as one that does not exist.
+      if (!asset || asset.purpose !== 'IMPORT_FILE' || String(asset.ownerId) !== String(actor.id)) throw notFound();
+      if (asset.status !== 'AVAILABLE') throw conflict('FILE_NOT_AVAILABLE', 'The file has not been checked and accepted yet.');
+      try {
+        const result = await executeIdempotent(
+          { client, db },
+          { scope: `post_admin_imports:${actor.id}`, key: idem, requestHash: requestHash({ operationId: 'post_admin_imports', body }) },
+          async (session) => {
+            const at = clock();
+            const doc = {
+              importType: body.importType,
+              fileAssetId: assetId,
+              createdBy: new ObjectId(String(actor.id)),
+              status: 'UPLOADED',
+              version: 1,
+              createdAt: at,
+              updatedAt: at,
+            };
+            const { insertedId } = await jobs.insertOne(doc, { session });
+            await audit('IMPORT_CREATED', { _id: insertedId }, actor, { ip, requestId }, null, {
+              importType: doc.importType,
+              fileAssetId: String(assetId),
+            });
+            return { status: 202, body: toResource({ ...doc, _id: insertedId }) };
+          },
+          { clock },
+        );
+        return { status: result.status, data: result.body };
+      } catch (err) {
+        if (err?.code === 11000) throw conflict('FILE_ALREADY_USED', 'This file already belongs to an import job.');
+        throw err;
+      }
+    },
+
+    async validate({ id, actor, body, ip, requestId }) {
+      if (!body || typeof body !== 'object') throw validation([{ path: 'mapping', message: 'FIELD_REQUIRED' }]);
+      if (body.dryRun !== undefined && body.dryRun !== true) throw validation([{ path: 'dryRun', message: 'DRY_RUN_REQUIRED' }]);
+      const job = await loadJob(id);
+      const now = clock();
+      // One validation at a time; a crashed one can be taken over after the lock time.
+      const claimed = await jobs.findOneAndUpdate(
+        {
+          _id: job._id,
+          status: { $in: ['UPLOADED', 'VALIDATED', 'FAILED', 'VALIDATING'] },
+          $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }, { lockUntil: { $exists: false } }],
+        },
+        { $set: { status: 'VALIDATING', lockUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now }, $inc: { version: 1 } },
+        { returnDocument: 'after' },
+      );
+      if (!claimed) {
+        if (job.status === 'COMMITTED') throw conflict('IMPORT_ALREADY_COMMITTED', 'This import has already been posted.');
+        throw conflict('IMPORT_BUSY', 'This import is being checked or posted right now. Try again in a moment.');
+      }
+      const finish = async (set, unset = {}) => {
+        const done = await jobs.findOneAndUpdate(
+          { _id: job._id },
+          {
+            $set: { ...set, lockUntil: null, updatedAt: clock() },
+            ...(Object.keys(unset).length ? { $unset: unset } : {}),
+            $inc: { version: 1 },
+          },
+          { returnDocument: 'after' },
+        );
+        return done;
+      };
+      const failFile = async (code) => {
+        const done = await finish({
+          status: 'FAILED',
+          rowCount: 0,
+          validRows: 0,
+          rejectedRows: 0,
+          errors: [{ line: 0, code }],
+          rows: [],
+          tokenHash: null,
+        });
+        await audit('IMPORT_VALIDATED', done, actor, { ip, requestId }, null, { status: 'FAILED', code });
+        return { status: 200, data: toResource(done) };
+      };
+      try {
+        const asset = await assets.findOne({ _id: claimed.fileAssetId });
+        if (!asset || asset.status !== 'AVAILABLE' || !asset.storageKey) return failFile('FILE_NOT_AVAILABLE');
+        let buffer;
+        try {
+          buffer = await storage.read('assets', asset.storageKey, { maxBytes: FILE_MAX_BYTES });
+        } catch (err) {
+          if (err instanceof StorageError) return failFile('FILE_NOT_READABLE');
+          throw err;
+        }
+        let text;
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+        } catch {
+          return failFile('FILE_NOT_UTF8');
+        }
+        let records;
+        try {
+          records = geographyRules.parseCsv(text).filter((r) => !(r.cells.length === 1 && r.cells[0].trim() === ''));
+        } catch (err) {
+          if (err instanceof geographyRules.CsvError) return failFile(err.code);
+          throw err;
+        }
+        if (records.length === 0) return failFile('FILE_EMPTY');
+        const [head, ...body_] = records;
+        if (body_.length === 0) return failFile('NO_ROWS');
+        if (body_.length > OPENING_STOCK_MAX_ROWS) return failFile('TOO_MANY_ROWS');
+        const mapped = checkMapping(body.mapping, head.cells);
+        if (!mapped.ok) {
+          await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
+          throw validation(mapped.errors);
+        }
+        const rowTexts = body_.map((r) => ({ line: r.line, ...readRow(r.cells, mapped.columns) }));
+        const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
+        const found = await products.find({ sku: { $in: skus } }).toArray();
+        const bySku = new Map(found.map((p) => [p.sku, p]));
+        const unitCodes = [...new Set(found.map((p) => p.unitCode))];
+        const precisionOf = new Map((await units.find({ code: { $in: unitCodes } }).toArray()).map((u) => [u.code, u.precision ?? 0]));
+        const posted = await movements
+          .find(
+            { movementType: 'OPENING_BALANCE', productId: { $in: found.map((p) => p._id) } },
+            { projection: { productId: 1, variantId: 1 } },
+          )
+          .toArray();
+        const postedKeys = new Set(posted.map((m) => `${m.productId}|${m.variantId ?? ''}`));
+        const seen = new Set();
+        const valid = [];
+        const errors = [];
+        let rejected = 0;
+        const reject = (line, field, code) => {
+          rejected += 1;
+          if (errors.length < MAX_ERRORS) errors.push({ line, field, code });
+        };
+        for (const r of rowTexts) {
+          const product = bySku.get(r.sku) ?? null;
+          const res = checkRow(r, product, product ? (precisionOf.get(product.unitCode) ?? 0) : 0);
+          if (!res.ok) {
+            reject(r.line, res.field, res.code);
+            continue;
+          }
+          const key = `${res.value.productId}|${res.value.variantId ?? ''}`;
+          if (seen.has(key)) {
+            reject(r.line, 'sku', 'DUPLICATE_IN_FILE');
+            continue;
+          }
+          seen.add(key);
+          if (postedKeys.has(key)) {
+            reject(r.line, 'sku', 'OPENING_BALANCE_ALREADY_POSTED');
+            continue;
+          }
+          valid.push({ line: r.line, ...res.value });
+        }
+        const token = randomToken();
+        const done = await finish({
+          status: 'VALIDATED',
+          rowCount: rowTexts.length,
+          validRows: valid.length,
+          rejectedRows: rejected,
+          errors,
+          rows: valid,
+          tokenHash: sha256Hex(token),
+          validatedAt: clock(),
+        });
+        await audit('IMPORT_VALIDATED', done, actor, { ip, requestId }, null, {
+          status: 'VALIDATED',
+          rowCount: rowTexts.length,
+          validRows: valid.length,
+          rejectedRows: rejected,
+        });
+        return { status: 200, data: toResource(done, { withToken: token }) };
+      } catch (err) {
+        // Anything unexpected leaves the job usable again.
+        await jobs
+          .updateOne({ _id: job._id, status: 'VALIDATING' }, { $set: { status: 'FAILED', lockUntil: null, updatedAt: clock() } })
+          .catch(() => {});
+        throw err;
+      }
+    },
+
+    async commit({ id, actor, body, idempotencyKey, ip, requestId }) {
+      parseIdempotencyKey(idempotencyKey);
+      if (!body || body.confirmed !== true) throw validation([{ path: 'confirmed', message: 'MUST_BE_TRUE' }]);
+      if (typeof body.validationToken !== 'string' || body.validationToken.length < 16 || body.validationToken.length > 512)
+        throw validation([{ path: 'validationToken', message: 'TOKEN_NOT_VALID' }]);
+      if (body.reason !== undefined && (typeof body.reason !== 'string' || body.reason.trim().length < 3 || body.reason.length > 500))
+        throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      const job = await loadJob(id);
+      // A committed job answers the same again, so a retry after a lost answer is safe.
+      if (job.status === 'COMMITTED') return { status: 200, data: toResource(job) };
+      if (job.status !== 'VALIDATED' || !job.tokenHash)
+        throw conflict('IMPORT_NOT_VALIDATED', 'The file must be validated before it is posted.');
+      if (!constantTimeEqual(sha256Hex(body.validationToken), job.tokenHash))
+        throw conflict('VALIDATION_TOKEN_INVALID', 'The validation token does not match. Validate the file again.');
+      const now = clock();
+      const claimed = await jobs.findOneAndUpdate(
+        {
+          _id: job._id,
+          status: 'VALIDATED',
+          tokenHash: job.tokenHash,
+          $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }, { lockUntil: { $exists: false } }],
+        },
+        { $set: { lockUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now } },
+        { returnDocument: 'after' },
+      );
+      if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
+      const reason = body.reason?.trim() ?? `Opening stock import ${job._id}`;
+      const errors = [...(job.errors ?? [])];
+      let committed = 0;
+      let rejected = job.rejectedRows ?? 0;
+      try {
+        for (const r of claimed.rows) {
+          try {
+            await inventory.openingBalance({
+              body: {
+                productId: r.productId,
+                ...(r.variantId ? { variantId: r.variantId } : {}),
+                unitCode: r.unitCode,
+                quantity: r.quantity,
+                source: 'OPENING_BALANCE',
+                reason: reason.length >= 3 ? reason : `Opening stock import ${job._id}`,
+                reference: `IMPORT:${job._id}:${r.line}`,
+              },
+              actor,
+              idempotencyKey: `imp-${job._id}-${r.line}`,
+              ip,
+              requestId,
+            });
+            committed += 1;
+          } catch (err) {
+            if (!(err instanceof ApiError) || err.code === 'LOCATION_NOT_VALIDATED') throw err;
+            rejected += 1;
+            if (errors.length < MAX_ERRORS) errors.push({ line: r.line, field: 'sku', code: err.code });
+          }
+        }
+        const done = await jobs.findOneAndUpdate(
+          { _id: job._id },
+          {
+            $set: {
+              status: 'COMMITTED',
+              committedRows: committed,
+              rejectedRows: rejected,
+              errors,
+              completedAt: clock(),
+              lockUntil: null,
+              tokenHash: null,
+              updatedAt: clock(),
+            },
+            $inc: { version: 1 },
+          },
+          { returnDocument: 'after' },
+        );
+        await audit(
+          'IMPORT_COMMITTED',
+          done,
+          actor,
+          { ip, requestId },
+          { status: 'VALIDATED' },
+          { status: 'COMMITTED', committedRows: committed, rejectedRows: rejected },
+          reason,
+        );
+        return { status: 200, data: toResource(done) };
+      } catch (err) {
+        // Rows already posted stay posted; a later commit replays them harmlessly and posts the rest.
+        await jobs.updateOne({ _id: job._id, status: 'VALIDATED' }, { $set: { lockUntil: null, updatedAt: clock() } }).catch(() => {});
+        throw err;
+      }
+    },
+  });
+}

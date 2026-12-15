@@ -1,0 +1,119 @@
+// Data centre, imports (A24, D-0186): the pure parts. Only opening stock can be imported; the server decides every row.
+export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+export const IMPORT_FIELDS = Object.freeze([
+  { id: 'sku', required: true },
+  { id: 'variantCode', required: false },
+  { id: 'quantity', required: true },
+]);
+// The template has the headings only. No sample rows: nothing here may be taken for real stock.
+export const TEMPLATE_HEADINGS = Object.freeze(['sku', 'variant_code', 'quantity']);
+export const TEMPLATE_CSV = `${TEMPLATE_HEADINGS.join(',')}\r\n`;
+export const TEMPLATE_FILE_NAME = 'opening-stock-template.csv';
+
+const GUESS = {
+  sku: ['sku', 'product_code', 'product', 'code'],
+  variantCode: ['variant_code', 'variantcode', 'variant'],
+  quantity: ['quantity', 'qty'],
+};
+
+/** Quick check of the chosen file. The type the browser reports for .csv is unreliable, so only the ending and the size are checked. */
+export function checkCsvFile({ name, size }) {
+  const dot = typeof name === 'string' ? name.lastIndexOf('.') : -1;
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+  if (ext !== 'csv') return { ok: false, reason: 'EXTENSION_MISMATCH' };
+  if (!Number.isInteger(size) || size < 1) return { ok: false, reason: 'SIZE_NOT_VALID' };
+  if (size > IMPORT_MAX_BYTES) return { ok: false, reason: 'FILE_TOO_LARGE' };
+  return { ok: true };
+}
+
+/** The headings of the first line of a CSV text (quotes understood). Empty headings are dropped. */
+export function headingsOf(text) {
+  const t = typeof text === 'string' && text.charCodeAt(0) === 0xfeff ? text.slice(1) : String(text ?? '');
+  const out = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < t.length; i += 1) {
+    const ch = t[i];
+    if (quoted) {
+      if (ch === '"' && t[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      out.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') break;
+    else cell += ch;
+  }
+  out.push(cell);
+  return out.map((h) => h.trim()).filter((h) => h !== '');
+}
+
+/** A first guess for each field from the file headings: { sku: 'SKU', quantity: 'Qty' }. Fields with no match are left out. */
+export function guessMapping(headings) {
+  const lower = headings.map((h) => h.toLowerCase());
+  const mapping = {};
+  for (const f of IMPORT_FIELDS) {
+    const at = lower.findIndex((h) => GUESS[f.id].includes(h));
+    if (at >= 0 && !Object.values(mapping).includes(headings[at])) mapping[f.id] = headings[at];
+  }
+  return mapping;
+}
+
+/** The request body for validate from the chosen columns. Returns { body } or { problems: [code] }. */
+export function buildValidateRequest(choice) {
+  const problems = [];
+  const mapping = {};
+  const used = new Set();
+  for (const f of IMPORT_FIELDS) {
+    const heading = choice?.[f.id] ?? '';
+    if (heading === '') {
+      if (f.required) problems.push(`${f.id}_REQUIRED`);
+      continue;
+    }
+    if (used.has(heading)) problems.push(`${f.id}_REUSED`);
+    used.add(heading);
+    mapping[f.id] = heading;
+  }
+  return problems.length ? { problems } : { body: { mapping, dryRun: true } };
+}
+
+export const isChecked = (job) => job?.status === 'VALIDATED';
+export const canPost = (job, confirmed) =>
+  isChecked(job) && job.validRows > 0 && confirmed === true && typeof job.validationToken === 'string';
+
+/** Which message key explains a failed call. */
+export function importFailure(status, code) {
+  if (status === 0) return 'network';
+  if (status === 403) return code === 'STEP_UP_CANCELLED' ? 'cancelled' : 'denied';
+  if (status === 404) return 'gone';
+  if (status === 409) {
+    const known = {
+      LOCATION_NOT_VALIDATED: 'location',
+      VALIDATION_TOKEN_INVALID: 'token',
+      IMPORT_BUSY: 'busy',
+      IMPORT_ALREADY_COMMITTED: 'committed',
+      FILE_ALREADY_USED: 'used',
+      IMPORT_NOT_VALIDATED: 'notchecked',
+    };
+    return known[code] ?? 'conflict';
+  }
+  if (status === 422) return code === 'IMPORT_TYPE_NOT_AVAILABLE' ? 'type' : 'invalid';
+  if (status === 429) return 'slow';
+  return 'failed';
+}
+
+/** Which message key explains a refused upload or a refused file choice. `r` is { reason, status, code } as the upload step gives it. */
+export function fileProblemKey(r) {
+  const reason = r?.reason;
+  if (reason === 'EXTENSION_MISMATCH' || reason === 'TYPE_NOT_ALLOWED') return 'im_msg_ext';
+  if (reason === 'SIZE_NOT_VALID') return 'im_msg_size';
+  if (reason === 'FILE_TOO_LARGE') return 'im_msg_big';
+  if (reason === 'TYPE_MISMATCH' || reason === 'NOT_A_VALID_FILE' || reason === 'ACTIVE_CONTENT') return 'im_msg_notcsv';
+  if (r?.status === 0 || r?.code === 'NETWORK') return 'im_msg_network';
+  if (r?.status === 403) return 'im_msg_denied';
+  if (r?.status === 429) return 'im_msg_slow';
+  return 'im_msg_uploadfailed';
+}

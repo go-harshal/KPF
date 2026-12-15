@@ -960,6 +960,10 @@ const NOTIFY_EVENTS = {
   ORDER_APPROVED: ['customerName', 'orderNumber', 'amount'],
   LOW_STOCK_ALERT: ['productName', 'quantity'],
 };
+const IMPORT_JOBS = new Map();
+const IMPORT_POSTED = new Set();
+// The farm location gate for opening stock: the first commit is refused until a test turns this on (GET /__test/location).
+const IMPORT_LOCATION = { validated: false };
 const kpiPrefs = { ids: null, version: 0 }; // this person's saved dashboard cards (stand-in)
 const session = (role) => ({ user: { id: 'u1' }, accessToken: 'SECRETTOKEN_ROLE_' + role, expiresInSeconds: 3600 });
 http
@@ -973,6 +977,11 @@ http
       if (url.pathname === '/__test/expire-step-up') {
         // test helper only (the real API has no such route): makes the next critical action ask for the authenticator code again
         stepUp.fresh = false;
+        return send(res, 200, { ok: true });
+      }
+      if (url.pathname === '/__test/location') {
+        // test helper only: the farm location becomes validated, so opening stock can be posted
+        IMPORT_LOCATION.validated = true;
         return send(res, 200, { ok: true });
       }
       if (url.pathname === '/api/v1/auth/admin/login') {
@@ -995,6 +1004,93 @@ http
           { data: { resultType: 'AUTHENTICATED', session: session('SUPER_ADMIN') } },
           { 'x-csrf-token': 'csrf-value-0123456789' },
         );
+      }
+      if (url.pathname.startsWith('/api/v1/admin/imports')) {
+        if (!role) return send(res, 401, {});
+        if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const parts = url.pathname.split('/').slice(4); // imports, id, action
+        const asRes = (j, token) => ({
+          id: j.id,
+          type: 'OPENING_STOCK',
+          importType: 'OPENING_STOCK',
+          fileAssetId: j.fileAssetId,
+          status: j.status,
+          createdAt: j.createdAt,
+          ...(j.rowCount === undefined ? {} : { rowCount: j.rowCount, validRows: j.validRows, rejectedRows: j.rejectedRows }),
+          ...(j.committedRows === undefined ? {} : { committedRows: j.committedRows }),
+          ...(j.errors?.length ? { errors: j.errors } : {}),
+          ...(token ? { validationToken: token } : {}),
+        });
+        if (parts.length === 1 && req.method === 'GET')
+          return send(res, 200, { items: [...IMPORT_JOBS.values()].reverse().map((j) => asRes(j)), nextCursor: null, requestId: 'r' });
+        if (parts.length === 1 && req.method === 'POST') {
+          const sent = JSON.parse(b || '{}');
+          if (sent.importType !== 'OPENING_STOCK') return send(res, 422, { code: 'IMPORT_TYPE_NOT_AVAILABLE', status: 422 });
+          if (!ASSETS.get(sent.fileAssetId)?.csv) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+          const j = {
+            id: 'ab' + String(IMPORT_JOBS.size + 1).padStart(22, '0'),
+            fileAssetId: sent.fileAssetId,
+            status: 'UPLOADED',
+            createdAt: new Date().toISOString(),
+          };
+          IMPORT_JOBS.set(j.id, j);
+          return send(res, 202, { data: asRes(j), requestId: 'r' });
+        }
+        const j = IMPORT_JOBS.get(parts[1]);
+        if (!j) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
+        if (parts.length === 2) return send(res, 200, { data: asRes(j), requestId: 'r' });
+        const sent = JSON.parse(b || '{}');
+        if (parts[2] === 'validate') {
+          const lines = (ASSETS.get(j.fileAssetId).text ?? '').split(/\r?\n/).filter((l) => l.trim() !== '');
+          const head = lines[0].split(',').map((h) => h.trim().toLowerCase());
+          const col = (f) => (sent.mapping?.[f] ? head.indexOf(sent.mapping[f].toLowerCase()) : -1);
+          if (col('sku') < 0 || col('quantity') < 0)
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: [{ path: 'mapping.sku', message: 'COLUMN_NOT_IN_FILE' }] },
+            });
+          const errors = [];
+          const rows = [];
+          const seen = new Set();
+          lines.slice(1).forEach((l, i) => {
+            const c = l.split(',');
+            const sku = (c[col('sku')] ?? '').trim().toUpperCase();
+            const variant = col('variantCode') >= 0 ? (c[col('variantCode')] ?? '').trim().toUpperCase() : '';
+            const qty = (c[col('quantity')] ?? '').trim();
+            const line = i + 2;
+            const bad = (field, code) => errors.push({ line, field, code });
+            if (!['EGG-TRAY', 'CHICKEN', 'FEED-BAG'].includes(sku)) return bad('sku', 'PRODUCT_NOT_FOUND');
+            if (sku === 'CHICKEN' && variant === '') return bad('variantCode', 'VARIANT_REQUIRED');
+            if (!/^\d+(\.\d{1,3})?$/.test(qty) || Number(qty) <= 0) return bad('quantity', 'QUANTITY_NOT_VALID');
+            if (seen.has(sku + variant)) return bad('sku', 'DUPLICATE_IN_FILE');
+            seen.add(sku + variant);
+            if (IMPORT_POSTED.has(sku + variant)) return bad('sku', 'OPENING_BALANCE_ALREADY_POSTED');
+            rows.push(sku + variant);
+          });
+          Object.assign(j, {
+            status: 'VALIDATED',
+            rowCount: lines.length - 1,
+            validRows: rows.length,
+            rejectedRows: errors.length,
+            errors,
+            rows,
+            token: 'standin-validation-' + Math.random().toString(16).slice(2) + '-token',
+          });
+          console.log('IMPORT validated', j.id, j.validRows, 'ok', j.rejectedRows, 'refused');
+          return send(res, 200, { data: asRes(j, j.token), requestId: 'r' });
+        }
+        if (parts[2] === 'commit') {
+          if (j.status === 'COMMITTED') return send(res, 200, { data: asRes(j), requestId: 'r' });
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          stepUp.fresh = false;
+          if (sent.validationToken !== j.token) return send(res, 409, { code: 'VALIDATION_TOKEN_INVALID', status: 409 });
+          if (IMPORT_LOCATION.validated !== true) return send(res, 409, { code: 'LOCATION_NOT_VALIDATED', status: 409 });
+          for (const r of j.rows) IMPORT_POSTED.add(r);
+          Object.assign(j, { status: 'COMMITTED', committedRows: j.rows.length, completedAt: new Date().toISOString(), token: null });
+          console.log('IMPORT committed', j.id, j.committedRows);
+          return send(res, 200, { data: asRes(j), requestId: 'r' });
+        }
       }
       if (url.pathname.startsWith('/api/v1/admin/notification-')) {
         if (!role) return send(res, 401, {});
@@ -1981,6 +2077,32 @@ http
         const sent = JSON.parse(b || '{}');
         const refuse = (reason, status = 422) => send(res, status, { code: 'UPLOAD_REJECTED', status, meta: { reason } });
         console.log('UPLOAD intent', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'), b);
+        if (sent.purpose === 'IMPORT_FILE') {
+          if (sent.contentType !== 'text/csv') return refuse('TYPE_NOT_ALLOWED');
+          if (!Number.isInteger(sent.sizeBytes) || sent.sizeBytes < 1) return refuse('SIZE_NOT_VALID');
+          const csvId = ASSET(assetCount++);
+          const csvToken = 'standin-token-' + csvId;
+          ASSETS.set(csvId, {
+            status: 'PENDING_UPLOAD',
+            token: csvToken,
+            type: 'text/csv',
+            size: sent.sizeBytes,
+            name: String(sent.fileName),
+            csv: true,
+          });
+          return send(res, 200, {
+            data: {
+              id: csvId,
+              uploadUrl: `http://127.0.0.1:3999/api/v1/assets/${csvId}/content`,
+              requiredHeaders: { 'Content-Type': 'text/csv', 'X-Upload-Token': csvToken },
+              expiresAt: new Date(Date.now() + 900000).toISOString(),
+              maxBytes: 10 * 1024 * 1024,
+              checksumRequired: true,
+              status: 'PENDING_UPLOAD',
+            },
+            requestId: 'r',
+          });
+        }
         if (sent.purpose !== 'AD_BANNER') return refuse('PURPOSE_NOT_SUPPORTED');
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(sent.contentType)) return refuse('TYPE_NOT_ALLOWED');
         if (!Number.isInteger(sent.sizeBytes) || sent.sizeBytes < 1) return refuse('SIZE_NOT_VALID');
@@ -2030,6 +2152,7 @@ http
           if (req.headers['content-type'] !== asset.type) return refuse('TYPE_MISMATCH');
           if (Number(req.headers['content-length']) !== asset.size) return refuse('SIZE_MISMATCH');
           asset.status = 'UPLOADED';
+          if (asset.csv) asset.text = b;
           return send(res, 200, { data: { id: parts[4], status: 'UPLOADED' }, requestId: 'r' });
         }
         if (parts[5] === 'complete' && req.method === 'POST') {

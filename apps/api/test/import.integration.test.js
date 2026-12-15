@@ -1,0 +1,337 @@
+// Opening stock import (D-0186) over real HTTP against a real MongoDB replica set: create, validate, commit, the token, the
+// second check, retries, and who may do what. Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails.
+// EVERY PRODUCT, QUANTITY AND FILE BELOW IS SYNTHETIC TEST DATA.
+import test, { describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import { ObjectId } from 'mongodb';
+import { totp } from '@kpf/shared';
+import { loadEnv } from '../src/config/env.js';
+import { connect } from '../src/db/client.js';
+import { ensureCollections } from '../src/db/indexes.js';
+import { buildApp } from '../src/compose.js';
+import { createConformanceMiddleware } from '../src/http/response-conformance.js';
+import { createLogger } from '../src/logging/logger.js';
+import { hashPassword } from '../src/security/passwords.js';
+import { createFileStorage } from '../src/uploads/storage.js';
+
+const URI = process.env.MONGODB_URI;
+if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
+  test('MongoDB integration tests must not be skipped in CI', () => assert.fail('KPF_REQUIRE_DB=1 but MONGODB_URI is not set'));
+}
+const MANAGER_PASSWORD = 'general manager pass 4455';
+
+describe('opening stock import on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
+  let ctx;
+  let dbName;
+  let server;
+  let base;
+  let storage;
+  let dir;
+  let ipCounter = 10;
+  const conformance = createConformanceMiddleware();
+  const staff = {};
+  const logLines = [];
+  const log = createLogger({ write: (line) => logLines.push(line), service: 'kpf-test' });
+
+  before(async () => {
+    assert.notEqual(process.env.NODE_ENV, 'production', 'never run integration tests against production');
+    dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
+    dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kpf-import-test-'));
+    storage = createFileStorage({ rootDir: dir });
+    ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-import' });
+    await ensureCollections(ctx.db);
+    const env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
+    const app = buildApp({ env, db: ctx.db, client: ctx.client, storage, version: 'test', responseCheck: conformance.middleware, log });
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER']) staff[role] = await signedInManager(role);
+    await ctx.db.collection('unitsOfMeasure').insertMany([
+      {
+        code: 'TRAY',
+        name: bi('TRAY'),
+        precision: 0,
+        baseUnitCode: null,
+        conversionFactor: null,
+        isActive: true,
+        version: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      {
+        code: 'KG',
+        name: bi('KG'),
+        precision: 3,
+        baseUnitCode: null,
+        conversionFactor: null,
+        isActive: true,
+        version: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ]);
+    await product('EGG-TRAY', 'TRAY');
+    await product('CHICKEN', 'KG', ['WHOLE', 'CURRY']);
+    await product('FEED-BAG', 'TRAY');
+  });
+  after(async () => {
+    if (server) await new Promise((r) => server.close(r));
+    if (dir) await fsp.rm(dir, { recursive: true, force: true });
+    if (!ctx) return;
+    if (dbName.startsWith('kpf_test_')) await ctx.db.dropDatabase();
+    await ctx.close();
+  });
+
+  const bi = (en) => ({ en, hi: 'हिंदी' });
+  const rand = (n) => crypto.randomBytes(n).toString('hex');
+  const newIp = () => `10.5.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  async function call(method, p, { body, token, headers = {} } = {}) {
+    const res = await fetch(base + p, {
+      method,
+      headers: {
+        'X-Forwarded-For': newIp(),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    if (res.status >= 500) console.error(`SERVER ERROR on ${method} ${p}:\n${logLines.slice(-6).join('\n')}`);
+    let json;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    return { status: res.status, json };
+  }
+  async function signedInManager(role) {
+    const email = `${role.toLowerCase()}-${rand(4)}@example.test`;
+    const { insertedId } = await ctx.db.collection('users').insertOne({
+      principalType: 'MANAGEMENT',
+      fullName: `Test ${role}`,
+      email,
+      emailKey: email,
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(MANAGER_PASSWORD),
+      managementRole: role,
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      authVersion: 1,
+      mfaRequired: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const login = await call('POST', '/auth/admin/login', { body: { email, password: MANAGER_PASSWORD, deviceName: 'office pc' } });
+    assert.equal(login.status, 200, JSON.stringify(login.json));
+    const token = login.json.data.session.accessToken;
+    const enrol = await call('POST', '/auth/admin/mfa/enrol', { token, body: { factor: 'TOTP' } });
+    const confirm = await call('POST', '/auth/admin/mfa/confirm', {
+      token,
+      body: { challengeId: enrol.json.data.challengeId, code: totp.totp(enrol.json.data.provisioning.secret, Date.now()) },
+    });
+    assert.equal(confirm.status, 200, JSON.stringify(confirm.json));
+    return { id: String(insertedId), token };
+  }
+  async function product(sku, unitCode, variants = []) {
+    const unitDoc = await ctx.db.collection('unitsOfMeasure').findOne({ code: unitCode });
+    await ctx.db.collection('products').insertOne({
+      sku,
+      name: bi(sku),
+      categoryId: new ObjectId(),
+      unitId: unitDoc._id,
+      unitCode,
+      variants: variants.map((code) => ({ _id: new ObjectId(), code, name: bi(code), isActive: true })),
+      visibility: 'VISIBLE',
+      status: 'DRAFT',
+      serviceability: { pinCodeIds: [], customerTypes: [] },
+      imageAssetIds: [],
+      taxCode: null,
+      gstRateBps: null,
+      publishedAt: null,
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
+  // An accepted upload, made the way the upload pipeline leaves it (AVAILABLE, in storage), owned by the given user.
+  async function file(text, ownerId = staff.SUPER_ADMIN.id) {
+    const storageKey = await storage.put(Buffer.from(text, 'utf8'));
+    const { insertedId } = await ctx.db.collection('fileAssets').insertOne({
+      ownerId: new ObjectId(ownerId),
+      ownerType: 'MANAGEMENT',
+      purpose: 'IMPORT_FILE',
+      displayName: 'stock.csv',
+      declaredType: 'text/csv',
+      declaredSize: text.length,
+      maxBytes: 10485760,
+      status: 'AVAILABLE',
+      tokenHash: 'a'.repeat(64),
+      expiresAt: new Date(Date.now() + 3600000),
+      storageKey,
+      detectedType: 'text/csv',
+      bytes: text.length,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    return String(insertedId);
+  }
+  const SA = () => staff.SUPER_ADMIN.token;
+  const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
+  const create = (fileAssetId, token = SA(), extra = {}) =>
+    call('POST', '/admin/imports', { token, body: { importType: 'OPENING_STOCK', fileAssetId, ...extra }, headers: idem() });
+  const MAP = { mapping: { sku: 'sku', variantCode: 'variant_code', quantity: 'quantity' } };
+  const validate = (id, body = MAP, token = SA()) => call('POST', `/admin/imports/${id}/validate`, { token, body, headers: idem() });
+  const commit = (id, body, token = SA(), headers = idem()) => call('POST', `/admin/imports/${id}/commit`, { token, body, headers });
+  const balances = async (sku) => {
+    const p = await ctx.db.collection('products').findOne({ sku });
+    return (await call('GET', `/admin/inventory/balances?productId=${p._id}`, { token: SA() })).json.items;
+  };
+  const audit = (action) => ctx.db.collection('auditEvents').find({ action }).toArray();
+
+  test('only the Super Admin may use imports; nobody signed out', async () => {
+    assert.equal((await call('GET', '/admin/imports')).status, 401);
+    assert.equal((await call('GET', '/admin/imports', { token: staff.GENERAL_MANAGER.token })).status, 403);
+    assert.equal((await create(await file('sku,quantity\nEGG-TRAY,1\n'), staff.GENERAL_MANAGER.token)).status, 403);
+    assert.equal((await call('GET', '/admin/imports', { token: SA() })).status, 200);
+  });
+
+  test('the other import types are not built, a wrong type or a file that is not yours is refused', async () => {
+    const f = await file('sku,quantity\nEGG-TRAY,1\n');
+    const types = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRICES', fileAssetId: f }, headers: idem() });
+    assert.equal(types.status, 422);
+    assert.equal(types.json.code, 'IMPORT_TYPE_NOT_AVAILABLE');
+    assert.equal((await create(f, SA(), { dryRun: false })).status, 422);
+    assert.equal((await create('not-an-id')).status, 422);
+    assert.equal((await create(String(new ObjectId()))).status, 404);
+    const theirs = await file('sku,quantity\nEGG-TRAY,1\n', staff.GENERAL_MANAGER.id);
+    assert.equal((await create(theirs)).status, 404, "another person's file looks like a missing one");
+  });
+
+  test('one file feeds one job', async () => {
+    const f = await file('sku,quantity\nEGG-TRAY,1\n');
+    const a = await create(f);
+    assert.equal(a.status, 202, JSON.stringify(a.json));
+    assert.equal(a.json.data.status, 'UPLOADED');
+    const b = await create(f);
+    assert.equal(b.status, 409);
+    assert.equal(b.json.code, 'FILE_ALREADY_USED');
+  });
+
+  test('validation reports every problem row, writes nothing, and a bad mapping is refused', async () => {
+    const f = await file(
+      [
+        'sku,variant_code,quantity,note',
+        'EGG-TRAY,,40,',
+        'CHICKEN,WHOLE,12.5,',
+        'CHICKEN,WHOLE,3,',
+        'CHICKEN,,3,',
+        'NOPE,,1,',
+        'FEED-BAG,,1.5,',
+        'FEED-BAG,,2,',
+        '',
+      ].join('\r\n'),
+    );
+    const job = (await create(f)).json.data;
+    assert.equal((await validate(job.id, { mapping: { sku: 'nothing', quantity: 'quantity' } })).status, 422);
+    assert.equal((await validate(job.id, { ...MAP, dryRun: false })).status, 422);
+    const v = await validate(job.id);
+    assert.equal(v.status, 200, JSON.stringify(v.json));
+    assert.equal(v.json.data.status, 'VALIDATED');
+    assert.equal(v.json.data.rowCount, 7);
+    assert.equal(v.json.data.validRows, 3);
+    assert.equal(v.json.data.rejectedRows, 4);
+    assert.ok(v.json.data.validationToken.length >= 16);
+    const byLine = Object.fromEntries(v.json.data.errors.map((e) => [e.line, e.code]));
+    assert.deepEqual(byLine, { 4: 'DUPLICATE_IN_FILE', 5: 'VARIANT_REQUIRED', 6: 'PRODUCT_NOT_FOUND', 7: 'QUANTITY_PRECISION' });
+    assert.deepEqual(await balances('EGG-TRAY'), [], 'validation posted nothing');
+    const read = await call('GET', `/admin/imports/${job.id}`, { token: SA() });
+    assert.equal(read.json.data.validationToken, undefined, 'the token is only in the answer to the validation');
+    // validating again makes a new token and the old one stops working
+    const again = await validate(job.id);
+    assert.notEqual(again.json.data.validationToken, v.json.data.validationToken);
+    const old = await commit(job.id, { validationToken: v.json.data.validationToken, confirmed: true });
+    assert.equal(old.status, 409);
+    assert.equal(old.json.code, 'VALIDATION_TOKEN_INVALID');
+  });
+
+  test('a file that is not text, has no rows or is too long fails with a reason and cannot be committed', async () => {
+    const empty = (await create(await file('sku,quantity\n'))).json.data;
+    const r = await validate(empty.id, { mapping: { sku: 'sku', quantity: 'quantity' } });
+    assert.equal(r.json.data.status, 'FAILED');
+    assert.equal(r.json.data.errors[0].code, 'NO_ROWS');
+    const bytes = await storage.put(Buffer.from([0xff, 0xfe, 0x00, 0x41]));
+    const bad = await file('x');
+    await ctx.db.collection('fileAssets').updateOne({ _id: new ObjectId(bad) }, { $set: { storageKey: bytes } });
+    const j = (await create(bad)).json.data;
+    assert.equal((await validate(j.id)).json.data.errors[0].code, 'FILE_NOT_UTF8');
+    assert.equal((await commit(j.id, { validationToken: 'x'.repeat(20), confirmed: true })).status, 409);
+  });
+
+  test('the commit needs the farm location to be validated, a confirmation, a recent second check and the token', async () => {
+    const f = await file('sku,variant_code,quantity\nEGG-TRAY,,40\nCHICKEN,WHOLE,12.5\n');
+    const job = (await create(f)).json.data;
+    const v = (await validate(job.id)).json.data;
+    const body = { validationToken: v.validationToken, confirmed: true };
+    assert.equal((await commit(job.id, { ...body, confirmed: false })).status, 422);
+    assert.equal((await commit(job.id, body, staff.GENERAL_MANAGER.token)).status, 403);
+    assert.equal((await commit(job.id, { ...body, validationToken: 'z'.repeat(20) })).status, 409);
+    const early = await commit(job.id, body);
+    assert.equal(early.status, 409, JSON.stringify(early.json));
+    assert.equal(early.json.code, 'LOCATION_NOT_VALIDATED');
+    assert.deepEqual(await balances('EGG-TRAY'), []);
+    // after the location is validated the job is still VALIDATED and the same token works
+    const loc = await call('PUT', '/admin/inventory/location', {
+      token: SA(),
+      body: { name: 'Test farm', address: '1 Test Road, Test Town', validated: true },
+    });
+    assert.equal(loc.status, 200, JSON.stringify(loc.json));
+    const done = await commit(job.id, body);
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.equal(done.json.data.status, 'COMMITTED');
+    assert.equal(done.json.data.committedRows, 2);
+    assert.equal(done.json.data.validationToken, undefined);
+    assert.equal((await balances('EGG-TRAY'))[0].onHandQuantity, '40');
+    // a second commit (a retry) answers the same and posts nothing more
+    const retry = await commit(job.id, body);
+    assert.equal(retry.status, 200);
+    assert.equal(retry.json.data.committedRows, 2);
+    assert.equal((await balances('EGG-TRAY'))[0].onHandQuantity, '40');
+    assert.equal((await audit('IMPORT_COMMITTED')).length, 1);
+    assert.equal((await audit('IMPORT_VALIDATED')).length >= 1, true);
+    assert.equal((await audit('IMPORT_CREATED')).length >= 1, true);
+  });
+
+  test('stock that already has an opening balance is rejected on the next import, the rest still posts', async () => {
+    const f = await file('sku,variant_code,quantity\nEGG-TRAY,,99\nFEED-BAG,,7\n');
+    const job = (await create(f)).json.data;
+    const v = (await validate(job.id)).json.data;
+    assert.equal(v.validRows, 1);
+    assert.equal(v.errors[0].code, 'OPENING_BALANCE_ALREADY_POSTED');
+    const done = await commit(job.id, { validationToken: v.validationToken, confirmed: true });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.equal(done.json.data.committedRows, 1);
+    assert.equal(done.json.data.rejectedRows, 1);
+    assert.equal((await balances('EGG-TRAY'))[0].onHandQuantity, '40', 'the earlier opening balance was not touched');
+    assert.equal((await balances('FEED-BAG'))[0].onHandQuantity, '7');
+  });
+
+  test('the job list shows the newest first and pages', async () => {
+    const page1 = await call('GET', '/admin/imports?limit=2', { token: SA() });
+    assert.equal(page1.status, 200, JSON.stringify(page1.json));
+    assert.equal(page1.json.items.length, 2);
+    assert.ok(page1.json.nextCursor);
+    const page2 = await call('GET', `/admin/imports?limit=2&cursor=${page1.json.nextCursor}`, { token: SA() });
+    assert.equal(page2.status, 200);
+    assert.notEqual(page2.json.items[0].id, page1.json.items[0].id);
+    assert.equal((await call('GET', '/admin/imports/zzz', { token: SA() })).status, 404);
+  });
+});

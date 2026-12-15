@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.39';
+d.info.version = '1.1.0-draft.40';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,29 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.40: the import job carries the commit token (D-0186)
+// Committing an import needs the validationToken of the validation that was checked, but no response carried one (the job resource allows
+// no extra fields), so a client could never commit. The token is shown only while the job is VALIDATED. The job also names its type and file
+// and says how many rows were posted, so the screen can list jobs. Only opening stock is built; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE.
+Object.assign(S.ImportJobResource.properties, {
+  importType: { type: 'string', enum: ['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK'], description: 'What the file holds.' },
+  fileAssetId: { type: 'string', description: 'The uploaded file (purpose IMPORT_FILE) this job reads.' },
+  validationToken: {
+    type: 'string',
+    description:
+      'Present only while status is VALIDATED. Send it with the commit. A new validation makes a new token and the old one stops working.',
+  },
+  committedRows: { type: 'integer', description: 'Rows posted by the commit.' },
+});
+d.paths['/admin/imports'].post.description =
+  'Creates an import job for an uploaded file. The file must be an AVAILABLE upload with purpose IMPORT_FILE made by the same person and not used by another job. Only OPENING_STOCK can be imported today; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE. Nothing is read or written yet: validate next.';
+d.paths['/admin/imports/{id}/validate'].post.description =
+  'Reads the file and checks every row without writing anything (a dry run; dryRun false answers 422). mapping names the file column for each field (sku, variantCode, quantity). The job becomes VALIDATED with row counts, up to 100 row errors and a validationToken. Opening stock rows are refused when the product is unknown, a variant is missing or wrong, the quantity is not valid for the unit, the same item appears twice, or opening stock was already posted for it.';
+d.paths['/admin/imports/{id}/commit'].post.description =
+  'Posts the valid rows of a VALIDATED job after a recent second check. validationToken must be the one the job returned and confirmed must be true. 409 LOCATION_NOT_VALIDATED until the Super Admin has confirmed the farm location. Each row is posted once (a retry never posts it twice); rejected rows are not posted. The job becomes COMMITTED.';
+note(
+  'N29 draft.40: the import job carries importType, fileAssetId, committedRows and (while VALIDATED) the validationToken the commit needs; operations describe the decided behaviour (D-0186)',
+);
 // ---------------------------------------------------------------- draft.39: the price history says who changed what and when (D-0171)
 // The history read returned only the rule as it stood after each change. The service keeps the change time, the action, the person and the
 // reason for publishing, so the four are added as optional fields that appear on history entries only.
@@ -2958,7 +2981,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.39:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.40:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

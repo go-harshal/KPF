@@ -55,12 +55,14 @@ export async function uploadPicture(
     cookieText = typeof document === 'undefined' ? '' : document.cookie,
     subtle = globalThis.crypto?.subtle,
     intentPath = '/admin/assets/upload-intents',
+    check = checkPicture,
+    contentType = file.type,
   } = {},
 ) {
-  const verdict = checkPicture(file);
+  const verdict = check(file);
   if (!verdict.ok) return fail('check', null, verdict.reason);
 
-  const intent = await send('POST', intentPath, { fileName: file.name, contentType: file.type, sizeBytes: file.size, purpose });
+  const intent = await send('POST', intentPath, { fileName: file.name, contentType, sizeBytes: file.size, purpose });
   if (!intent.ok) return fail('intent', intent);
   const assetId = intent.data?.id;
   const token = intent.data?.requiredHeaders?.['X-Upload-Token'];
