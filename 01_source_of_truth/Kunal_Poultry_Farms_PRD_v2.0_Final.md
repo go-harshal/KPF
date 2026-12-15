@@ -508,7 +508,9 @@ Customer returns and inventory returns are not required. Supplier procurement/PO
 
 Stock is deducted when an order is both **approved and paid**. Because reservations are disabled, the backend must use an atomic stock check-and-decrement/transaction at the deduction point to prevent two simultaneous payments from overselling the same available units.
 
-If payment succeeds but the atomic stock check fails because stock was consumed by another order, the order enters a Stock Exception/Hold queue. Super Admin/General Manager resolves it through an allowed partial fulfilment/backorder, revised customer-approved quantity, or refund. No payment may be silently lost or the inventory allowed to go negative without an explicitly authorised adjustment.
+If payment succeeds but the atomic stock check fails because stock was consumed by another order, the order enters a Stock Exception/Hold queue. Super Admin resolves it manually as set out in the amendment below. No payment may be silently lost or the inventory allowed to go negative without an explicitly authorised adjustment.
+
+**Stock-exception handling (amended 13 December 2026, owner ruling D-0177):** Super Admin approves an order only after checking the farm inventory, so a paid order with no stock is not expected. If it does happen, Super Admin deals with the customer manually and either adjusts the stock or refunds against a future order, as an out-of-app settlement. The application does not offer partial fulfilment, a revised customer-approved quantity or an automated refund for a paid order in the Stock Exception queue; it holds the order, keeps the payment record and the audit trail, and never lets stock go negative without an authorised adjustment.
 
 ### 11.4 Adjustments, alerts and approvals
 

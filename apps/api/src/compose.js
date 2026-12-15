@@ -46,7 +46,8 @@ import { CMS_READ_POLICY, createCmsService } from './services/cms-service.js';
 import { createExportService } from './services/export-service.js';
 import { createExportHandlers } from './handlers/export-handlers.js';
 import { createNotificationService } from './services/notification-service.js';
-import { createNotificationHandlers } from './handlers/notification-handlers.js';
+import { createNotificationConfigHandlers, createNotificationHandlers } from './handlers/notification-handlers.js';
+import { createNotificationConfigService } from './services/notification-config-service.js';
 import { createDashboardService } from './services/dashboard-service.js';
 import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
 import { createSettingsService } from './services/settings-service.js';
@@ -138,6 +139,7 @@ export function buildApp({
   const settingsService = createSettingsService({ db, clock });
   const dashboardService = createDashboardService({ db, clock, settings: settingsService });
   const notificationService = createNotificationService({ db, clock });
+  const notificationConfigService = createNotificationConfigService({ db, clock });
   const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
@@ -182,6 +184,7 @@ export function buildApp({
     ...createDashboardHandlers({ dashboard: dashboardService }),
     ...createSettingsHandlers({ settings: settingsService }),
     ...createNotificationHandlers({ notifications: notificationService }),
+    ...createNotificationConfigHandlers({ notificationConfig: notificationConfigService }),
     ...createExportHandlers({ exportService, config: env }),
     ...createOfferHandlers({ offerService }),
     ...createFavouriteHandlers({ favourites }),

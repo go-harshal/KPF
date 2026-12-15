@@ -163,6 +163,10 @@ a {
   color: var(--kpf-danger);
   font-weight: 600;
 }
+.form-error p {
+  margin: 0;
+  color: inherit;
+}
 .form-error[hidden] {
   display: none;
 }

@@ -47,7 +47,7 @@ export const NAV_GROUPS = Object.freeze([
       { id: 'tickets', fn: 'tickets', href: '/portal/tickets', built: true, screen: 'A21' },
       { id: 'grievances', fn: 'grievances', href: '/portal/grievances', built: true },
       { id: 'privacy', fn: 'privacyRequests', href: '/portal/privacy', built: true },
-      { id: 'notifications', fn: 'notificationConfig', href: '/portal/notifications', screen: 'A22' },
+      { id: 'notifications', fn: 'notificationConfig', href: '/portal/notifications', built: true, screen: 'A22' },
       { id: 'audit', fn: 'auditLog', href: '/portal/audit', built: true, screen: 'A23' },
       { id: 'dataCentre', fn: ['imports', 'exports'], href: '/portal/data', built: true, screen: 'A24' },
       { id: 'settings', fn: 'settings', levels: ['write'], href: '/portal/settings', built: true, screen: 'A25' },

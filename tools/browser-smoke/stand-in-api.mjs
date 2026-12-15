@@ -947,6 +947,19 @@ const settingBody = () => ({
   },
   requestId: 'r',
 });
+// Saved notification set-up (stand-in): templates by 'EVENT|CHANNEL|lang', the routing table and the provider rows.
+const notify = {
+  templates: new Map(),
+  routing: null,
+  routingVersion: 1,
+  providers: { PUSH: { enabled: false, version: 0 }, EMAIL: { enabled: false, version: 0 } },
+};
+const NOTIFY_EVENTS = {
+  ACCOUNT_APPROVED: ['customerName'],
+  ORDER_PLACED: ['customerName', 'orderNumber'],
+  ORDER_APPROVED: ['customerName', 'orderNumber', 'amount'],
+  LOW_STOCK_ALERT: ['productName', 'quantity'],
+};
 const kpiPrefs = { ids: null, version: 0 }; // this person's saved dashboard cards (stand-in)
 const session = (role) => ({ user: { id: 'u1' }, accessToken: 'SECRETTOKEN_ROLE_' + role, expiresInSeconds: 3600 });
 http
@@ -982,6 +995,92 @@ http
           { data: { resultType: 'AUTHENTICATED', session: session('SUPER_ADMIN') } },
           { 'x-csrf-token': 'csrf-value-0123456789' },
         );
+      }
+      if (url.pathname.startsWith('/api/v1/admin/notification-')) {
+        if (!role) return send(res, 401, {});
+        if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const parts = url.pathname.split('/').slice(4); // notification-templates, key, channel, language[, publish]
+        const asRow = (r) => ({ ...r, placeholders: NOTIFY_EVENTS[r.key] ?? [], updatedAt: '2026-12-15T10:00:00.000Z' });
+        if (parts[0] === 'notification-templates' && req.method === 'GET')
+          return send(res, 200, { items: [...notify.templates.values()].map(asRow), nextCursor: null, requestId: 'r' });
+        if (parts[0] === 'notification-templates') {
+          const id = parts.slice(1, 4).join('|');
+          const cur = notify.templates.get(id);
+          const body = JSON.parse(b || '{}');
+          if ((cur?.version ?? 0) !== body.expectedVersion) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (parts[4] === 'publish') {
+            const row = { ...cur, status: 'PUBLISHED', version: cur.version + 1, published: true };
+            notify.templates.set(id, row);
+            return send(res, 200, { data: asRow(row), requestId: 'r' });
+          }
+          const bad = [...(body.body.match(/\{\{([^{}]*)\}\}/g) ?? [])]
+            .map((x) => x.slice(2, -2))
+            .find((n) => !(NOTIFY_EVENTS[parts[1]] ?? []).includes(n));
+          if (bad)
+            return send(res, 422, {
+              code: 'VALIDATION_ERROR',
+              status: 422,
+              meta: { errors: [{ path: 'body', message: 'PLACEHOLDER_NOT_ALLOWED:' + bad }] },
+            });
+          const row = {
+            key: parts[1],
+            channel: parts[2],
+            language: parts[3],
+            ...(body.subject ? { subject: body.subject } : {}),
+            body: body.body,
+            status: 'DRAFT',
+            version: (cur?.version ?? 0) + 1,
+            published: cur?.published ?? false,
+          };
+          notify.templates.set(id, row);
+          console.log('TEMPLATE ' + id + ' v' + row.version);
+          return send(res, 200, { data: asRow(row), requestId: 'r' });
+        }
+        if (parts[0] === 'notification-routing') {
+          const all = Object.keys(NOTIFY_EVENTS).map((event) => ({ event, channels: [], enabled: false }));
+          if (req.method === 'GET')
+            return send(res, 200, { data: { routes: notify.routing ?? all, version: notify.routingVersion }, requestId: 'r' });
+          const body = JSON.parse(b || '{}');
+          if (body.expectedVersion !== notify.routingVersion) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          for (const r of body.routes.filter((x) => x.enabled))
+            for (const c of r.channels)
+              for (const l of ['en', 'hi'])
+                if (!notify.templates.get([r.event, c, l].join('|'))?.published)
+                  return send(res, 409, {
+                    code: 'TEMPLATE_NOT_PUBLISHED',
+                    status: 409,
+                    meta: { errors: [{ path: 'routes', message: 'TEMPLATE_NOT_PUBLISHED:' + c + ':' + l }] },
+                  });
+          notify.routing = body.routes;
+          notify.routingVersion += 1;
+          console.log('ROUTING v' + notify.routingVersion);
+          return send(res, 200, { data: { routes: notify.routing, version: notify.routingVersion }, requestId: 'r' });
+        }
+        if (parts[0] === 'notification-providers' && req.method === 'GET')
+          return send(res, 200, {
+            items: Object.entries(notify.providers).map(([channel, p]) => ({
+              channel,
+              enabled: p.enabled,
+              ...(p.senderIdRef ? { senderIdRef: p.senderIdRef } : {}),
+              ...(p.version ? { version: p.version } : {}),
+            })),
+            nextCursor: null,
+            requestId: 'r',
+          });
+        if (parts[0] === 'notification-providers') {
+          if (!stepUp.fresh) return stepUpNeeded(res);
+          stepUp.fresh = false;
+          const body = JSON.parse(b || '{}');
+          const p = notify.providers[parts[1]];
+          if (p.version !== body.expectedVersion) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
+          if (body.enabled) return send(res, 409, { code: 'PROVIDER_CREDENTIALS_NOT_CONFIGURED', status: 409 });
+          notify.providers[parts[1]] = { enabled: false, senderIdRef: body.senderIdRef, version: p.version + 1 };
+          console.log('PROVIDER ' + parts[1] + ' sender=' + body.senderIdRef);
+          return send(res, 200, {
+            data: { channel: parts[1], enabled: false, senderIdRef: body.senderIdRef, version: p.version + 1 },
+            requestId: 'r',
+          });
+        }
       }
       if (url.pathname === '/api/v1/auth/admin/bootstrap/claim') {
         // Stand-in for the one-time claim: the token 'X' x 40 is the good one, 'W' x 40 stands for a password the server refuses.

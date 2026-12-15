@@ -590,3 +590,5 @@ First-time Super Admin set-up screens built (D-0181): claim, authenticator key, 
 Dashboard card chooser built (D-0182): choose, order and save KPI cards. Browser run found and fixed a button-name fault and a lost-focus fault. Not tried against the real API.
 
 Customer app: catalogue and product screens built, browse only (D-0183). Cart, checkout and orders (M12 onward) are not built. Not run on a phone.
+
+Notification set-up built (D-0184, D-0185): wording, channels per event and providers, Super Admin only. Nothing sends messages yet; providers cannot be switched on until a secret manager exists; SMS not built (contract conflict). PRD 11.3 amended. Browser run: 0 accessibility violations incl. Hindi narrow; fixed an error text that was too pale. Integration test runs in CI only.

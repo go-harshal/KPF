@@ -1,0 +1,27 @@
+menu entry => 1
+screen open => axe violations: 0
+state before writing => The customer
+unsafe detail => This message may not use {{amount}}
+save refused locally => Fix the problems listed before saving.
+English draft => Draft saved.
+     The customer
+English publish disabled while unsaved edits => False
+English state after publish => The customer
+Hindi draft => Draft saved.
+     The customer
+Hindi publish disabled while unsaved edits => False
+Hindi state after publish => The customer
+body shows saved text again => Hello {{customerName}}, your a
+wording saved => axe violations: 0
+routing refused => Publish the wording first. Missing: E-mail, English
+     focus on message: True
+routing saved => Channels saved.
+     True
+provider saved after step-up => Provider saved.
+provider on refused => This provider cannot be switched on yet: its credentials are not set up in the secret manager.
+all three sections => axe violations: 0
+hindi heading => सूचनाएँ
+narrow: page overflows sideways => False
+hindi narrow => axe violations: 0
+page errors => []
+exit 0
