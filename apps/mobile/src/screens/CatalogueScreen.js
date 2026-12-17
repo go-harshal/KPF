@@ -10,7 +10,7 @@ import Screen from '../components/Screen.js';
 import { catalogueFailure, filterProducts, pickText, shoppingType } from '../catalogue/rules.js';
 import { reasonsOf } from '../api/client.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
-import { useTheme } from '../theme/useTheme.js';
+import { useFontFamily, useTheme } from '../theme/useTheme.js';
 
 /**
  * M10. The products this account may buy, as the server lists them for the selected customer type and address. Search narrows the
@@ -20,6 +20,7 @@ export default function CatalogueScreen({ navigation }) {
   const { t, language } = usePreferences();
   const { api, state } = useAuth();
   const { colors, layout } = useTheme();
+  const fontFamily = useFontFamily();
   const [approved, setApproved] = useState(null); // customer types this account may shop as
   const [chosenType, setChosenType] = useState(undefined);
   const [categories, setCategories] = useState([]);
@@ -110,7 +111,7 @@ export default function CatalogueScreen({ navigation }) {
             placeholderTextColor={colors.muted}
             value={search}
             onChangeText={setSearch}
-            style={[styles.search, { borderColor: colors.controlBorder, color: colors.ink, borderRadius: layout.radius, minHeight: layout.controlHeight }]}
+            style={[styles.search, { fontFamily, borderColor: colors.controlBorder, color: colors.ink, borderRadius: layout.radius, minHeight: layout.controlHeight }]}
           />
           {categories.length > 0 ? (
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('cat_categories')}>

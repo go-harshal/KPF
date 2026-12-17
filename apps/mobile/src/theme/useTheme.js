@@ -15,7 +15,15 @@ export function useTheme() {
 }
 
 /**
- * Font family by script. Noto Sans and Noto Sans Devanagari are NOT bundled yet (font files cannot be checked here), so the
- * platform font is used: it draws Devanagari through the system fallback. Replace these two lines when the fonts are linked.
+ * Noto Sans and Noto Sans Devanagari (SIL Open Font License, files and licences in android/app/src/main/assets/fonts).
+ * Android finds a family by file name: NotoSans.ttf is normal weight and NotoSans_bold.ttf is bold (weights from 700 up).
+ * The SemiBold weight is not shipped, so a 600 weight draws as normal. iOS has no font files yet (see BUILD_STATUS).
+ * Hindi text uses the Devanagari family; Latin words inside it fall back to the system font where that family has no glyph.
  */
-export const fontFamily = { latin: undefined, devanagari: undefined };
+export const fontFamilyFor = language => (language === 'hi' ? 'NotoSansDevanagari' : 'NotoSans');
+
+/** The font family for the language the person has chosen. */
+export function useFontFamily() {
+  const { language } = usePreferences();
+  return fontFamilyFor(language);
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { usePreferences } from '../i18n/LanguageProvider.js';
-import { useTheme } from '../theme/useTheme.js';
+import { useFontFamily, useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 
 /**
@@ -21,6 +21,7 @@ export default function TextField({
   ...input
 }) {
   const { colors, layout } = useTheme();
+  const fontFamily = useFontFamily();
   const { t, reason } = usePreferences();
   const [shown, setShown] = useState(false);
   return (
@@ -48,7 +49,7 @@ export default function TextField({
           accessibilityLabel={`${label}${optional ? '' : `, ${t('required')}`}`}
           accessibilityHint={error ? reason(error) : hint}
           placeholderTextColor={colors.muted}
-          style={[styles.input, { color: colors.ink }]}
+          style={[styles.input, { color: colors.ink, fontFamily }]}
         />
         {secret ? (
           <Pressable

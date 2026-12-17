@@ -594,3 +594,5 @@ Customer app: catalogue and product screens built, browse only (D-0183). Cart, c
 Notification set-up built (D-0184, D-0185): wording, channels per event and providers, Super Admin only. Nothing sends messages yet; providers cannot be switched on until a secret manager exists; SMS not built (contract conflict). PRD 11.3 amended. Browser run: 0 accessibility violations incl. Hindi narrow; fixed an error text that was too pale. Integration test runs in CI only.
 
 Data imports built for opening stock (D-0186): upload, column match, check (writes nothing), post with a second authenticator check. Contract draft.40 adds the commit token the commit always needed. Customers, products, prices, ledgers, Excel files, reject-file download and rollback are not built. Browser run: 0 accessibility violations incl. Hindi narrow. Database test runs in CI only.
+
+Android fonts (D-0187): Noto Sans and Noto Sans Devanagari files and licences added; app text and text boxes use them by language. NOT checked on a device (no Android SDK here); SemiBold and iOS not done. Mobile Jest 78 pass locally; JS bundle builds.

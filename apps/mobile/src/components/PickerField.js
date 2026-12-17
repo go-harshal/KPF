@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePreferences } from '../i18n/LanguageProvider.js';
-import { useTheme } from '../theme/useTheme.js';
+import { useFontFamily, useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 import Button from './Button.js';
 
@@ -13,6 +13,7 @@ import Button from './Button.js';
  */
 export default function PickerField({ label, items, value, onChange, status = 'ready', disabled = false, error, onRetry, testID }) {
   const { colors, layout } = useTheme();
+  const fontFamily = useFontFamily();
   const { t, reason } = usePreferences();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -90,7 +91,7 @@ export default function PickerField({ label, items, value, onChange, status = 'r
                 placeholder={t('pickerSearch')}
                 accessibilityLabel={t('pickerSearch')}
                 placeholderTextColor={colors.muted}
-                style={[styles.search, { color: colors.ink, borderColor: colors.controlBorder, backgroundColor: colors.surface, borderRadius: layout.radius }]}
+                style={[styles.search, { fontFamily, color: colors.ink, borderColor: colors.controlBorder, backgroundColor: colors.surface, borderRadius: layout.radius }]}
               />
             </View>
           ) : null}
