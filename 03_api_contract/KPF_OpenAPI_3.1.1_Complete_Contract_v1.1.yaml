@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.40
+  version: 1.1.0-draft.41
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.40:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.41:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -2747,8 +2747,8 @@ paths:
       tags:
         - User administration
       operationId: post_admin_users
-      summary: Create management user below GM or end user
-      description: Create management user below GM or end user. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      summary: Invite a staff member
+      description: Creates a management user below the caller's own role and e-mails them a one-time activation link (owner direction 2026-12-17, D-0188; PRD 7.2). The account starts as PENDING_ACTIVATION with no password and cannot sign in. The link goes only to the e-mail address typed, works once and expires in 24 hours (my proposal); the creator is never shown it, so cannot activate the account in the person's place. Super Admin may create GENERAL_MANAGER, ASSISTANT_MANAGER and MARKETING; a General Manager only ASSISTANT_MANAGER and MARKETING (403 ROLE_NOT_PERMITTED otherwise, and always for SUPER_ADMIN). 409 USER_DETAILS_IN_USE when the e-mail address or mobile number already belongs to another account. 422 for a bad field (NAME_LENGTH, EMAIL_NOT_VALID, NOT_AN_INDIAN_MOBILE, ROLE_NOT_VALID, MANAGER_NOT_FOUND, REPORTS_TO_ROLE_NOT_ALLOWED, ROLE_MATRIX_IS_FIXED, USE_PIN_ASSIGNMENT_OPERATIONS, NEW_STAFF_START_PENDING). Requires Idempotency-Key and a recent critical re-authentication; the stored answer holds no secret.
       responses:
         "201":
           description: Created.
@@ -2795,22 +2795,8 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - name: role
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: pinCodeId
-          in: query
-          required: false
-          schema:
-            type: string
         - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -2823,8 +2809,9 @@ paths:
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
       x-permission-action: users:create
       x-record-scope: role-policy
+      x-idempotency-required: true
       x-audit-event:
-        name: users.create
+        name: user.create
         fields:
           - actor
           - target
@@ -18230,6 +18217,111 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/users/{id}/activation/resend:
+    post:
+      tags:
+        - User administration
+      operationId: post_admin_users_id_activation_resend
+      summary: Send a new activation link
+      description: "For a staff member who has not activated (status PENDING_ACTIVATION): the unused link stops working, a new one is e-mailed to the registered address and the answer carries its expiry in activationExpiresAt. 409 NOT_PENDING_ACTIVATION for anyone else. Super Admin, or a General Manager for roles below General Manager (403 otherwise). The link is never returned. Requires Idempotency-Key and a recent critical re-authentication. Deactivating a pending account ends its link; reactivating one that never activated returns it to PENDING_ACTIVATION with a new link."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: users:activation_resend
+      x-record-scope: role-policy
+      x-idempotency-required: true
+      x-audit-event:
+        name: user.activation.resend
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
+  /auth/admin/activation/claim:
+    post:
+      tags:
+        - Authentication
+      operationId: post_auth_admin_activation_claim
+      summary: Set the first password with an activation link
+      description: "Public. A staff member invited by POST /admin/users sets their password with the e-mailed single-use link. The e-mail address must be the one the link was sent to. On success the account becomes ACTIVE; NO session is created, so the person signs in next with POST /auth/admin/login, and Super Admin and General Manager are then taken straight to authenticator set-up (mfaSetupRequired tells the screen to say so). Every unusable link (unknown, used, expired, replaced, or the account is no longer waiting) answers the same 400 ACTIVATION_LINK_INVALID. A refused password (422 PASSWORD_REJECTED, 14 characters or more, not common, not built from the name, e-mail or mobile number) does NOT use the link up. Limit: 20 requests per hour per address (proposed)."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivationClaimResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security: *a14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivationClaimRequest"
+      x-rate-limit: "Per IP: 20 requests per hour (proposed); abuse detection on repeated invalid links."
+      x-permission-action: public:activation:claim
+      x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/tickets/{id}/messages:
     post:
       tags:
@@ -18558,7 +18650,8 @@ components:
         - REJECTED
         - SUSPENDED
         - DEACTIVATED
-      description: Account lifecycle. Deletion is a separate controlled workflow (POST /admin/users/{id}/delete), not a status value.
+        - PENDING_ACTIVATION
+      description: Account lifecycle. PENDING_ACTIVATION is a staff member who was invited and has not yet set a password (D-0188). Deletion is a separate controlled workflow (POST /admin/users/{id}/delete), not a status value.
     OrderStatus:
       type: string
       enum:
@@ -19027,30 +19120,36 @@ components:
       properties:
         fullName:
           type: string
+          minLength: 2
+          maxLength: 120
         email:
           type: string
           format: email
+          description: The activation link is sent to this address and nowhere else, so it must be the person's own. It cannot be changed afterwards; a wrong address is fixed by deactivating the account and creating it again with the right one (the wrong address stays used).
         mobile:
           type: string
           pattern: ^(\+91)?[0-9]{10}$
           description: "Indian mobile number only (owner 2026-12-08 17:57 IST): 10 digits, optionally written with +91 in front. No spaces or dashes. Numbers are compared on the 10 digits. It must not already belong to another account."
         role:
           $ref: "#/components/schemas/ManagementRole"
+          description: Super Admin may give GENERAL_MANAGER, ASSISTANT_MANAGER or MARKETING; a General Manager only ASSISTANT_MANAGER or MARKETING. Nobody creates a second SUPER_ADMIN (403 ROLE_NOT_PERMITTED).
         reportsToUserId:
           type: string
+          description: "Optional. An ACTIVE staff member: a General Manager for an Assistant Manager; a General Manager or Assistant Manager for Marketing (422 MANAGER_NOT_FOUND or REPORTS_TO_ROLE_NOT_ALLOWED)."
         assignedPinCodeIds:
           type: array
           items:
             type: string
           uniqueItems: true
+          description: "Not accepted: a non-empty list answers 422 USE_PIN_ASSIGNMENT_OPERATIONS. Marketing PIN assignment has its own operations."
         status:
           type: string
           enum:
-            - ACTIVE
             - PENDING_ACTIVATION
+          description: Optional. A new staff member always starts as PENDING_ACTIVATION, because the person sets their own password with the e-mailed link; ACTIVE is refused (422 NEW_STAFF_START_PENDING).
         permissions:
           type: object
-          description: Only permissions permitted by the fixed role matrix; never accepts client-defined custom roles.
+          description: "Not accepted: the role matrix is fixed and there are no custom permissions (422 ROLE_MATRIX_IS_FIXED)."
       additionalProperties: false
     UserPatchRequest:
       type: object
@@ -20570,6 +20669,10 @@ components:
           format: date-time
         version:
           type: integer
+        activationExpiresAt:
+          type: string
+          format: date-time
+          description: "Present only while status is PENDING_ACTIVATION and a live activation link exists: when it stops working. Absent when the link expired or was replaced; send a new one."
       additionalProperties: false
     CustomerResource:
       type: object
@@ -25348,6 +25451,54 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    ActivationClaimRequest:
+      type: object
+      required:
+        - email
+        - activationToken
+        - newPassword
+      properties:
+        email:
+          type: string
+          format: email
+          description: The address the link was sent to.
+        activationToken:
+          type: string
+          minLength: 32
+          maxLength: 512
+          writeOnly: true
+          description: The value after "#token=" in the e-mailed link. Single use, expires, never logged.
+        newPassword:
+          type: string
+          minLength: 14
+          maxLength: 256
+          writeOnly: true
+      additionalProperties: false
+      description: The new staff member chooses their first password. Every management role needs at least 14 characters (the same rule as the first Super Admin).
+    ActivationClaimResource:
+      type: object
+      required:
+        - activated
+        - mfaSetupRequired
+      properties:
+        activated:
+          type: boolean
+          description: Always true on success.
+        mfaSetupRequired:
+          type: boolean
+          description: "True for Super Admin and General Manager (and anyone Super Admin required it for): after signing in they must set up an authenticator before doing anything else."
+      additionalProperties: false
+    ActivationClaimResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/ActivationClaimResource"
         requestId:
           type: string
       additionalProperties: false

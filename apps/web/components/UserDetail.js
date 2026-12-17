@@ -3,6 +3,7 @@
 // edit the name, mobile, role and reporting line of people BELOW their own role, and deactivate or reactivate them. Only Super Admin may
 // reset someone's two-step verification. The API checks every one of these again; the page only hides what would be refused.
 // The saved mobile number is never returned, so its box starts empty and an empty box keeps the saved number.
+// A person invited but not yet active (PENDING_ACTIVATION) shows when the e-mailed link ends; "Send a new link" replaces it (D-0188).
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
@@ -21,7 +22,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
   const [etag, setEtag] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
   const [staff, setStaff] = useState([]);
-  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa
+  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | resend
   const [form, setForm] = useState(startForm(null));
   const [reason, setReason] = useState('');
   const [problems, setProblems] = useState([]);
@@ -103,7 +104,9 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
       setResult(
         ['SELF_ACTION_REFUSED', 'SUPER_ADMIN_PROTECTED', 'STATUS_NOT_ALLOWED', 'USER_DETAILS_IN_USE', 'MFA_NOT_ENROLLED'].includes(code)
           ? code
-          : 'conflict',
+          : code === 'NOT_PENDING_ACTIVATION'
+            ? 'notWaiting'
+            : 'conflict',
       );
     else if (res.status === 422) {
       const codes = [...new Set((res.errors ?? []).map((x) => x.message))];
@@ -132,7 +135,8 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     const path = `/admin/users/${encodeURIComponent(id)}/${mode}`;
     const body = { expectedVersion: u.version, reason: text };
     const send = () => apiSend('POST', path, body, { ifMatch: etag });
-    const done = (res) => finish(res, mode);
+    // An account nobody ever activated goes back to waiting, with a new link, instead of becoming active.
+    const done = (res) => finish(res, mode === 'reactivate' && res.data?.status === 'PENDING_ACTIVATION' ? 'reactivatePending' : mode);
     if (mode === 'reactivate') guard(send, done);
     else done(await send());
   }
@@ -149,13 +153,23 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     guard(send, (res) => finish(res, 'mfaReset'));
   }
 
+  async function resend(e) {
+    e.preventDefault();
+    setBusy(true);
+    const sig = `${id}:resend`;
+    if (attempt.current.sig !== sig) attempt.current = { sig, key: newKey() };
+    const send = () =>
+      apiSend('POST', `/admin/users/${encodeURIComponent(id)}/activation/resend`, {}, { idempotencyKey: attempt.current.key });
+    guard(send, (res) => finish(res, 'resent'));
+  }
+
   const fact = (label, value) => (
     <div className="fact">
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
   );
-  const good = ['saved', 'unchanged', 'deactivate', 'reactivate', 'mfaReset'].includes(result);
+  const good = ['saved', 'unchanged', 'deactivate', 'reactivate', 'reactivatePending', 'mfaReset', 'resent'].includes(result);
   const rolesToGive = rolesTheActorMayGive(actorRole);
   const managers = managerChoices(form.role, staff, id);
   const reasonForm = (onSubmit, label, submit) => (
@@ -163,7 +177,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
       <h2 id="ud-act-h" tabIndex={-1} ref={panel}>
         {label}
       </h2>
-      <p>{t[`ud_help_${mode}`]}</p>
+      <p>{t[mode === 'deactivate' && u.status === 'PENDING_ACTIVATION' ? 'ud_help_deactivatePending' : `ud_help_${mode}`]}</p>
       <label>
         {t.ud_reason}
         <textarea
@@ -219,6 +233,11 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
             {fact(t.users_role, u.managementRole ? (t[`role_${u.managementRole}`] ?? u.managementRole) : '-')}
             {fact(t.users_email, u.email)}
             {fact(t.users_mobile, u.mobileMasked ?? '-')}
+            {u.status === 'PENDING_ACTIVATION' &&
+              fact(
+                t.sf_link,
+                u.activationExpiresAt ? t.sf_linkUntil.replace('{when}', formatWhen(u.activationExpiresAt, lang)) : t.sf_linkNone,
+              )}
             {fact(t.ud_reportsTo, u.reportsToUserId ? nameOf(u.reportsToUserId) : '-')}
             {fact(t.users_created, u.createdAt ? formatWhen(u.createdAt, lang) : '-')}
             {u.updatedAt && fact(t.ud_updated, formatWhen(u.updatedAt, lang))}
@@ -231,7 +250,12 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
                   {t.ud_edit}
                 </button>
               )}
-              {may && u.status === 'ACTIVE' && (
+              {may && u.status === 'PENDING_ACTIVATION' && (
+                <button type="button" onClick={() => begin('resend')}>
+                  {t.sf_resend}
+                </button>
+              )}
+              {may && (u.status === 'ACTIVE' || u.status === 'PENDING_ACTIVATION') && (
                 <button type="button" className="button--secondary" onClick={() => begin('deactivate')}>
                   {t.ud_deactivate}
                 </button>
@@ -302,10 +326,26 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
           {mode === 'deactivate' && reasonForm(changeStatus, t.ud_deactivateTitle, t.ud_deactivateGo)}
           {mode === 'reactivate' && reasonForm(changeStatus, t.ud_reactivateTitle, t.ud_reactivateGo)}
           {mode === 'mfa' && reasonForm(resetMfa, t.ud_mfaTitle, t.ud_mfaGo)}
+          {mode === 'resend' && (
+            <form className="panel" onSubmit={resend} aria-labelledby="ud-act-h">
+              <h2 id="ud-act-h" tabIndex={-1} ref={panel}>
+                {t.sf_resend}
+              </h2>
+              <p>{t.sf_resendHelp}</p>
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {busy ? t.sf_resending : t.sf_resend}
+                </button>
+                <button type="button" className="button--secondary" onClick={close} disabled={busy}>
+                  {t.od_cancel}
+                </button>
+              </div>
+            </form>
+          )}
           {stepUp}
 
           <p role={result && !good ? 'alert' : 'status'} ref={note} tabIndex={-1} className={result && !good ? 'form-error' : 'table-note'}>
-            {result && t[`ud_msg_${result}`]}
+            {result && (t[`ud_msg_${result}`] ?? t[`sf_msg_${result}`])}
           </p>
           {problems.length > 0 && (
             <div role="alert">

@@ -1,5 +1,5 @@
 // Management-user administration and "who am I" (D-0110): GET /me, GET /admin/users, GET /admin/users/{id}, PATCH, deactivate and
-// reactivate. Create and delete are separate (they need an activation flow and an erasure rule that the contract does not give).
+// reactivate. Create is staff-invite-service.js (D-0188); delete is not built (the contract gives no erasure rule).
 //
 //  - Only MANAGEMENT users are reached here; a customer id is a 404.
 //  - The router has already applied the role matrix, including "a General Manager only acts on users below General Manager"
@@ -24,7 +24,7 @@ const stale = () =>
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const versionOf = (u) => u.version ?? 1;
 
-export function toManagementUserResource(user, { pins = [] } = {}) {
+export function toManagementUserResource(user, { pins = [], activationExpiresAt = null } = {}) {
   const out = {
     id: String(user._id),
     fullName: user.fullName ?? '',
@@ -39,10 +39,12 @@ export function toManagementUserResource(user, { pins = [] } = {}) {
   if (masked) out.mobileMasked = masked;
   if (user.reportsToUserId) out.reportsToUserId = String(user.reportsToUserId);
   if (pins.length > 0) out.assignedPinCodeIds = pins.map(String);
+  // Only while the person has not activated and has a live link (D-0188). An expired or replaced link shows nothing.
+  if (user.accountStatus === 'PENDING_ACTIVATION' && activationExpiresAt) out.activationExpiresAt = activationExpiresAt.toISOString();
   return out;
 }
 
-export function createUserAdminService({ client, db, clock = () => new Date() }) {
+export function createUserAdminService({ client, db, clock = () => new Date(), activation = null }) {
   const users = db.collection('users');
   const sessions = db.collection('authSessions');
   const assignments = db.collection('marketingPinAssignments');
@@ -57,7 +59,11 @@ export function createUserAdminService({ client, db, clock = () => new Date() })
   }
   const resourcesFor = async (rows) => {
     const pins = await pinsFor(rows);
-    return rows.map((u) => toManagementUserResource(u, { pins: pins.get(String(u._id)) ?? [] }));
+    const waiting = rows.filter((u) => u.accountStatus === 'PENDING_ACTIVATION').map((u) => u._id);
+    const links = activation && waiting.length > 0 ? await activation.liveExpiries(waiting) : new Map();
+    return rows.map((u) =>
+      toManagementUserResource(u, { pins: pins.get(String(u._id)) ?? [], activationExpiresAt: links.get(String(u._id)) ?? null }),
+    );
   };
   const managementUser = async (id, session) => {
     const _id = oidOf(id);
@@ -122,14 +128,22 @@ export function createUserAdminService({ client, db, clock = () => new Date() })
       }
       const at = clock();
       const deactivating = action === 'deactivate';
+      // An account that never set a password cannot simply become ACTIVE: it goes back to waiting for activation, with a new link (D-0188).
+      const neverActivated = !deactivating && !target.passwordHash;
       const updated = await casUpdate(
         target,
         expected,
         deactivating
           ? { accountStatus: 'DEACTIVATED', deactivatedAt: at, deactivationReason: body.reason }
-          : { accountStatus: 'ACTIVE', deactivatedAt: null, deactivationReason: null },
+          : { accountStatus: neverActivated ? 'PENDING_ACTIVATION' : 'ACTIVE', deactivatedAt: null, deactivationReason: null },
         { session, at },
       );
+      let activationExpiresAt = null;
+      if (deactivating && activation) await activation.revokeLive(target._id, 'USER_DEACTIVATED', { session });
+      if (neverActivated) {
+        if (!activation) throw new ApiError(409, 'STATUS_NOT_ALLOWED', 'Not allowed', 'This account cannot be changed that way.');
+        activationExpiresAt = (await activation.issue(updated, { issuedBy: actor.id, session })).expiresAt;
+      }
       // authVersion makes every access token issued before this moment stop working.
       await users.updateOne({ _id: target._id }, { $inc: { authVersion: 1 } }, { session });
       const ended = deactivating ? (await endSessions(target._id, 'USER_DEACTIVATED', at, session)).modifiedCount : 0;
@@ -145,7 +159,10 @@ export function createUserAdminService({ client, db, clock = () => new Date() })
       );
       return {
         status: 200,
-        data: toManagementUserResource(updated, { pins: (await pinsFor([updated])).get(String(updated._id)) ?? [] }),
+        data: toManagementUserResource(updated, {
+          pins: (await pinsFor([updated])).get(String(updated._id)) ?? [],
+          activationExpiresAt,
+        }),
         version: versionOf(updated),
       };
     });

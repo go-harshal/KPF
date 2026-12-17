@@ -5,9 +5,9 @@ import { TEMPLATE_NAMES, humanDuration, render } from '../src/email/templates.js
 
 const DEVANAGARI = /[ऀ-ॿ]/;
 const LINK = 'https://web.dummy-host.net/verify?token=abc123';
-const WITH_LINK = ['verify_email', 'password_reset', 'handoff_verify_email'];
-// Written once in both languages, because the draft has no language yet (D-0107).
-const BILINGUAL = ['handoff_verify_email'];
+const WITH_LINK = ['verify_email', 'password_reset', 'handoff_verify_email', 'staff_invite'];
+// Written once in both languages, because the draft or the new staff member has no language yet (D-0107, D-0188). Each says what its English half must say.
+const BILINGUAL = { handoff_verify_email: /Please confirm/, staff_invite: /You have been invited/ };
 
 test('templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari', () => {
   assert.deepEqual([...TEMPLATE_NAMES].sort(), [
@@ -18,6 +18,7 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
     'handoff_verify_email',
     'mfa_reset_notice',
     'password_reset',
+    'staff_invite',
     'verify_email',
   ]);
   for (const name of TEMPLATE_NAMES)
@@ -27,7 +28,7 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
       for (const bad of ['undefined', 'null', '[object', '${', 'NaN'])
         assert.ok(!m.subject.includes(bad) && !m.text.includes(bad), `${name} ${locale} ${bad}`);
       assert.ok(m.subject.includes('Kunal Poultry Farms'), 'brand in the subject');
-      if (BILINGUAL.includes(name)) assert.ok(DEVANAGARI.test(m.text) && /Please confirm/.test(m.text), `${name} ${locale} both languages`);
+      if (BILINGUAL[name]) assert.ok(DEVANAGARI.test(m.text) && BILINGUAL[name].test(m.text), `${name} ${locale} both languages`);
       else assert.equal(DEVANAGARI.test(m.text), locale === 'hi', `${name} ${locale} script`);
       assert.ok(!m.text.includes('\t'));
       assert.equal(m.text.includes(LINK), WITH_LINK.includes(name), `${name} ${locale}: a link only where one is needed`);
@@ -69,4 +70,17 @@ test('templates: the decision emails never carry the rejection reason or any pro
         `${name} ${locale}`,
       );
     }
+});
+
+test('templates: the staff invitation names the person, shows both durations, keeps the token after the # and never holds a password', () => {
+  const link = 'https://portal.dummy-host.net/activate#token=abc123';
+  const m = render('staff_invite', 'en', { link, expiresMinutes: 1440, fullName: ' Asha Verma ' });
+  assert.ok(m.text.startsWith('Hello Asha Verma,'));
+  assert.ok(m.text.includes('expires in 1 day') && m.text.includes('1 दिन'), 'both languages state the time');
+  assert.equal(m.text.split(link).length - 1, 2, 'the link appears once per language');
+  assert.ok(!m.text.includes('?token='), 'the token is never in the query string');
+  assert.ok(/at least 14 characters/.test(m.text) && !/your password is|temporary password/i.test(m.text));
+  // Without a name or minutes it still reads whole.
+  const bare = render('staff_invite', 'hi', { link, expiresText: '1 day' });
+  assert.ok(bare.text.startsWith('Hello,') && !bare.text.includes('undefined'));
 });

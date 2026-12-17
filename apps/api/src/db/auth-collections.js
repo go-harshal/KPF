@@ -113,10 +113,20 @@ export const activationClaimsSpec = spec(
     expiresAt: bson('date'),
     usedAt: nullable('date'),
     createdAt: bson('date'),
+    // Staff invitations (D-0188). The one-time Super Admin claim has none of these: no purpose means BOOTSTRAP.
+    purpose: { enum: ['BOOTSTRAP', 'STAFF_INVITE'] },
+    userId: bson('objectId'),
+    issuedBy: nullable('objectId'),
+    revokedReason: nullable('string'),
   },
   [
     { key: { tokenHash: 1 }, options: { name: 'uniq_tokenHash', unique: true } },
     { key: { expiresAt: 1 }, options: { name: 'ttl_expiresAt', expireAfterSeconds: 86400 } },
+    // Finds the live link of one person; rows without a userId (the bootstrap claim) are not in it.
+    {
+      key: { userId: 1, usedAt: 1 },
+      options: { name: 'by_userId_usedAt', partialFilterExpression: { userId: { $type: 'objectId' } } },
+    },
   ],
 );
 

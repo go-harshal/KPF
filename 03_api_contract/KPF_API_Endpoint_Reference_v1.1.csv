@@ -37,7 +37,7 @@ POST,/admin/onboarding/{id}/approve,post_admin_onboarding_id_approve,Onboarding,
 POST,/admin/onboarding/{id}/reject,post_admin_onboarding_id_reject,Onboarding,Reject with mandatory reason,RejectRequest,OnboardingResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/onboarding/{id}/override-approve,post_admin_onboarding_id_override_approve,Onboarding,Super Admin override of rejection,RejectRequest,OnboardingResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/users,get_admin_users,User administration,Management/customer user search,,UserResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
-POST,/admin/users,post_admin_users,User administration,Create management user below GM or end user,UserCreateRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/admin/users,post_admin_users,User administration,Invite a staff member,UserCreateRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 PATCH,/admin/users/{id},patch_admin_users_id,User administration,Update allowed profile/status/role/scope fields,UserPatchRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/users/{id},get_admin_users_id,User administration,Get  admin users record,,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/users/{id}/deactivate,post_admin_users_id_deactivate,User administration,"Deactivate account, revoke sessions, lock assigned actions",UserStatusChangeRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
@@ -241,6 +241,8 @@ GET,/admin/pricing/class-defaults,get_admin_pricing_class_defaults,Pricing,Defau
 PUT,/admin/pricing/class-defaults,put_admin_pricing_class_defaults,Pricing,Set or remove the default pricing class for a customer type in a PIN code,PriceClassDefaultRequest,PriceClassDefaultResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/inventory/location,get_admin_inventory_location,Inventory,The central stock location,,InventoryLocationResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 PUT,/admin/inventory/location,put_admin_inventory_location,Inventory,Enter and validate the central stock location,InventoryLocationRequest,InventoryLocationResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/users/{id}/activation/resend,post_admin_users_id_activation_resend,User administration,Send a new activation link,,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+POST,/auth/admin/activation/claim,post_auth_admin_activation_claim,Authentication,Set the first password with an activation link,ActivationClaimRequest,ActivationClaimResourceEnvelope,Public / one-time token,
 POST,/admin/tickets/{id}/messages,post_admin_tickets_id_messages,Support,Reply to a ticket,TicketMessageRequest,TicketResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 GET,/admin/dashboard/trend,get_admin_dashboard_trend,Dashboard,Daily orders and sales for the dashboard chart,,DashboardTrendResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/dashboard/action-queue,get_admin_dashboard_action_queue,Dashboard,Work waiting for a decision,,ActionQueueResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"

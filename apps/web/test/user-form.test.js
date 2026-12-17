@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { actorOutranks, managerChoices, rolesTheActorMayGive, startForm, userPatch } from '../lib/user-form.js';
+import { actorOutranks, managerChoices, newStaffForm, rolesTheActorMayGive, startForm, userCreate, userPatch } from '../lib/user-form.js';
 
 const person = { id: 'u10', fullName: 'Asha Rao', managementRole: 'ASSISTANT_MANAGER', reportsToUserId: 'u1' };
 
@@ -57,4 +57,57 @@ test('who a person may report to follows the role, skips themselves and inactive
     ['u1', 'u2'],
   );
   assert.deepEqual(managerChoices('GENERAL_MANAGER', staff, 'u10'), []);
+});
+
+// ---- inviting a new staff member (D-0188) -------------------------------------------------------------------------------------
+test('invite form: a good form becomes the request body, trimmed, with the report line only when chosen', () => {
+  const form = {
+    fullName: '  Asha   Verma ',
+    email: ' asha@example.test ',
+    emailAgain: 'Asha@Example.test',
+    mobile: '+919876543210',
+    role: 'MARKETING',
+    reportsToUserId: '',
+  };
+  assert.deepEqual(userCreate(form, 'SUPER_ADMIN'), {
+    body: { fullName: 'Asha Verma', email: 'asha@example.test', mobile: '+919876543210', role: 'MARKETING' },
+    problems: [],
+  });
+  assert.equal(userCreate({ ...form, reportsToUserId: 'u7' }, 'GENERAL_MANAGER').body.reportsToUserId, 'u7');
+  assert.deepEqual(Object.keys(newStaffForm()), ['fullName', 'email', 'emailAgain', 'mobile', 'role', 'reportsToUserId']);
+  assert.equal(newStaffForm().role, '');
+});
+
+test('invite form: every problem is named, and a role the person may not give is one of them', () => {
+  const found = (change, actor = 'SUPER_ADMIN') =>
+    userCreate(
+      {
+        fullName: 'Asha Verma',
+        email: 'asha@example.test',
+        emailAgain: 'asha@example.test',
+        mobile: '9876543210',
+        role: 'MARKETING',
+        ...change,
+      },
+      actor,
+    ).problems;
+  assert.deepEqual(found({}), []);
+  assert.deepEqual(found({ fullName: 'A' }), ['NAME_LENGTH']);
+  assert.deepEqual(found({ fullName: 'x'.repeat(121) }), ['NAME_LENGTH']);
+  assert.deepEqual(found({ email: 'asha' }), ['EMAIL_NOT_VALID']);
+  assert.deepEqual(found({ email: 'asha @example.test' }), ['EMAIL_NOT_VALID']);
+  assert.deepEqual(found({ emailAgain: 'asha@example.tset' }), ['EMAIL_MISMATCH'], 'the address is typed twice');
+  assert.deepEqual(found({ emailAgain: '' }), ['EMAIL_MISMATCH']);
+  assert.deepEqual(found({ mobile: '98765' }), ['NOT_AN_INDIAN_MOBILE']);
+  assert.deepEqual(found({ mobile: '' }), ['NOT_AN_INDIAN_MOBILE']);
+  assert.deepEqual(found({ role: '' }), ['ROLE_NOT_VALID']);
+  assert.deepEqual(found({ role: 'SUPER_ADMIN' }), ['ROLE_NOT_VALID'], 'nobody invites a second Super Admin');
+  assert.deepEqual(found({ role: 'GENERAL_MANAGER' }, 'GENERAL_MANAGER'), ['ROLE_NOT_VALID'], 'a General Manager gives only lower roles');
+  assert.deepEqual(found({ role: 'MARKETING' }, 'MARKETING'), ['ROLE_NOT_VALID'], 'a role with no right to invite gives nothing');
+  assert.deepEqual(found({ fullName: '', email: '', emailAgain: '', mobile: '', role: '' }), [
+    'NAME_LENGTH',
+    'EMAIL_NOT_VALID',
+    'NOT_AN_INDIAN_MOBILE',
+    'ROLE_NOT_VALID',
+  ]);
 });

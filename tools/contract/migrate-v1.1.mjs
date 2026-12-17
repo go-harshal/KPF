@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.40';
+d.info.version = '1.1.0-draft.41';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,130 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.41: staff are invited by a one-time e-mailed link (D-0188)
+// POST /admin/users was in the contract but had no way for the new person to set a first password, and its `status` allowed
+// PENDING_ACTIVATION, a value the AccountStatus enum did not have. Staff are now invited: the account starts as PENDING_ACTIVATION with no
+// password, a single-use link goes to the address typed (never shown to the creator), and a public operation lets the person set the password.
+// A third operation sends a new link. The role matrix is fixed, so `permissions` and `assignedPinCodeIds` are refused on create, as on PATCH.
+if (!S.AccountStatus.enum.includes('PENDING_ACTIVATION')) S.AccountStatus.enum.push('PENDING_ACTIVATION');
+S.AccountStatus.description =
+  'Account lifecycle. PENDING_ACTIVATION is a staff member who was invited and has not yet set a password (D-0188). Deletion is a separate controlled workflow (POST /admin/users/{id}/delete), not a status value.';
+Object.assign(S.UserCreateRequest.properties, {
+  fullName: { type: 'string', minLength: 2, maxLength: 120 },
+  email: {
+    type: 'string',
+    format: 'email',
+    description:
+      "The activation link is sent to this address and nowhere else, so it must be the person's own. It cannot be changed afterwards; a wrong address is fixed by deactivating the account and creating it again with the right one (the wrong address stays used).",
+  },
+  role: {
+    ...ref('ManagementRole'),
+    description:
+      'Super Admin may give GENERAL_MANAGER, ASSISTANT_MANAGER or MARKETING; a General Manager only ASSISTANT_MANAGER or MARKETING. Nobody creates a second SUPER_ADMIN (403 ROLE_NOT_PERMITTED).',
+  },
+  reportsToUserId: {
+    type: 'string',
+    description:
+      'Optional. An ACTIVE staff member: a General Manager for an Assistant Manager; a General Manager or Assistant Manager for Marketing (422 MANAGER_NOT_FOUND or REPORTS_TO_ROLE_NOT_ALLOWED).',
+  },
+  assignedPinCodeIds: {
+    type: 'array',
+    items: { type: 'string' },
+    uniqueItems: true,
+    description:
+      'Not accepted: a non-empty list answers 422 USE_PIN_ASSIGNMENT_OPERATIONS. Marketing PIN assignment has its own operations.',
+  },
+  status: {
+    type: 'string',
+    enum: ['PENDING_ACTIVATION'],
+    description:
+      'Optional. A new staff member always starts as PENDING_ACTIVATION, because the person sets their own password with the e-mailed link; ACTIVE is refused (422 NEW_STAFF_START_PENDING).',
+  },
+  permissions: {
+    type: 'object',
+    description: 'Not accepted: the role matrix is fixed and there are no custom permissions (422 ROLE_MATRIX_IS_FIXED).',
+  },
+});
+S.UserResource.properties.activationExpiresAt = {
+  type: 'string',
+  format: 'date-time',
+  description:
+    'Present only while status is PENDING_ACTIVATION and a live activation link exists: when it stops working. Absent when the link expired or was replaced; send a new one.',
+};
+defs({
+  ActivationClaimRequest: {
+    type: 'object',
+    required: ['email', 'activationToken', 'newPassword'],
+    properties: {
+      email: { type: 'string', format: 'email', description: 'The address the link was sent to.' },
+      activationToken: {
+        type: 'string',
+        minLength: 32,
+        maxLength: 512,
+        writeOnly: true,
+        description: 'The value after "#token=" in the e-mailed link. Single use, expires, never logged.',
+      },
+      newPassword: { type: 'string', minLength: 14, maxLength: 256, writeOnly: true },
+    },
+    additionalProperties: false,
+    description:
+      'The new staff member chooses their first password. Every management role needs at least 14 characters (the same rule as the first Super Admin).',
+  },
+  ActivationClaimResource: {
+    type: 'object',
+    required: ['activated', 'mfaSetupRequired'],
+    properties: {
+      activated: { type: 'boolean', description: 'Always true on success.' },
+      mfaSetupRequired: {
+        type: 'boolean',
+        description:
+          'True for Super Admin and General Manager (and anyone Super Admin required it for): after signing in they must set up an authenticator before doing anything else.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+envelope('ActivationClaimResource');
+{
+  const create = d.paths['/admin/users'].post;
+  create.summary = 'Invite a staff member';
+  create.description =
+    "Creates a management user below the caller's own role and e-mails them a one-time activation link (owner direction 2026-12-17, D-0188; PRD 7.2). The account starts as PENDING_ACTIVATION with no password and cannot sign in. The link goes only to the e-mail address typed, works once and expires in 24 hours (my proposal); the creator is never shown it, so cannot activate the account in the person's place. Super Admin may create GENERAL_MANAGER, ASSISTANT_MANAGER and MARKETING; a General Manager only ASSISTANT_MANAGER and MARKETING (403 ROLE_NOT_PERMITTED otherwise, and always for SUPER_ADMIN). 409 USER_DETAILS_IN_USE when the e-mail address or mobile number already belongs to another account. 422 for a bad field (NAME_LENGTH, EMAIL_NOT_VALID, NOT_AN_INDIAN_MOBILE, ROLE_NOT_VALID, MANAGER_NOT_FOUND, REPORTS_TO_ROLE_NOT_ALLOWED, ROLE_MATRIX_IS_FIXED, USE_PIN_ASSIGNMENT_OPERATIONS, NEW_STAFF_START_PENDING). Requires Idempotency-Key and a recent critical re-authentication; the stored answer holds no secret.";
+  create.parameters = create.parameters.filter((p) => p.$ref); // role, status and pinCodeId query parameters were copied from the list by mistake
+}
+add({
+  method: 'post',
+  path: '/admin/users/{id}/activation/resend',
+  id: 'post_admin_users_id_activation_resend',
+  tag: 'User administration',
+  summary: 'Send a new activation link',
+  desc: 'For a staff member who has not activated (status PENDING_ACTIVATION): the unused link stops working, a new one is e-mailed to the registered address and the answer carries its expiry in activationExpiresAt. 409 NOT_PENDING_ACTIVATION for anyone else. Super Admin, or a General Manager for roles below General Manager (403 otherwise). The link is never returned. Requires Idempotency-Key and a recent critical re-authentication. Deactivating a pending account ends its link; reactivating one that never activated returns it to PENDING_ACTIVATION with a new link.',
+  sec: 'admin',
+  res: 'UserResource',
+  params: ['id'],
+  roles: SAGM,
+});
+add({
+  method: 'post',
+  path: '/auth/admin/activation/claim',
+  id: 'post_auth_admin_activation_claim',
+  tag: 'Authentication',
+  summary: 'Set the first password with an activation link',
+  desc: 'Public. A staff member invited by POST /admin/users sets their password with the e-mailed single-use link. The e-mail address must be the one the link was sent to. On success the account becomes ACTIVE; NO session is created, so the person signs in next with POST /auth/admin/login, and Super Admin and General Manager are then taken straight to authenticator set-up (mfaSetupRequired tells the screen to say so). Every unusable link (unknown, used, expired, replaced, or the account is no longer waiting) answers the same 400 ACTIVATION_LINK_INVALID. A refused password (422 PASSWORD_REJECTED, 14 characters or more, not common, not built from the name, e-mail or mobile number) does NOT use the link up. Limit: 20 requests per hour per address (proposed).',
+  sec: 'pub',
+  req: 'ActivationClaimRequest',
+  res: 'ActivationClaimResource',
+});
+{
+  const claim = d.paths['/auth/admin/activation/claim'].post;
+  for (const c of ['401', '403', '404', '409']) delete claim.responses[c]; // none of these can happen on this route
+  claim.responses['503'] = { $ref: '#/components/responses/ServiceUnavailable' };
+  claim.responses = Object.fromEntries(Object.entries(claim.responses).sort((a, b) => a[0] - b[0]));
+  claim['x-rate-limit'] = 'Per IP: 20 requests per hour (proposed); abuse detection on repeated invalid links.';
+}
+note(
+  'N30 draft.41: staff are invited by a one-time e-mailed link; AccountStatus gains PENDING_ACTIVATION; UserCreateRequest narrowed (status PENDING_ACTIVATION only, permissions and assignedPinCodeIds refused); UserResource gains activationExpiresAt; new operations post_admin_users_id_activation_resend and post_auth_admin_activation_claim (D-0188)',
+);
 // ---------------------------------------------------------------- draft.40: the import job carries the commit token (D-0186)
 // Committing an import needs the validationToken of the validation that was checked, but no response carried one (the job resource allows
 // no extra fields), so a client could never commit. The token is shown only while the job is VALIDATED. The job also names its type and file
@@ -2510,7 +2634,7 @@ note('N29 draft.36: exports gain a download operation; stray query parameters re
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
+  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_users$|admin_users_id_activation_resend|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -2544,6 +2668,8 @@ for (const [path, item] of Object.entries(d.paths))
       action = 'pricing:base-price:' + (op.operationId.endsWith('publish') ? 'publish' : m === 'post' ? 'create' : 'update');
     if (/^post_admin_cash_collections$/.test(op.operationId)) action = 'cash-collections:create';
     if (/^post_admin_users_id_mfa_reset$/.test(op.operationId)) action = 'users:mfa_reset';
+    if (/^post_admin_users_id_activation_resend$/.test(op.operationId)) action = 'users:activation_resend';
+    if (/^post_auth_admin_activation_claim$/.test(op.operationId)) action = 'public:activation:claim';
     if (/^post_admin_cash_collections_id_approve$/.test(op.operationId)) action = 'cash-collections:approve';
     if (/^post_admin_onboarding_id_(approve|reject|override_approve)$/.test(op.operationId))
       action = 'onboarding:review:' + verb.replace(/-/g, '_');
@@ -2571,6 +2697,8 @@ for (const [path, item] of Object.entries(d.paths))
     if (m !== 'get' && isAdmin) {
       op['x-audit-event'] = { name: action.replace(/:/g, '.'), fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
       if (op.operationId === 'post_admin_users_id_mfa_reset') op['x-audit-event'].name = 'auth.admin.mfa.reset'; // the name the server writes
+      if (op.operationId === 'post_admin_users') op['x-audit-event'].name = 'user.create'; // the names the server writes (D-0188)
+      if (op.operationId === 'post_admin_users_id_activation_resend') op['x-audit-event'].name = 'user.activation.resend';
       nAudit++;
     }
     if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
@@ -2981,7 +3109,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.40:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.41:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

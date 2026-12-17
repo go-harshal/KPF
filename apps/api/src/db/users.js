@@ -5,11 +5,14 @@
 // The alternate mobile number is NOT indexed or compared (D-0087).
 // DIVERGENCE FROM THE BLUEPRINT (recorded as D-0089): Blueprint 5.3.2 lists accountStatus without SUSPENDED. PRD 7.4 and the
 // contract AccountStatus enum include it, and the PRD wins, so it is in the list below.
+// PENDING_ACTIVATION (D-0188) is a management user who was invited and has not yet set a password; it was in the contract's
+// UserCreateRequest but in neither the contract's AccountStatus nor this list, so it is added to both.
 export const USERS_COLLECTION = 'users';
 export const ACCOUNT_STATUSES = Object.freeze([
   'DRAFT',
   'PENDING_EMAIL_VERIFICATION',
   'PENDING_APPROVAL',
+  'PENDING_ACTIVATION',
   'ACTIVE',
   'REJECTED',
   'SUSPENDED',
@@ -51,6 +54,8 @@ export const usersSpec = Object.freeze({
         fullName: bson('string', { maxLength: 120 }),
         deactivatedAt: nullable('date'),
         deactivationReason: nullable('string'),
+        // Staff invited by e-mail start as PENDING_ACTIVATION with no password; the activation link sets it (D-0188).
+        activatedAt: nullable('date'),
       },
     },
   },

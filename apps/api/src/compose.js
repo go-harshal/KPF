@@ -38,6 +38,8 @@ import { createAssetService } from './services/asset-service.js';
 import { createAuthService } from './services/auth-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
+import { createActivationIssuer } from './services/staff-activation.js';
+import { createStaffInviteService } from './services/staff-invite-service.js';
 import { createCatalogueMastersService } from './services/catalogue-masters-service.js';
 import { createAuditReadService } from './services/audit-read-service.js';
 import { createAdService } from './services/ad-service.js';
@@ -116,7 +118,9 @@ export function buildApp({
   const onboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
-  const userAdmin = createUserAdminService({ client, db, clock });
+  const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
+  const userAdmin = createUserAdminService({ client, db, clock, activation: activationIssuer });
+  const staffInvites = createStaffInviteService({ client, db, activation: activationIssuer, clock });
   const catalogueMasters = createCatalogueMastersService({ client, db, clock });
   const productService = createProductService({ client, db, clock });
   const priceRuleService = createPriceRuleService({ client, db, clock });
@@ -158,7 +162,7 @@ export function buildApp({
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
   const assetService = createAssetService({ client, db, config: env, clock, storage, scanner, log });
   const handlers = {
-    ...createAuthHandlers({ auth, mfa, bootstrap, config: env, devices }),
+    ...createAuthHandlers({ auth, mfa, bootstrap, staffInvites, config: env, devices }),
     ...createPublicHandlers({ accounts }),
     ...createBankNumberHandlers({ bankNumbers }),
     ...createSessionHandlers({ sessionsService }),
@@ -172,7 +176,7 @@ export function buildApp({
     ...createCustomerSelfHandlers({ customerSelf }),
     ...createAdminCustomerHandlers({ onboarding, customerSelf }),
     ...createAddressHandlers({ addressBook }),
-    ...createUserAdminHandlers({ userAdmin }),
+    ...createUserAdminHandlers({ userAdmin, staffInvites }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),
     ...createProductHandlers({ productService }),
     ...createPriceRuleHandlers({ priceRules: priceRuleService }),

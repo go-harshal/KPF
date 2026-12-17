@@ -5,22 +5,27 @@ const DAY = 86400 * 1000;
 export function createOutbox({ db, clock = () => new Date() }) {
   const coll = db.collection('emailOutbox');
   return {
-    async enqueue({ to, template, locale = 'en', payload = null }) {
+    // `session` lets a caller queue the message in the same transaction as the change that needs it (an invitation is then never
+    // lost or sent for a change that rolled back).
+    async enqueue({ to, template, locale = 'en', payload = null, session }) {
       const t = clock();
-      await coll.insertOne({
-        to,
-        template,
-        locale: locale === 'hi' ? 'hi' : 'en',
-        payload,
-        status: 'PENDING',
-        attempts: 0,
-        nextAttemptAt: t,
-        lockedUntil: null,
-        createdAt: t,
-        sentAt: null,
-        lastError: null,
-        purgeAt: new Date(t.getTime() + 7 * DAY),
-      });
+      await coll.insertOne(
+        {
+          to,
+          template,
+          locale: locale === 'hi' ? 'hi' : 'en',
+          payload,
+          status: 'PENDING',
+          attempts: 0,
+          nextAttemptAt: t,
+          lockedUntil: null,
+          createdAt: t,
+          sentAt: null,
+          lastError: null,
+          purgeAt: new Date(t.getTime() + 7 * DAY),
+        },
+        session ? { session } : undefined,
+      );
     },
   };
 }

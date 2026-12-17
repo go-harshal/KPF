@@ -6,7 +6,7 @@ import { etagFor, parseIfMatch } from '../db/version.js';
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
 
-export function createUserAdminHandlers({ userAdmin }) {
+export function createUserAdminHandlers({ userAdmin, staffInvites }) {
   const targeted = {
     load: async (req, principal) => {
       if (principal.kind !== 'management') return {};
@@ -37,5 +37,37 @@ export function createUserAdminHandlers({ userAdmin }) {
     patch_admin_users_id: change('patch'),
     post_admin_users_id_deactivate: change('deactivate'),
     post_admin_users_id_reactivate: change('reactivate'),
+    // A General Manager may only create the roles below General Manager, so the engine is shown the role being asked for (D-0188).
+    // A body with no usable role is shown none, which the engine refuses for a General Manager; the service then judges Super Admin's body.
+    post_admin_users: {
+      load: async (req, principal) => {
+        if (principal.kind !== 'management') return {};
+        const role = req.body?.role;
+        return typeof role === 'string' ? { resource: { role } } : {};
+      },
+      handle: async ({ req, user, ip }) => {
+        const out = await staffInvites.create({
+          body: req.body,
+          idempotencyKey: req.get('Idempotency-Key'),
+          actor: actorOf(user),
+          ip,
+          requestId: req.id,
+        });
+        return { status: out.status, data: out.data };
+      },
+    },
+    post_admin_users_id_activation_resend: {
+      ...targeted,
+      handle: async ({ req, user, ip }) => {
+        const out = await staffInvites.resend({
+          id: req.params.id,
+          idempotencyKey: req.get('Idempotency-Key'),
+          actor: actorOf(user),
+          ip,
+          requestId: req.id,
+        });
+        return { status: out.status, data: out.data };
+      },
+    },
   };
 }

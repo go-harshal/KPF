@@ -192,6 +192,14 @@ export const OPERATIONS = Object.freeze({
     level: 'write',
     stepUp: 'critical',
   },
+  post_admin_users_id_activation_resend: {
+    m: 'POST',
+    p: '/admin/users/{id}/activation/resend',
+    kind: 'management',
+    fn: 'managementAccounts',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_admin_users_id_delete: {
     m: 'POST',
     p: '/admin/users/{id}/delete',
@@ -749,6 +757,12 @@ export const OPERATIONS = Object.freeze({
   post_auth_admin_bootstrap_claim: {
     m: 'POST',
     p: '/auth/admin/bootstrap/claim',
+    kind: 'public',
+    principals: ['anonymous', 'management', 'customer', 'handoff'],
+  },
+  post_auth_admin_activation_claim: {
+    m: 'POST',
+    p: '/auth/admin/activation/claim',
     kind: 'public',
     principals: ['anonymous', 'management', 'customer', 'handoff'],
   },

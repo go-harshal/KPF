@@ -79,6 +79,7 @@ test('upstreamPath builds /api/v1 paths and refuses traversal, odd characters an
     ['auth', 'refresh'],
     ['auth', 'admin', 'mfa', 'challenge'],
     ['auth', 'admin', 'bootstrap', 'claim'],
+    ['auth', 'admin', 'activation', 'claim'],
     Array(13).fill('a'),
     null,
   ];
@@ -369,6 +370,35 @@ test('claim: a 201 activation session sets the cookies and hides the token; a re
     (await bff.claim(req('/bff/auth/claim', { method: 'POST', body: {}, headers: { origin: 'http://evil.test' } }))).status,
     403,
   );
+});
+
+test('activate: passes the link and password to the API, sets no cookie, passes every answer through, and refuses a cross-site call', async () => {
+  let n = 0;
+  const { bff, calls } = setup(() =>
+    ++n === 1
+      ? json(200, { data: { activated: true, mfaSetupRequired: true }, requestId: 'r' })
+      : json(400, { code: 'ACTIVATION_LINK_INVALID', status: 400 }),
+  );
+  const body = { email: 'a@b.test', activationToken: 'x'.repeat(43), newPassword: 'p'.repeat(14) };
+  const ok = await bff.activate(req('/bff/auth/activate', { method: 'POST', body, headers: { 'x-forwarded-for': '203.0.113.9' } }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).data, { activated: true, mfaSetupRequired: true });
+  assert.deepEqual(cookiesOf(ok), [], 'no session is made, so no cookie');
+  assert.equal(calls[0].url, `${ORIGIN}/api/v1/auth/admin/activation/claim`);
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].headers['x-forwarded-for'], '203.0.113.9');
+  assert.equal(calls[0].headers.cookie, undefined, 'a signed-in browser cookie is never sent along');
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(calls[0].init.body)), body);
+  const bad = await bff.activate(req('/bff/auth/activate', { method: 'POST', body, headers: { cookie: `${ADMIN_COOKIE}=old` } }));
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).code, 'ACTIVATION_LINK_INVALID');
+  assert.equal(calls.length, 2);
+  assert.equal(
+    (await bff.activate(req('/bff/auth/activate', { method: 'POST', body, headers: { origin: 'http://evil.test' } }))).status,
+    403,
+  );
+  assert.equal((await bff.activate(req('/bff/auth/activate', { method: 'POST', body: 'not json' }))).status, 400);
+  assert.equal(calls.length, 2, 'refused requests never reach the API');
 });
 
 test('proxy: a wrong code at mfa/confirm keeps the session; any other 401 still ends it', async () => {

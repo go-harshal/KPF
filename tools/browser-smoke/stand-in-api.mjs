@@ -21,8 +21,19 @@ const USERS = Array.from({ length: 30 }, (_, i) => ({
 USERS[10].status = 'ACTIVE'; // an active Assistant Manager to deactivate (the list tests do not depend on its status)
 USERS[10].reportsToUserId = 'u1';
 const userVersions = new Map(); // id -> version; every staff change bumps it
+// Staff invitations (D-0188). A link lasts 24 hours; the stand-in "e-mails" nothing and keeps the last invited address for the claim.
+const invites = new Map(); // Idempotency-Key -> the 201 body, so a replay answers the same
+const neverActivated = new Set(); // ids invited but never activated: reactivating one returns it to PENDING_ACTIVATION
+const linkEnds = new Map(); // id -> ISO time the current link ends
+const claimable = { email: '', role: '', used: false }; // the person the good link below belongs to
+const oneDay = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 const mfaReset = new Set(); // ids whose authenticator was reset in this run
-const userBody = (u) => ({ ...u, version: userVersions.get(u.id) ?? 1, updatedAt: '2026-12-10T06:00:00.000Z' });
+const userBody = (u) => ({
+  ...u,
+  version: userVersions.get(u.id) ?? 1,
+  updatedAt: '2026-12-10T06:00:00.000Z',
+  ...(u.status === 'PENDING_ACTIVATION' && linkEnds.has(u.id) ? { activationExpiresAt: linkEnds.get(u.id) } : {}),
+});
 // CMS content (made-up): terms does not exist yet (the first save creates it); privacy has an earlier and a live version.
 const cmsDocs = new Map([
   [
@@ -1177,6 +1188,29 @@ http
             requestId: 'r',
           });
         }
+      }
+      if (url.pathname === '/api/v1/auth/admin/activation/claim') {
+        // Stand-in for the staff activation claim. Tokens are 43 characters: 'A' x 43 is the good link (for the last person invited), 'W' x 43
+        // stands for a password the server refuses, anything else is an unusable link. A wrong e-mail address never uses the link up.
+        const c = JSON.parse(b);
+        console.log(
+          'ACTIVATE email=' +
+            c.email +
+            ' passwordLength=' +
+            String(c.newPassword).length +
+            ' cookie=' +
+            (req.headers.cookie ? 'SENT' : 'none'),
+        );
+        const good = c.activationToken === 'A'.repeat(43) && !claimable.used && claimable.email === String(c.email).toLowerCase();
+        if (c.activationToken === 'W'.repeat(43) && claimable.email === String(c.email).toLowerCase())
+          return send(res, 422, { code: 'PASSWORD_REJECTED', status: 422 });
+        if (!good) return send(res, 400, { code: 'ACTIVATION_LINK_INVALID', status: 400 });
+        if (String(c.newPassword).length < 14) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+        claimable.used = true;
+        return send(res, 200, {
+          data: { activated: true, mfaSetupRequired: ['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(claimable.role) },
+          requestId: 'r',
+        });
       }
       if (url.pathname === '/api/v1/auth/admin/bootstrap/claim') {
         // Stand-in for the one-time claim: the token 'X' x 40 is the good one, 'W' x 40 stands for a password the server refuses.
@@ -3124,7 +3158,7 @@ http
         );
       }
       {
-        const m = url.pathname.match(/^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset))?$/);
+        const m = url.pathname.match(/^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset|activation\/resend))?$/);
         if (m) {
           if (!role) return send(res, 401, {});
           if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });
@@ -3143,6 +3177,19 @@ http
             'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'),
             JSON.stringify(sent),
           );
+          if (m[2] === 'activation/resend') {
+            if (!['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(role)) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+            if (!req.headers['idempotency-key']) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            stepUp.fresh = false;
+            if (u.status !== 'PENDING_ACTIVATION') return send(res, 409, { code: 'NOT_PENDING_ACTIVATION', status: 409 });
+            linkEnds.set(u.id, oneDay());
+            claimable.email = u.email.toLowerCase();
+            claimable.role = u.managementRole;
+            claimable.used = false;
+            console.log('RESEND ' + u.id + ' key=yes');
+            return out();
+          }
           if (m[2] === 'mfa/reset') {
             if (!stepUp.fresh) return stepUpNeeded(res);
             stepUp.fresh = false;
@@ -3158,9 +3205,15 @@ http
           }
           if (m[2]) {
             if (u.id === 'u0') return send(res, 409, { code: 'SELF_ACTION_REFUSED', status: 409 });
-            if (m[2] === 'deactivate' ? u.status !== 'ACTIVE' : u.status !== 'DEACTIVATED')
+            if (m[2] === 'deactivate' ? !['ACTIVE', 'PENDING_ACTIVATION'].includes(u.status) : u.status !== 'DEACTIVATED')
               return send(res, 409, { code: 'STATUS_NOT_ALLOWED', status: 409 });
-            u.status = m[2] === 'deactivate' ? 'DEACTIVATED' : 'ACTIVE';
+            if (m[2] === 'deactivate') {
+              u.status = 'DEACTIVATED';
+              linkEnds.delete(u.id); // the link ends with the account
+            } else if (neverActivated.has(u.id)) {
+              u.status = 'PENDING_ACTIVATION'; // nobody ever set a password: back to waiting, with a new link
+              linkEnds.set(u.id, oneDay());
+            } else u.status = 'ACTIVE';
           } else {
             if (sent.mobile && sent.mobile.endsWith('000000000')) return send(res, 409, { code: 'USER_DETAILS_IN_USE', status: 409 });
             if (sent.fullName) u.fullName = sent.fullName;
@@ -3172,6 +3225,41 @@ http
           return out();
         }
       }
+      if (url.pathname === '/api/v1/admin/users' && req.method === 'POST') {
+        if (!role) return send(res, 401, {});
+        if (!['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(role)) return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+        const key = req.headers['idempotency-key'];
+        if (!key) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+        if (!stepUp.fresh && !invites.has(key)) return stepUpNeeded(res);
+        const sent = JSON.parse(b || '{}');
+        console.log('INVITE', JSON.stringify(sent), 'key=yes', 'csrf=' + (req.headers['x-csrf-token'] ? 'yes' : 'NO'));
+        if (invites.has(key)) return send(res, 201, invites.get(key), { etag: '"1"' }); // a replay: the same answer, nothing new made
+        if (sent.role === 'SUPER_ADMIN' || (role === 'GENERAL_MANAGER' && sent.role === 'GENERAL_MANAGER'))
+          return send(res, 403, { code: 'ROLE_NOT_PERMITTED', status: 403 });
+        if (sent.password !== undefined || sent.permissions !== undefined) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+        stepUp.fresh = false;
+        if (USERS.some((x) => x.email.toLowerCase() === String(sent.email).toLowerCase()) || String(sent.mobile).endsWith('000000000'))
+          return send(res, 409, { code: 'USER_DETAILS_IN_USE', status: 409 });
+        const u = {
+          id: 'u' + USERS.length,
+          fullName: sent.fullName,
+          email: sent.email,
+          mobileMasked: '+91 ******' + String(sent.mobile).slice(-4),
+          managementRole: sent.role,
+          status: 'PENDING_ACTIVATION',
+          createdAt: new Date().toISOString(),
+        };
+        if (sent.reportsToUserId) u.reportsToUserId = sent.reportsToUserId;
+        USERS.push(u);
+        neverActivated.add(u.id);
+        linkEnds.set(u.id, oneDay());
+        claimable.email = u.email.toLowerCase();
+        claimable.role = u.managementRole;
+        claimable.used = false;
+        const body = { data: userBody(u), requestId: 'r' };
+        invites.set(key, body);
+        return send(res, 201, body, { etag: '"1"' });
+      }
       if (url.pathname === '/api/v1/admin/users') {
         if (!role) return send(res, 401, {});
         if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });
@@ -3182,7 +3270,10 @@ http
         );
         const limit = Number(url.searchParams.get('limit') ?? 25);
         const start = Number(url.searchParams.get('cursor') ?? 0);
-        const items = list.slice(start, start + limit);
+        // Waiting rows carry the time their link ends, as the real list does.
+        const items = list
+          .slice(start, start + limit)
+          .map((u) => (u.status === 'PENDING_ACTIVATION' && linkEnds.has(u.id) ? { ...u, activationExpiresAt: linkEnds.get(u.id) } : u));
         const nextCursor = start + limit < list.length ? String(start + limit) : null;
         return send(res, 200, { data: null, items, nextCursor, requestId: 'r' });
       }

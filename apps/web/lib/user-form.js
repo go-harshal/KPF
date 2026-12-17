@@ -54,3 +54,37 @@ export function managerChoices(role, staff, selfId) {
   const allowed = REPORTS_TO_ROLES[role] ?? [];
   return staff.filter((s) => s.id !== selfId && s.status === 'ACTIVE' && allowed.includes(s.managementRole));
 }
+
+// ---- inviting a new staff member (D-0188) -------------------------------------------------------------------------------------
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** The empty form. The role starts empty so nobody is invited with a role by accident. */
+export const newStaffForm = () => ({ fullName: '', email: '', emailAgain: '', mobile: '', role: '', reportsToUserId: '' });
+
+/**
+ * Checks the invitation form and builds the request body: { body, problems }. The e-mail address is where the one-time activation link
+ * goes, so it is checked more than a sign-in box would be. Nothing is sent when problems is not empty.
+ */
+export function userCreate(form, actorRole) {
+  const problems = [];
+  const name = String(form.fullName ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > 120) problems.push('NAME_LENGTH');
+  const email = String(form.email ?? '').trim();
+  if (!EMAIL.test(email) || email.length > 254) problems.push('EMAIL_NOT_VALID');
+  // The link goes only to this address and it cannot be changed later, so it is typed twice: a slip would send a live link to a stranger.
+  else if (
+    email.toLowerCase() !==
+    String(form.emailAgain ?? '')
+      .trim()
+      .toLowerCase()
+  )
+    problems.push('EMAIL_MISMATCH');
+  const mobile = String(form.mobile ?? '').trim();
+  if (!MOBILE.test(mobile)) problems.push('NOT_AN_INDIAN_MOBILE');
+  if (!rolesTheActorMayGive(actorRole).includes(form.role)) problems.push('ROLE_NOT_VALID');
+  const body = { fullName: name, email, mobile, role: form.role };
+  if (form.reportsToUserId) body.reportsToUserId = form.reportsToUserId;
+  return { body, problems };
+}

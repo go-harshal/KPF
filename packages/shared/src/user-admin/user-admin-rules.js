@@ -1,4 +1,5 @@
-// Management-user administration (PRD 5.3, 6.2, 6.3, 7.6; Q-08, Q-18; D-0110). Pure rules, no database.
+// Management-user administration (PRD 5.3, 6.2, 6.3, 7.2, 7.6; Q-08, Q-18; D-0110, D-0188). Pure rules, no database.
+import { emailKey, mobileKey, mobileStorage } from '../security/uniqueness-keys.js';
 export const ROLE_RANK = Object.freeze({ MARKETING: 1, ASSISTANT_MANAGER: 2, GENERAL_MANAGER: 3, SUPER_ADMIN: 4 });
 export const MANAGEMENT_ROLES = Object.freeze(Object.keys(ROLE_RANK));
 
@@ -66,3 +67,62 @@ export function statusChangeProblem({ action, targetRole, targetStatus, isSelf }
   if (action === 'reactivate') return targetStatus === 'DEACTIVATED' ? null : 'NOT_DEACTIVATED';
   return 'UNKNOWN_ACTION';
 }
+
+// ---- creating staff by invitation (D-0188) ------------------------------------------------------------------------------------------
+
+/** How long an e-mailed activation link works. The PRD says "expiring" and gives no figure; 24 hours is my proposal (D-0188). */
+export const STAFF_ACTIVATION_HOURS = 24;
+export const STAFF_ACTIVATION_MINUTES = STAFF_ACTIVATION_HOURS * 60;
+export const activationExpiry = (at) => new Date(at.getTime() + STAFF_ACTIVATION_HOURS * 3600 * 1000);
+
+/** Fields of the contract's UserCreateRequest that are NOT honoured, each with the reason. Refused loudly, never ignored. */
+export const UNSUPPORTED_CREATE_FIELDS = Object.freeze({
+  permissions: 'ROLE_MATRIX_IS_FIXED',
+  assignedPinCodeIds: 'USE_PIN_ASSIGNMENT_OPERATIONS',
+});
+
+/**
+ * May `actorRole` create a person with `role`? Nobody creates a second Super Admin (the one account comes from the operator
+ * bootstrap); a General Manager creates only the roles below General Manager (PRD 6.3, Q-08). null when allowed, else a reason.
+ */
+export function roleCreateProblem(actorRole, role) {
+  if (role === 'SUPER_ADMIN') return 'SUPER_ADMIN_ROLE_IS_FIXED';
+  if (actorRole === 'SUPER_ADMIN') return null;
+  if (actorRole === 'GENERAL_MANAGER') return ROLE_RANK[role] < ROLE_RANK.GENERAL_MANAGER ? null : 'ABOVE_YOUR_ROLE';
+  return 'NOT_PERMITTED';
+}
+
+/**
+ * Checks a POST /admin/users body. Answers { ok:true, value } or { ok:false, field, reason, forbidden? }; `forbidden` marks a role the actor
+ * may not give (403), everything else is a 422. The e-mail is kept as typed (trimmed) and its key is the lower-cased form.
+ */
+export function checkUserCreate(body, { actorRole } = {}) {
+  for (const [field, reason] of Object.entries(UNSUPPORTED_CREATE_FIELDS)) {
+    const v = body[field];
+    if (v !== undefined && !(Array.isArray(v) && v.length === 0)) return { ok: false, field, reason };
+  }
+  if (body.status !== undefined && body.status !== 'PENDING_ACTIVATION')
+    return { ok: false, field: 'status', reason: 'NEW_STAFF_START_PENDING' };
+  const name = clean(body.fullName);
+  if (name === null || name.length < 2 || name.length > 120) return { ok: false, field: 'fullName', reason: 'NAME_LENGTH' };
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const key = emailKey(email);
+  if (key === null) return { ok: false, field: 'email', reason: 'EMAIL_NOT_VALID' };
+  const stored = mobileStorage(body.mobile);
+  if (stored === null) return { ok: false, field: 'mobile', reason: 'NOT_AN_INDIAN_MOBILE' };
+  if (!MANAGEMENT_ROLES.includes(body.role)) return { ok: false, field: 'role', reason: 'ROLE_NOT_VALID' };
+  const problem = roleCreateProblem(actorRole, body.role);
+  if (problem) return { ok: false, field: 'role', reason: problem, forbidden: true };
+  const reportsToUserId =
+    body.reportsToUserId === undefined || body.reportsToUserId === null || body.reportsToUserId === '' ? null : body.reportsToUserId;
+  if (reportsToUserId !== null && typeof reportsToUserId !== 'string')
+    return { ok: false, field: 'reportsToUserId', reason: 'ID_NOT_VALID' };
+  return {
+    ok: true,
+    value: { fullName: name, email, emailKey: key, mobile: stored, mobileKey: mobileKey(stored), role: body.role, reportsToUserId },
+  };
+}
+
+/** PRD 7.2: two-step verification is mandatory for Super Admin and General Manager; Super Admin may switch it on for the others. */
+export const MFA_MANDATORY_ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
+export const mfaSetupRequired = (role, mfaRequired = false) => mfaRequired === true || MFA_MANDATORY_ROLES.includes(role);

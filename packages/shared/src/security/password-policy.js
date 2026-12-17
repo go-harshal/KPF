@@ -4,6 +4,7 @@
 // data file and is not built (SEC-045).
 export const PASSWORD_MIN = 12; // customers, password reset (contract minLength 12)
 export const PASSWORD_MIN_SUPER_ADMIN = 14; // bootstrap claim (contract minLength 14)
+export const PASSWORD_MIN_MANAGEMENT = 14; // staff activation claim, every management role (D-0188; contract minLength 14)
 export const PASSWORD_MAX = 256;
 
 const COMMON = new Set(

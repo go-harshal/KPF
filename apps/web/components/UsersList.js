@@ -1,17 +1,26 @@
 'use client';
 // Staff users list (screen A03). Server-side filtering and cursor paging: the page asks the API for 25 at a time and never holds
-// the whole list. Each name opens the account page; adding a new user waits on the API's first-password step (D-0110).
+// the whole list. Each name opens the account page; "Invite a staff member" (Super Admin, General Manager) opens the invitation form (D-0188).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 
 const ROLES = ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'];
-const STATUSES = ['ACTIVE', 'SUSPENDED', 'DEACTIVATED', 'PENDING_APPROVAL', 'PENDING_EMAIL_VERIFICATION', 'REJECTED', 'DRAFT'];
+const STATUSES = [
+  'ACTIVE',
+  'PENDING_ACTIVATION',
+  'SUSPENDED',
+  'DEACTIVATED',
+  'PENDING_APPROVAL',
+  'PENDING_EMAIL_VERIFICATION',
+  'REJECTED',
+  'DRAFT',
+];
 const STATUS_TONE = { ACTIVE: 'success', SUSPENDED: 'warning', DEACTIVATED: 'danger', REJECTED: 'danger' };
 const PAGE = 25;
 
-export default function UsersList({ lang }) {
+export default function UsersList({ lang, canInvite = false }) {
   const t = messages[lang];
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
@@ -61,6 +70,13 @@ export default function UsersList({ lang }) {
     <section aria-labelledby="users-h">
       <h1 id="users-h">{t.users_title}</h1>
       <p>{t.users_intro}</p>
+      {canInvite && (
+        <p>
+          <Link href="/portal/users/new" className="button--link">
+            {t.sf_add}
+          </Link>
+        </p>
+      )}
       <div className="filters">
         <label>
           {t.users_filterRole}
@@ -129,6 +145,11 @@ export default function UsersList({ lang }) {
                   <td>{u.managementRole ? (t[`role_${u.managementRole}`] ?? u.managementRole) : '-'}</td>
                   <td>
                     <span className={`status status--${STATUS_TONE[u.status] ?? 'info'}`}>{t[`status_${u.status}`] ?? u.status}</span>
+                    {u.status === 'PENDING_ACTIVATION' && (
+                      <div className="hint">
+                        {u.activationExpiresAt ? t.sf_linkUntil.replace('{when}', formatWhen(u.activationExpiresAt, lang)) : t.sf_linkNone}
+                      </div>
+                    )}
                   </td>
                   <td>{formatWhen(u.createdAt, lang)}</td>
                 </tr>

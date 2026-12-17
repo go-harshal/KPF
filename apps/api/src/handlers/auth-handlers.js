@@ -2,7 +2,7 @@
 import { ApiError } from '@kpf/shared';
 import { csrfTokenFor } from '../security/tokens.js';
 
-export function createAuthHandlers({ auth, mfa, bootstrap, config, devices }) {
+export function createAuthHandlers({ auth, mfa, bootstrap, staffInvites, config, devices }) {
   const ipSubject = (_req, { ip }) => ({ ip });
   const csrfHeader = (sessionId) => (sessionId ? { 'X-CSRF-Token': csrfTokenFor(config.sessionHmacSecret, sessionId) } : undefined);
   const meta = (ctx) => ({ ip: ctx.ip, requestId: ctx.req.id });
@@ -63,6 +63,11 @@ export function createAuthHandlers({ auth, mfa, bootstrap, config, devices }) {
         const { sessionId, ...result } = await mfa.completeChallenge(req.body, meta(ctx));
         return { status: 200, data: result, headers: csrfHeader(sessionId) };
       },
+    },
+    // A staff member sets the first password with the e-mailed link (D-0188). No session is created: the person signs in next.
+    post_auth_admin_activation_claim: {
+      rateLimit: ipSubject,
+      handle: async (ctx) => ({ status: 200, data: await staffInvites.claim(ctx.req.body, meta(ctx)) }),
     },
     post_auth_admin_bootstrap_claim: {
       rateLimit: ipSubject,

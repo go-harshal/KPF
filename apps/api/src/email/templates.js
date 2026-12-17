@@ -32,6 +32,24 @@ const T = {
     };
     return { en: both, hi: both };
   })(),
+  // Sent when Super Admin or a General Manager creates a staff account, and again when they send a new link (D-0188). The person has no
+  // language setting yet, so ONE bilingual text is used for both locales. The token sits after the "#" in the link, which a browser never
+  // sends to a server. The text never holds a password; the person chooses it on the page.
+  staff_invite: (() => {
+    const both = {
+      subject: `${BRAND}: set up your management account / अपना मैनेजमेंट खाता सेट करें`,
+      body: ({ link, expiresText = '', expiresMinutes, fullName = '' }) => {
+        const en = expiresMinutes ? humanDuration(expiresMinutes, 'en') : expiresText;
+        const hi = expiresMinutes ? humanDuration(expiresMinutes, 'hi') : expiresText;
+        const name = String(fullName).trim();
+        return (
+          `Hello${name ? ` ${name}` : ''},\n\nYou have been invited to the ${BRAND} management portal. Open this link to choose your password and finish setting up your account:\n\n${link}\n\nThe link works once and expires in ${en}. The page asks for this email address and a new password of at least 14 characters. Super Admin and General Manager accounts also set up an authenticator app right after the first sign-in.\n\nIf you were not expecting this, ignore this email: nothing happens unless the link is used.\n\n` +
+          `----------\n\nनमस्कार${name ? ` ${name}` : ''},\n\nआपको ${BRAND} मैनेजमेंट पोर्टल पर आमंत्रित किया गया है। अपना पासवर्ड चुनने और खाता तैयार करने के लिए यह लिंक खोलें:\n\n${link}\n\nयह लिंक केवल एक बार काम करता है और ${hi} में समाप्त हो जाता है। पेज इसी ईमेल पते और कम से कम 14 अक्षरों के नए पासवर्ड की माँग करेगा। सुपर एडमिन और जनरल मैनेजर के खाते में पहले साइन-इन के तुरंत बाद ऑथेंटिकेटर ऐप भी सेट करना होता है।\n\nयदि आप इसकी अपेक्षा नहीं कर रहे थे तो इस ईमेल को अनदेखा करें: लिंक इस्तेमाल किए बिना कुछ नहीं होता।\n\n${BRAND}`
+        );
+      },
+    };
+    return { en: both, hi: both };
+  })(),
   details_in_use: {
     en: {
       subject: `${BRAND}: this email address or mobile number is already registered`,

@@ -13,4 +13,5 @@ export const AUTH_ATTEMPT_POLICY = Object.freeze({
   post_auth_admin_mfa_challenge: rule(20, MIN15),
   post_auth_refresh: rule(60, MIN15),
   post_auth_admin_bootstrap_claim: rule(10, HOUR),
+  post_auth_admin_activation_claim: rule(20, HOUR),
 });

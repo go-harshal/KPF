@@ -1,0 +1,73 @@
+# Staff invitation and activation (D-0188): browser run against the stand-in API (tools/browser-smoke/stand-in-api.mjs), Chrome, 2026-12-17T18:34Z
+# Not the real API, a real e-mail or a real authenticator. Hindi is an unreviewed draft.
+
+list: invite link => /portal/users/new
+list: status filter has the new status => True
+users list => axe violations: 0
+form: roles offered to Super Admin => Choose a role | General Manager | Assistant Manager | Marketing
+invite form => axe violations: 0
+empty form: problems => ['The name must be 2 to 120 characters.', 'Enter a valid e-mail address.', 'Enter an Indian mobile number: 10 digits, optionally starting with +91.', 'That role is not valid.']
+     focus on the message: True
+invite form with problems => axe violations: 0
+mismatched e-mail => ['The two e-mail addresses are not the same.']
+sent => The invitation was sent to meera@example.test. The link works once and ends 19 Dec 2026, 12:04 am.
+form emptied after sending => True
+duplicate e-mail => That e-mail address or mobile number already belongs to another account. Nobody was invited.
+boss choices for Marketing => No one | Staff Person 1 (General Manager) | Staff Person 5 (General Manager) | Staff Person 9 (General Manager) | Staff Person 10 (Assistant Manager) | Staff Pe
+list: waiting rows => ['Meera Joshi\tmeera@example.test\t+91 ******3210\tGeneral Manager\tWaiting to activate | Works until 19 Dec 2026, 12:04 am | \t18 Dec 2026, 12:04 am', 'Ravi Patel\travi@example.test\t+91 ******0001\tMarketing\tWaiting to activate | Works until 19 Dec 2026, 12:04 am | \t18 Dec 2026, 12:04 am']
+users list, waiting filter => axe violations: 0
+detail: facts => Status | Waiting to activate | Role | General Manager | Email | meera@example.test | Mobile | +91 ******3210 | Activation link | Works until 19 Dec 2026, 12:04 am | Reports to | - | Created | 18 Dec 2026, 12:04 am | Last changed | 10 Dec 2026, 11:30 am
+pending account page => axe violations: 0
+resend panel => Send a new link |  | The old link stops working and a new one is e-mailed to the address on this account. |  | Send a new link | Go back
+     focus on heading: True
+resent => A new link was sent. The old link no longer works.
+     link end before: Works until 19 Dec 2026, 12:04 am
+     after: Works until 19 Dec 2026, 12:04 am
+deactivate help for a waiting account => The activation link stops working at once. Nobody has signed in with this account yet. You can reactivate it later and a new link will be sent.
+after deactivate: link fact gone => True
+     Deactivated
+reactivated: back to waiting => The account was reactivated and a new activation link was sent to its e-mail address. / Waiting to activate
+no link => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | This page needs the link from your e-mail |  | Open the activation link from the e-mail you were sent. If it has expired, or you did not get one, ask the person who invited you to send a new link. |  | Go to sign in
+activation page without a link => axe violations: 0
+address bar cleaned of the token => http://localhost:3100/activate
+     history length 3
+activation form => axe violations: 0
+empty form: problems => ['Enter a valid e-mail address.', 'The password must be at least 14 characters.']
+     focus on the message: True
+wrong e-mail => This link is not valid, has expired, or was already used, or the e-mail address is not the one it was sent to. Check the address, or ask the person who invited you for a new link.
+     form still there: True
+passwords differ => ['The two passwords are not the same.']
+done => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | Your account is ready |  | Your password is set. Sign in with your e-mail address and the new password. |  | Right after your first sign-in you will set up an authenticator app. Have your phone ready. |  | Go to sign in
+     sign-in link: /login
+     focus on heading: True
+     cookies: []
+activation done => axe violations: 0
+link used twice => This link is not valid, has expired, or was already used, or the e-mail address is not the one it was sent to. Check the address, or ask the person who invited you for a new link.
+weak password => The server refused this password as too easy to guess. Choose a different one. The link was not used up.
+bad token shape (fresh load) => treated as no link; address bar: http://localhost:3100/activate
+link pasted into the open page => form shown; address bar: http://localhost:3100/activate
+problem link keeps the form => form still there: True
+hindi: heading (activation page) => अपना मैनेजमेंट खाता सेट करें
+     page overflows sideways: False
+activation hindi narrow => axe violations: 0
+hindi: invite form heading => स्टाफ को आमंत्रित करें
+     page overflows sideways: False
+invite form hindi narrow => axe violations: 0
+hindi: waiting row => Meera Joshi	meera@example.test	+91 ******3210	जनरल मैनेजर	सक्रिय होने की प्रतीक्षा में | 19 दिस॰ 2026, 12:04 am तक चलेगा | 	18 दिस॰ 2026, 12:04 am
+     page overflows sideways: False
+users list hindi narrow, waiting filter => axe violations: 0
+hindi: account page facts => स्थिति | सक्रिय होने की प्रतीक्षा में | भूमिका | जनरल मैनेजर | ईमेल | meera@example.test | मोबाइल | +91 ******3210 | सक्रियण लिंक | 19 दिस॰ 2026, 12:04 am तक चलेगा | किसे रिपोर्ट करता है | - | बनाया गया | 18 दिस॰ 2026, 12:04 am | अंतिम बदला
+pending account page hindi narrow => axe violations: 0
+page errors => []
+exit 0
+
+# What the stand-in API received (the activation calls carried no cookie; invitations carried an Idempotency-Key and no password)
+INVITE {"fullName":"Meera Joshi","email":"meera@example.test","mobile":"9876543210","role":"GENERAL_MANAGER"} key=yes csrf=yes
+INVITE {"fullName":"Meera Joshi","email":"meera@example.test","mobile":"9876543211","role":"ASSISTANT_MANAGER"} key=yes csrf=yes
+INVITE {"fullName":"Ravi Patel","email":"ravi@example.test","mobile":"+919876500001","role":"MARKETING","reportsToUserId":"u1"} key=yes csrf=yes
+RESEND u30 key=yes
+RESEND u30 key=yes
+ACTIVATE email=someone.else@example.test passwordLength=25 cookie=none
+ACTIVATE email=meera@example.test passwordLength=25 cookie=none
+ACTIVATE email=meera@example.test passwordLength=24 cookie=none
+ACTIVATE email=meera@example.test passwordLength=17 cookie=none

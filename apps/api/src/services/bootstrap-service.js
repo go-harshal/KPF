@@ -54,7 +54,8 @@ export function createBootstrapService({ db, clock = () => new Date(), auth }) {
     // Mark the claim used first, atomically: a second request with the same token finds nothing.
     const row = emailKey
       ? await claims.findOneAndUpdate(
-          { tokenHash: sha256Hex(setupToken), emailKey, usedAt: null, expiresAt: { $gt: t } },
+          // A staff invitation (purpose STAFF_INVITE) is never accepted here: this claim creates the Super Admin account.
+          { tokenHash: sha256Hex(setupToken), emailKey, usedAt: null, expiresAt: { $gt: t }, purpose: { $ne: 'STAFF_INVITE' } },
           { $set: { usedAt: t } },
           { returnDocument: 'after' },
         )
