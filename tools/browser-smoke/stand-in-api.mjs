@@ -30,8 +30,18 @@ const claimable = { email: '', role: '', used: false }; // the person the good l
 const recovery = { resetUsed: false, asked: [] };
 const oneDay = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 const mfaReset = new Set(); // ids whose authenticator was reset in this run
-const userBody = (u) => ({
-  ...u,
+// Two-step verification rule (D-0190). Super Admin and General Manager always use it and (in this stand-in) have an authenticator; the
+// others start without. Only a Super Admin viewer is shown the two fields, as the real API does.
+const mfaRules = new Map(); // id -> { required, enrolled }
+const ruleOf = (u) =>
+  mfaRules.get(u.id) ??
+  (['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(u.managementRole)
+    ? { required: true, enrolled: true }
+    : { required: false, enrolled: false });
+const withRule = (u, viewerRole) =>
+  viewerRole === 'SUPER_ADMIN' ? { ...u, mfaRequired: ruleOf(u).required, mfaEnrolled: ruleOf(u).enrolled } : u;
+const userBody = (u, viewerRole) => ({
+  ...withRule(u, viewerRole),
   version: userVersions.get(u.id) ?? 1,
   updatedAt: '2026-12-10T06:00:00.000Z',
   ...(u.status === 'PENDING_ACTIVATION' && linkEnds.has(u.id) ? { activationExpiresAt: linkEnds.get(u.id) } : {}),
@@ -990,6 +1000,15 @@ http
       if (url.pathname === '/__test/expire-step-up') {
         // test helper only (the real API has no such route): makes the next critical action ask for the authenticator code again
         stepUp.fresh = false;
+        return send(res, 200, { ok: true });
+      }
+      if (url.pathname === '/__test/enroll') {
+        // test helper only: the person has set up an authenticator (as the real flow would after their next sign-in)
+        const id = url.searchParams.get('id');
+        const u = USERS.find((x) => x.id === id);
+        if (!u) return send(res, 404, {});
+        mfaRules.set(id, { ...ruleOf(u), enrolled: true });
+        mfaReset.delete(id); // a new authenticator can be reset again
         return send(res, 200, { ok: true });
       }
       if (url.pathname === '/__test/location') {
@@ -3195,14 +3214,16 @@ http
         );
       }
       {
-        const m = url.pathname.match(/^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset|activation\/resend))?$/);
+        const m = url.pathname.match(
+          /^\/api\/v1\/admin\/users\/(u\d+)(?:\/(deactivate|reactivate|mfa\/reset|mfa\/requirement|activation\/resend))?$/,
+        );
         if (m) {
           if (!role) return send(res, 401, {});
           if (role === 'MARKETING') return send(res, 403, { code: 'FORBIDDEN' });
           const u = USERS.find((x) => x.id === m[1]);
           if (!u) return send(res, 404, { code: 'NOT_FOUND', status: 404 });
           const ver = userVersions.get(u.id) ?? 1;
-          const out = () => send(res, 200, { data: userBody(u), requestId: 'r' }, { etag: `"${userVersions.get(u.id) ?? 1}"` });
+          const out = () => send(res, 200, { data: userBody(u, role), requestId: 'r' }, { etag: `"${userVersions.get(u.id) ?? 1}"` });
           if (req.method === 'GET') return out();
           const sent = JSON.parse(b || '{}');
           console.log(
@@ -3233,7 +3254,29 @@ http
             if (u.id === 'u0') return send(res, 403, { code: 'SELF_MFA_RESET_REFUSED', status: 403 });
             if (mfaReset.has(u.id)) return send(res, 409, { code: 'MFA_NOT_ENROLLED', status: 409 });
             mfaReset.add(u.id);
-            return out();
+            mfaRules.set(u.id, { ...ruleOf(u), enrolled: false });
+            // The real reset answers with a smaller record: no version and no two-step verification fields. The page must read the account again.
+            return send(res, 200, { data: { ...u, updatedAt: '2026-12-10T06:00:00.000Z' }, requestId: 'r' });
+          }
+          if (m[2] === 'mfa/requirement') {
+            if (role !== 'SUPER_ADMIN') return send(res, 403, { code: 'FORBIDDEN', status: 403 });
+            if (!req.headers['idempotency-key']) return send(res, 400, { code: 'IDEMPOTENCY_KEY_REQUIRED', status: 400 });
+            if (!stepUp.fresh) return stepUpNeeded(res);
+            stepUp.fresh = false;
+            const rule = ruleOf(u);
+            if (['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(u.managementRole))
+              return send(res, 409, { code: 'MFA_ALWAYS_REQUIRED', status: 409 });
+            if (!['ACTIVE', 'PENDING_ACTIVATION'].includes(u.status)) return send(res, 409, { code: 'ACCOUNT_NOT_IN_USE', status: 409 });
+            console.log('MFARULE', u.id, 'required=' + sent.required, 'idem=' + (req.headers['idempotency-key'] ? 'yes' : 'NO'));
+            if (typeof sent.required !== 'boolean' || String(sent.reason ?? '').trim().length < 3)
+              return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+            if (sent.required !== rule.required) {
+              if (!sent.required && rule.enrolled) return send(res, 409, { code: 'MFA_ENROLLED', status: 409 });
+              mfaRules.set(u.id, { ...rule, required: sent.required });
+              userVersions.set(u.id, ver + 1);
+            }
+            // The real answer carries the new version in the body but no ETag header.
+            return send(res, 200, { data: userBody(u, role), requestId: 'r' });
           }
           if (req.headers['if-match'] !== `"${ver}"`) return send(res, 412, { code: 'VERSION_MISMATCH', status: 412 });
           if (m[2] === 'reactivate') {
@@ -3310,7 +3353,9 @@ http
         // Waiting rows carry the time their link ends, as the real list does.
         const items = list
           .slice(start, start + limit)
-          .map((u) => (u.status === 'PENDING_ACTIVATION' && linkEnds.has(u.id) ? { ...u, activationExpiresAt: linkEnds.get(u.id) } : u));
+          .map((u) =>
+            withRule(u.status === 'PENDING_ACTIVATION' && linkEnds.has(u.id) ? { ...u, activationExpiresAt: linkEnds.get(u.id) } : u, role),
+          );
         const nextCursor = start + limit < list.length ? String(start + limit) : null;
         return send(res, 200, { data: null, items, nextCursor, requestId: 'r' });
       }

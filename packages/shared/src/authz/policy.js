@@ -205,6 +205,18 @@ export const POLICY = Object.freeze({
       ),
     ],
   },
+  // Requiring two-step verification of an Assistant Manager or Marketing user (PRD 7.2). Its own function, like the reset: General Manager can
+  // edit lower users under managementAccounts, and that must never include changing their second-step rule.
+  managementMfaRequirement: {
+    SUPER_ADMIN: [
+      g(
+        ['write'],
+        'ALL',
+        PRD,
+        '7.2 "MFA for Assistant Manager and Marketing Team can be enabled by Super Admin"; no per-user grant can add anyone else',
+      ),
+    ],
+  },
   refunds: {
     SUPER_ADMIN: [g(['read', 'decide'], 'ALL', PRD, '6.6 refund row; 13 "Super Admin alone approves and executes"')],
   },
@@ -349,6 +361,12 @@ export const NON_GRANTABLE = Object.freeze([
     levels: ['create', 'write', 'decide', 'override'],
     onlyRoles: ['SUPER_ADMIN'],
     src: "Owner 2026-12-08 19:08 IST (OPEN-18): only Super Admin resets a management user's MFA; no per-user grant can add anyone else",
+  },
+  {
+    fn: 'managementMfaRequirement',
+    levels: ['create', 'write', 'decide', 'override'],
+    onlyRoles: ['SUPER_ADMIN'],
+    src: "PRD 7.2: only Super Admin switches a management user's two-step verification on or off; no per-user grant can add anyone else",
   },
   {
     fn: 'refunds',

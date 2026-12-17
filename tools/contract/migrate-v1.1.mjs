@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.42';
+d.info.version = '1.1.0-draft.43';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,56 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.43: Super Admin can require two-step verification of Assistant Manager and Marketing (D-0190)
+// PRD 7.2: "MFA is mandatory for Super Admin and General Manager. MFA for Assistant Manager and Marketing Team can be enabled by Super Admin."
+// The account flag existed but no operation set it, so the second half of that sentence could not be done. One operation switches it, and the
+// user resource says (to Super Admin only) whether the rule applies and whether the person has set an authenticator up.
+defs({
+  MfaRequirementRequest: {
+    type: 'object',
+    required: ['required', 'reason'],
+    properties: {
+      required: {
+        type: 'boolean',
+        description:
+          'true: the person must set up an authenticator app at their next sign-in and use it at every sign-in after that. false: stop requiring it; refused while the person has an authenticator set up (reset it first).',
+      },
+      reason: {
+        ...reasonReq,
+        description: 'Why the rule is being changed. Kept in the audit event; not sent to the person.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+Object.assign(S.UserResource.properties, {
+  mfaRequired: {
+    type: 'boolean',
+    description:
+      'Management users only, and only in the answers Super Admin gets from the staff list, one staff member, an edit, deactivate, reactivate and the switch itself. Absent for every other caller, in /me, and in the answers to inviting a staff member or sending a new link. True when the person must use two-step verification: always for SUPER_ADMIN and GENERAL_MANAGER, and for ASSISTANT_MANAGER and MARKETING when Super Admin switched it on.',
+  },
+  mfaEnrolled: {
+    type: 'boolean',
+    description:
+      'Management users only, and only where mfaRequired is shown. True when the person has an authenticator app set up. A person with a rule but no authenticator is taken to set-up at their next sign-in.',
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/users/{id}/mfa/requirement',
+  id: 'post_admin_users_id_mfa_requirement',
+  tag: 'User administration',
+  summary: 'Require or stop requiring two-step verification for a staff member',
+  desc: 'Super Admin switches two-step verification on or off for an ASSISTANT_MANAGER or MARKETING user (PRD 7.2). Switching it ON ends every session of that person (they sign in again with the password and are taken straight to authenticator set-up before doing anything else), queues a notice e-mail to an active person, and writes an audit event with the reason; a person who has not activated yet is simply set up at their first sign-in. Switching it OFF is refused while the person has an authenticator set up (409 MFA_ENROLLED: reset it first with POST /admin/users/{id}/mfa/reset), because the authenticator would still be asked for; otherwise it also ends every session of that person, queues a notice and is audited (the PRD says only that it can be enabled; switching off again is an addition, D-0190). SUPER_ADMIN and GENERAL_MANAGER always use it, so 409 MFA_ALWAYS_REQUIRED for them in either direction; 409 ACCOUNT_NOT_IN_USE unless the account is ACTIVE or PENDING_ACTIVATION. Asking for the state the person is already in answers 200 and changes nothing (no audit event, no version change). 404 when the id is not a management user. Requires Idempotency-Key and a recent critical re-authentication.',
+  sec: 'admin',
+  req: 'MfaRequirementRequest',
+  res: 'UserResource',
+  params: ['id'],
+  roles: SA,
+});
+note(
+  'N32 draft.43: new operation post_admin_users_id_mfa_requirement (Super Admin switches two-step verification on or off for Assistant Manager and Marketing); UserResource gains mfaRequired and mfaEnrolled, shown only to Super Admin (D-0190)',
+);
 // ---------------------------------------------------------------- draft.42: staff can recover a forgotten password by an e-mailed link (D-0189)
 // PRD 7.2: "Forgotten-password reset uses a single-use, expiring reset link to the verified email." The customer reset refuses management
 // accounts (D-0093), and the "documented admin process" it pointed to did not exist, so a staff member who forgot a password had no way back.
@@ -2702,7 +2752,7 @@ note('N29 draft.36: exports gain a download operation; stray query parameters re
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_users$|admin_users_id_activation_resend|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
+  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_users_id_mfa_requirement|admin_users$|admin_users_id_activation_resend|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -2736,6 +2786,7 @@ for (const [path, item] of Object.entries(d.paths))
       action = 'pricing:base-price:' + (op.operationId.endsWith('publish') ? 'publish' : m === 'post' ? 'create' : 'update');
     if (/^post_admin_cash_collections$/.test(op.operationId)) action = 'cash-collections:create';
     if (/^post_admin_users_id_mfa_reset$/.test(op.operationId)) action = 'users:mfa_reset';
+    if (/^post_admin_users_id_mfa_requirement$/.test(op.operationId)) action = 'users:mfa_requirement';
     if (/^post_admin_users_id_activation_resend$/.test(op.operationId)) action = 'users:activation_resend';
     if (/^post_auth_admin_activation_claim$/.test(op.operationId)) action = 'public:activation:claim';
     if (/^post_auth_admin_password_forgot$/.test(op.operationId)) action = 'public:admin_password:forgot';
@@ -2767,6 +2818,7 @@ for (const [path, item] of Object.entries(d.paths))
     if (m !== 'get' && isAdmin) {
       op['x-audit-event'] = { name: action.replace(/:/g, '.'), fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
       if (op.operationId === 'post_admin_users_id_mfa_reset') op['x-audit-event'].name = 'auth.admin.mfa.reset'; // the name the server writes
+      if (op.operationId === 'post_admin_users_id_mfa_requirement') op['x-audit-event'].name = 'auth.admin.mfa.requirement.changed';
       if (op.operationId === 'post_admin_users') op['x-audit-event'].name = 'user.create'; // the names the server writes (D-0188)
       if (op.operationId === 'post_admin_users_id_activation_resend') op['x-audit-event'].name = 'user.activation.resend';
       nAudit++;
@@ -3179,7 +3231,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.42:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.43:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -28,6 +28,7 @@ import { createHandoffService } from './services/handoff-service.js';
 import { createPinAssignmentHandlers } from './handlers/pin-assignment-handlers.js';
 import { createPinAssignmentService } from './services/pin-assignment-service.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
+import { createMfaRequirementHandlers } from './handlers/mfa-requirement-handlers.js';
 import { createAdminCustomerHandlers, createCustomerSelfHandlers, createOnboardingHandlers } from './handlers/onboarding-handlers.js';
 import { createPublicHandlers } from './handlers/public-handlers.js';
 import { createSessionHandlers } from './handlers/session-handlers.js';
@@ -85,6 +86,7 @@ import { createAddressService } from './services/address-service.js';
 import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD } from './services/geography-service.js';
 import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
+import { createMfaRequirementService } from './services/mfa-requirement-service.js';
 import { createOnboardingService } from './services/onboarding-service.js';
 import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
@@ -161,6 +163,7 @@ export function buildApp({
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
   const mfaReset = createMfaResetService({ client, db, clock, outbox, log });
+  const mfaRequirement = createMfaRequirementService({ client, db, clock, outbox, userAdmin, log });
   const sessionsService = createSessionService({ db, clock, auditAuth: auth.auditAuth });
   const assetService = createAssetService({ client, db, config: env, clock, storage, scanner, log });
   const handlers = {
@@ -169,6 +172,7 @@ export function buildApp({
     ...createBankNumberHandlers({ bankNumbers }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
+    ...createMfaRequirementHandlers({ mfaRequirement }),
     ...createAssetHandlers({ assetService, assetRead, config: env }),
     ...createGeographyHandlers({ geography: geographyService }),
     ...createPinAssignmentHandlers({ pinAssignments, clock }),

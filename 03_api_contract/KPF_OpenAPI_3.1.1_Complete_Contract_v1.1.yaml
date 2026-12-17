@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.42
+  version: 1.1.0-draft.43
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.42:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.43:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,73 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/users/{id}/mfa/requirement:
+    post:
+      tags:
+        - User administration
+      operationId: post_admin_users_id_mfa_requirement
+      summary: Require or stop requiring two-step verification for a staff member
+      description: "Super Admin switches two-step verification on or off for an ASSISTANT_MANAGER or MARKETING user (PRD 7.2). Switching it ON ends every session of that person (they sign in again with the password and are taken straight to authenticator set-up before doing anything else), queues a notice e-mail to an active person, and writes an audit event with the reason; a person who has not activated yet is simply set up at their first sign-in. Switching it OFF is refused while the person has an authenticator set up (409 MFA_ENROLLED: reset it first with POST /admin/users/{id}/mfa/reset), because the authenticator would still be asked for; otherwise it also ends every session of that person, queues a notice and is audited (the PRD says only that it can be enabled; switching off again is an addition, D-0190). SUPER_ADMIN and GENERAL_MANAGER always use it, so 409 MFA_ALWAYS_REQUIRED for them in either direction; 409 ACCOUNT_NOT_IN_USE unless the account is ACTIVE or PENDING_ACTIVATION. Asking for the state the person is already in answers 200 and changes nothing (no audit event, no version change). 404 when the id is not a management user. Requires Idempotency-Key and a recent critical re-authentication."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MfaRequirementRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: users:mfa_requirement
+      x-record-scope: global
+      x-idempotency-required: true
+      x-audit-event:
+        name: auth.admin.mfa.requirement.changed
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: managementMfaRequirement
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /auth/admin/password/forgot:
     post:
       tags:
@@ -20757,6 +20824,12 @@ components:
           format: date-time
         version:
           type: integer
+        mfaRequired:
+          type: boolean
+          description: "Management users only, and only in the answers Super Admin gets from the staff list, one staff member, an edit, deactivate, reactivate and the switch itself. Absent for every other caller, in /me, and in the answers to inviting a staff member or sending a new link. True when the person must use two-step verification: always for SUPER_ADMIN and GENERAL_MANAGER, and for ASSISTANT_MANAGER and MARKETING when Super Admin switched it on."
+        mfaEnrolled:
+          type: boolean
+          description: Management users only, and only where mfaRequired is shown. True when the person has an authenticator app set up. A person with a rule but no authenticator is taken to set-up at their next sign-in.
         activationExpiresAt:
           type: string
           format: date-time
@@ -25541,6 +25614,21 @@ components:
           $ref: "#/components/schemas/InventoryLocationResource"
         requestId:
           type: string
+      additionalProperties: false
+    MfaRequirementRequest:
+      type: object
+      required:
+        - required
+        - reason
+      properties:
+        required:
+          type: boolean
+          description: "true: the person must set up an authenticator app at their next sign-in and use it at every sign-in after that. false: stop requiring it; refused while the person has an authenticator set up (reset it first)."
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Why the rule is being changed. Kept in the audit event; not sent to the person.
       additionalProperties: false
     AdminPasswordResetRequest:
       type: object

@@ -32,8 +32,14 @@ export function createUserAdminHandlers({ userAdmin, staffInvites }) {
   });
   return {
     get_me: { handle: async ({ user }) => userAdmin.me({ user }) },
-    get_admin_users: { handle: async ({ req }) => ({ status: 200, page: await userAdmin.list({ query: req.query }) }) },
-    get_admin_users_id: { ...targeted, handle: async ({ req }) => withEtag(await userAdmin.get({ id: req.params.id })) },
+    // Only Super Admin is shown whether a colleague has an authenticator set up (D-0190), so the service is told who is asking.
+    get_admin_users: {
+      handle: async ({ req, user }) => ({ status: 200, page: await userAdmin.list({ query: req.query, viewer: actorOf(user) }) }),
+    },
+    get_admin_users_id: {
+      ...targeted,
+      handle: async ({ req, user }) => withEtag(await userAdmin.get({ id: req.params.id, viewer: actorOf(user) })),
+    },
     patch_admin_users_id: change('patch'),
     post_admin_users_id_deactivate: change('deactivate'),
     post_admin_users_id_reactivate: change('reactivate'),

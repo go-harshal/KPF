@@ -18,6 +18,7 @@ export default async function UserPage({ params }) {
         actorRole={role}
         canWrite={canOpen(role, 'managementAccounts', ['write'])}
         canResetMfa={canOpen(role, 'managementMfaReset', ['write'])}
+        canSwitchMfa={canOpen(role, 'managementMfaRequirement', ['write'])}
       />
     </div>
   );

@@ -81,6 +81,34 @@ const T = {
     };
     return { en: both, hi: both };
   })(),
+  // Sent to an ACTIVE staff member when Super Admin switches two-step verification on or off for them (D-0190). The person has no language
+  // setting, so ONE bilingual text is used for both locales. No link and no secret.
+  mfa_requirement_on: (() => {
+    const both = {
+      subject: `${BRAND}: two-step verification is now required on your account / आपके खाते में टू-स्टेप वेरिफिकेशन अब ज़रूरी है`,
+      body: ({ fullName = '' }) => {
+        const name = String(fullName).trim();
+        return (
+          `Hello${name ? ` ${name}` : ''},\n\nThe Super Admin has switched on two-step verification for your ${BRAND} management account, and you were signed out of every device.\n\nWhen you next sign in, enter your password as usual. You will then be asked to set up an authenticator app on your phone before you can do anything else. After that, you need the app's six-digit code every time you sign in.\n\nIf you were not expecting this, tell the Super Admin.\n\n` +
+          `----------\n\nनमस्कार${name ? ` ${name}` : ''},\n\nसुपर एडमिन ने आपके ${BRAND} मैनेजमेंट खाते के लिए टू-स्टेप वेरिफिकेशन चालू कर दिया है, और आप सभी डिवाइस से साइन-आउट हो गए हैं।\n\nअगली बार साइन-इन करते समय अपना पासवर्ड सामान्य रूप से डालें। इसके बाद कोई और काम करने से पहले आपसे अपने फ़ोन पर ऑथेंटिकेटर ऐप सेट करने को कहा जाएगा। उसके बाद हर साइन-इन पर ऐप का छह अंकों का कोड चाहिए होगा।\n\nयदि आपको इसकी अपेक्षा नहीं थी, तो सुपर एडमिन को बताएँ।\n\n${BRAND}`
+        );
+      },
+    };
+    return { en: both, hi: both };
+  })(),
+  mfa_requirement_off: (() => {
+    const both = {
+      subject: `${BRAND}: two-step verification is no longer required on your account / आपके खाते में टू-स्टेप वेरिफिकेशन अब ज़रूरी नहीं`,
+      body: ({ fullName = '' }) => {
+        const name = String(fullName).trim();
+        return (
+          `Hello${name ? ` ${name}` : ''},\n\nThe Super Admin has switched off the two-step verification requirement for your ${BRAND} management account, and you were signed out of every device.\n\nSign in again with your password as usual. You will not be asked to set up an authenticator app.\n\nIf you were not expecting this, tell the Super Admin.\n\n` +
+          `----------\n\nनमस्कार${name ? ` ${name}` : ''},\n\nसुपर एडमिन ने आपके ${BRAND} मैनेजमेंट खाते के लिए टू-स्टेप वेरिफिकेशन की ज़रूरत बंद कर दी है, और आप सभी डिवाइस से साइन-आउट हो गए हैं।\n\nअपने पासवर्ड से सामान्य रूप से फिर साइन-इन करें। आपसे ऑथेंटिकेटर ऐप सेट करने को नहीं कहा जाएगा।\n\nयदि आपको इसकी अपेक्षा नहीं थी, तो सुपर एडमिन को बताएँ।\n\n${BRAND}`
+        );
+      },
+    };
+    return { en: both, hi: both };
+  })(),
   details_in_use: {
     en: {
       subject: `${BRAND}: this email address or mobile number is already registered`,

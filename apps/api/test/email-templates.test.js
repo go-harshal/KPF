@@ -12,6 +12,8 @@ const BILINGUAL = {
   staff_invite: /You have been invited/,
   staff_password_reset: /request to reset/,
   staff_password_changed: /just changed/,
+  mfa_requirement_on: /switched on two-step verification/,
+  mfa_requirement_off: /switched off the two-step verification/,
 };
 
 test('templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari', () => {
@@ -21,6 +23,8 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
     'details_in_use',
     'grievance_copy',
     'handoff_verify_email',
+    'mfa_requirement_off',
+    'mfa_requirement_on',
     'mfa_reset_notice',
     'password_reset',
     'staff_invite',
@@ -108,4 +112,27 @@ test('templates: the staff reset e-mail carries the link after the # and both du
     password: 'SECRET-PW',
   });
   assert.ok(!done.text.includes('https://') && !done.text.includes('SECRET-PW') && done.text.includes('Asha Verma'));
+});
+
+test('templates: the two-step verification notices name the person, say what changes, and carry no link and no secret', () => {
+  for (const name of ['mfa_requirement_on', 'mfa_requirement_off']) {
+    const m = render(name, 'en', {
+      fullName: 'Ravi Kumar',
+      link: 'https://must-not-appear.test',
+      seed: 'SEED123',
+      reason: 'SECRET-REASON',
+    });
+    assert.ok(m.text.startsWith('Hello Ravi Kumar,'), name);
+    assert.ok(
+      !m.text.includes('https://') && !m.text.includes('SEED123') && !m.text.includes('SECRET-REASON'),
+      `${name} holds nothing private`,
+    );
+    assert.ok(/signed out of every device/.test(m.text) && DEVANAGARI.test(m.text), `${name} says both things in both languages`);
+    assert.ok(render(name, 'hi', {}).text.startsWith('Hello,'), `${name} reads whole without a name`);
+  }
+  assert.ok(
+    /authenticator app/.test(render('mfa_requirement_on', 'en', {}).text) && /six-digit/.test(render('mfa_requirement_on', 'en', {}).text),
+  );
+  assert.ok(/will not be asked to set up/.test(render('mfa_requirement_off', 'en', {}).text));
+  assert.notEqual(render('mfa_requirement_on', 'en', {}).subject, render('mfa_requirement_off', 'en', {}).subject);
 });

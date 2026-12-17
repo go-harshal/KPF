@@ -2184,6 +2184,25 @@ export const messages = {
     rp_err_invalid: 'Some details were not accepted. Check them and try again.',
     rp_err_slow: 'Too many tries. Wait a little and try again.',
     rp_err_failed: 'Something went wrong. Nothing was changed. Try again.',
+    mq_fact: 'Two-step verification',
+    mq_stAlways: 'Always required for this role',
+    mq_stRequired: 'Required',
+    mq_stNot: 'Not required',
+    mq_stSetUp: 'authenticator set up',
+    mq_stNotSetUp: 'authenticator not set up yet',
+    mq_goOn: 'Require two-step verification',
+    mq_goOff: 'Stop requiring two-step verification',
+    mq_needsReset: 'To stop requiring it, first reset their two-step verification. After that the rule can be switched off.',
+    ud_help_mfaOn:
+      'Any sign-in the person has is ended now. At their next sign-in they enter their password, then must set up an authenticator app before doing anything else, and use it at every sign-in after that. A short notice is emailed to them. You will be asked for your authenticator code.',
+    ud_help_mfaOff:
+      'Any sign-in the person has is ended now, and they will no longer be asked to set up or use an authenticator. This is only possible while they have no authenticator set up. A short notice is emailed to them. You will be asked for your authenticator code.',
+    ud_msg_mfaOn: 'Two-step verification is now required for this person. They set up an authenticator at their next sign-in.',
+    ud_msg_mfaOff: 'Two-step verification is no longer required for this person.',
+    ud_msg_MFA_ENROLLED:
+      'This person has an authenticator set up, so the rule cannot be switched off. Reset their two-step verification first.',
+    ud_msg_MFA_ALWAYS_REQUIRED: 'Super Admin and General Manager always use two-step verification.',
+    ud_msg_ACCOUNT_NOT_IN_USE: 'The rule can only be changed for an active account, or one waiting for its owner to set a password.',
   },
   hi: {
     appName: 'केपीएफ प्रबंधन पोर्टल',
@@ -4338,6 +4357,24 @@ export const messages = {
     rp_err_invalid: 'कुछ जानकारी स्वीकार नहीं हुई। जाँचकर फिर कोशिश करें।',
     rp_err_slow: 'बहुत ज़्यादा कोशिशें हुईं। थोड़ा रुककर फिर कोशिश करें।',
     rp_err_failed: 'कुछ गड़बड़ हुई। कुछ नहीं बदला। फिर कोशिश करें।',
+    mq_fact: 'दो-चरणीय सत्यापन',
+    mq_stAlways: 'इस भूमिका के लिए हमेशा ज़रूरी',
+    mq_stRequired: 'ज़रूरी',
+    mq_stNot: 'ज़रूरी नहीं',
+    mq_stSetUp: 'ऑथेंटिकेटर सेट है',
+    mq_stNotSetUp: 'ऑथेंटिकेटर अभी सेट नहीं है',
+    mq_goOn: 'दो-चरणीय सत्यापन ज़रूरी करें',
+    mq_goOff: 'दो-चरणीय सत्यापन की ज़रूरत हटाएँ',
+    mq_needsReset: 'ज़रूरत हटाने के लिए पहले उनका दो-चरणीय सत्यापन रीसेट करें। उसके बाद यह नियम बंद किया जा सकता है।',
+    ud_help_mfaOn:
+      'व्यक्ति के सभी मौजूदा साइन-इन अभी समाप्त हो जाते हैं। अगले साइन-इन पर वह पासवर्ड डालेगा, फिर कोई और काम करने से पहले उसे ऑथेंटिकेटर ऐप सेट करना होगा, और उसके बाद हर साइन-इन पर उसका उपयोग करना होगा। उसे एक छोटी सूचना ईमेल की जाती है। आपसे आपका ऑथेंटिकेटर कोड माँगा जाएगा।',
+    ud_help_mfaOff:
+      'व्यक्ति के सभी मौजूदा साइन-इन अभी समाप्त हो जाते हैं, और उससे ऑथेंटिकेटर सेट करने या उपयोग करने को नहीं कहा जाएगा। यह तभी हो सकता है जब उसका कोई ऑथेंटिकेटर सेट न हो। उसे एक छोटी सूचना ईमेल की जाती है। आपसे आपका ऑथेंटिकेटर कोड माँगा जाएगा।',
+    ud_msg_mfaOn: 'इस व्यक्ति के लिए दो-चरणीय सत्यापन अब ज़रूरी है। अगले साइन-इन पर उसे ऑथेंटिकेटर सेट करना होगा।',
+    ud_msg_mfaOff: 'इस व्यक्ति के लिए दो-चरणीय सत्यापन अब ज़रूरी नहीं है।',
+    ud_msg_MFA_ENROLLED: 'इस व्यक्ति का ऑथेंटिकेटर सेट है, इसलिए यह नियम बंद नहीं किया जा सकता। पहले उसका दो-चरणीय सत्यापन रीसेट करें।',
+    ud_msg_MFA_ALWAYS_REQUIRED: 'सुपर एडमिन और जनरल मैनेजर हमेशा दो-चरणीय सत्यापन का उपयोग करते हैं।',
+    ud_msg_ACCOUNT_NOT_IN_USE: 'यह नियम केवल सक्रिय खाते के लिए, या ऐसे खाते के लिए बदला जा सकता है जो अपने मालिक के पासवर्ड बनाने की प्रतीक्षा में है।',
   },
 };
 

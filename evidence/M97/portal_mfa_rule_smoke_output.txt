@@ -1,0 +1,65 @@
+AM, no rule: fact => Not required
+AM, no rule: buttons => ['Edit', 'Deactivate', 'Reset two-step verification', 'Require two-step verification']
+staff page, rule off => axe violations: 0
+on: panel => Require two-step verification |  | Any sign-in the person has is ended now. At their next sign-in they enter their password, then must set up an authenticator app before doing anything else, and use it at every sign-in after that. A short notice is emailed to them. You will be asked for your authenticator code. |  | Reason (3 to 500 characters) | Require two-step verification | Go back
+     focus on heading: True
+on: empty reason => ['Write a reason of 3 to 500 characters.']
+switch-on form with a problem => axe violations: 0
+on: message => Two-step verification is now required for this person. They set up an authenticator at their next sign-in.
+on: fact => Required · authenticator not set up yet
+on: buttons => ['Edit', 'Deactivate', 'Reset two-step verification', 'Stop requiring two-step verification']
+staff page, rule on, no authenticator yet => axe violations: 0
+edit after the switch => The changes were saved.
+     fact still there: Required · authenticator not set up yet
+enrolled: fact => Required · authenticator set up
+enrolled: buttons => ['Edit', 'Deactivate', 'Reset two-step verification']
+enrolled: note => ['To stop requiring it, first reset their two-step verification. After that the rule can be switched off.', '']
+staff page, rule on and authenticator set up => axe violations: 0
+after reset: fact => Required · authenticator not set up yet
+after reset: buttons => ['Edit', 'Deactivate', 'Reset two-step verification', 'Stop requiring two-step verification']
+off: panel help => Any sign-in the person has is ended now, and they will no longer be asked to set up or use an authenticator. This is only possible while they have no authenticator set up. A short notice is emailed to them. You will be asked for your authenticator code.
+off: message => Two-step verification is no longer required for this person.
+off: fact => Not required
+off: buttons => ['Edit', 'Deactivate', 'Reset two-step verification', 'Require two-step verification']
+refused: still enrolled => This person has an authenticator set up, so the rule cannot be switched off. Reset their two-step verification first.
+     role alert: alert
+staff page, switch-off refused => axe violations: 0
+General Manager: fact => Always required for this role · authenticator set up
+     buttons: ['Edit', 'Deactivate', 'Reset two-step verification']
+Super Admin (self): fact => Always required for this role · authenticator set up
+     buttons: []
+suspended AM: fact and buttons => Not required
+     status: Suspended
+     buttons: ['Edit', 'Reset two-step verification']
+hindi: fact (required, not set up) => ज़रूरी · ऑथेंटिकेटर अभी सेट नहीं है
+     page overflows sideways: False
+hindi: buttons => ['संपादित करें', 'निष्क्रिय करें', 'दो-चरणीय सत्यापन रीसेट करें', 'दो-चरणीय सत्यापन की ज़रूरत हटाएँ']
+staff page hindi narrow, required, not set up => axe violations: 0
+hindi: off panel => दो-चरणीय सत्यापन की ज़रूरत हटाएँ |  | व्यक्ति के सभी मौजूदा साइन-इन अभी समाप्त हो जाते हैं, और उससे ऑथेंटिकेटर सेट करने या उपयोग करने को नहीं कहा जाएगा। यह तभी हो सकता है जब उसका कोई ऑथेंटिकेटर सेट न हो। उसे एक छोटी सूचना ईमेल की जाती है। आपसे आपका ऑथेंटिकेटर कोड माँगा जाएगा। |  | कारण (3 से 500 अक्षर) | दो-चरणीय सत्यापन की ज़रूरत हटाएँ | वापस जाएँ
+     page overflows sideways: False
+hindi: empty reason => ['3 से 500 अक्षर का कारण लिखें।']
+switch-off form hindi narrow with a problem => axe violations: 0
+switch-off form hindi narrow dark => axe violations: 0
+hindi: fact (required, set up) => ज़रूरी · ऑथेंटिकेटर सेट है
+     page overflows sideways: False
+hindi: note => ['ज़रूरत हटाने के लिए पहले उनका दो-चरणीय सत्यापन रीसेट करें। उसके बाद यह नियम बंद किया जा सकता है।', '']
+staff page hindi narrow dark, required and set up => axe violations: 0
+page errors => []
+exit 0
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":true,"reason":"Office policy: staff who see customer data use an authenticator"}
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":true,"reason":"Office policy: staff who see customer data use an authenticator"}
+MFARULE u10 required=true idem=yes
+USRACT PATCH patch u10 if-match="2" csrf=yes {"fullName":"Staff Person Ten Edited"}
+USRACT POST mfa/reset u10 if-match=undefined csrf=yes {"reason":"Phone replaced"}
+USRACT POST mfa/reset u10 if-match=undefined csrf=yes {"reason":"Phone replaced"}
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":false,"reason":"Decided against it"}
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":false,"reason":"Decided against it"}
+MFARULE u10 required=false idem=yes
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":true,"reason":"Policy again"}
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":true,"reason":"Policy again"}
+MFARULE u10 required=true idem=yes
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":false,"reason":"Trying to switch it off"}
+USRACT POST mfa/requirement u10 if-match=undefined csrf=yes {"required":false,"reason":"Trying to switch it off"}
+MFARULE u10 required=false idem=yes
+USRACT POST mfa/reset u10 if-match=undefined csrf=yes {"reason":"Phone replaced again"}
+USRACT POST mfa/reset u10 if-match=undefined csrf=yes {"reason":"Phone replaced again"}

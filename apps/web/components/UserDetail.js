@@ -4,11 +4,13 @@
 // reset someone's two-step verification. The API checks every one of these again; the page only hides what would be refused.
 // The saved mobile number is never returned, so its box starts empty and an empty box keeps the saved number.
 // A person invited but not yet active (PENDING_ACTIVATION) shows when the e-mailed link ends; "Send a new link" replaces it (D-0188).
+// Super Admin alone is told whether an Assistant Manager or Marketing user must use two-step verification, and may switch that on or off (D-0190).
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import { loadAll } from '../lib/lookups.js';
+import { etagFromVersion, mfaAction, mfaFact, mfaWords } from '../lib/mfa-rule.js';
 import { actorOutranks, managerChoices, rolesTheActorMayGive, startForm, userPatch } from '../lib/user-form.js';
 import useStepUp from './use-step-up.js';
 
@@ -16,13 +18,13 @@ const STATUS_TONE = { ACTIVE: 'success', SUSPENDED: 'warning', DEACTIVATED: 'dan
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function UserDetail({ lang, id, actorRole, canWrite = false, canResetMfa = false }) {
+export default function UserDetail({ lang, id, actorRole, canWrite = false, canResetMfa = false, canSwitchMfa = false }) {
   const t = messages[lang];
   const [u, setU] = useState(null);
   const [etag, setEtag] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
   const [staff, setStaff] = useState([]);
-  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | resend
+  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | mfaOn | mfaOff | resend
   const [form, setForm] = useState(startForm(null));
   const [reason, setReason] = useState('');
   const [problems, setProblems] = useState([]);
@@ -83,13 +85,25 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     });
   };
 
+  // Read the account again. A reset answers with a smaller record than the page needs (no two-step verification fields, no version).
+  async function reload() {
+    const res = await apiGet(`/admin/users/${encodeURIComponent(id)}`);
+    if (res.ok) {
+      setU(res.data);
+      setEtag(res.etag);
+    }
+  }
+
   function finish(res, okResult) {
     setBusy(false);
     if (res.ok) {
       attempt.current = { sig: '', key: '' }; // a later reset is a new request, not a replay of this one
-      if (res.data) {
+      if (okResult === 'mfaReset') reload();
+      else if (res.data) {
         setU(res.data);
-        if (res.etag) setEtag(res.etag);
+        // The two-step verification switch answers with the new version but no ETag header; the next change must carry that version.
+        const next = res.etag ?? etagFromVersion(res.data.version);
+        if (next) setEtag(next);
       }
       setMode(null);
       setResult(okResult);
@@ -102,7 +116,16 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     else if (res.status === 403) setResult(code === 'SELF_MFA_RESET_REFUSED' ? 'selfMfa' : 'denied');
     else if (res.status === 409)
       setResult(
-        ['SELF_ACTION_REFUSED', 'SUPER_ADMIN_PROTECTED', 'STATUS_NOT_ALLOWED', 'USER_DETAILS_IN_USE', 'MFA_NOT_ENROLLED'].includes(code)
+        [
+          'SELF_ACTION_REFUSED',
+          'SUPER_ADMIN_PROTECTED',
+          'STATUS_NOT_ALLOWED',
+          'USER_DETAILS_IN_USE',
+          'MFA_NOT_ENROLLED',
+          'MFA_ENROLLED',
+          'MFA_ALWAYS_REQUIRED',
+          'ACCOUNT_NOT_IN_USE',
+        ].includes(code)
           ? code
           : code === 'NOT_PENDING_ACTIVATION'
             ? 'notWaiting'
@@ -153,6 +176,26 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     guard(send, (res) => finish(res, 'mfaReset'));
   }
 
+  // Require or stop requiring two-step verification (Assistant Manager and Marketing only). A repeat of the same wording and direction is the
+  // same request, so a network retry cannot switch it twice.
+  async function changeRule(e) {
+    e.preventDefault();
+    const text = reason.trim();
+    if (text.length < 3 || text.length > 500) return setProblems(['REASON_LENGTH']);
+    setBusy(true);
+    const required = mode === 'mfaOn';
+    const sig = `${id}:rule:${required}:${text}`;
+    if (attempt.current.sig !== sig) attempt.current = { sig, key: newKey() };
+    const send = () =>
+      apiSend(
+        'POST',
+        `/admin/users/${encodeURIComponent(id)}/mfa/requirement`,
+        { required, reason: text },
+        { idempotencyKey: attempt.current.key },
+      );
+    guard(send, (res) => finish(res, required ? 'mfaOn' : 'mfaOff'));
+  }
+
   async function resend(e) {
     e.preventDefault();
     setBusy(true);
@@ -169,7 +212,11 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
       <dd>{value}</dd>
     </div>
   );
-  const good = ['saved', 'unchanged', 'deactivate', 'reactivate', 'reactivatePending', 'mfaReset', 'resent'].includes(result);
+  const good = ['saved', 'unchanged', 'deactivate', 'reactivate', 'reactivatePending', 'mfaReset', 'mfaOn', 'mfaOff', 'resent'].includes(
+    result,
+  );
+  const mfa = u ? mfaFact(u) : null;
+  const ruleAction = canSwitchMfa && u ? mfaAction(u) : null;
   const rolesToGive = rolesTheActorMayGive(actorRole);
   const managers = managerChoices(form.role, staff, id);
   const reasonForm = (onSubmit, label, submit) => (
@@ -238,12 +285,13 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
                 t.sf_link,
                 u.activationExpiresAt ? t.sf_linkUntil.replace('{when}', formatWhen(u.activationExpiresAt, lang)) : t.sf_linkNone,
               )}
+            {mfa && fact(t.mq_fact, mfaWords(mfa, t))}
             {fact(t.ud_reportsTo, u.reportsToUserId ? nameOf(u.reportsToUserId) : '-')}
             {fact(t.users_created, u.createdAt ? formatWhen(u.createdAt, lang) : '-')}
             {u.updatedAt && fact(t.ud_updated, formatWhen(u.updatedAt, lang))}
           </dl>
 
-          {!mode && (may || canResetMfa) && (
+          {!mode && (may || canResetMfa || ruleAction) && (
             <div className="actions">
               {may && (
                 <button type="button" onClick={() => begin('edit')}>
@@ -270,8 +318,19 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
                   {t.ud_mfa}
                 </button>
               )}
+              {ruleAction === 'on' && (
+                <button type="button" className="button--secondary" onClick={() => begin('mfaOn')}>
+                  {t.mq_goOn}
+                </button>
+              )}
+              {ruleAction === 'off' && (
+                <button type="button" className="button--secondary" onClick={() => begin('mfaOff')}>
+                  {t.mq_goOff}
+                </button>
+              )}
             </div>
           )}
+          {!mode && ruleAction === 'needsReset' && <p className="table-note">{t.mq_needsReset}</p>}
 
           {mode === 'edit' && (
             <form className="panel" onSubmit={save} noValidate aria-labelledby="ud-edit-h">
@@ -326,6 +385,8 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
           {mode === 'deactivate' && reasonForm(changeStatus, t.ud_deactivateTitle, t.ud_deactivateGo)}
           {mode === 'reactivate' && reasonForm(changeStatus, t.ud_reactivateTitle, t.ud_reactivateGo)}
           {mode === 'mfa' && reasonForm(resetMfa, t.ud_mfaTitle, t.ud_mfaGo)}
+          {mode === 'mfaOn' && reasonForm(changeRule, t.mq_goOn, t.mq_goOn)}
+          {mode === 'mfaOff' && reasonForm(changeRule, t.mq_goOff, t.mq_goOff)}
           {mode === 'resend' && (
             <form className="panel" onSubmit={resend} aria-labelledby="ud-act-h">
               <h2 id="ud-act-h" tabIndex={-1} ref={panel}>

@@ -24,7 +24,9 @@ const stale = () =>
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const versionOf = (u) => u.version ?? 1;
 
-export function toManagementUserResource(user, { pins = [], activationExpiresAt = null } = {}) {
+// `mfa` is { required, enrolled } and is passed only for Super Admin: whether a colleague has an authenticator is a security detail that
+// only the person who administers it should see (D-0190). Everyone else gets neither field.
+export function toManagementUserResource(user, { pins = [], activationExpiresAt = null, mfa = null } = {}) {
   const out = {
     id: String(user._id),
     fullName: user.fullName ?? '',
@@ -41,6 +43,10 @@ export function toManagementUserResource(user, { pins = [], activationExpiresAt 
   if (pins.length > 0) out.assignedPinCodeIds = pins.map(String);
   // Only while the person has not activated and has a live link (D-0188). An expired or replaced link shows nothing.
   if (user.accountStatus === 'PENDING_ACTIVATION' && activationExpiresAt) out.activationExpiresAt = activationExpiresAt.toISOString();
+  if (mfa) {
+    out.mfaRequired = mfa.required === true;
+    out.mfaEnrolled = mfa.enrolled === true;
+  }
   return out;
 }
 
@@ -49,6 +55,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
   const sessions = db.collection('authSessions');
   const assignments = db.collection('marketingPinAssignments');
   const profiles = db.collection(CUSTOMER_PROFILES);
+  const factors = db.collection('mfaFactors');
 
   async function pinsFor(rows) {
     const marketing = rows.filter((u) => u.managementRole === 'MARKETING').map((u) => u._id);
@@ -57,12 +64,30 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
     const at = clock();
     return new Map(found.map((a) => [String(a.marketingUserId), pinAssignmentRules.effectivePins(a, at)]));
   }
-  const resourcesFor = async (rows) => {
+  // Who has an authenticator set up, for Super Admin's view only (D-0190). One query for the whole page.
+  async function enrolledAmong(rows) {
+    if (rows.length === 0) return new Set();
+    const found = await factors
+      .find({ userId: { $in: rows.map((u) => u._id) }, status: 'ACTIVE' }, { projection: { userId: 1 } })
+      .toArray();
+    return new Set(found.map((f) => String(f.userId)));
+  }
+  const mfaOf = (u, enrolled) => ({
+    required: rules.mfaSetupRequired(u.managementRole, u.mfaRequired === true),
+    enrolled: enrolled.has(String(u._id)),
+  });
+  // `viewer` is the person asking ({ role }). Only Super Admin is shown the two-step verification fields.
+  const resourcesFor = async (rows, { viewer = null } = {}) => {
     const pins = await pinsFor(rows);
     const waiting = rows.filter((u) => u.accountStatus === 'PENDING_ACTIVATION').map((u) => u._id);
     const links = activation && waiting.length > 0 ? await activation.liveExpiries(waiting) : new Map();
+    const enrolled = viewer?.role === 'SUPER_ADMIN' ? await enrolledAmong(rows) : null;
     return rows.map((u) =>
-      toManagementUserResource(u, { pins: pins.get(String(u._id)) ?? [], activationExpiresAt: links.get(String(u._id)) ?? null }),
+      toManagementUserResource(u, {
+        pins: pins.get(String(u._id)) ?? [],
+        activationExpiresAt: links.get(String(u._id)) ?? null,
+        mfa: enrolled ? mfaOf(u, enrolled) : null,
+      }),
     );
   };
   const managementUser = async (id, session) => {
@@ -157,11 +182,13 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
         { ip, requestId },
         session,
       );
+      const enrolled = actor.role === 'SUPER_ADMIN' ? await enrolledAmong([updated]) : null;
       return {
         status: 200,
         data: toManagementUserResource(updated, {
           pins: (await pinsFor([updated])).get(String(updated._id)) ?? [],
           activationExpiresAt,
+          mfa: enrolled ? mfaOf(updated, enrolled) : null,
         }),
         version: versionOf(updated),
       };
@@ -169,6 +196,9 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
   }
 
   return Object.freeze({
+    // The answer shape for rows another service has just changed (the two-step verification switch). `viewer` is { role }.
+    present: (rows, options) => resourcesFor(rows, options),
+
     // The engine's check for a General Manager: the role of the account the path names. null when there is no such management user.
     async roleOf(id) {
       const u = await managementUser(id);
@@ -194,7 +224,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
     },
 
     // GET /admin/users?role=&status=&pinCodeId=&limit=&cursor=
-    async list({ query = {} }) {
+    async list({ query = {}, viewer = null }) {
       const limit = parseLimit(query.limit);
       const filter = { principalType: 'MANAGEMENT' };
       if (query.role !== undefined) {
@@ -223,13 +253,13 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
         .toArray();
       const more = rows.length > limit;
       const page = more ? rows.slice(0, limit) : rows;
-      return { items: await resourcesFor(page), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
+      return { items: await resourcesFor(page, { viewer }), nextCursor: more ? encodeCursor(page[page.length - 1]) : null };
     },
 
-    async get({ id }) {
+    async get({ id, viewer = null }) {
       const u = await managementUser(id);
       if (!u) throw notFound();
-      return { status: 200, data: (await resourcesFor([u]))[0], version: versionOf(u) };
+      return { status: 200, data: (await resourcesFor([u], { viewer }))[0], version: versionOf(u) };
     },
 
     async patch({ id, body, expected, actor, ip, requestId }) {
@@ -297,7 +327,8 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
             after.reportsToUserId = reports ? String(reports) : null;
           }
         }
-        if (Object.keys(set).length === 0) return { status: 200, data: (await resourcesFor([target]))[0], version: versionOf(target) };
+        if (Object.keys(set).length === 0)
+          return { status: 200, data: (await resourcesFor([target], { viewer: actor }))[0], version: versionOf(target) };
         const at = clock();
         let updated;
         try {
@@ -312,7 +343,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
           after.sessionsEnded = (await endSessions(target._id, 'ROLE_CHANGED', at, session)).modifiedCount;
         }
         await audit('user.update', actor, target, before, after, null, { ip, requestId }, session);
-        return { status: 200, data: (await resourcesFor([updated]))[0], version: versionOf(updated) };
+        return { status: 200, data: (await resourcesFor([updated], { viewer: actor }))[0], version: versionOf(updated) };
       });
     },
 
