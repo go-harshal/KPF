@@ -126,3 +126,7 @@ export function checkUserCreate(body, { actorRole } = {}) {
 /** PRD 7.2: two-step verification is mandatory for Super Admin and General Manager; Super Admin may switch it on for the others. */
 export const MFA_MANDATORY_ROLES = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 export const mfaSetupRequired = (role, mfaRequired = false) => mfaRequired === true || MFA_MANDATORY_ROLES.includes(role);
+
+/** The one answer of "ask for a staff password reset link" (D-0189): the same for every address, so it cannot be used to find out who has an account. */
+export const ADMIN_FORGOT_MESSAGE = 'If a staff account uses that address, we have sent a password reset email to it.';
+export const adminForgotAcknowledgement = (requestId) => ({ requestId, message: ADMIN_FORGOT_MESSAGE });

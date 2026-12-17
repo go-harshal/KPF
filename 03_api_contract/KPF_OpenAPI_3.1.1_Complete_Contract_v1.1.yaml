@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.41
+  version: 1.1.0-draft.42
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.41:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.42:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,94 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /auth/admin/password/forgot:
+    post:
+      tags:
+        - Authentication
+      operationId: post_auth_admin_password_forgot
+      summary: Ask for a staff password reset link
+      description: "Public. Always answers 200 with the same fixed message and the request id, whether or not a staff account uses that address, so it cannot be used to find out who has an account. Only an ACTIVE management account that has a password is sent a link; a waiting, deactivated or customer account is sent nothing. The link goes only to the registered address, works once and expires in 30 minutes (the owner-accepted customer value, setting PASSWORD_RESET_TTL_MINUTES); a new link ends the older one. The token is never returned. Limits: 10 per hour per IP address, 3 per hour per e-mail address, 60 s between two requests for the same address; every attempt counts whether or not the account exists. Super Admin and General Manager still need their authenticator at the next sign-in."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicAcknowledgementEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security: *a14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailAddressRequest"
+      x-rate-limit: 10 per hour per IP address; 3 per hour per email address; at least 60 s between two requests for the same email address. Every attempt is counted whether or not the account exists. Same numbers the owner accepted for customers (D-0082); they are settings.
+      x-permission-action: public:admin_password:forgot
+      x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
+  /auth/admin/password/reset:
+    post:
+      tags:
+        - Authentication
+      operationId: post_auth_admin_password_reset
+      summary: Choose a new staff password with the e-mailed link
+      description: 'Public. Sets a new password for the staff member the link was made for, ends every session and device of that account, clears any sign-in lock, and sends a "your password was changed" notice to the registered address. NO session is created: the person signs in next with POST /auth/admin/login. Every unusable link (unknown, used, expired, replaced, or the account is no longer active) answers the same 400 LINK_INVALID_OR_EXPIRED. A refused password (422 PASSWORD_REJECTED: 14 characters or more, not common, not built from the name, e-mail or mobile number) does NOT use the link up. Limit: 10 per hour per IP address.'
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPasswordResetResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security: *a14
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPasswordResetRequest"
+      x-rate-limit: "Per IP: 10 requests per hour; abuse detection on repeated invalid links."
+      x-permission-action: public:admin_password:reset
+      x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/users/{id}/activation/resend:
     post:
       tags:
@@ -25451,6 +25539,45 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    AdminPasswordResetRequest:
+      type: object
+      required:
+        - resetToken
+        - newPassword
+      properties:
+        resetToken:
+          type: string
+          minLength: 32
+          maxLength: 512
+          writeOnly: true
+          description: The value after "#token=" in the e-mailed link. Single use, expires, never logged.
+        newPassword:
+          type: string
+          minLength: 14
+          maxLength: 256
+          writeOnly: true
+      additionalProperties: false
+      description: A staff member chooses a new password with the e-mailed link. Every management role needs at least 14 characters.
+    AdminPasswordResetResource:
+      type: object
+      required:
+        - reset
+      properties:
+        reset:
+          type: boolean
+          description: Always true on success.
+      additionalProperties: false
+    AdminPasswordResetResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/AdminPasswordResetResource"
         requestId:
           type: string
       additionalProperties: false

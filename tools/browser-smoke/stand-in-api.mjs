@@ -26,6 +26,8 @@ const invites = new Map(); // Idempotency-Key -> the 201 body, so a replay answe
 const neverActivated = new Set(); // ids invited but never activated: reactivating one returns it to PENDING_ACTIVATION
 const linkEnds = new Map(); // id -> ISO time the current link ends
 const claimable = { email: '', role: '', used: false }; // the person the good link below belongs to
+// Staff password recovery (D-0189). The stand-in "e-mails" nothing; the page is tried with the tokens named in the route below.
+const recovery = { resetUsed: false, asked: [] };
 const oneDay = () => new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 const mfaReset = new Set(); // ids whose authenticator was reset in this run
 const userBody = (u) => ({
@@ -1211,6 +1213,41 @@ http
           data: { activated: true, mfaSetupRequired: ['SUPER_ADMIN', 'GENERAL_MANAGER'].includes(claimable.role) },
           requestId: 'r',
         });
+      }
+      if (url.pathname === '/api/v1/auth/admin/password/forgot') {
+        // Stand-in for "ask for a staff reset link". Every address gets the same 200, whether or not an account uses it. Two addresses make the
+        // stand-in refuse: slow@b.test (a pause of 42 seconds) and many@b.test (about half an hour); down@b.test fails with a 500.
+        const c = JSON.parse(b);
+        const email = String(c.email).trim().toLowerCase();
+        recovery.asked.push(email);
+        console.log('FORGOT email=' + email + ' cookie=' + (req.headers.cookie ? 'SENT' : 'none'));
+        if (email === 'slow@b.test') return send(res, 429, { code: 'TOO_MANY_REQUESTS', status: 429 }, { 'retry-after': '42' });
+        if (email === 'many@b.test') return send(res, 429, { code: 'TOO_MANY_REQUESTS', status: 429 }, { 'retry-after': '1800' });
+        if (email === 'down@b.test') return send(res, 500, { code: 'INTERNAL_ERROR', status: 500 });
+        return send(res, 200, {
+          data: { requestId: 'r', message: 'If a staff account uses that address, we have sent a password reset email to it.' },
+          requestId: 'r',
+        });
+      }
+      if (url.pathname === '/api/v1/auth/admin/password/reset') {
+        // Stand-in for "choose a new staff password". 'A' x 43 is the good link (works once), 'W' x 43 stands for a password the server refuses
+        // (the link is not used up), 'S' x 43 is a pause (429), 'N' x 43 is a server fault; any other token is an unusable link.
+        const c = JSON.parse(b);
+        console.log(
+          'RESET tokenLength=' +
+            String(c.resetToken).length +
+            ' passwordLength=' +
+            String(c.newPassword).length +
+            ' cookie=' +
+            (req.headers.cookie ? 'SENT' : 'none'),
+        );
+        if (c.resetToken === 'S'.repeat(43)) return send(res, 429, { code: 'TOO_MANY_REQUESTS', status: 429 }, { 'retry-after': '30' });
+        if (c.resetToken === 'N'.repeat(43)) return send(res, 500, { code: 'INTERNAL_ERROR', status: 500 });
+        if (c.resetToken === 'W'.repeat(43)) return send(res, 422, { code: 'PASSWORD_REJECTED', status: 422 });
+        if (c.resetToken !== 'A'.repeat(43) || recovery.resetUsed) return send(res, 400, { code: 'LINK_INVALID_OR_EXPIRED', status: 400 });
+        if (String(c.newPassword).length < 14) return send(res, 422, { code: 'VALIDATION_ERROR', status: 422 });
+        recovery.resetUsed = true;
+        return send(res, 200, { data: { reset: true }, requestId: 'r' });
       }
       if (url.pathname === '/api/v1/auth/admin/bootstrap/claim') {
         // Stand-in for the one-time claim: the token 'X' x 40 is the good one, 'W' x 40 stands for a password the server refuses.

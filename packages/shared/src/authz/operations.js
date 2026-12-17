@@ -766,6 +766,19 @@ export const OPERATIONS = Object.freeze({
     kind: 'public',
     principals: ['anonymous', 'management', 'customer', 'handoff'],
   },
+  // Staff password recovery (D-0189): ask for a link, then choose a new password with it. Both are public.
+  post_auth_admin_password_forgot: {
+    m: 'POST',
+    p: '/auth/admin/password/forgot',
+    kind: 'public',
+    principals: ['anonymous', 'management', 'customer', 'handoff'],
+  },
+  post_auth_admin_password_reset: {
+    m: 'POST',
+    p: '/auth/admin/password/reset',
+    kind: 'public',
+    principals: ['anonymous', 'management', 'customer', 'handoff'],
+  },
   post_handoff_redeem: { m: 'POST', p: '/handoff/redeem', kind: 'public', principals: ['anonymous', 'management', 'customer', 'handoff'] },
   get_handoff_draft: { m: 'GET', p: '/handoff/draft', kind: 'handoff', principals: ['handoff'] },
   patch_handoff_draft: { m: 'PATCH', p: '/handoff/draft', kind: 'handoff', principals: ['handoff'] },

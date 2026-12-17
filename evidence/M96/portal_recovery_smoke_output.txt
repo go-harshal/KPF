@@ -1,0 +1,101 @@
+sign-in: forgot link => /forgot-password
+sign-in: tab order password -> sign in -> forgot link => ['Sign in', 'Forgot your password?']
+sign-in page => axe violations: 0
+forgot page => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | Forgot your password? |  | Enter the e-mail address of your management account. If a staff account uses it, we send a link to choose a new password. The link works once and expires soon. |  | E-mail address of your account | Send me a reset link |  | Back to sign in
+     address: http://localhost:3100/forgot-password
+forgot page => axe violations: 0
+empty: problems => ['Enter a valid e-mail address.']
+     focus on the message: True
+     email marked invalid: true
+forgot page with a problem => axe violations: 0
+bad address: still a problem => ['Enter a valid e-mail address.']
+problem link focuses the field => fp-email
+forgot: pause of 42 seconds => You asked a moment ago. Wait 42 seconds and try again.
+     form still there: True
+     focus on the message: True
+forgot: pause of half an hour => Too many requests. Wait about 30 minutes and try again.
+     form still there: True
+     focus on the message: True
+forgot: server fault => Something went wrong. Nothing was sent. Try again.
+     form still there: True
+     focus on the message: True
+forgot: sent => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | Check your e-mail |  | If a staff account uses that address, we have sent a password reset e-mail to it. Open the link in it to choose a new password. |  | The link works once and expires soon. If nothing arrives in a few minutes, check the spam folder, then ask again. Your current password keeps working until you use the link. |  | Use a different address |  | Back to sign in
+     focus on heading: True
+     cookies: []
+forgot page after sending => axe violations: 0
+forgot: different address => form back; the box is empty: True
+forgot: back to sign in link => /login
+reset: no link => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | This page needs the link from your e-mail |  | Open the reset link in the e-mail we sent you. If it has expired, or you did not get it, ask for a new one. |  | Ask for a new link |  | Go to sign in
+     ask link: /forgot-password
+     focus on heading: True
+reset page without a link => axe violations: 0
+reset: address bar cleaned of the token => http://localhost:3100/reset-password
+     history length 3
+     no e-mail box: True
+reset form => axe violations: 0
+reset: empty form => ['The password must be at least 14 characters.']
+     focus on the message: True
+reset form with a problem => axe violations: 0
+reset: passwords differ => ['The two passwords are not the same.']
+reset: problem link keeps the form and focuses the field => rp-confirm
+     form still there: True
+reset: done => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | Your password was changed |  | Your new password is set and you were signed out of every device. Sign in with it now. If your account uses an authenticator app, you will still need it. |  | Go to sign in
+     sign-in link: /login
+     focus on heading: True
+     cookies: []
+reset done => axe violations: 0
+reset: link used twice => Language | English | हिन्दी | Theme | Match device | Light | Dark | KPF Management Portal | This link cannot be used |  | The link is not valid, has expired, or was already used. Ask for a new one. |  | Ask for a new link |  | Go to sign in
+     ask link: /forgot-password
+     focus on heading: True
+reset dead link => axe violations: 0
+reset: made-up link => This link cannot be used
+reset: weak password => The server refused this password: it is too easy to guess, or it contains your name, e-mail address or mobile number. Choose a different one. The link was not used up.
+     form still there: True
+     focus on the message: True
+reset: weak password, second try goes to the server again => still on the form: True
+reset: pause (429) => Too many tries. Wait a little and try again.
+     form still there: True
+reset: server fault (500) => Something went wrong. Nothing was changed. Try again.
+     form still there: True
+reset: bad token shape => treated as no link; address bar: http://localhost:3100/reset-password
+reset: link pasted into the open page => form shown; address bar: http://localhost:3100/reset-password
+hindi: reset form => भाषा | English | हिन्दी | थीम | डिवाइस के अनुसार | लाइट | डार्क | केपीएफ प्रबंधन पोर्टल | नया पासवर्ड चुनें |  | अपने मैनेजमेंट खाते के लिए नया पासवर्ड चुनें। यह पेज केवल आपके ईमेल के लिंक से काम करता है। सहेजते ही आप सभी डिवाइस से साइन-आउट हो जाएँगे। |  | नया पासवर्ड |  | कम से कम 14 अक्षर। लंबा वाक्य सबसे अच्छा है। जिस पासवर्ड का अनुमान आसानी से लग सके, सर्वर उसे मना कर सकता है। |  | नया पासवर्ड फिर से लिखें | नया पासवर्ड सहेजें
+     page overflows sideways: False
+reset form hindi narrow => axe violations: 0
+hindi: reset problems => ['पासवर्ड कम से कम 14 अक्षर का होना चाहिए।']
+     page overflows sideways: False
+reset form with a problem hindi narrow => axe violations: 0
+hindi: reset no link => भाषा | English | हिन्दी | थीम | डिवाइस के अनुसार | लाइट | डार्क | केपीएफ प्रबंधन पोर्टल | इस पेज के लिए ईमेल का लिंक चाहिए |  | हमारे भेजे ईमेल में दिया रीसेट लिंक खोलें। यदि वह समाप्त हो गया है, या ईमेल नहीं मिला, तो नया लिंक माँगें। |  | नया लिंक माँगें |  | साइन इन पर जाएँ
+     page overflows sideways: False
+reset no link hindi narrow => axe violations: 0
+hindi: forgot form => भाषा | English | हिन्दी | थीम | डिवाइस के अनुसार | लाइट | डार्क | केपीएफ प्रबंधन पोर्टल | पासवर्ड भूल गए? |  | अपने मैनेजमेंट खाते का ईमेल पता लिखें। यदि कोई स्टाफ खाता उसका उपयोग करता है, तो हम नया पासवर्ड चुनने का लिंक भेजेंगे। लिंक केवल एक बार काम करता है और जल्दी समाप्त हो जाता है। |  | आपके खाते का ईमेल पता | मुझे रीसेट लिंक भेजें |  | साइन इन पर वापस जाएँ
+     page overflows sideways: False
+forgot form hindi narrow => axe violations: 0
+hindi: forgot pause => आपने अभी अनुरोध किया था। 42 सेकंड रुककर फिर कोशिश करें।
+     page overflows sideways: False
+hindi: forgot long pause => बहुत ज़्यादा अनुरोध हुए। लगभग 30 मिनट रुककर फिर कोशिश करें।
+hindi: forgot sent => भाषा | English | हिन्दी | थीम | डिवाइस के अनुसार | लाइट | डार्क | केपीएफ प्रबंधन पोर्टल | अपना ईमेल देखें |  | यदि कोई स्टाफ खाता उस पते का उपयोग करता है, तो हमने उस पर पासवर्ड रीसेट ईमेल भेज दिया है। नया पासवर्ड चुनने के लिए उसमें दिया लिंक खोलें। |  | लिंक केवल एक बार काम करता है और जल्दी समाप्त हो जाता है। कुछ मिनट में कुछ न आए तो स्पैम फ़ोल्डर देखें, फिर दोबारा माँगें। लिंक इस्तेमाल करने तक आपका मौजूदा पासवर्ड काम करता रहेगा। |  | दूसरा पता इस्तेमाल करें |  | साइन इन पर वापस जाएँ
+     page overflows sideways: False
+forgot sent hindi narrow => axe violations: 0
+hindi: sign-in link => 1
+     page overflows sideways: False
+sign-in page hindi narrow => axe violations: 0
+page errors => []
+exit 0
+
+--- stand-in API log lines for the recovery routes (what the portal actually sent to the API) ---
+FORGOT email=slow@b.test cookie=none
+FORGOT email=many@b.test cookie=none
+FORGOT email=down@b.test cookie=none
+FORGOT email=nobody@b.test cookie=none
+FORGOT email=staff1@example.test cookie=none
+RESET tokenLength=43 passwordLength=25 cookie=none
+RESET tokenLength=43 passwordLength=24 cookie=none
+RESET tokenLength=43 passwordLength=24 cookie=none
+RESET tokenLength=43 passwordLength=17 cookie=none
+RESET tokenLength=43 passwordLength=17 cookie=none
+RESET tokenLength=43 passwordLength=24 cookie=none
+RESET tokenLength=43 passwordLength=24 cookie=none
+FORGOT email=slow@b.test cookie=none
+FORGOT email=many@b.test cookie=none
+FORGOT email=nobody@b.test cookie=none

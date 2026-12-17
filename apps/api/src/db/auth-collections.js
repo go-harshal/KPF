@@ -113,8 +113,8 @@ export const activationClaimsSpec = spec(
     expiresAt: bson('date'),
     usedAt: nullable('date'),
     createdAt: bson('date'),
-    // Staff invitations (D-0188). The one-time Super Admin claim has none of these: no purpose means BOOTSTRAP.
-    purpose: { enum: ['BOOTSTRAP', 'STAFF_INVITE'] },
+    // Staff invitations (D-0188) and staff password-reset links (D-0189). The one-time Super Admin claim has none of these: no purpose means BOOTSTRAP.
+    purpose: { enum: ['BOOTSTRAP', 'STAFF_INVITE', 'STAFF_RESET'] },
     userId: bson('objectId'),
     issuedBy: nullable('objectId'),
     revokedReason: nullable('string'),

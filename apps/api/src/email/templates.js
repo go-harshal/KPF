@@ -50,6 +50,37 @@ const T = {
     };
     return { en: both, hi: both };
   })(),
+  // Staff password recovery (D-0189). The staff member has no language setting, so ONE bilingual text is used for both locales. The token
+  // sits after the "#" in the link, which a browser never sends to a server. Neither text holds a password.
+  staff_password_reset: (() => {
+    const both = {
+      subject: `${BRAND}: reset your management portal password / अपना मैनेजमेंट पोर्टल पासवर्ड रीसेट करें`,
+      body: ({ link, expiresText = '', expiresMinutes, fullName = '' }) => {
+        const en = expiresMinutes ? humanDuration(expiresMinutes, 'en') : expiresText;
+        const hi = expiresMinutes ? humanDuration(expiresMinutes, 'hi') : expiresText;
+        const name = String(fullName).trim();
+        return (
+          `Hello${name ? ` ${name}` : ''},\n\nWe received a request to reset your ${BRAND} management portal password. Open this link to choose a new one:\n\n${link}\n\nThe link works once and expires in ${en}. Resetting signs you out of every device. If your account uses an authenticator app, you will still need it to sign in.\n\nIf you did not ask for this, ignore this email: your password stays the same unless the link is used.\n\n` +
+          `----------\n\nनमस्कार${name ? ` ${name}` : ''},\n\nहमें आपके ${BRAND} मैनेजमेंट पोर्टल का पासवर्ड रीसेट करने का अनुरोध मिला है। नया पासवर्ड चुनने के लिए यह लिंक खोलें:\n\n${link}\n\nयह लिंक केवल एक बार काम करता है और ${hi} में समाप्त हो जाता है। पासवर्ड रीसेट होते ही आप सभी डिवाइस से साइन-आउट हो जाएँगे। यदि आपका खाता ऑथेंटिकेटर ऐप का उपयोग करता है, तो साइन-इन के लिए वह फिर भी चाहिए होगा।\n\nयदि आपने यह अनुरोध नहीं किया है तो इस ईमेल को अनदेखा करें: लिंक इस्तेमाल किए बिना आपका पासवर्ड नहीं बदलता।\n\n${BRAND}`
+        );
+      },
+    };
+    return { en: both, hi: both };
+  })(),
+  // Sent after a staff password was changed with a reset link, so the real owner of the mailbox learns of it. No link, no secret.
+  staff_password_changed: (() => {
+    const both = {
+      subject: `${BRAND}: your management portal password was changed / आपका मैनेजमेंट पोर्टल पासवर्ड बदल दिया गया`,
+      body: ({ fullName = '' }) => {
+        const name = String(fullName).trim();
+        return (
+          `Hello${name ? ` ${name}` : ''},\n\nThe password of your ${BRAND} management account was just changed with a reset link, and you were signed out of every device. If you did this, nothing more is needed.\n\nIf you did not do this, tell the Super Admin straight away.\n\n` +
+          `----------\n\nनमस्कार${name ? ` ${name}` : ''},\n\nआपके ${BRAND} मैनेजमेंट खाते का पासवर्ड अभी रीसेट लिंक से बदला गया है, और आप सभी डिवाइस से साइन-आउट हो गए हैं। यदि यह आपने किया है, तो आगे कुछ करने की ज़रूरत नहीं है।\n\nयदि यह आपने नहीं किया है, तो तुरंत सुपर एडमिन को बताएँ।\n\n${BRAND}`
+        );
+      },
+    };
+    return { en: both, hi: both };
+  })(),
   details_in_use: {
     en: {
       subject: `${BRAND}: this email address or mobile number is already registered`,

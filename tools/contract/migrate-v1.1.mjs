@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.41';
+d.info.version = '1.1.0-draft.42';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,74 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.42: staff can recover a forgotten password by an e-mailed link (D-0189)
+// PRD 7.2: "Forgotten-password reset uses a single-use, expiring reset link to the verified email." The customer reset refuses management
+// accounts (D-0093), and the "documented admin process" it pointed to did not exist, so a staff member who forgot a password had no way back.
+// Two public operations: ask for a link (the same answer for every address) and choose a new password with it. Limits and the 30-minute
+// lifetime are the numbers the owner accepted for customers (D-0082). No session is created; Super Admin and General Manager still need the
+// authenticator at the next sign-in.
+defs({
+  AdminPasswordResetRequest: {
+    type: 'object',
+    required: ['resetToken', 'newPassword'],
+    properties: {
+      resetToken: {
+        type: 'string',
+        minLength: 32,
+        maxLength: 512,
+        writeOnly: true,
+        description: 'The value after "#token=" in the e-mailed link. Single use, expires, never logged.',
+      },
+      newPassword: { type: 'string', minLength: 14, maxLength: 256, writeOnly: true },
+    },
+    additionalProperties: false,
+    description: 'A staff member chooses a new password with the e-mailed link. Every management role needs at least 14 characters.',
+  },
+  AdminPasswordResetResource: {
+    type: 'object',
+    required: ['reset'],
+    properties: { reset: { type: 'boolean', description: 'Always true on success.' } },
+    additionalProperties: false,
+  },
+});
+envelope('AdminPasswordResetResource');
+add({
+  method: 'post',
+  path: '/auth/admin/password/forgot',
+  id: 'post_auth_admin_password_forgot',
+  tag: 'Authentication',
+  summary: 'Ask for a staff password reset link',
+  desc: 'Public. Always answers 200 with the same fixed message and the request id, whether or not a staff account uses that address, so it cannot be used to find out who has an account. Only an ACTIVE management account that has a password is sent a link; a waiting, deactivated or customer account is sent nothing. The link goes only to the registered address, works once and expires in 30 minutes (the owner-accepted customer value, setting PASSWORD_RESET_TTL_MINUTES); a new link ends the older one. The token is never returned. Limits: 10 per hour per IP address, 3 per hour per e-mail address, 60 s between two requests for the same address; every attempt counts whether or not the account exists. Super Admin and General Manager still need their authenticator at the next sign-in.',
+  sec: 'pub',
+  req: 'EmailAddressRequest',
+  res: 'PublicAcknowledgement',
+});
+add({
+  method: 'post',
+  path: '/auth/admin/password/reset',
+  id: 'post_auth_admin_password_reset',
+  tag: 'Authentication',
+  summary: 'Choose a new staff password with the e-mailed link',
+  desc: 'Public. Sets a new password for the staff member the link was made for, ends every session and device of that account, clears any sign-in lock, and sends a "your password was changed" notice to the registered address. NO session is created: the person signs in next with POST /auth/admin/login. Every unusable link (unknown, used, expired, replaced, or the account is no longer active) answers the same 400 LINK_INVALID_OR_EXPIRED. A refused password (422 PASSWORD_REJECTED: 14 characters or more, not common, not built from the name, e-mail or mobile number) does NOT use the link up. Limit: 10 per hour per IP address.',
+  sec: 'pub',
+  req: 'AdminPasswordResetRequest',
+  res: 'AdminPasswordResetResource',
+});
+for (const path of ['/auth/admin/password/forgot', '/auth/admin/password/reset']) {
+  const o = d.paths[path].post;
+  for (const c of ['401', '403', '404', '409']) delete o.responses[c]; // none of these can happen on these routes
+  o.responses['413'] = { $ref: '#/components/responses/PayloadTooLarge' };
+  o.responses['415'] = { $ref: '#/components/responses/UnsupportedMediaType' };
+  o.responses['503'] = { $ref: '#/components/responses/ServiceUnavailable' };
+  o.responses = Object.fromEntries(Object.entries(o.responses).sort((a, b) => a[0] - b[0]));
+}
+d.paths['/auth/admin/password/forgot'].post['x-rate-limit'] =
+  '10 per hour per IP address; 3 per hour per email address; at least 60 s between two requests for the same email address. Every attempt is counted whether or not the account exists. Same numbers the owner accepted for customers (D-0082); they are settings.';
+d.paths['/auth/admin/password/reset'].post['x-rate-limit'] = 'Per IP: 10 requests per hour; abuse detection on repeated invalid links.';
+note(
+  'N31 draft.42: staff password recovery by an e-mailed single-use link; new public operations post_auth_admin_password_forgot and post_auth_admin_password_reset (D-0189)',
+);
+
 // ---------------------------------------------------------------- draft.41: staff are invited by a one-time e-mailed link (D-0188)
 // POST /admin/users was in the contract but had no way for the new person to set a first password, and its `status` allowed
 // PENDING_ACTIVATION, a value the AccountStatus enum did not have. Staff are now invited: the account starts as PENDING_ACTIVATION with no
@@ -2670,6 +2738,8 @@ for (const [path, item] of Object.entries(d.paths))
     if (/^post_admin_users_id_mfa_reset$/.test(op.operationId)) action = 'users:mfa_reset';
     if (/^post_admin_users_id_activation_resend$/.test(op.operationId)) action = 'users:activation_resend';
     if (/^post_auth_admin_activation_claim$/.test(op.operationId)) action = 'public:activation:claim';
+    if (/^post_auth_admin_password_forgot$/.test(op.operationId)) action = 'public:admin_password:forgot';
+    if (/^post_auth_admin_password_reset$/.test(op.operationId)) action = 'public:admin_password:reset';
     if (/^post_admin_cash_collections_id_approve$/.test(op.operationId)) action = 'cash-collections:approve';
     if (/^post_admin_onboarding_id_(approve|reject|override_approve)$/.test(op.operationId))
       action = 'onboarding:review:' + verb.replace(/-/g, '_');
@@ -3109,7 +3179,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.41:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.42:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

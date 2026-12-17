@@ -2,6 +2,7 @@
 // Sign-in for management users: email and password, then the two-step code when the account has one. Talks only to /bff/auth/*;
 // the page never receives a token (the BFF keeps it in an HttpOnly cookie).
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { errorKey, messages } from '../lib/i18n.js';
 
@@ -129,6 +130,9 @@ export default function SignInForm({ lang }) {
       <button type="submit" disabled={busy} aria-disabled={busy}>
         {busy ? t.signingIn : t.signIn}
       </button>
+      <p>
+        <Link href="/forgot-password">{t.fp_link}</Link>
+      </p>
     </form>
   );
 }

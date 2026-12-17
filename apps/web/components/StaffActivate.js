@@ -4,6 +4,7 @@
 // browser history, held only in this component, and sent once to the portal's own relay. The page never makes, shows or keeps a password.
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useLinkToken } from '../lib/use-link-token.js';
 import { messages } from '../lib/i18n.js';
 import { activationBody, activationFailure, checkActivation, readActivationToken } from '../lib/activation-rules.js';
 
@@ -35,24 +36,18 @@ export default function StaffActivate({ lang }) {
   const headingRef = useRef(null);
   const errorRef = useRef(null);
 
-  useEffect(() => {
-    // Take the token out of the address bar and the history entry, usable or not, and keep only one that looks like a token.
-    // A link pasted into a tab already showing this page changes only the "#" part, so the page is not reloaded: listen for that too.
-    // Any other "#" (the links in the list of problems point at the fields) is left alone and does not touch the form.
-    function take() {
-      const found = readActivationToken(window.location.hash);
-      if (/^#token=/.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      if (found) {
-        token.current = found;
-        setError('');
-        setProblems([]);
-        setStep('form');
-      } else setStep((s) => (s === 'checking' ? 'nolink' : s));
-    }
-    take();
-    window.addEventListener('hashchange', take);
-    return () => window.removeEventListener('hashchange', take);
-  }, []);
+  // The shared reader takes the token out of the address bar and the history (see lib/use-link-token.js); a link seen later replaces the form.
+  useLinkToken(readActivationToken, {
+    onToken(found) {
+      token.current = found;
+      setError('');
+      setProblems([]);
+      setStep('form');
+    },
+    onNone() {
+      setStep((s) => (s === 'checking' ? 'nolink' : s));
+    },
+  });
   useEffect(() => {
     if (step !== 'checking') headingRef.current?.focus();
   }, [step]);

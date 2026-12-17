@@ -11,6 +11,8 @@ import { userAdminRules as rules } from '@kpf/shared';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 
 export const STAFF_INVITE = 'STAFF_INVITE';
+// A staff password-reset link (D-0189) lives in the same collection; only its purpose differs.
+export const STAFF_RESET = 'STAFF_RESET';
 
 // The collection's validator wants an ObjectId (or null) in `issuedBy`; the signed-in person's id may arrive as either form.
 const asObjectId = (v) => (v instanceof ObjectId ? v : typeof v === 'string' && ObjectId.isValid(v) ? new ObjectId(v) : null);
@@ -56,10 +58,10 @@ export function createActivationIssuer({ db, config, outbox, clock = () => new D
       return { expiresAt };
     },
 
-    /** Ends this person's unused links (for example when the account is deactivated before it was ever used). */
+    /** Ends this person's unused invitation and reset links (for example when the account is deactivated). */
     async revokeLive(userId, reason, { session }) {
       await claims.updateMany(
-        { userId, purpose: STAFF_INVITE, usedAt: null },
+        { userId, purpose: { $in: [STAFF_INVITE, STAFF_RESET] }, usedAt: null },
         { $set: { usedAt: clock(), revokedReason: reason } },
         { session },
       );

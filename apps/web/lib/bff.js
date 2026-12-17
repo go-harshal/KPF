@@ -14,7 +14,7 @@ const UPLOAD_PATH = /^\/api\/v1\/assets\/[a-f0-9]{24}\/content$/;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-// Everything under auth/ has its own BFF route (login, mfa, claim, activate, logout), except these two, which only need the session.
+// Everything under auth/ has its own BFF route (login, mfa, claim, activate, forgot, reset, logout), except these two, which only need the session.
 const AUTH_PATHS_VIA_PROXY = new Set(['auth/admin/mfa/enrol', 'auth/admin/mfa/confirm']);
 const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'idempotency-key', 'if-match', 'x-request-id'];
 const RETURN_RESPONSE_HEADERS = ['content-type', 'etag', 'retry-after', 'content-disposition', 'x-request-id', 'content-language'];
@@ -204,6 +204,24 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
     return null;
   };
 
+  async function publicPost(request, apiPath) {
+    const g = guard(request);
+    if (g) return g;
+    const b = await jsonBody(request);
+    if (b.error) return bodyProblem(b.error);
+    try {
+      const res = await upstream(apiPath, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: b.bytes,
+        request,
+      });
+      return await relay(res);
+    } catch {
+      return unreachable();
+    }
+  }
+
   return {
     async login(request) {
       const g = guard(request);
@@ -253,25 +271,14 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       }
     },
 
-    // A new staff member sets the first password with the e-mailed link (D-0188). Public: no session is needed and none is made, so no
-    // cookie is set. The token and the password pass straight through and are neither kept nor logged here.
-    async activate(request) {
-      const g = guard(request);
-      if (g) return g;
-      const b = await jsonBody(request);
-      if (b.error) return bodyProblem(b.error);
-      try {
-        const res = await upstream('/api/v1/auth/admin/activation/claim', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: b.bytes,
-          request,
-        });
-        return await relay(res);
-      } catch {
-        return unreachable();
-      }
-    },
+    // Public staff routes that need no session and make none, so no cookie is set. The token and the password pass straight through and are
+    // neither kept nor logged here.
+    //   activate  a new staff member sets the first password with the e-mailed link (D-0188)
+    //   forgot    a staff member asks for a password reset link (D-0189); the API answers the same for every address
+    //   reset     a staff member chooses a new password with the e-mailed link (D-0189)
+    activate: (request) => publicPost(request, '/api/v1/auth/admin/activation/claim'),
+    forgot: (request) => publicPost(request, '/api/v1/auth/admin/password/forgot'),
+    reset: (request) => publicPost(request, '/api/v1/auth/admin/password/reset'),
 
     // Finishes a sign-in with the one-time challenge, or (challengeId "reauth") confirms identity again for a sensitive action.
     async mfa(request) {

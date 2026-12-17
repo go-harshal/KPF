@@ -175,6 +175,9 @@ a {
   background: transparent;
   color: var(--kpf-primary);
 }
+.button--alone {
+  margin-left: 0; /* a quiet button that is not beside another button */
+}
 
 /* Portal shell: header across the top, menu on the left from 56rem, stacked above that. */
 .shell {

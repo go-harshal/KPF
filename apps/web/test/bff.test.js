@@ -80,6 +80,8 @@ test('upstreamPath builds /api/v1 paths and refuses traversal, odd characters an
     ['auth', 'admin', 'mfa', 'challenge'],
     ['auth', 'admin', 'bootstrap', 'claim'],
     ['auth', 'admin', 'activation', 'claim'],
+    ['auth', 'admin', 'password', 'forgot'],
+    ['auth', 'admin', 'password', 'reset'],
     Array(13).fill('a'),
     null,
   ];
@@ -399,6 +401,45 @@ test('activate: passes the link and password to the API, sets no cookie, passes 
   );
   assert.equal((await bff.activate(req('/bff/auth/activate', { method: 'POST', body: 'not json' }))).status, 400);
   assert.equal(calls.length, 2, 'refused requests never reach the API');
+});
+
+test('forgot and reset: each goes to its own API route, sets no cookie, never sends the browser cookie, and passes every answer through', async () => {
+  for (const [method, apiPath, body, answer] of [
+    [
+      'forgot',
+      '/api/v1/auth/admin/password/forgot',
+      { email: 'a@b.test' },
+      { data: { message: 'If a staff account uses that address' }, requestId: 'r' },
+    ],
+    [
+      'reset',
+      '/api/v1/auth/admin/password/reset',
+      { resetToken: 'x'.repeat(43), newPassword: 'p'.repeat(14) },
+      { data: { reset: true }, requestId: 'r' },
+    ],
+  ]) {
+    let n = 0;
+    const { bff, calls } = setup(() =>
+      ++n === 1 ? json(200, answer) : json(429, { code: 'TOO_MANY_REQUESTS', status: 429 }, { 'retry-after': '42' }),
+    );
+    const ok = await bff[method](req(`/bff/auth/${method}`, { method: 'POST', body, headers: { 'x-forwarded-for': '203.0.113.9' } }));
+    assert.equal(ok.status, 200, method);
+    assert.deepEqual((await ok.json()).data, answer.data);
+    assert.deepEqual(cookiesOf(ok), [], 'no session is made, so no cookie');
+    assert.equal(calls[0].url, `${ORIGIN}${apiPath}`);
+    assert.equal(calls[0].headers['x-forwarded-for'], '203.0.113.9');
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(calls[0].init.body)), body);
+    const slow = await bff[method](req(`/bff/auth/${method}`, { method: 'POST', body, headers: { cookie: `${ADMIN_COOKIE}=old` } }));
+    assert.equal(slow.status, 429);
+    assert.equal(slow.headers.get('retry-after'), '42', 'the wait is passed on so the page can say how long');
+    assert.equal(calls[1].headers.cookie, undefined, 'a signed-in browser cookie is never sent along');
+    assert.equal(
+      (await bff[method](req(`/bff/auth/${method}`, { method: 'POST', body, headers: { origin: 'http://evil.test' } }))).status,
+      403,
+    );
+    assert.equal((await bff[method](req(`/bff/auth/${method}`, { method: 'POST', body: 'not json' }))).status, 400);
+    assert.equal(calls.length, 2, 'refused requests never reach the API');
+  }
 });
 
 test('proxy: a wrong code at mfa/confirm keeps the session; any other 401 still ends it', async () => {

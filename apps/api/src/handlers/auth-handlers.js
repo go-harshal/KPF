@@ -1,8 +1,17 @@
 // Handlers for sign-in, refresh, sign-out, management MFA and the Super Admin claim. Thin: all rules live in the services.
-import { ApiError } from '@kpf/shared';
+import { ApiError, uniquenessKeys, userAdminRules } from '@kpf/shared';
 import { csrfTokenFor } from '../security/tokens.js';
 
-export function createAuthHandlers({ auth, mfa, bootstrap, staffInvites, config, devices }) {
+// The address a "forgot password" request is counted against: the normalised key, else the trimmed lower-case text, so bad input still counts.
+const emailSubject = (req) =>
+  uniquenessKeys.emailKey(req.body?.email) ??
+  (String(req.body?.email ?? '')
+    .trim()
+    .toLowerCase()
+    .slice(0, 254) ||
+    'none');
+
+export function createAuthHandlers({ auth, mfa, bootstrap, staffInvites, staffRecovery, config, devices }) {
   const ipSubject = (_req, { ip }) => ({ ip });
   const csrfHeader = (sessionId) => (sessionId ? { 'X-CSRF-Token': csrfTokenFor(config.sessionHmacSecret, sessionId) } : undefined);
   const meta = (ctx) => ({ ip: ctx.ip, requestId: ctx.req.id });
@@ -68,6 +77,18 @@ export function createAuthHandlers({ auth, mfa, bootstrap, staffInvites, config,
     post_auth_admin_activation_claim: {
       rateLimit: ipSubject,
       handle: async (ctx) => ({ status: 200, data: await staffInvites.claim(ctx.req.body, meta(ctx)) }),
+    },
+    // Staff password recovery (D-0189): ask for a link (the same answer for every address), then choose a new password with it.
+    post_auth_admin_password_forgot: {
+      rateLimit: (req, { ip }) => ({ ip, email: emailSubject(req) }),
+      handle: async (ctx) => {
+        await staffRecovery.forgot(ctx.req.body, meta(ctx));
+        return { status: 200, data: userAdminRules.adminForgotAcknowledgement(ctx.req.id) };
+      },
+    },
+    post_auth_admin_password_reset: {
+      rateLimit: ipSubject,
+      handle: async (ctx) => ({ status: 200, data: await staffRecovery.reset(ctx.req.body, meta(ctx)) }),
     },
     post_auth_admin_bootstrap_claim: {
       rateLimit: ipSubject,
