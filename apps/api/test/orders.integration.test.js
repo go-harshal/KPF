@@ -391,11 +391,12 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
   describe('placing an order', () => {
     test('a quote becomes an order waiting for approval; the cart is emptied; no stock is touched; a retry returns the same order', async () => {
       await call('PUT', '/cart', { token: cust.token, body: basket() });
-      const qte = await getQuote();
+      const qte = await getQuote(cust, { gstin: '27AAPFU0939F1ZV' });
       const h = idem();
       const r = await place(cust, qte, h);
       assert.equal(r.status, 201, JSON.stringify(r.json));
       const o = r.json.data;
+      assert.equal(o.buyerGstin, '27AAPFU0939F1ZV', 'the GSTIN given with the quote is kept on the order');
       assert.equal(o.status, 'PENDING_APPROVAL');
       assert.match(o.orderNumber, /^KPF-ORD-\d{8}$/);
       assert.equal(o.totalPaise, 68500);
@@ -420,6 +421,17 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
         stored.statusHistory.map((s) => s.status),
         ['PLACED', 'PENDING_APPROVAL'],
       );
+    });
+
+    test('the buyer GSTIN is optional: a quote without one has none, a wrong shape is refused (D-0192)', async () => {
+      const none = await getQuote();
+      const doc = await ctx.db.collection('orderQuotes').findOne({ hash: none.quoteHash, customerUserId: new ObjectId(cust.id) });
+      assert.ok(doc, 'the quote is stored');
+      assert.equal(doc.buyerGstin, null);
+      for (const gstin of ['SHORT', '27AAPFU0939F1Z!', 12345678901234, ' ']) {
+        const r = await call('POST', '/orders/quote', { token: cust.token, body: basket(cust, { gstin }) });
+        assert.equal(r.status, 422, JSON.stringify(r.json));
+      }
     });
 
     test('a quote can be used once, only by its owner, with its own hash, before it expires, at the prices it showed', async () => {

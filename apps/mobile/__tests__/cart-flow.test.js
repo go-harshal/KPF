@@ -56,8 +56,8 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
     id: 'o1', orderNumber: 'KPF-ORD-00000001', status: st.orderStatus, customerId: 'u1', addressId: st.orders[0].addressId, pinCode: '455001',
     selectedCustomerType: st.orders[0].selectedCustomerType, lines: st.orders[0].lines, subtotalPaise: st.orders[0].subtotalPaise,
     discountPaise: st.orders[0].discountPaise, gstIncludedPaise: st.orders[0].gstIncludedPaise, totalPaise: st.orders[0].totalPaise, currency: 'INR',
-    createdAt: '2026-12-18T09:25:00.000Z', ...(st.orderStatus === 'CONFIRMED' || st.orderStatus === 'PAYMENT_PENDING' ? { approvedAt: '2026-12-18T09:43:00.000Z' } : {}),
-    ...(st.orderStatus === 'REJECTED' ? { statusReason: 'Out of season' } : {}), version: 1,
+    ...(st.quoteGstin ? { buyerGstin: st.quoteGstin } : {}), createdAt: '2026-12-18T09:25:00.000Z', ...(st.pending && st.orderStatus === 'CONFIRMED' ? { pendingPrice: st.pending } : {}), ...(st.orderStatus === 'CONFIRMED' || st.orderStatus === 'PAYMENT_PENDING' ? { approvedAt: '2026-12-18T09:43:00.000Z' } : {}),
+    ...(st.orderStatus === 'REJECTED' ? { statusReason: 'Out of season' } : {}), ...(st.cancelled ? { statusReason: st.cancelled.reason } : {}), version: 4,
   });
   const routes = {
     'POST /auth/refresh': session,
@@ -78,8 +78,9 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
       return { data: cartOf() };
     },
     'GET /cms/terms': terms ? { data: { version: terms.version, content: { en: 'Terms text', hi: 'शर्तें' } } } : jsonResponse(404, { code: 'NOT_FOUND' }),
-    'POST /orders/quote': () => {
+    'POST /orders/quote': ({ body }) => {
       st.quotes += 1;
+      st.quoteGstin = body.gstin;
       const c = cartOf();
       return { data: { quoteId: `q${st.quotes}`, quoteHash: `h${st.quotes}`, expiresAt: 'x', lines: c.lines, subtotalPaise: c.subtotalPaise + quoteTotalDelta, discountPaise: c.discountPaise, gstIncludedPaise: c.gstIncludedPaise, totalPaise: c.totalPaise + quoteTotalDelta, currency: 'INR' } };
     },
@@ -90,6 +91,19 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
       st.cart = { ...st.cart, lines: [] };
       st.version += 1;
       return jsonResponse(201, { data: orderOf() });
+    },
+    'POST /orders/o1/price-acceptance': ({ body }) => {
+      if (st.acceptFails > 0) { st.acceptFails -= 1; throw new Error('connection lost'); }
+      if (st.acceptRefusal) return jsonResponse(409, { code: st.acceptRefusal });
+      st.accepted = body;
+      st.orderStatus = 'PAYMENT_PENDING';
+      return { data: orderOf() };
+    },
+    'POST /orders/o1/cancel': ({ body }) => {
+      if (st.cancelRefusal) return jsonResponse(409, { code: st.cancelRefusal });
+      st.cancelled = body;
+      st.orderStatus = 'CANCELLED';
+      return { data: orderOf() };
     },
     'GET /orders/o1': () => (st.orders[0] ? { data: orderOf() } : jsonResponse(404, { code: 'NOT_FOUND' })),
   };
@@ -428,7 +442,6 @@ test('statuses the app cannot act on say so honestly; a rejection shows its reas
   await press(renderer, 'checkout-place');
   st.orderStatus = 'CONFIRMED';
   await press(renderer, 'placed-view');
-  expect(textOf(renderer)).toContain('Accepting the new total is not available in this version of the app yet.');
   expect(byTestId(renderer, 'order-step-CONFIRMED')[0].props.accessibilityLabel).toBe('Approved. Now');
   expect(byTestId(renderer, 'order-step-PENDING_APPROVAL')[0].props.accessibilityLabel).toBe('Placed. Done');
   expect(textOf(renderer)).toContain('2026-12-18');
@@ -466,4 +479,115 @@ test('the cart, checkout and order pages read in Hindi, with product and option 
   expect(text).toContain('इस ऑर्डर पर नियम और शर्तें (संस्करण 7) लागू होती हैं।');
   // amounts are shown the same way in both languages
   expect(text).toContain('₹501.00');
+});
+
+
+const placed = async (renderer) => {
+  await toCheckout(renderer);
+  await press(renderer, 'checkout-confirm');
+  await press(renderer, 'checkout-place');
+};
+const changed = st => {
+  st.orderStatus = 'CONFIRMED';
+  st.pending = { quoteId: 'pq1', quoteHash: 'ph1', previousTotalPaise: 50100, totalPaise: 52000, lines: [{ productId: 'p2', variantId: 'v2', productName: BIRD.name, variantName: OPTIONS.v2, quantity: '2', unitCode: 'BIRD', unitPricePaise: 26000, lineTotalPaise: 52000 }] };
+};
+
+test('a confirmed order with a changed total shows old and new totals, and accepting sends exactly the quote it carries', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const { renderer, server } = await open(routes);
+  await placed(renderer);
+  changed(st);
+  await press(renderer, 'placed-view');
+  expect(textOf(renderer)).toContain('The total changed');
+  expect(textOf(renderer)).toContain('₹501.00');
+  expect(textOf(renderer)).toContain('₹520.00');
+  expect(textOf(renderer)).toContain('2 BIRD × ₹260.00 = ₹520.00');
+  await press(renderer, 'order-accept');
+  const [call] = calls(server, 'POST /orders/o1/price-acceptance');
+  expect(call.body).toEqual({ quoteId: 'pq1', quoteHash: 'ph1', accepted: true });
+  expect(call.headers['idempotency-key']).toBeTruthy();
+  expect(textOf(renderer)).toContain('You accepted the new total.');
+  expect(textOf(renderer)).toContain('Paying in the app is not available in this version yet.');
+  expect(byTestId(renderer, 'order-price-change')).toHaveLength(0);
+});
+
+test('a lost connection while accepting keeps the key; a price that moved again is explained and the page reloads', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  st.acceptFails = 1;
+  const { renderer, server } = await open(routes);
+  await placed(renderer);
+  changed(st);
+  await press(renderer, 'placed-view');
+  await press(renderer, 'order-accept');
+  expect(textOf(renderer)).toContain('There is no connection.');
+  await press(renderer, 'order-accept');
+  const [a, b] = calls(server, 'POST /orders/o1/price-acceptance');
+  expect(b.headers['idempotency-key']).toBe(a.headers['idempotency-key']);
+  const { st: st2, routes: routes2 } = shop();
+  filled(st2);
+  st2.acceptRefusal = 'PRICE_QUOTE_MISMATCH';
+  const second = await open(routes2);
+  await placed(second.renderer);
+  changed(st2);
+  await press(second.renderer, 'placed-view');
+  const reads = calls(second.server, 'GET /orders/o1').length;
+  await press(second.renderer, 'order-accept');
+  expect(textOf(second.renderer)).toContain('The price changed again or was already accepted.');
+  expect(calls(second.server, 'GET /orders/o1').length).toBe(reads + 1);
+});
+
+test('an unpaid order can be cancelled with a reason of 3 to 500 letters; the order version is sent; refusals are explained', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const { renderer, server } = await open(routes);
+  await placed(renderer);
+  await press(renderer, 'placed-view');
+  await press(renderer, 'order-cancel');
+  await type(renderer, 'order-cancel-reason', 'ab');
+  await press(renderer, 'order-cancel-confirm');
+  expect(textOf(renderer)).toContain('Please write a reason of 3 to 500 characters.');
+  expect(calls(server, 'POST /orders/o1/cancel')).toHaveLength(0);
+  st.cancelRefusal = 'ORDER_NOT_CANCELLABLE';
+  await type(renderer, 'order-cancel-reason', 'Ordered by mistake');
+  await press(renderer, 'order-cancel-confirm');
+  expect(textOf(renderer)).toContain('This order can no longer be cancelled here.');
+  st.cancelRefusal = null;
+  await press(renderer, 'order-cancel-confirm');
+  const last = calls(server, 'POST /orders/o1/cancel').pop();
+  expect(last.body).toEqual({ reason: 'Ordered by mistake', expectedVersion: 4 });
+  expect(last.headers['idempotency-key']).toBeTruthy();
+  expect(textOf(renderer)).toContain('Your order was cancelled.');
+  expect(byTestId(renderer, 'order-cancel')).toHaveLength(0);
+});
+
+
+test('the GSTIN at checkout is optional: none is sent when empty; a typed one is cleaned, sent with the quote, and shown on the order; a wrong shape blocks Place', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const { renderer, server } = await open(routes);
+  await toCheckout(renderer);
+  await press(renderer, 'checkout-confirm');
+  await type(renderer, 'checkout-gstin', '27aapfu0939f1');
+  expect(disabled(renderer, 'checkout-place')).toBe(true);
+  expect(textOf(renderer)).toContain('A GSTIN has 15 letters and digits.');
+  await type(renderer, 'checkout-gstin', '27aapfu0939f1zv');
+  expect(disabled(renderer, 'checkout-place')).toBe(false);
+  await press(renderer, 'checkout-place');
+  expect(calls(server, 'POST /orders/quote')[0].body.gstin).toBe('27AAPFU0939F1ZV');
+  await press(renderer, 'placed-view');
+  expect(textOf(renderer)).toContain('GSTIN: 27AAPFU0939F1ZV');
+});
+
+test('with no GSTIN typed the quote has no gstin field at all', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const { renderer, server } = await open(routes);
+  await toCheckout(renderer);
+  await press(renderer, 'checkout-confirm');
+  await press(renderer, 'checkout-place');
+  expect('gstin' in calls(server, 'POST /orders/quote')[0].body).toBe(false);
+  await press(renderer, 'placed-view');
+  expect(byTestId(renderer, 'order-gstin')).toHaveLength(0);
 });

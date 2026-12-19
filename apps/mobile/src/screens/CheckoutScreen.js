@@ -11,6 +11,7 @@ import ChoiceGroup from '../components/ChoiceGroup.js';
 import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
+import TextField from '../components/TextField.js';
 import { loadCart, loadMe, placeOrder, requestQuote, saveCart } from '../cart/api.js';
 import { refusal } from '../cart/messages.js';
 import { addressLines, cartBody, cartFailure, checkoutBlock, linesForSave } from '../cart/rules.js';
@@ -38,6 +39,7 @@ export default function CheckoutScreen({ navigation }) {
   const [failure, setFailure] = useState(null);
   const [choosing, setChoosing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [gstin, setGstin] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null); // { kind, text }
   const attempt = useRef(null); // { quote, key } for the basket as it was quoted; dropped as soon as the basket changes
@@ -96,8 +98,12 @@ export default function CheckoutScreen({ navigation }) {
     if (key === 'changed') await load();
   }
 
+  // GSTIN is optional (owner 2026-12-19): empty is fine; if something is typed it must have the 15-character shape. No checksum is claimed.
+  const gstinClean = gstin.trim().toUpperCase();
+  const gstinBad = gstinClean !== '' && !/^[0-9A-Z]{15}$/.test(gstinClean);
+
   async function place() {
-    if (busy || !confirmed || terms.status !== 'ok' || block) return;
+    if (busy || !confirmed || terms.status !== 'ok' || block || gstinBad) return;
     setBusy(true);
     setNotice(null);
     let a = attempt.current;
@@ -107,6 +113,7 @@ export default function CheckoutScreen({ navigation }) {
         selectedCustomerType: cart.selectedCustomerType,
         lines: linesForSave(cart.lines),
         couponCodes: cart.couponCodes ?? [],
+        ...(gstinClean ? { gstin: gstinClean } : {}),
       });
       if (!q.ok) {
         setBusy(false);
@@ -283,12 +290,27 @@ export default function CheckoutScreen({ navigation }) {
             </>
           ) : null}
 
+          <TextField
+            testID="checkout-gstin"
+            label={t('gstin')}
+            optional
+            value={gstin}
+            onChangeText={v => {
+              setGstin(v.toUpperCase());
+              attempt.current = null; // the quote carries the GSTIN, so a changed one needs a new quote
+            }}
+            error={gstinBad ? 'GSTIN_NOT_VALID' : undefined}
+            hint={t('co_gstinHint')}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={15}
+          />
           <CheckRow testID="checkout-confirm" label={t('co_confirm')} checked={confirmed} onChange={setConfirmed} />
           <Button
             label={t('co_place')}
             onPress={place}
             busy={busy}
-            disabled={!confirmed || !termsReady || block !== null || !here}
+            disabled={!confirmed || !termsReady || block !== null || !here || gstinBad}
             testID="checkout-place"
           />
         </>

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.44
+  version: 1.1.0-draft.45
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.44:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.45:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19818,6 +19818,10 @@ components:
             type: string
         billingAddress:
           $ref: "#/components/schemas/AddressInput"
+        gstin:
+          type: string
+          pattern: ^[0-9A-Z]{15}$
+          description: The buyer GSTIN for this order. Optional. Only the shape is checked (15 capital letters and digits); 422 GSTIN_NOT_VALID otherwise.
       additionalProperties: false
     PlaceOrderRequest:
       type: object
@@ -21506,6 +21510,9 @@ components:
               items:
                 $ref: "#/components/schemas/OrderLineResource"
           additionalProperties: false
+        buyerGstin:
+          type: string
+          description: The GSTIN the customer gave when placing the order. Absent when none was given.
         customerName:
           type: string
           description: The customer's full name. Sent only to staff (the staff order list and detail).

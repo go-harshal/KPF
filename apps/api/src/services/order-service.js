@@ -79,6 +79,7 @@ export function toOrderResource(o) {
     ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
     ...(o.statusReason ? { statusReason: o.statusReason } : {}),
+    ...(o.buyerGstin ? { buyerGstin: o.buyerGstin } : {}),
     ...(o.pendingPrice
       ? {
           pendingPrice: {
@@ -437,6 +438,13 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
 
     async quote({ user, body }) {
       const v = checkedBasket(body, { allowEmpty: false });
+      // The buyer's GSTIN is optional (PRD 12.1, owner 2026-12-19). Only its shape is checked (15 letters and digits); no checksum is claimed.
+      let buyerGstin = null;
+      if (body.gstin !== undefined && body.gstin !== null && body.gstin !== '') {
+        const g = typeof body.gstin === 'string' ? body.gstin.trim().toUpperCase() : '';
+        if (!/^[0-9A-Z]{15}$/.test(g)) throw validation([{ path: 'gstin', message: 'GSTIN_NOT_VALID' }]);
+        buyerGstin = g;
+      }
       const { sel, items: plain } = await catalogueRead.priceLines({
         user,
         addressId: v.addressId,
@@ -469,6 +477,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         lines: items.map(storedLine),
         totalPaise: totals.totalPaise,
         appliedCoupons: applied,
+        buyerGstin,
         expiresAt: new Date(at.getTime() + QUOTE_TTL_MS),
         usedAt: null,
         orderId: null,
@@ -568,6 +577,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             status: 'PENDING_APPROVAL',
             paymentStatus: null,
             acceptedTermsVersion: body.acceptedTermsVersion.trim(),
+            buyerGstin: q.buyerGstin ?? null,
             quoteId,
             // The hash of the priced basket the customer saw; payment is created only against this exact hash (D-0117).
             priceHash: q.hash,

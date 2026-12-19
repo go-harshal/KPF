@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.44';
+d.info.version = '1.1.0-draft.45';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,24 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.45: an order can carry the buyer's GSTIN (D-0192)
+// PRD 12.1 says checkout captures GST information where applicable. The owner (2026-12-19): capture a GSTIN at checkout, never mandatory.
+// The quote request gains an optional gstin (checked for shape only: 15 capital letters and digits; no checksum is claimed) and the order
+// keeps it as buyerGstin so an invoice can use what was given for that order. A quote with none leaves the order without one.
+must(S.OrderQuoteRequest && S.OrderResource, 'order quote request and order schemas exist');
+S.OrderQuoteRequest.properties.gstin = {
+  type: 'string',
+  pattern: '^[0-9A-Z]{15}$',
+  description:
+    'The buyer GSTIN for this order. Optional. Only the shape is checked (15 capital letters and digits); 422 GSTIN_NOT_VALID otherwise.',
+};
+S.OrderResource.properties.buyerGstin = {
+  type: 'string',
+  description: 'The GSTIN the customer gave when placing the order. Absent when none was given.',
+};
+note(
+  'N34 draft.45: OrderQuoteRequest gains an optional gstin and OrderResource an optional buyerGstin; no operation or required field changes (D-0192)',
+);
 // ---------------------------------------------------------------- draft.44: cart and order lines say which option was chosen (D-0191)
 // The customer app's cart and order screens (M12, M13, M15) show "Live bird, Large" for a line. The server already knows the option name (a cart
 // reads it from the product, an order keeps it with the line when it is placed) but neither CartLineResource nor OrderLineResource carried it, so a
@@ -3241,7 +3259,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.44:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.45:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

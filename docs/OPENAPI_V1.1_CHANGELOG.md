@@ -266,3 +266,8 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - The customer app shows each line of a cart, a quote and an order with its selling option (for example "Live bird, Large"). The server knows the option name (a cart reads it from the product; an order keeps it with the line when it is placed) but `CartLineResource` and `OrderLineResource` carried only `variantId`, so a client could show an id and nothing else.
 - Both resources gain an optional `variantName` (`BilingualText`), present only on a line that has an option. `OrderQuoteResource.lines` and `PendingPrice` lines use `OrderLineResource`, so they gain it too.
 - No path, operation (still 251) or required field changed.
+
+## draft.45 (D-0192: the buyer's GSTIN at checkout)
+- `OrderQuoteRequest` gains an optional `gstin`; a wrong shape is 422 `GSTIN_NOT_VALID`. The shape is 15 capital letters and digits; no checksum or registry check is made or claimed.
+- `OrderResource` gains an optional `buyerGstin`, present only when one was given. The order keeps the GSTIN from its quote.
+- No path, operation (still 251) or required field changed.

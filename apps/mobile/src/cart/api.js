@@ -23,3 +23,11 @@ export const requestQuote = (api, body) => api.post('/orders/quote', body, { aut
 export const placeOrder = (api, body, idempotencyKey) => api.post('/orders', body, { auth: 'required', idempotencyKey });
 
 export const loadOrder = (api, id) => api.get(`/orders/${encodeURIComponent(id)}`, { auth: 'required' });
+
+/** Accept the changed total of a confirmed order (PRD 10.5): the quote id and hash are exactly the ones the order carries. */
+export const acceptPrice = (api, id, pending, idempotencyKey) =>
+  api.post(`/orders/${encodeURIComponent(id)}/price-acceptance`, { quoteId: pending.quoteId, quoteHash: pending.quoteHash, accepted: true }, { auth: 'required', idempotencyKey });
+
+/** Cancel an order before payment. `version` is the order version the person was looking at. */
+export const cancelOrder = (api, id, reason, version, idempotencyKey) =>
+  api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason, expectedVersion: version }, { auth: 'required', idempotencyKey });

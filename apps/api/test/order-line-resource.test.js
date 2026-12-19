@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ObjectId } from 'mongodb';
-import { toOrderLineResource } from '../src/services/order-service.js';
+import { toOrderLineResource, toOrderResource } from '../src/services/order-service.js';
 
 // One stored order line, as the order service writes it (quantity in micro-units, an option name kept with the line).
 const stored = (over = {}) => ({
@@ -31,4 +31,27 @@ test('a line with no option has neither an option id nor an option name', () => 
   const line = toOrderLineResource(stored({ variantId: null, variantName: null }));
   assert.equal('variantId' in line, false);
   assert.equal('variantName' in line, false);
+});
+
+test('an order shows the buyer GSTIN only when one was given (D-0192)', () => {
+  const base = {
+    _id: new ObjectId(),
+    orderNumber: 'KPF-ORD-00000001',
+    status: 'PENDING_APPROVAL',
+    customerUserId: new ObjectId(),
+    addressId: new ObjectId(),
+    pinCode: '455001',
+    selectedCustomerType: 'TRADER',
+    lines: [stored()],
+    subtotalPaise: 62625,
+    discountPaise: 0,
+    gstIncludedPaise: 2982,
+    totalPaise: 62625,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    version: 1,
+  };
+  assert.equal(toOrderResource({ ...base, buyerGstin: '27AAPFU0939F1ZV' }).buyerGstin, '27AAPFU0939F1ZV');
+  assert.equal('buyerGstin' in toOrderResource({ ...base, buyerGstin: null }), false);
+  assert.equal('buyerGstin' in toOrderResource(base), false);
 });

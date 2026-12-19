@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../app/AuthProvider.js';
@@ -8,7 +8,9 @@ import Button from '../components/Button.js';
 import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
-import { loadOrder } from '../cart/api.js';
+import TextField from '../components/TextField.js';
+import { newKey } from '../api/client.js';
+import { acceptPrice, cancelOrder, loadOrder } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
 import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
@@ -25,8 +27,9 @@ export function whenText(iso) {
 
 /**
  * M15. One order: where it stands, the steps it goes through, its lines and its totals. Everything is read from the server each time the
- * screen opens (the farm changes the status). Times are shown only where the server gave one. Accepting a changed total (M16) and paying
- * (M17, M18) are not in this version: for those two statuses the page says so and sends the person to the farm.
+ * screen opens (the farm changes the status). Times are shown only where the server gave one. A confirmed order with a changed total shows
+ * old and new totals and an accept button (M16); an unpaid order can be cancelled with a reason. Paying (M17, M18) is not in this version:
+ * Payment Pending says so and sends the person to the farm.
  */
 export default function OrderScreen({ navigation, route }) {
   const { t } = usePreferences();
@@ -36,6 +39,14 @@ export default function OrderScreen({ navigation, route }) {
   const [order, setOrder] = useState(null);
   const [phase, setPhase] = useState('loading'); // loading | ready | failed
   const [failure, setFailure] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null); // 'accepted' | 'cancelled'
+  const [problem, setProblem] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
+  // One retry key per attempt: a lost connection and a second tap send the same key, so the farm sees one acceptance or one cancel.
+  const acceptKey = useRef(null);
+  const cancelKey = useRef(null);
 
   const load = useCallback(async () => {
     const res = await loadOrder(api, id);
@@ -54,6 +65,46 @@ export default function OrderScreen({ navigation, route }) {
     }, [load]),
   );
 
+  const settle = async (res, kind) => {
+    setBusy(false);
+    if (res.ok) {
+      acceptKey.current = null;
+      cancelKey.current = null;
+      setProblem(null);
+      setCancelling(false);
+      setDone(kind);
+      setOrder(res.data);
+      return;
+    }
+    const f = cartFailure(res.status, res.code, res.errors);
+    if (f !== 'network') {
+      acceptKey.current = null;
+      cancelKey.current = null;
+    }
+    setProblem(f);
+    if (f === 'changed' || f === 'priceMoved' || f === 'notCancellable') await load();
+  };
+  const accept = async () => {
+    if (busy || !order?.pendingPrice) return;
+    setBusy(true);
+    setProblem(null);
+    acceptKey.current = acceptKey.current ?? newKey();
+    settle(await acceptPrice(api, id, order.pendingPrice, acceptKey.current), 'accepted');
+  };
+  const reasonText = reason.trim();
+  const reasonOk = reasonText.length >= 3 && reasonText.length <= 500;
+  const cancel = async () => {
+    if (busy || !order) return;
+    if (!reasonOk) {
+      setProblem('shortReason');
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    cancelKey.current = cancelKey.current ?? newKey();
+    settle(await cancelOrder(api, id, reasonText, order.version, cancelKey.current), 'cancelled');
+  };
+  const canCancel = order && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
   const at = order ? progressIndex(order.status) : -1;
   const known = order ? statusKey(order.status) !== 'ost_UNKNOWN' : true;
   const message = order ? `od_msg_${known ? (order.status === 'STOCK_EXCEPTION' ? 'ON_HOLD' : order.status) : 'UNKNOWN'}` : '';
@@ -89,7 +140,28 @@ export default function OrderScreen({ navigation, route }) {
             <AppText testID="order-message">{t(message)}</AppText>
             {order.statusReason ? <AppText variant="small" testID="order-reason">{`${t('od_reason')}: ${order.statusReason}`}</AppText> : null}
           </View>
-          {order.status === 'CONFIRMED' ? <Notice kind="warning" testID="order-accept-later">{t('od_notYetAccept')}</Notice> : null}
+          {done ? (
+            <Notice kind="success" testID="order-done">
+              {t(done === 'accepted' ? 'od_acceptedDone' : 'od_cancelledDone')}
+            </Notice>
+          ) : null}
+          {problem ? (
+            <Notice kind="danger" testID="order-problem">
+              {problem === 'shortReason' ? t('od_cancelShort') : t(`cart_err_${problem}`)}
+            </Notice>
+          ) : null}
+          {order.status === 'CONFIRMED' && order.pendingPrice ? (
+            <View style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]} testID="order-price-change">
+              <AppText variant="heading">{t('od_priceTitle')}</AppText>
+              <AppText>{t('od_priceBody')}</AppText>
+              <MoneyRow testID="order-old-total" label={t('od_priceOld')} value={formatPaise(order.pendingPrice.previousTotalPaise)} />
+              <MoneyRow testID="order-new-total" label={t('od_priceNew')} value={formatPaise(order.pendingPrice.totalPaise)} strong />
+              {order.pendingPrice.lines.map(line => (
+                <LineSummary key={`${line.productId}:${line.variantId ?? ''}`} line={line} testID={`order-new-line-${line.productId}:${line.variantId ?? ''}`} />
+              ))}
+              <Button label={t('od_accept')} onPress={accept} busy={busy} testID="order-accept" />
+            </View>
+          ) : null}
           {order.status === 'PAYMENT_PENDING' ? <Notice kind="info" testID="order-pay-later">{t('od_notYetPay')}</Notice> : null}
 
           {at >= 0 ? (
@@ -134,9 +206,25 @@ export default function OrderScreen({ navigation, route }) {
           <MoneyRow testID="order-gst" label={t('cart_gstLine')} value={formatPaise(order.gstIncludedPaise)} />
           <MoneyRow testID="order-total" label={t('cart_total')} value={formatPaise(order.totalPaise)} strong />
           {(order.couponCodes ?? []).length > 0 ? <AppText variant="small">{`${t('od_coupons')}: ${order.couponCodes.join(', ')}`}</AppText> : null}
+          {order.buyerGstin ? (
+            <AppText variant="small" testID="order-gstin">
+              {`${t('gstin')}: ${order.buyerGstin}`}
+            </AppText>
+          ) : null}
           <AppText variant="small" tone="muted">
             {`${t('od_orderedAs')}: ${t(`type_${order.selectedCustomerType}`)} · ${t('od_pin')}: ${order.pinCode}`}
           </AppText>
+          {canCancel ? (
+            cancelling ? (
+              <View style={styles.cancelBox}>
+                <TextField testID="order-cancel-reason" label={t('od_cancelWhy')} value={reason} onChangeText={v => { setReason(v); setProblem(null); }} hint={t('od_cancelHint')} multiline maxLength={500} />
+                <Button kind="primary" label={t('od_cancelConfirm')} onPress={cancel} busy={busy} testID="order-cancel-confirm" />
+                <Button kind="text" label={t('od_cancelKeep')} onPress={() => { setCancelling(false); setProblem(null); }} testID="order-cancel-keep" />
+              </View>
+            ) : (
+              <Button kind="secondary" label={t('od_cancel')} onPress={() => setCancelling(true)} testID="order-cancel" />
+            )
+          ) : null}
           <Button kind="secondary" label={t('od_toCatalogue')} onPress={() => navigation.navigate('Catalogue')} testID="order-catalogue" />
         </>
       ) : null}
@@ -153,4 +241,5 @@ const styles = StyleSheet.create({
   stepText: { flex: 1 },
   section: { marginTop: 16 },
   line: { paddingVertical: 8 },
+  cancelBox: { gap: 8, marginTop: 8 },
 });
