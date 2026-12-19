@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.43';
+d.info.version = '1.1.0-draft.44';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,16 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.44: cart and order lines say which option was chosen (D-0191)
+// The customer app's cart and order screens (M12, M13, M15) show "Live bird, Large" for a line. The server already knows the option name (a cart
+// reads it from the product, an order keeps it with the line when it is placed) but neither CartLineResource nor OrderLineResource carried it, so a
+// client could only show an id. One optional field is added to each; nothing that existed changes, and a line with no option has none.
+must(S.CartLineResource && S.OrderLineResource, 'cart and order line schemas exist');
+S.CartLineResource.properties.variantName = ref('BilingualText');
+S.OrderLineResource.properties.variantName = ref('BilingualText');
+note(
+  'N33 draft.44: CartLineResource and OrderLineResource gain an optional variantName (the chosen option, in English and Hindi); no operation or required field changes (D-0191)',
+);
 // ---------------------------------------------------------------- draft.43: Super Admin can require two-step verification of Assistant Manager and Marketing (D-0190)
 // PRD 7.2: "MFA is mandatory for Super Admin and General Manager. MFA for Assistant Manager and Marketing Team can be enabled by Super Admin."
 // The account flag existed but no operation set it, so the second half of that sentence could not be done. One operation switches it, and the
@@ -3231,7 +3241,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.43:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.44:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

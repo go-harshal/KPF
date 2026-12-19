@@ -1,0 +1,156 @@
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useAuth } from '../app/AuthProvider.js';
+import AppText from '../components/AppText.js';
+import Brand from '../components/Brand.js';
+import Button from '../components/Button.js';
+import MoneyRow from '../components/MoneyRow.js';
+import Notice from '../components/Notice.js';
+import Screen from '../components/Screen.js';
+import { loadOrder } from '../cart/api.js';
+import LineSummary from '../cart/LineSummary.js';
+import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
+import { formatPaise } from '../catalogue/rules.js';
+import { usePreferences } from '../i18n/LanguageProvider.js';
+import { useTheme } from '../theme/useTheme.js';
+
+/** "2026-12-18 09:25" in the phone's own time: the same in both languages, no month names to get wrong. */
+export function whenText(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/**
+ * M15. One order: where it stands, the steps it goes through, its lines and its totals. Everything is read from the server each time the
+ * screen opens (the farm changes the status). Times are shown only where the server gave one. Accepting a changed total (M16) and paying
+ * (M17, M18) are not in this version: for those two statuses the page says so and sends the person to the farm.
+ */
+export default function OrderScreen({ navigation, route }) {
+  const { t } = usePreferences();
+  const { api } = useAuth();
+  const { colors, layout } = useTheme();
+  const id = route.params?.id;
+  const [order, setOrder] = useState(null);
+  const [phase, setPhase] = useState('loading'); // loading | ready | failed
+  const [failure, setFailure] = useState(null);
+
+  const load = useCallback(async () => {
+    const res = await loadOrder(api, id);
+    if (!res.ok) {
+      setFailure(cartFailure(res.status, res.code, res.errors));
+      setPhase('failed');
+      return;
+    }
+    setOrder(res.data);
+    setFailure(null);
+    setPhase('ready');
+  }, [api, id]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const at = order ? progressIndex(order.status) : -1;
+  const known = order ? statusKey(order.status) !== 'ost_UNKNOWN' : true;
+  const message = order ? `od_msg_${known ? (order.status === 'STOCK_EXCEPTION' ? 'ON_HOLD' : order.status) : 'UNKNOWN'}` : '';
+  const timeOf = step => (step === 'PENDING_APPROVAL' ? order?.createdAt : step === 'CONFIRMED' ? order?.approvedAt : undefined);
+  return (
+    <Screen>
+      <Brand />
+      <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} testID="order-back" />
+      <AppText variant="heading" testID="order-heading">
+        {t('od_title')}
+      </AppText>
+      <AppText variant="small">{t('od_subtitle')}</AppText>
+
+      {phase === 'loading' ? <ActivityIndicator accessibilityLabel={t('loading')} /> : null}
+      {phase === 'failed' ? (
+        <>
+          <Notice kind="danger" title={t('od_loadFailedTitle')}>
+            {t(`cart_err_${failure ?? 'failed'}`)}
+          </Notice>
+          <Button kind="secondary" label={t('retry')} onPress={load} testID="order-retry" />
+        </>
+      ) : null}
+
+      {phase === 'ready' && order ? (
+        <>
+          <View style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
+            <AppText variant="heading" testID="order-number" selectable>
+              {order.orderNumber}
+            </AppText>
+            <AppText testID="order-status" style={styles.bold}>
+              {t(statusKey(order.status))}
+            </AppText>
+            <AppText testID="order-message">{t(message)}</AppText>
+            {order.statusReason ? <AppText variant="small" testID="order-reason">{`${t('od_reason')}: ${order.statusReason}`}</AppText> : null}
+          </View>
+          {order.status === 'CONFIRMED' ? <Notice kind="warning" testID="order-accept-later">{t('od_notYetAccept')}</Notice> : null}
+          {order.status === 'PAYMENT_PENDING' ? <Notice kind="info" testID="order-pay-later">{t('od_notYetPay')}</Notice> : null}
+
+          {at >= 0 ? (
+            <View accessibilityRole="list" accessibilityLabel={t('od_progress')} style={styles.steps} testID="order-steps">
+              {PROGRESS.map((step, i) => {
+                const state = i < at ? 'done' : i === at ? 'now' : 'later';
+                const when = timeOf(step);
+                return (
+                  <View key={step} testID={`order-step-${step}`} style={styles.step} accessible accessibilityLabel={`${t(`od_step_${step}`)}. ${t(`od_${state}`)}`}>
+                    <AppText style={[styles.mark, { color: state === 'later' ? colors.muted : colors.primary }]}>{state === 'done' ? '✓' : state === 'now' ? '●' : '○'}</AppText>
+                    <View style={styles.stepText}>
+                      <AppText style={state === 'now' ? styles.bold : undefined}>{t(`od_step_${step}`)}</AppText>
+                      <AppText variant="small" tone="muted">
+                        {`${t(`od_step_${step}_sub`)}${when ? ` · ${whenText(when)}` : ''}`}
+                      </AppText>
+                    </View>
+                    <AppText variant="small" tone="muted">
+                      {t(`od_${state}`)}
+                    </AppText>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          <AppText variant="heading" style={styles.section}>
+            {t('od_items')}
+          </AppText>
+          {order.lines.map(line => (
+            <View key={`${line.productId}:${line.variantId ?? ''}`} testID={`order-line-${line.productId}:${line.variantId ?? ''}`} style={styles.line}>
+              <LineSummary line={line}>
+                {line.actualQuantity ? (
+                  <AppText variant="small" tone="muted">
+                    {`${t('od_actual')}: ${line.actualQuantity} ${line.unitCode}`}
+                  </AppText>
+                ) : null}
+              </LineSummary>
+            </View>
+          ))}
+          <MoneyRow testID="order-subtotal" label={t('cart_subtotal')} value={formatPaise(order.subtotalPaise)} />
+          {order.discountPaise > 0 ? <MoneyRow testID="order-discount" label={t('cart_discount')} value={`− ${formatPaise(order.discountPaise)}`} /> : null}
+          <MoneyRow testID="order-gst" label={t('cart_gstLine')} value={formatPaise(order.gstIncludedPaise)} />
+          <MoneyRow testID="order-total" label={t('cart_total')} value={formatPaise(order.totalPaise)} strong />
+          {(order.couponCodes ?? []).length > 0 ? <AppText variant="small">{`${t('od_coupons')}: ${order.couponCodes.join(', ')}`}</AppText> : null}
+          <AppText variant="small" tone="muted">
+            {`${t('od_orderedAs')}: ${t(`type_${order.selectedCustomerType}`)} · ${t('od_pin')}: ${order.pinCode}`}
+          </AppText>
+          <Button kind="secondary" label={t('od_toCatalogue')} onPress={() => navigation.navigate('Catalogue')} testID="order-catalogue" />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, padding: 16, marginVertical: 12, gap: 4 },
+  bold: { fontWeight: '700' },
+  steps: { marginTop: 8, gap: 10 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mark: { width: 22, textAlign: 'center', fontWeight: '700', fontSize: 18 },
+  stepText: { flex: 1 },
+  section: { marginTop: 16 },
+  line: { paddingVertical: 8 },
+});

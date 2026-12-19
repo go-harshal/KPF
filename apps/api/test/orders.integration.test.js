@@ -316,6 +316,8 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(r.json.data.totalPaise, 68500);
       assert.equal(r.json.data.gstIncludedPaise, 286 + 2976);
       assert.equal(r.json.data.lines[0].availability, 'UNAVAILABLE', 'no stock has been entered');
+      assert.deepEqual(r.json.data.lines[1].variantName, bi('Whole'), 'a line with an option says which one');
+      assert.equal('variantName' in r.json.data.lines[0], false, 'a line with no option has no option name');
       const got = await call('GET', '/cart', { token: cust.token });
       assert.equal(got.json.data.totalPaise, 68500);
       assert.equal(got.json.data.id, r.json.data.id);
@@ -362,6 +364,8 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(qte.discountPaise, 0);
       assert.equal(qte.gstIncludedPaise, 3262);
       assert.equal(qte.lines[1].quantity, '2.5');
+      assert.deepEqual(qte.lines[1].variantName, bi('Whole'));
+      assert.equal('variantName' in qte.lines[0], false);
       assert.equal(qte.lines[0].gstRateBps, 500);
       assert.match(qte.quoteHash, /^[0-9a-f]{64}$/);
       const mins = (new Date(qte.expiresAt) - Date.now()) / 60000;
@@ -397,6 +401,8 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(o.totalPaise, 68500);
       assert.equal(o.pinCode, pinAcode);
       assert.equal(o.customerId, cust.id);
+      assert.deepEqual(o.lines[1].variantName, bi('Whole'), 'the order keeps the option name with the line');
+      assert.equal('variantName' in o.lines[0], false);
       assert.ok(etag(r));
       const again = await place(cust, qte, h);
       assert.equal(again.status, 201);

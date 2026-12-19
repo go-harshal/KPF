@@ -9,13 +9,16 @@ import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { reasonsOf } from '../api/client.js';
+import { addToCart } from '../cart/add.js';
+import { refusal } from '../cart/messages.js';
+import { canonicalQuantity } from '../cart/rules.js';
 import { catalogueFailure, cleanQuantity, formatPaise, pickText, priceQuery } from '../catalogue/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 
 /**
- * M11. One product: its text, the selling options (variants) and a price check for a chosen quantity. The price always comes from the
- * server for this account's type and address; there is no price on the phone to fall back to. No cart exists in this version, so
- * there is no "Add to cart": the page says so instead of showing a button that does nothing.
+ * M11. One product: its text, the selling options (variants), a price check for a chosen quantity, and "Add to cart". The price always
+ * comes from the server for this account's type and address; there is no price on the phone to fall back to. The cart is the server's:
+ * adding reads it, adds the line and saves it back, and the cart screen shows what the server priced.
  */
 export default function ProductScreen({ navigation, route }) {
   const { t, language } = usePreferences();
@@ -30,6 +33,9 @@ export default function ProductScreen({ navigation, route }) {
   const [quoteFailure, setQuoteFailure] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [qError, setQError] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(null); // { quantity, unit, name } of the last line put in the cart
+  const [addProblem, setAddProblem] = useState(null);
 
   const load = useCallback(async () => {
     setPhase('loading');
@@ -52,13 +58,32 @@ export default function ProductScreen({ navigation, route }) {
     setVariantId(v);
     setQuote(null);
     setQuoteFailure(null);
+    setAdded(null);
+    setAddProblem(null);
   };
   const typeQuantity = q => {
     setQuantity(q);
     setQuote(null);
     setQuoteFailure(null);
     setQError(null);
+    setAdded(null);
+    setAddProblem(null);
   };
+
+  async function add() {
+    const clean = canonicalQuantity(quantity);
+    if (!clean) return setQError('QUANTITY_INVALID');
+    if (product.variants?.length > 0 && !variantId) return setAddProblem(t('cat_err_chooseOption'));
+    setAdding(true);
+    setAdded(null);
+    setAddProblem(null);
+    const out = await addToCart(api, { productId: id, variantId, quantity: clean, unitCode: product.unitCode, customerType });
+    setAdding(false);
+    if (out.ok) return setAdded({ quantity: clean, unit: product.unitCode, name: pickText(product.name, language) });
+    if (out.reason === 'typeDiffers') return setAddProblem(t('cart_err_typeDiffers', { type: t(`type_${out.cartType}`) }));
+    if (out.reason) return setAddProblem(t(`cart_err_${out.reason}`));
+    return setAddProblem(refusal(t, out.res).text);
+  }
 
   async function checkPrice() {
     const clean = cleanQuantity(quantity);
@@ -141,9 +166,20 @@ export default function ProductScreen({ navigation, route }) {
               {t(`cat_err_${quoteFailure}`)}
             </Notice>
           ) : null}
-          <Notice kind="info" title={t('cat_noOrderTitle')}>
-            {t('cat_noOrderBody')}
-          </Notice>
+          <Button label={t('cart_add')} onPress={add} busy={adding} testID="product-add" />
+          {added ? (
+            <>
+              <Notice kind="success" title={t('cart_addedTitle')} testID="product-added">
+                {t('cart_addedBody', { quantity: added.quantity, unit: added.unit, name: added.name })}
+              </Notice>
+              <Button kind="secondary" label={t('cart_view')} onPress={() => navigation.navigate('Cart')} testID="product-view-cart" />
+            </>
+          ) : null}
+          {addProblem ? (
+            <Notice kind="danger" testID="product-add-problem">
+              {addProblem}
+            </Notice>
+          ) : null}
         </>
       ) : null}
     </Screen>

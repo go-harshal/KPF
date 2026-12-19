@@ -2,11 +2,15 @@ import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../app/AuthProvider.js';
 import AddressScreen from '../screens/AddressScreen.js';
-import CatalogueScreen from '../screens/CatalogueScreen.js';
 import BootScreen from '../screens/BootScreen.js';
+import CartScreen from '../screens/CartScreen.js';
+import CatalogueScreen from '../screens/CatalogueScreen.js';
+import CheckoutScreen from '../screens/CheckoutScreen.js';
 import ConsentScreen from '../screens/ConsentScreen.js';
 import DocumentScreen from '../screens/DocumentScreen.js';
 import LoginScreen from '../screens/LoginScreen.js';
+import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
+import OrderScreen from '../screens/OrderScreen.js';
 import ProductScreen from '../screens/ProductScreen.js';
 import ProfileScreen from '../screens/ProfileScreen.js';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen.js';
@@ -24,7 +28,7 @@ export function groupFor(state) {
   return 'boot'; // booting, notConfigured, offline
 }
 
-/** A signed-in account that is not ACTIVE sees only the status screen. An ACTIVE one opens on the catalogue (browse only). */
+/** A signed-in account that is not ACTIVE sees only the status screen. An ACTIVE one opens on the catalogue and can fill a cart, check out and follow its orders. */
 export default function RootNavigator() {
   const { state } = useAuth();
   const { colors, dark } = useTheme();
@@ -55,6 +59,11 @@ export default function RootNavigator() {
           <>
             <Stack.Screen name="Catalogue" component={CatalogueScreen} />
             <Stack.Screen name="Product" component={ProductScreen} />
+            <Stack.Screen name="Cart" component={CartScreen} />
+            <Stack.Screen name="Checkout" component={CheckoutScreen} />
+            <Stack.Screen name="OrderPlaced" component={OrderPlacedScreen} />
+            <Stack.Screen name="Order" component={OrderScreen} />
+            <Stack.Screen name="Document" component={DocumentScreen} />
           </>
         ) : null}
         {group === 'signedIn' ? <Stack.Screen name="Status" component={StatusScreen} /> : null}

@@ -95,8 +95,9 @@ test('the product page asks the server for the price of the chosen option and qu
   // changing the quantity removes the old price at once
   await type(renderer, 'product-quantity', '3');
   expect(textOf(renderer)).not.toContain('₹501.00');
-  // there is no cart: the page says so instead of offering a dead button
-  expect(textOf(renderer)).toContain('Ordering is not available yet');
+  // the cart exists now: the page offers "Add to cart" and no longer says ordering is unavailable (cart-flow.test.js covers adding)
+  expect(byTestId(renderer, 'product-add').length).toBeGreaterThan(0);
+  expect(textOf(renderer)).not.toContain('Ordering is not available yet');
 });
 
 test('a bad quantity is refused before any call; "no price" is shown as contact-the-farm', async () => {

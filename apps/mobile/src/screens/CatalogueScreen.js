@@ -86,6 +86,7 @@ export default function CatalogueScreen({ navigation }) {
         {t('cat_title')}
       </AppText>
       <AppText variant="small">{t('cat_priceNote')}</AppText>
+      <Button kind="secondary" label={t('cart_open')} onPress={() => navigation.navigate('Cart')} testID="catalogue-cart" />
 
       {types.length > 1 ? (
         <ChoiceGroup

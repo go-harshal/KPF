@@ -261,3 +261,8 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - New operation `post_admin_users_id_mfa_requirement` (POST `/admin/users/{id}/mfa/requirement`, 251 operations): body `MfaRequirementRequest` `{ required, reason }`, answer `UserResource`. Super Admin only, critical re-authentication, `Idempotency-Key`. Either change ends the person's sessions; switching on makes them set up an authenticator at the next sign-in; switching off is refused while an authenticator is set up (reset it first). Super Admin and General Manager always use it (409 `MFA_ALWAYS_REQUIRED`).
 - `UserResource` gains `mfaRequired` and `mfaEnrolled`, present only in the answers Super Admin gets from the staff list, one staff member, an edit, deactivate, reactivate and the switch (not in /me, not in the answers to inviting or sending a new link).
 - No path, schema or field that existed was changed.
+
+## draft.44 (D-0191: cart and order lines say which option was chosen)
+- The customer app shows each line of a cart, a quote and an order with its selling option (for example "Live bird, Large"). The server knows the option name (a cart reads it from the product; an order keeps it with the line when it is placed) but `CartLineResource` and `OrderLineResource` carried only `variantId`, so a client could show an id and nothing else.
+- Both resources gain an optional `variantName` (`BilingualText`), present only on a line that has an option. `OrderQuoteResource.lines` and `PendingPrice` lines use `OrderLineResource`, so they gain it too.
+- No path, operation (still 251) or required field changed.
