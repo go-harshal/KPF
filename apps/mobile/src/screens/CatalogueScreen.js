@@ -16,7 +16,7 @@ import { useFontFamily, useTheme } from '../theme/useTheme.js';
  * M10. The products this account may buy, as the server lists them for the selected customer type and address. Search narrows the
  * products already loaded. No price is shown here (the price depends on the quantity and variant; the product page asks the server).
  */
-export default function CatalogueScreen({ navigation }) {
+export default function CatalogueScreen({ navigation, route }) {
   const { t, language } = usePreferences();
   const { api, state } = useAuth();
   const { colors, layout } = useTheme();
@@ -24,7 +24,7 @@ export default function CatalogueScreen({ navigation }) {
   const [approved, setApproved] = useState(null); // customer types this account may shop as
   const [chosenType, setChosenType] = useState(undefined);
   const [categories, setCategories] = useState([]);
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(route?.params?.categoryId ?? '');
   const [items, setItems] = useState([]);
   const [next, setNext] = useState(null);
   const [search, setSearch] = useState('');

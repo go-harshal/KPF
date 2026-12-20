@@ -12,6 +12,8 @@ import CheckoutScreen from '../screens/CheckoutScreen.js';
 import ConsentScreen from '../screens/ConsentScreen.js';
 import DocumentScreen from '../screens/DocumentScreen.js';
 import LoginScreen from '../screens/LoginScreen.js';
+import HomeScreen from '../screens/HomeScreen.js';
+import OffersScreen from '../screens/OffersScreen.js';
 import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
 import OrderScreen from '../screens/OrderScreen.js';
 import OrdersScreen from '../screens/OrdersScreen.js';
@@ -62,7 +64,9 @@ export default function RootNavigator() {
         ) : null}
         {group === 'signedIn' && active ? (
           <>
+            <Stack.Screen name="Home" component={HomeScreen} />
             <Stack.Screen name="Catalogue" component={CatalogueScreen} />
+            <Stack.Screen name="Offers" component={OffersScreen} />
             <Stack.Screen name="Product" component={ProductScreen} />
             <Stack.Screen name="Cart" component={CartScreen} />
             <Stack.Screen name="Checkout" component={CheckoutScreen} />

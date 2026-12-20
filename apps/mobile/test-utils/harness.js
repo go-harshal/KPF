@@ -44,7 +44,7 @@ export function fakeServer(routes) {
   return { fetchImpl, calls };
 }
 
-export async function renderApp({ routes = {}, baseUrl = BASE, store = memoryStore() } = {}) {
+export async function renderApp({ routes = {}, baseUrl = BASE, store = memoryStore(), enterCatalogue = true } = {}) {
   const server = fakeServer(routes);
   const services = createServices({ baseUrl, store, fetchImpl: server.fetchImpl });
   let renderer;
@@ -52,6 +52,16 @@ export async function renderApp({ routes = {}, baseUrl = BASE, store = memorySto
     renderer = ReactTestRenderer.create(<App services={services} />);
   });
   await flush();
+  // An approved customer lands on Home; most tests are about the catalogue and what follows, so they step in unless a test asks to stay.
+  if (enterCatalogue) {
+    const button = renderer.root.findAll(n => n.props.testID === 'home-catalogue' && typeof n.props.onPress === 'function');
+    if (button.length) {
+      await ReactTestRenderer.act(async () => {
+        button[button.length - 1].props.onPress();
+      });
+      await flush();
+    }
+  }
   return { renderer, server, store, services };
 }
 

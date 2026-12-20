@@ -136,7 +136,17 @@ export function createApiClient({
     return first;
   }
 
+  /** An image source for a stored picture (GET /assets/{id}/content needs the sign-in), for the native Image component. */
+  const assetSource = assetId => {
+    const token = getAccessToken();
+    return {
+      uri: `${baseUrl.replace(/\/+$/, '')}/assets/${encodeURIComponent(assetId)}/content`,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    };
+  };
+
   return Object.freeze({
+    assetSource,
     get: (path, options) => request('GET', path, options),
     post: (path, body, options) => request('POST', path, { ...options, body }),
     patch: (path, body, options) =>

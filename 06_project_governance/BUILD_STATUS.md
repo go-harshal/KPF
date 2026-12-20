@@ -610,3 +610,5 @@ Accept-new-price, order cancel and GSTIN at checkout built (D-0192, D-0193, cont
 Customer orders list built (D-0194, M20): "My orders" lists the customer's own orders newest first, opens each, reloads on return. App tests 121 pass, lint clean. NOT done: status filter, favourites, payment, offers, home, notifications, support, account screens, tab bar. CI result pending.
 
 Customer account and addresses built (D-0195, M25): account page, personal details (name), address list/add/edit/default/remove, language and documents. App tests 132 pass, lint clean, Android and iOS bundles build. NOT done: password change, alternate mobile and GSTIN editing (server does not return them), account deletion, offers, home, notifications, support, payment, tab bar. CI result pending.
+
+Customer Home and Offers built (D-0196, M09 and M21): Home is now the landing page of an approved customer, with banner, address, offers link and categories; Offers lists what the customer may use. App tests 143 pass, lint clean, Android and iOS bundles build. NOT done: tab bar, favourites, notifications screen, support, payment, device checks. CI result pending.
