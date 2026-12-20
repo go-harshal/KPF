@@ -373,3 +373,9 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - A refusal because the order has moved on (`ORDER_STATUS_NOT_ALLOWED`) is explained and the order is read again so the latest status shows. A stale version is the shared "changed" refusal.
 - Nothing else changes for the customer: the status list in the app already ends at collected and completed. Money and stock are untouched by this step (the server records the event).
 
+## D-0201 Customer Devices page (sessions) (no contract change)
+- Status: built by me on the owner's standing instruction; wording and Hindi are my draft. It answers the open item "sign-out-of-all-devices".
+- Account has a Devices row. The page lists the customer's active sessions (`GET /me/sessions`: device name, platform, masked network address, last use). The session in use says "This device" in words and has no sign-out button; another session can be signed out (`DELETE /me/sessions/{id}`), which the server treats as harmless to repeat.
+- "Sign out of all devices" asks once, calls `POST /auth/logout-all`, then runs the normal local sign-out. If the server refuses, the person stays signed in and is told. No token or full address is ever shown (the server sends a masked address).
+- The device name is whatever the app sent at sign-in; the app does not yet send a friendly device name, so rows may read "Unknown device" until that is added (owner/device decision; not built).
+

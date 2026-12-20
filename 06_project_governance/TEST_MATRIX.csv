@@ -521,6 +521,10 @@ P1-468,D-0199,Mobile favourites,"Favourites rules and save-state read: limit and
 P1-469,D-0199,Mobile favourites,"Favourites list shows saved products by name, newest first; opening uses the type that could read it",passed in GitHub Actions run 50662812447,unit,PASS,apps/mobile/__tests__/favourites-flow.test.js
 P1-470,D-0199,Mobile favourites,"Favourites list: unavailable product shows Remove only; remove drops it; refused remove explained; paging and retry",passed in GitHub Actions run 50662812447,unit,PASS,apps/mobile/__tests__/favourites-flow.test.js
 P1-471,D-0199,Mobile favourites,"Product page save and remove button; limit refusal in words; favourites page in Hindi",passed in GitHub Actions run 50662812447,unit,PASS,apps/mobile/__tests__/favourites-flow.test.js
-P1-472,D-0200,Mobile order collected,"Customer marks a ready order collected after one confirmation; version and key sent once",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
-P1-473,D-0200,Mobile order collected,"Collect: Not yet sends nothing; no button on other statuses",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
-P1-474,D-0200,Mobile order collected,"Collect: refusal explained and order re-read; retry reuses the key",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
+P1-472,D-0200,Mobile order collected,"Customer marks a ready order collected after one confirmation; version and key sent once",passed in GitHub Actions run 50663445115,unit,PASS,apps/mobile/__tests__/orders-list.test.js
+P1-473,D-0200,Mobile order collected,"Collect: Not yet sends nothing; no button on other statuses",passed in GitHub Actions run 50663445115,unit,PASS,apps/mobile/__tests__/orders-list.test.js
+P1-474,D-0200,Mobile order collected,"Collect: refusal explained and order re-read; retry reuses the key",passed in GitHub Actions run 50663445115,unit,PASS,apps/mobile/__tests__/orders-list.test.js
+P1-475,D-0201,Mobile devices,"Devices list: this device marked in words, no sign-out for it; masked address shown",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/devices-flow.test.js
+P1-476,D-0201,Mobile devices,"Sign out one device: row removed; refusal explained; repeat allowed",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/devices-flow.test.js
+P1-477,D-0201,Mobile devices,"Sign out of all devices: asks once, calls logout-all, phone signed out",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/devices-flow.test.js
+P1-478,D-0201,Mobile devices,"Sign out of all refused: stays signed in; list retry, paging and Hindi",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/devices-flow.test.js

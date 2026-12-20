@@ -89,6 +89,7 @@ export default function AccountScreen({ navigation }) {
             <AppText style={styles.rowTitle}>{t('acc_language')}</AppText>
             <LanguageSwitch />
           </View>
+          {row('account-devices', t('acc_devices'), t('acc_devicesSub'), () => navigation.navigate('Devices'))}
           {row('account-privacy', t('privacyNotice'), null, () => navigation.navigate('Document', { key: 'privacy' }))}
           {row('account-terms', t('termsAndConditions'), null, () => navigation.navigate('Document', { key: 'terms' }))}
         </>
