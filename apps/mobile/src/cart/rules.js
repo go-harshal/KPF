@@ -208,6 +208,7 @@ export function cartFailure(status, code, errors = []) {
     if (code === 'QUOTE_ALREADY_USED') return 'quoteUsed';
     if (code === 'COUPON_CAP_REACHED') return 'couponGone';
     if (code === 'ORDER_NOT_CANCELLABLE') return 'notCancellable';
+    if (code === 'ORDER_STATUS_NOT_ALLOWED') return 'statusMoved';
     if (code === 'NOTHING_TO_ACCEPT' || code === 'PRICE_QUOTE_MISMATCH') return 'priceMoved';
     return 'failed';
   }

@@ -95,3 +95,56 @@ test('the list reads in Hindi', async () => {
   expect(textOf(renderer)).toContain('मेरे ऑर्डर');
   expect(textOf(renderer)).toContain('स्वीकृति की प्रतीक्षा');
 });
+
+const ready = (extra = {}) => order(1, 'READY_FOR_PICKUP', 20000, { version: 5, ...extra });
+const goOrder = async routes => {
+  const app = await renderApp({ store: memoryStore('REF-0'), routes: base({ 'GET /orders': { items: [ready()], nextCursor: null, requestId: 'r' }, ...routes }) });
+  await press(app.renderer, 'home-orders');
+  await press(app.renderer, 'orders-row-o1');
+  return app;
+};
+
+test('a ready order can be marked collected after one confirmation; the version and a key are sent once', async () => {
+  const { renderer, server } = await goOrder({
+    'GET /orders/o1': { data: ready() },
+    'POST /orders/o1/collected': { data: ready({ status: 'COLLECTED', version: 6 }) },
+  });
+  expect(byTestId(renderer, 'order-collect-confirm')).toHaveLength(0);
+  await press(renderer, 'order-collect');
+  expect(textOf(renderer)).toContain('Confirm only if you have already collected');
+  expect(server.calls.filter(c => c.key === 'POST /orders/o1/collected')).toHaveLength(0);
+  await press(renderer, 'order-collect-confirm');
+  const sent = server.calls.filter(c => c.key === 'POST /orders/o1/collected');
+  expect(sent).toHaveLength(1);
+  expect(sent[0].body).toEqual({ expectedVersion: 5 });
+  expect(sent[0].headers['idempotency-key']).toBeTruthy();
+  expect(textOf(renderer)).toContain('Your order is marked as collected.');
+  expect(byTestId(renderer, 'order-collect')).toHaveLength(0);
+});
+
+test('"Not yet" closes the question and sends nothing; other statuses show no collect button', async () => {
+  const { renderer, server } = await goOrder({ 'GET /orders/o1': { data: ready() } });
+  await press(renderer, 'order-collect');
+  await press(renderer, 'order-collect-not');
+  expect(byTestId(renderer, 'order-collect-confirm')).toHaveLength(0);
+  expect(server.calls.filter(c => c.key === 'POST /orders/o1/collected')).toHaveLength(0);
+  const other = await goOrder({ 'GET /orders/o1': { data: order(1, 'PROCESSING', 20000) } });
+  expect(byTestId(other.renderer, 'order-collect')).toHaveLength(0);
+});
+
+test('a refused collect (the order moved on) is explained and the order is read again; a retry after no connection reuses the key', async () => {
+  let n = 0;
+  const { renderer, server } = await goOrder({
+    'GET /orders/o1': { data: ready() },
+    'POST /orders/o1/collected': () => (++n === 1 ? jsonResponse(0, null) : jsonResponse(409, { code: 'ORDER_STATUS_NOT_ALLOWED' })),
+  });
+  await press(renderer, 'order-collect');
+  await press(renderer, 'order-collect-confirm');
+  expect(textOf(renderer)).toContain('There is no connection.');
+  const reads = server.calls.filter(c => c.key === 'GET /orders/o1').length;
+  await press(renderer, 'order-collect-confirm');
+  const sent = server.calls.filter(c => c.key === 'POST /orders/o1/collected');
+  expect(sent[0].headers['idempotency-key']).toBe(sent[1].headers['idempotency-key']);
+  expect(textOf(renderer)).toContain('This order has moved on');
+  expect(server.calls.filter(c => c.key === 'GET /orders/o1').length).toBe(reads + 1);
+});

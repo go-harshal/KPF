@@ -10,7 +10,7 @@ import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { newKey } from '../api/client.js';
-import { acceptPrice, cancelOrder, loadOrder } from '../cart/api.js';
+import { acceptPrice, cancelOrder, collectOrder, loadOrder } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
 import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
@@ -47,6 +47,8 @@ export default function OrderScreen({ navigation, route }) {
   // One retry key per attempt: a lost connection and a second tap send the same key, so the farm sees one acceptance or one cancel.
   const acceptKey = useRef(null);
   const cancelKey = useRef(null);
+  const collectKey = useRef(null);
+  const [collecting, setCollecting] = useState(false);
 
   const load = useCallback(async () => {
     const res = await loadOrder(api, id);
@@ -70,8 +72,10 @@ export default function OrderScreen({ navigation, route }) {
     if (res.ok) {
       acceptKey.current = null;
       cancelKey.current = null;
+      collectKey.current = null;
       setProblem(null);
       setCancelling(false);
+      setCollecting(false);
       setDone(kind);
       setOrder(res.data);
       return;
@@ -80,9 +84,10 @@ export default function OrderScreen({ navigation, route }) {
     if (f !== 'network') {
       acceptKey.current = null;
       cancelKey.current = null;
+      collectKey.current = null;
     }
     setProblem(f);
-    if (f === 'changed' || f === 'priceMoved' || f === 'notCancellable') await load();
+    if (f === 'changed' || f === 'priceMoved' || f === 'notCancellable' || f === 'statusMoved') await load();
   };
   const accept = async () => {
     if (busy || !order?.pendingPrice) return;
@@ -90,6 +95,13 @@ export default function OrderScreen({ navigation, route }) {
     setProblem(null);
     acceptKey.current = acceptKey.current ?? newKey();
     settle(await acceptPrice(api, id, order.pendingPrice, acceptKey.current), 'accepted');
+  };
+  const collect = async () => {
+    if (busy || !order) return;
+    setBusy(true);
+    setProblem(null);
+    collectKey.current = collectKey.current ?? newKey();
+    settle(await collectOrder(api, id, order.version, collectKey.current), 'collected');
   };
   const reasonText = reason.trim();
   const reasonOk = reasonText.length >= 3 && reasonText.length <= 500;
@@ -104,6 +116,7 @@ export default function OrderScreen({ navigation, route }) {
     cancelKey.current = cancelKey.current ?? newKey();
     settle(await cancelOrder(api, id, reasonText, order.version, cancelKey.current), 'cancelled');
   };
+  const canCollect = order && order.status === 'READY_FOR_PICKUP';
   const canCancel = order && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
   const at = order ? progressIndex(order.status) : -1;
   const known = order ? statusKey(order.status) !== 'ost_UNKNOWN' : true;
@@ -142,7 +155,7 @@ export default function OrderScreen({ navigation, route }) {
           </View>
           {done ? (
             <Notice kind="success" testID="order-done">
-              {t(done === 'accepted' ? 'od_acceptedDone' : 'od_cancelledDone')}
+              {t(done === 'accepted' ? 'od_acceptedDone' : done === 'collected' ? 'od_collectedDone' : 'od_cancelledDone')}
             </Notice>
           ) : null}
           {problem ? (
@@ -214,6 +227,17 @@ export default function OrderScreen({ navigation, route }) {
           <AppText variant="small" tone="muted">
             {`${t('od_orderedAs')}: ${t(`type_${order.selectedCustomerType}`)} · ${t('od_pin')}: ${order.pinCode}`}
           </AppText>
+          {canCollect ? (
+            collecting ? (
+              <View style={styles.cancelBox}>
+                <AppText testID="order-collect-ask">{t('od_collectAsk')}</AppText>
+                <Button kind="primary" label={t('od_collectConfirm')} onPress={collect} busy={busy} testID="order-collect-confirm" />
+                <Button kind="text" label={t('od_collectNot')} onPress={() => { setCollecting(false); setProblem(null); }} testID="order-collect-not" />
+              </View>
+            ) : (
+              <Button kind="secondary" label={t('od_collect')} onPress={() => setCollecting(true)} testID="order-collect" />
+            )
+          ) : null}
           {canCancel ? (
             cancelling ? (
               <View style={styles.cancelBox}>

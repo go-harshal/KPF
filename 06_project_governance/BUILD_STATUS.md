@@ -617,4 +617,6 @@ Customer notifications built (D-0197, M23): inbox grouped by day, unread marked 
 
 Customer support and grievance screens built (D-0198, M24): help list, new-request form (ticket or formal complaint), ticket thread with replies, read-only grievance page with statutory dates. App tests 164 pass, lint clean, Android and iOS bundles build. NOT done: attachments (server refuses them), order-page shortcut, bottom tab bar. CI run 50661637428 passed.
 
-Customer favourites built in the app (D-0199): saved-products list with names read from the catalogue, remove, and a Save button on the product page. App tests 174 pass, lint clean, Android and iOS bundles build. NOT done: add to cart from the list, batch name read. CI result pending.
+Customer favourites built in the app (D-0199): saved-products list with names read from the catalogue, remove, and a Save button on the product page. App tests 174 pass, lint clean, Android and iOS bundles build. NOT done: add to cart from the list, batch name read. CI run 50662812447 passed.
+
+Customer mark-collected built (D-0200): confirm-once button on a ready order. App tests 177 pass, lint clean, bundles build. CI run 50662812447 passed.

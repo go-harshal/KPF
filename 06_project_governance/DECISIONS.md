@@ -367,3 +367,9 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - Cost: one catalogue read per saved product per type tried, on each visit. At the 200 limit this is slow; a batch read or a name on `FavouriteResource` would remove it (contract change; owner decision).
 - Not built: adding to cart straight from the list, and the design's bottom tab bar.
 
+## D-0200 Customer "I collected my order" button (no contract change)
+- Status: built by me on the owner's standing instruction; the owner already accepted that a customer marking an order collected is acceptable. Wording and Hindi are my draft.
+- On an order in READY_FOR_PICKUP the order page offers "I collected my order". It asks once ("Confirm only if you have already collected this order from the farm") before `POST /orders/{id}/collected` with the order version and an Idempotency-Key kept across a retry after a lost connection.
+- A refusal because the order has moved on (`ORDER_STATUS_NOT_ALLOWED`) is explained and the order is read again so the latest status shows. A stale version is the shared "changed" refusal.
+- Nothing else changes for the customer: the status list in the app already ends at collected and completed. Money and stock are untouched by this step (the server records the event).
+
