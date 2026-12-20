@@ -9,6 +9,7 @@ import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { reasonsOf } from '../api/client.js';
+import { addFavourite, favouriteFailure, isFavourite, removeFavourite } from '../favourites/api.js';
 import { addToCart } from '../cart/add.js';
 import { refusal } from '../cart/messages.js';
 import { canonicalQuantity } from '../cart/rules.js';
@@ -36,6 +37,8 @@ export default function ProductScreen({ navigation, route }) {
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(null); // { quantity, unit, name } of the last line put in the cart
   const [addProblem, setAddProblem] = useState(null);
+  const [favourite, setFavourite] = useState(null); // null = not known yet
+  const [favProblem, setFavProblem] = useState(null);
 
   const load = useCallback(async () => {
     setPhase('loading');
@@ -52,6 +55,22 @@ export default function ProductScreen({ navigation, route }) {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    let live = true;
+    isFavourite(api, id).then(r => {
+      if (live && r.ok) setFavourite(r.favourite);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, id]);
+
+  async function toggleFavourite() {
+    setFavProblem(null);
+    const res = await (favourite ? removeFavourite(api, id) : addFavourite(api, id));
+    if (res.ok) setFavourite(!favourite);
+    else setFavProblem(favouriteFailure(res.status, res.code, res.errors));
+  }
 
   // A changed choice makes an earlier price stale: it is dropped, never shown beside the new choice.
   const pickVariant = v => {
@@ -120,6 +139,19 @@ export default function ProductScreen({ navigation, route }) {
           <AppText variant="heading" testID="product-heading">
             {pickText(product.name, language)}
           </AppText>
+          {favourite !== null ? (
+            <Button
+              kind="secondary"
+              label={favourite ? t('fav_saved') : t('fav_add')}
+              onPress={toggleFavourite}
+              testID="product-favourite"
+            />
+          ) : null}
+          {favProblem ? (
+            <Notice kind="danger" testID="product-favourite-problem">
+              {t(favProblem)}
+            </Notice>
+          ) : null}
           <AppText variant="small">{`${t('cat_sku')}: ${product.sku} · ${t('cat_unit')}: ${product.unitCode}`}</AppText>
           {pickText(product.description, language) ? <AppText>{pickText(product.description, language)}</AppText> : null}
           {pickText(product.storageInstructions, language) ? (

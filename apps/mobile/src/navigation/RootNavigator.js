@@ -13,6 +13,7 @@ import ConsentScreen from '../screens/ConsentScreen.js';
 import DocumentScreen from '../screens/DocumentScreen.js';
 import LoginScreen from '../screens/LoginScreen.js';
 import HomeScreen from '../screens/HomeScreen.js';
+import FavouritesScreen from '../screens/FavouritesScreen.js';
 import GrievanceScreen from '../screens/GrievanceScreen.js';
 import NotificationsScreen from '../screens/NotificationsScreen.js';
 import SupportFormScreen from '../screens/SupportFormScreen.js';
@@ -73,6 +74,7 @@ export default function RootNavigator() {
             <Stack.Screen name="Catalogue" component={CatalogueScreen} />
             <Stack.Screen name="Offers" component={OffersScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Favourites" component={FavouritesScreen} />
             <Stack.Screen name="Support" component={SupportScreen} />
             <Stack.Screen name="SupportForm" component={SupportFormScreen} />
             <Stack.Screen name="Ticket" component={TicketScreen} />

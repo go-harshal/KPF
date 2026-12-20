@@ -359,3 +359,11 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - The order picker lists up to 100 of the customer's recent orders; older orders cannot be picked. The picker's label carries a "required" star although choosing "No order" is allowed.
 - Not built: opening the form from an order page with the order filled in, and the bottom tab bar.
 
+## D-0199 Customer favourites screen and save button (no contract change)
+- Status: built by me on the owner's request of 2026-12-20; wording and Hindi are my draft, unreviewed.
+- A favourite holds only a product id and the date added, so the list reads each product's name from the catalogue, trying the account's approved customer types in turn. A product no type can read (withdrawn, or no longer served to the customer's PIN) shows as "Product not available" with Remove only.
+- The list has no price: price depends on the chosen type, address and quantity, and is shown on the product page. Opening a saved product passes the type that could read it.
+- The product page has a Save/Saved button. There is no single-product favourite read, so it reads the list (up to 3 pages of 100) to know the state; if that read fails the button is hidden rather than guessed. The server's limit of 200 (D-0125) is shown in words.
+- Cost: one catalogue read per saved product per type tried, on each visit. At the 200 limit this is slow; a batch read or a name on `FavouriteResource` would remove it (contract change; owner decision).
+- Not built: adding to cart straight from the list, and the design's bottom tab bar.
+
