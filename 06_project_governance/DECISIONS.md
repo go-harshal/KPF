@@ -348,3 +348,14 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - No "mark all as read" operation exists in the contract, so none is offered.
 - The channel filter is the server's: this screen shows whatever `GET /notifications` returns and does not filter by channel.
 
+## D-0198 Customer support and grievance screens (M24; no contract change)
+- Status: built by me on the owner's request of 2026-12-20; wording and Hindi are my draft, unreviewed.
+- One page lists the customer's own tickets (`GET /tickets`) and formal complaints (`GET /customers/me/grievances`), read separately so one failing does not hide the other. A form files either a ticket (`POST /tickets`) or a grievance (`POST /customers/me/grievances`) with one Idempotency-Key kept until the text or choices change.
+- The contract's `category` is free text (1 to 60 characters) and `priority` is required. I chose four kinds the customer picks (Order issue, Product question, Account help, Other, stored in English so staff read them) and send priority NORMAL, because the design asks for neither a priority nor a list of kinds. Owner decision wanted: the real list of kinds, and whether staff set priority.
+- No attachment: the design shows an optional attachment, but the server refuses attachments for now (`ATTACHMENTS_NOT_SUPPORTED_YET`). The form says so in words. This is a design deviation.
+- A ticket page shows messages oldest first and takes replies until the ticket is RESOLVED; after that the customer starts a new ticket (server rule). Replies carry no idempotency key (earlier owner ruling), so the button is held while a send is in flight.
+- A grievance page is read only (no customer reply or edit operation exists). It shows the reference number, status, filed, acknowledged, "Reply due" and complaint-copy dates and the resolution. The acknowledgement and redress periods are server settings that counsel confirms; I show no period of my own.
+- Ticket statuses are a policy list that may change; an unknown status is shown as the server sent it.
+- The order picker lists up to 100 of the customer's recent orders; older orders cannot be picked. The picker's label carries a "required" star although choosing "No order" is allowed.
+- Not built: opening the form from an order page with the order filled in, and the bottom tab bar.
+

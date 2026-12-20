@@ -614,3 +614,5 @@ Customer account and addresses built (D-0195, M25): account page, personal detai
 Customer Home and Offers built (D-0196, M09 and M21): Home is now the landing page of an approved customer, with banner, address, offers link and categories; Offers lists what the customer may use. App tests 143 pass, lint clean, Android and iOS bundles build. NOT done: tab bar, favourites, notifications screen, support, payment, device checks. CI run 50660254475 passed.
 
 Customer notifications built (D-0197, M23): inbox grouped by day, unread marked New in words, tap marks read, Home shows the unread count. App tests 150 pass, lint clean, Android and iOS bundles build. NOT done: following notice links (contract does not define actionUrl values), mark-all-read (no operation), push/e-mail delivery. CI run 50660254475 passed.
+
+Customer support and grievance screens built (D-0198, M24): help list, new-request form (ticket or formal complaint), ticket thread with replies, read-only grievance page with statutory dates. App tests 164 pass, lint clean, Android and iOS bundles build. NOT done: attachments (server refuses them), order-page shortcut, bottom tab bar. CI result pending.

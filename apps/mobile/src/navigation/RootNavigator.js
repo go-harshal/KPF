@@ -13,7 +13,11 @@ import ConsentScreen from '../screens/ConsentScreen.js';
 import DocumentScreen from '../screens/DocumentScreen.js';
 import LoginScreen from '../screens/LoginScreen.js';
 import HomeScreen from '../screens/HomeScreen.js';
+import GrievanceScreen from '../screens/GrievanceScreen.js';
 import NotificationsScreen from '../screens/NotificationsScreen.js';
+import SupportFormScreen from '../screens/SupportFormScreen.js';
+import SupportScreen from '../screens/SupportScreen.js';
+import TicketScreen from '../screens/TicketScreen.js';
 import OffersScreen from '../screens/OffersScreen.js';
 import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
 import OrderScreen from '../screens/OrderScreen.js';
@@ -69,6 +73,10 @@ export default function RootNavigator() {
             <Stack.Screen name="Catalogue" component={CatalogueScreen} />
             <Stack.Screen name="Offers" component={OffersScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Support" component={SupportScreen} />
+            <Stack.Screen name="SupportForm" component={SupportFormScreen} />
+            <Stack.Screen name="Ticket" component={TicketScreen} />
+            <Stack.Screen name="Grievance" component={GrievanceScreen} />
             <Stack.Screen name="Product" component={ProductScreen} />
             <Stack.Screen name="Cart" component={CartScreen} />
             <Stack.Screen name="Checkout" component={CheckoutScreen} />

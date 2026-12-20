@@ -121,6 +121,7 @@ export default function HomeScreen({ navigation }) {
               onPress={() => navigation.navigate('Notifications')}
               testID="home-notifications"
             />
+            <Button kind="secondary" label={t('home_support')} onPress={() => navigation.navigate('Support')} testID="home-support" />
             <Button kind="secondary" label={t('acc_title')} onPress={() => navigation.navigate('Account')} testID="home-account" />
           </View>
         </>
