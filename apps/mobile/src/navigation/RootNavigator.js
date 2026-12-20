@@ -1,6 +1,9 @@
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../app/AuthProvider.js';
+import AccountScreen from '../screens/AccountScreen.js';
+import AddressFormScreen from '../screens/AddressFormScreen.js';
+import AddressesScreen from '../screens/AddressesScreen.js';
 import AddressScreen from '../screens/AddressScreen.js';
 import BootScreen from '../screens/BootScreen.js';
 import CartScreen from '../screens/CartScreen.js';
@@ -13,6 +16,7 @@ import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
 import OrderScreen from '../screens/OrderScreen.js';
 import OrdersScreen from '../screens/OrdersScreen.js';
 import ProductScreen from '../screens/ProductScreen.js';
+import PersonalScreen from '../screens/PersonalScreen.js';
 import ProfileScreen from '../screens/ProfileScreen.js';
 import ResetPasswordScreen from '../screens/ResetPasswordScreen.js';
 import StatusScreen from '../screens/StatusScreen.js';
@@ -65,6 +69,10 @@ export default function RootNavigator() {
             <Stack.Screen name="OrderPlaced" component={OrderPlacedScreen} />
             <Stack.Screen name="Order" component={OrderScreen} />
             <Stack.Screen name="Orders" component={OrdersScreen} />
+            <Stack.Screen name="Account" component={AccountScreen} />
+            <Stack.Screen name="Personal" component={PersonalScreen} />
+            <Stack.Screen name="Addresses" component={AddressesScreen} />
+            <Stack.Screen name="AddressForm" component={AddressFormScreen} />
             <Stack.Screen name="Document" component={DocumentScreen} />
           </>
         ) : null}

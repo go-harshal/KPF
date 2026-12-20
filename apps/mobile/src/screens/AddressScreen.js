@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
@@ -10,42 +10,9 @@ import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { useRegistration } from '../auth/RegistrationContext.js';
 import { checkAddress } from '../auth/rules.js';
-import { clearBelow, LEVELS, loadLevel } from '../data/geo.js';
+import { clearBelow, LEVELS } from '../data/geo.js';
+import { IDLE, useGeoLists } from '../data/useGeoLists.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
-
-const IDLE = { status: 'idle', items: [] };
-
-/** The lists of the five levels. A level loads when the one above it has a value; changing a level empties the ones below. */
-function useGeoLists(api, address, language) {
-  const [lists, setLists] = useState({});
-  const [tick, setTick] = useState(0);
-  const retry = () => setTick(n => n + 1);
-
-  useEffect(() => {
-    let alive = true;
-    LEVELS.forEach(level => {
-      const parentId = level.parent ? address[level.parent] : null;
-      if (level.parent && !parentId) {
-        setLists(l => (l[level.key]?.status === 'idle' ? l : { ...l, [level.key]: IDLE }));
-        return;
-      }
-      setLists(l => ({ ...l, [level.key]: { status: 'loading', items: l[level.key]?.items ?? [] } }));
-      loadLevel(api, level, parentId, language).then(res => {
-        if (!alive) return;
-        setLists(l => ({
-          ...l,
-          [level.key]: res.ok ? { status: 'ready', items: res.items } : { status: 'failed', items: [], code: res.code },
-        }));
-      });
-    });
-    return () => {
-      alive = false;
-    };
-    // The five ids decide what to load; the language only changes the names.
-  }, [api, language, tick, address.stateId, address.districtId, address.talukaId, address.villageCityId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return { lists, retry };
-}
 
 /** M04, step 2 of 3. The service area (five pickers from the server) and the address lines. */
 export default function AddressScreen({ navigation }) {

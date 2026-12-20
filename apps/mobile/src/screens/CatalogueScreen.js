@@ -166,7 +166,7 @@ export default function CatalogueScreen({ navigation }) {
       ) : null}
 
       <View style={styles.footer}>
-        <Button kind="text" label={t('cat_account')} onPress={() => navigation.navigate('Status')} testID="catalogue-account" />
+        <Button kind="text" label={t('cat_account')} onPress={() => navigation.navigate('Account')} testID="catalogue-account" />
         {state.user?.fullName ? <AppText variant="small">{state.user.fullName}</AppText> : null}
       </View>
     </Screen>
