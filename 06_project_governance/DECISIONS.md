@@ -316,3 +316,9 @@ PRD 10.5: when a changed price changes the total the customer must see old and n
 - **Cancel:** an order that is Pending approval, Confirmed or Payment pending shows "Cancel this order": a reason of 3 to 500 characters is required (the API's rule), the order version is sent, the retry key is kept per attempt, and a refusal because payment exists says the order can no longer be cancelled here and to contact the farm.
 - **Gaps:** payment itself (Payment Pending still says the app cannot pay yet) and the customer's own order edit (the API has none) remain. The cancel reason is free text the farm reads; the app does not look inside it.
 - **Not verified:** a device or the real API from the app (the server rules are proven by the existing database tests); Hindi is an unreviewed draft.
+
+## D-0194 Customer orders list, "My orders" (M20; no contract change)
+Owner request 2026-12-20: let a customer find an order after leaving the order page. PRD 12.3 (order history and status); design M20.
+- The list reads `GET /orders` (the server returns only this customer's orders, newest first, 25 at a time). Each row shows the order number, status in words and the total; tapping opens the order page. It is read again whenever the screen comes back into view, so a cancelled, approved or rejected order shows its new status. Older orders load on request with the server's cursor. It is reached from a "My orders" button on the catalogue page.
+- **Left out, said plainly:** no status filter or search (the server filters by one status only; "all" is what a person looks for first), no favourites or reorder shown in design M20, and no bottom tab bar. Amounts are the server's `totalPaise`; nothing is worked out on the phone.
+- **Not verified:** a device or the real API from the app (the server's list rules are covered by its database tests); Hindi is an unreviewed draft.
