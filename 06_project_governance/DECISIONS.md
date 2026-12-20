@@ -338,3 +338,13 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - **Offers** lists `GET /offers` (25 at a time, in the app's language through Accept-Language): title, description, discount summary, code, and "available" or "not available now" with the reasons in plain words (the same wording as the cart). It only informs: the person types the code in the cart and the server decides what it takes off (the quote is the authority). No copy-code button, because no clipboard library is installed.
 - **Gaps, said plainly:** (1) The design's bottom tab bar is still not built; Home's buttons stand in for it. (2) The design says "Delivering to"; Release 1 has no delivery, so the page says "Your address". (3) The design's category tiles with icons and sub-lines ("Available on order", "Select pack size") are plain rows: those sub-lines are not in the data. (4) Favourites and notifications are not shown on Home. (5) Hindi is an unreviewed draft. (6) Banner picture loading with the sign-in header was tested only as the request the app builds, not on a device.
 - **Not verified:** a device or the real API from the app.
+
+## D-0197 Customer notifications screen (M23; no contract change)
+- Status: built by me on the owner's request of 2026-12-20; the wording is my draft and Hindi is unreviewed.
+- The screen reads `GET /notifications` (25 per page, "Show older notifications" for the next page, optional `unreadOnly`) and marks one read with `POST /notifications/{id}/read` when the customer opens it. The server answers 204 and reading twice is harmless.
+- Notices are grouped under Today, Yesterday or the date on the phone's clock. An unread notice says "New" in words (not colour only) and in its screen-reader label.
+- `actionUrl` is NOT followed: the contract does not list the values it can take, so I will not guess how they map to app screens. Opening a notice only expands its text. Owner question: which links should a notice open?
+- Home shows the count of unread notices from one `unreadOnly` read of up to 100 ("100+ new" when more remain). A failed count read shows nothing, not an error.
+- No "mark all as read" operation exists in the contract, so none is offered.
+- The channel filter is the server's: this screen shows whatever `GET /notifications` returns and does not filter by channel.
+

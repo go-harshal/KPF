@@ -25,14 +25,18 @@ export default function HomeScreen({ navigation }) {
   const [ad, setAd] = useState(null);
   const [categories, setCategories] = useState([]);
   const [failed, setFailed] = useState(false);
+  const [unread, setUnread] = useState({ count: 0, more: false });
 
   const load = useCallback(async () => {
     setFailed(false);
-    const [mine, banner, cats] = await Promise.all([
+    const [mine, banner, cats, news] = await Promise.all([
       api.get('/customers/me', { auth: 'required' }),
       api.get('/ads/active', { auth: 'required' }),
       api.get('/catalogue/categories', { auth: 'required', query: { limit: 100 } }),
+      api.get('/notifications', { auth: 'required', query: { unreadOnly: 'true', limit: 100 } }),
     ]);
+    const newsPage = news.ok ? (news.page ?? news.data) : null;
+    setUnread({ count: newsPage?.items?.length ?? 0, more: Boolean(newsPage?.nextCursor) });
     if (mine.ok) setMe(mine.data);
     else setFailed(true);
     setAd(banner.ok ? banner.data : null);
@@ -111,6 +115,12 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.pair}>
             <Button kind="secondary" label={t('ord_title')} onPress={() => navigation.navigate('Orders')} testID="home-orders" />
             <Button kind="secondary" label={t('cart_open')} onPress={() => navigation.navigate('Cart')} testID="home-cart" />
+            <Button
+              kind="secondary"
+              label={unread.count > 0 ? `${t('home_notifications')} (${t(unread.more ? 'home_unreadMore' : 'home_unread', { count: unread.count })})` : t('home_notifications')}
+              onPress={() => navigation.navigate('Notifications')}
+              testID="home-notifications"
+            />
             <Button kind="secondary" label={t('acc_title')} onPress={() => navigation.navigate('Account')} testID="home-account" />
           </View>
         </>
