@@ -661,4 +661,4 @@ Unread notices count in the header (D-0222): the header shows a Notifications bu
 
 Header reads less (D-0223): the header reads cart, account and unread notices on first show, after a change it can see, or when 30 seconds old, not on every page change; placing an order now updates the cart count at once. App tests 217 pass, lint clean. CI run 50780007411 passed.
 
-Order page help shortcut (D-0224): the order page has a Get help with this order button that opens the support form with the order chosen. App tests 219 pass, lint clean. CI result pending.
+Order page help shortcut (D-0224): the order page has a Get help with this order button that opens the support form with the order chosen. App tests 219 pass, lint clean. CI run 50794212813 passed.
