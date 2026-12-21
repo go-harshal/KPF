@@ -622,3 +622,5 @@ Customer favourites built in the app (D-0199): saved-products list with names re
 Customer mark-collected built (D-0200): confirm-once button on a ready order. App tests 177 pass, lint clean, bundles build. CI run 50662812447 passed.
 
 Customer Devices page built (D-0201): sessions list, sign out one, sign out of all. App tests pass, lint clean, bundles build. CI run 50663983278 passed.
+
+Notification links built (D-0202, contract draft.46): the app opens the order, ticket or complaint a notice is about. Owner answers recorded (D-0203). Server still writes no in-app notices. App tests 184 pass, lint clean, bundles build. CI result pending.

@@ -10,12 +10,12 @@ import Screen from '../components/Screen.js';
 import { cartFailure } from '../cart/rules.js';
 import { pickText } from '../catalogue/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
-import { groupByDay, timeText } from '../notifications/rules.js';
+import { groupByDay, routeFor, timeText } from '../notifications/rules.js';
 import { useTheme } from '../theme/useTheme.js';
 
 /**
  * M23. The customer's own in-app notifications, newest first, grouped by day. Unread ones say "New" in words. Opening one marks it read
- * on the server (reading twice is harmless). The list can be narrowed to unread. Only in-app notices are shown here: push and e-mail
+ * on the server (reading twice is harmless) and, when it carries a link the contract lists (D-0202), goes to its subject. The list can be narrowed to unread. Only in-app notices are shown here: push and e-mail
  * are delivered outside the app. Nothing on this page is a price or a payment state; those are read from their own pages.
  */
 export default function NotificationsScreen({ navigation }) {
@@ -59,7 +59,9 @@ export default function NotificationsScreen({ navigation }) {
   };
 
   const read = async n => {
-    setOpen(prev => (prev === n.id ? null : n.id));
+    const target = routeFor(n.actionUrl);
+    if (target) navigation.navigate(target.name, target.params);
+    else setOpen(prev => (prev === n.id ? null : n.id));
     if (n.read) return;
     setProblem(null);
     const res = await api.post(`/notifications/${encodeURIComponent(n.id)}/read`, undefined, { auth: 'required' });
@@ -112,6 +114,7 @@ export default function NotificationsScreen({ navigation }) {
                 testID={`notification-${n.id}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${n.read ? '' : `${t('ntf_new')}. `}${title}. ${timeText(n.createdAt)}`}
+                accessibilityHint={routeFor(n.actionUrl) ? t('ntf_opens') : undefined}
                 accessibilityState={{ expanded }}
                 onPress={() => read(n)}
                 style={[styles.card, { borderColor: n.read ? colors.line : colors.primary, backgroundColor: colors.surface, borderRadius: layout.radius, minHeight: layout.minTouchTarget }]}>

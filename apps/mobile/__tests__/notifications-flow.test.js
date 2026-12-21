@@ -1,7 +1,7 @@
 import { act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf } from '../test-utils/harness.js';
-import { dayLabel, groupByDay, timeText } from '../src/notifications/rules.js';
+import { dayLabel, groupByDay, routeFor, timeText } from '../src/notifications/rules.js';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -116,4 +116,35 @@ test('an empty inbox says so; the inbox reads in Hindi with the notice text in H
   expect(textOf(renderer)).toContain('सूचनाएँ');
   expect(textOf(renderer)).toContain('शीर्षक 1');
   expect(textOf(renderer)).toContain('आज');
+});
+
+test('links: only the listed in-app forms give a screen; anything else gives none', () => {
+  expect(routeFor('app:/orders/o1')).toEqual({ name: 'Order', params: { id: 'o1' } });
+  expect(routeFor('app:/tickets/t_1-x')).toEqual({ name: 'Ticket', params: { id: 't_1-x' } });
+  expect(routeFor('app:/grievances/g1')).toEqual({ name: 'Grievance', params: { id: 'g1' } });
+  expect(routeFor('app:/offers')).toEqual({ name: 'Offers', params: undefined });
+  expect(routeFor('app:/support').name).toBe('Support');
+  for (const bad of [undefined, null, 5, '', 'https://evil.example/x', 'app:/orders/', 'app:/orders/a/b', 'app:/orders/../x', 'app:/payments', 'app:/orders/o1?x=1', 'APP:/orders/o1']) expect(routeFor(bad)).toBeNull();
+});
+
+test('opening a notice with a link marks it read and goes to its order, ticket or complaint; an unknown link only expands it', async () => {
+  const order = { id: 'o1', orderNumber: 'KPF-2026-0001', status: 'NEW', totalPaise: 1000, lines: [], version: 1 };
+  const routes = base({
+    'GET /notifications': page([note('1', { actionUrl: 'app:/orders/o1' }), note('2', { actionUrl: 'https://evil.example/x' }), note('3', { actionUrl: 'app:/tickets/t1' })]),
+    'POST /notifications/1/read': jsonResponse(204, null),
+    'POST /notifications/2/read': jsonResponse(204, null),
+    'GET /orders/o1': { data: order },
+    'GET /tickets/t1': { data: { ticket: { id: 't1', title: 'Wrong weight', status: 'NEW', createdAt: 'x' }, messages: [] } },
+  });
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'home-notifications');
+  expect(byTestId(renderer, 'notification-1')[0].props.accessibilityHint).toBe('Opens the related page');
+  expect(byTestId(renderer, 'notification-2')[0].props.accessibilityHint).toBeUndefined();
+  await press(renderer, 'notification-2');
+  expect(calls(server, 'GET /orders/o1')).toHaveLength(0);
+  expect(textOf(renderer)).toContain('Body 2');
+  await press(renderer, 'notification-1');
+  expect(calls(server, 'POST /notifications/1/read')).toHaveLength(1);
+  expect(calls(server, 'GET /orders/o1').length).toBeGreaterThan(0);
+  expect(textOf(renderer)).toContain('KPF-2026-0001');
 });

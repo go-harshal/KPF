@@ -29,3 +29,18 @@ export function groupByDay(items, now = new Date()) {
   }
   return groups;
 }
+
+const WITH_ID = { orders: 'Order', tickets: 'Ticket', grievances: 'Grievance' };
+const LISTS = { orders: 'Orders', offers: 'Offers', favourites: 'Favourites', support: 'Support' };
+
+/**
+ * Where a notice's link goes: { name, params } for a screen the app has, or null for no link or any form the contract does not list
+ * (an unknown, malformed or hostile link is never followed). The forms are the ones D-0202 fixes in the contract.
+ */
+export function routeFor(actionUrl) {
+  if (typeof actionUrl !== 'string') return null;
+  let m = /^app:\/(orders|tickets|grievances)\/([A-Za-z0-9_-]{1,64})$/.exec(actionUrl);
+  if (m) return { name: WITH_ID[m[1]], params: { id: m[2] } };
+  m = /^app:\/(orders|offers|favourites|support)$/.exec(actionUrl);
+  return m ? { name: LISTS[m[1]], params: undefined } : null;
+}

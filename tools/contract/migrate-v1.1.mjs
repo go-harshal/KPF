@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.45';
+d.info.version = '1.1.0-draft.46';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,20 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.46: what a notification link may hold (D-0202)
+// The owner (2026-12-21): a notification opens its own subject. NotificationResource.actionUrl was a bare string with no stated values, so
+// the app could not know where to go. It is now one of a fixed set of in-app links; anything else is not followed by the app.
+must(S.NotificationResource && S.NotificationResource.properties.actionUrl, 'notification actionUrl exists');
+S.NotificationResource.properties.actionUrl = {
+  type: 'string',
+  maxLength: 300,
+  pattern: '^app:/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^app:/(orders|offers|favourites|support)$',
+  description:
+    'Where the app goes when the notice is opened: app:/orders/{id}, app:/tickets/{id}, app:/grievances/{id}, or the lists app:/orders, app:/offers, app:/favourites, app:/support. The id is the subject the notice is about and belongs to the recipient. Absent when the notice has no subject. The app follows only these forms.',
+};
+note(
+  'N35 draft.46: NotificationResource.actionUrl is limited to a fixed set of in-app links (pattern and description); no operation or required field changes (D-0202)',
+);
 // ---------------------------------------------------------------- draft.45: an order can carry the buyer's GSTIN (D-0192)
 // PRD 12.1 says checkout captures GST information where applicable. The owner (2026-12-19): capture a GSTIN at checkout, never mandatory.
 // The quote request gains an optional gstin (checked for shape only: 15 capital letters and digits; no checksum is claimed) and the order
@@ -3259,7 +3273,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.45:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.46:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

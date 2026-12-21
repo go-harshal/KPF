@@ -378,3 +378,14 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - Account has a Devices row. The page lists the customer's active sessions (`GET /me/sessions`: device name, platform, masked network address, last use). The session in use says "This device" in words and has no sign-out button; another session can be signed out (`DELETE /me/sessions/{id}`), which the server treats as harmless to repeat.
 - "Sign out of all devices" asks once, calls `POST /auth/logout-all`, then runs the normal local sign-out. If the server refuses, the person stays signed in and is told. No token or full address is ever shown (the server sends a masked address).
 - The device name is what the app sends at sign-in: the operating system and version (for example "android 34"), not a model or a name the person chose. A friendlier name would need a device-info library or a name the person types (not built).
+
+## D-0202 Notification links open their own subject (contract draft.46, note N35)
+- Status: owner decision 2026-12-21: "Notification should open the respective notification subject." The link format is my choice.
+- `NotificationResource.actionUrl` is now limited to `app:/orders/{id}`, `app:/tickets/{id}`, `app:/grievances/{id}` and the lists `app:/orders`, `app:/offers`, `app:/favourites`, `app:/support`. Opening a notice marks it read and goes to that page; any other link is not followed (the notice just expands).
+- Gap: no server code creates in-app notices or sets `actionUrl` yet, so no real notice carries a link until the notification writer is built. Whoever builds it must use these forms and only for subjects the recipient owns.
+- Reading the linked order, ticket or complaint is still checked by the server for ownership, so a wrong link cannot show another customer's data.
+
+## D-0203 Owner answers of 2026-12-21 recorded
+- D-0198 (support kinds and priority): owner approved the four kinds and priority NORMAL as built.
+- Management password minimum: owner approved 14 characters for every management role (D-0188, D-0189). The PRD R7-2 wording (12, and 14 for Super Admin) is therefore overridden by the owner; the PRD text still needs the amendment by whoever owns the PRD.
+

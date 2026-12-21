@@ -271,3 +271,7 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 - `OrderQuoteRequest` gains an optional `gstin`; a wrong shape is 422 `GSTIN_NOT_VALID`. The shape is 15 capital letters and digits; no checksum or registry check is made or claimed.
 - `OrderResource` gains an optional `buyerGstin`, present only when one was given. The order keeps the GSTIN from its quote.
 - No path, operation (still 251) or required field changed.
+
+## draft.46 (D-0202: what a notification link may hold)
+- `NotificationResource.actionUrl` is limited by a pattern to `app:/orders/{id}`, `app:/tickets/{id}`, `app:/grievances/{id}` and the lists `app:/orders`, `app:/offers`, `app:/favourites`, `app:/support`.
+- No path, operation (still 251) or required field changed. No server code writes in-app notices yet; this fixes the format they must use.
