@@ -11,7 +11,14 @@ import { createInAppNotifier } from '../notifications/in-app-notifier.js';
 import { createSettingsService } from '../services/settings-service.js';
 import { createDashboardService } from '../services/dashboard-service.js';
 import { createFileStorage } from '../uploads/storage.js';
-import { purgeAbandonedDrafts, purgeAbandonedUploads, purgeUnverifiedRegistrations, sendQueuedEmails, sweepLowStock } from './jobs.js';
+import {
+  purgeAbandonedDrafts,
+  purgeAbandonedUploads,
+  purgeUnverifiedRegistrations,
+  sendQueuedEmails,
+  sweepCouponExpiry,
+  sweepLowStock,
+} from './jobs.js';
 
 const env = loadEnv();
 const log = createLogger({ service: 'kpf-worker' });
@@ -70,6 +77,7 @@ const timers = [
   every(10_000, 'exports', () => exportService.processQueued()),
   every(60_000, 'export-expiry', () => exportService.sweepExpired()),
   every(5 * 60 * 1000, 'low-stock', async () => sweepLowStock({ db, notifier, threshold: await settings.lowStockThreshold() })),
+  every(60 * 60 * 1000, 'coupon-expiry', () => sweepCouponExpiry({ db, notifier })),
   every(60 * 60 * 1000, 'purge', () => purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays })),
   every(60 * 60 * 1000, 'drafts', () => purgeAbandonedDrafts({ db, days: env.draftPurgeDays })),
   every(60 * 60 * 1000, 'uploads', () => purgeAbandonedUploads({ db, storage, hours: uploadPolicy.ABANDONED_UPLOAD_HOURS })),

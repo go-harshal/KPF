@@ -119,7 +119,7 @@ export function buildApp({
   const drafts = createDraftService({ client, db, clock, geography: geography ?? geographyService });
   const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts });
   const pinAssignments = createPinAssignmentService({ client, db, clock });
-  const onboarding = createOnboardingService({ client, db, clock, outbox, log });
+  const baseOnboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
@@ -144,7 +144,7 @@ export function buildApp({
     webhookSecret: rz?.webhookSecret ?? null,
     inventory,
   });
-  const couponService = createCouponService({ client, db, clock });
+  const baseCouponService = createCouponService({ client, db, clock });
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
   const settingsService = createSettingsService({ db, clock });
@@ -165,7 +165,11 @@ export function buildApp({
     orders,
     tickets: ticketService,
     grievances,
+    onboarding,
+    coupons: couponService,
   } = withNotices({
+    onboarding: baseOnboarding,
+    coupons: baseCouponService,
     orders: baseOrders,
     tickets: baseTickets,
     grievances: baseGrievances,

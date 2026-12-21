@@ -26,6 +26,9 @@ export const STATUS_WORDS = Object.freeze({
   ACKNOWLEDGED: { en: 'acknowledged', hi: 'पावती दी गई' },
   ESCALATED: { en: 'passed to a senior', hi: 'वरिष्ठ को भेजा गया' },
 });
+// A date for {{expiryDate}} in the customer's language, in Indian time.
+const dateText = (d, lang) =>
+  new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(d));
 const word = (key, lang) =>
   STATUS_WORDS[key]?.[lang] ??
   String(key ?? '')
@@ -178,6 +181,49 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
       });
     },
 
+    /** An account decision (ACCOUNT_APPROVED or ACCOUNT_REJECTED). No link: the app opens on the account itself. */
+    async account(event, userId, { version } = {}) {
+      const _id = oid(userId);
+      if (!_id) return { written: false, reason: 'NOT_FOUND' };
+      return deliver({ event, customerUserId: _id, link: null, subjectId: String(_id), version: version ?? 0, details: () => ({}) });
+    },
+
+    /** A coupon was assigned to these customers. Keyed by the assignment, so a re-assignment after a revoke notifies again. */
+    async couponAssigned(couponId, customerIds) {
+      const _id = oid(couponId);
+      const c = _id ? await db.collection('coupons').findOne({ _id }, { projection: { code: 1, name: 1, validUntil: 1 } }) : null;
+      if (!c) return { written: 0, reason: 'NOT_FOUND' };
+      const rows = await db
+        .collection('couponAssignments')
+        .find({ couponId: _id, customerUserId: { $in: customerIds.map(oid).filter(Boolean) }, status: 'ACTIVE' })
+        .toArray();
+      let written = 0;
+      for (const a of rows) {
+        const r = await deliver({
+          event: 'COUPON_ASSIGNED',
+          customerUserId: a.customerUserId,
+          link: 'app:/offers',
+          subjectId: String(a._id),
+          version: 1,
+          details: (lang) => ({ couponCode: c.code ?? c.name, expiryDate: c.validUntil ? dateText(c.validUntil, lang) : '' }),
+        });
+        if (r.written) written += 1;
+      }
+      return { written };
+    },
+
+    /** One assignment of a coupon that ends soon. Keyed by the assignment and the end time, so extending the coupon can notify again. */
+    async couponExpiring({ assignment, coupon }) {
+      return deliver({
+        event: 'COUPON_EXPIRING',
+        customerUserId: assignment.customerUserId,
+        link: 'app:/offers',
+        subjectId: String(assignment._id),
+        version: new Date(coupon.validUntil).getTime(),
+        details: (lang) => ({ couponCode: coupon.code ?? coupon.name, expiryDate: dateText(coupon.validUntil, lang) }),
+      });
+    },
+
     /** `statusKey` names the words for {{status}} (see STATUS_WORDS); defaults to the order's own status. */
     async order(event, id, { version, statusKey } = {}) {
       const _id = oid(id);
@@ -236,7 +282,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
  * Wraps the order, ticket and grievance services so the change they make also writes the customer's notice. Only the listed
  * operations are wrapped; every result passes through unchanged and a notice problem never reaches the caller.
  */
-export function withNotices({ orders, tickets, grievances, notifier }) {
+export function withNotices({ orders, tickets, grievances, notifier, onboarding = null, coupons = null }) {
   const after = (service, name, fn) => {
     const original = service[name].bind(service);
     return async (...args) => {
@@ -250,7 +296,30 @@ export function withNotices({ orders, tickets, grievances, notifier }) {
     };
   };
   const dataOf = (r) => r?.data ?? r?.body ?? null;
+  const decided = (event) => (r, args) => {
+    // a replayed request returns the same answer; the notice's own repeat key keeps it from being written twice
+    const id = args?.id ?? dataOf(r)?.id;
+    return notifier.account(event, id, { version: dataOf(r)?.version ?? r?.version });
+  };
   return {
+    ...(onboarding
+      ? {
+          onboarding: {
+            ...onboarding,
+            review: after(onboarding, 'review', (r, args) =>
+              decided(args?.operationId === 'post_admin_onboarding_id_reject' ? 'ACCOUNT_REJECTED' : 'ACCOUNT_APPROVED')(r, args),
+            ),
+          },
+        }
+      : {}),
+    ...(coupons
+      ? {
+          coupons: {
+            ...coupons,
+            assign: after(coupons, 'assign', (r, args) => notifier.couponAssigned(args?.id, args?.body?.customerIds ?? [])),
+          },
+        }
+      : {}),
     orders: {
       ...orders,
       placeOrder: after(orders, 'placeOrder', async (r) => {

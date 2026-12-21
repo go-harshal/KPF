@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { createInAppNotifier } from '../src/notifications/in-app-notifier.js';
-import { sweepLowStock } from '../src/worker/jobs.js';
+import { sweepCouponExpiry, sweepLowStock } from '../src/worker/jobs.js';
 import { createNotificationService } from '../src/services/notification-service.js';
 
 const URI = process.env.MONGODB_URI;
@@ -156,5 +156,59 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     await assert.rejects(() => service.markRead({ user: { _id: other }, id: inbox.items[0].id, staff: true }), { status: 404 });
     await service.markRead({ user: { _id: admin }, id: inbox.items[0].id, staff: true });
     assert.equal((await service.list({ user: { _id: admin }, query: { unreadOnly: 'true' }, staff: true })).items.length, 0);
+  });
+
+  test('account and coupon notices pass validation, show in the customer inbox with their link, and the coupon sweep alerts once', async () => {
+    const db = ctx.db;
+    const at = new Date();
+    const userId = new ObjectId();
+    await db.collection('users').insertOne({ _id: userId, fullName: 'Ravi Patel' }, { bypassDocumentValidation: true });
+    const events = ['ACCOUNT_APPROVED', 'COUPON_ASSIGNED', 'COUPON_EXPIRING'];
+    await db.collection('notificationConfig').updateOne(
+      { _id: 'ROUTING' },
+      {
+        $set: { routes: events.map((event) => ({ event, channels: ['IN_APP'], enabled: true })), version: 4, updatedAt: at },
+        $setOnInsert: { createdAt: at },
+      },
+      { upsert: true, bypassDocumentValidation: true },
+    );
+    await db.collection('notificationTemplates').insertMany(
+      events.flatMap((key) =>
+        ['en', 'hi'].map((language) => ({
+          key,
+          channel: 'IN_APP',
+          language,
+          body: 'x',
+          status: 'PUBLISHED',
+          publishedSnapshot: { subject: null, body: '{{customerName}} {{couponCode}} {{expiryDate}}', version: 1, publishedAt: at },
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        })),
+      ),
+      { bypassDocumentValidation: true },
+    );
+    const couponId = new ObjectId();
+    await db
+      .collection('coupons')
+      .insertOne(
+        { _id: couponId, code: 'WELCOME10', name: 'Welcome', status: 'PUBLISHED', validUntil: new Date(at.getTime() + 24 * 3600 * 1000) },
+        { bypassDocumentValidation: true },
+      );
+    await db
+      .collection('couponAssignments')
+      .insertOne(
+        { _id: new ObjectId(), couponId, customerUserId: userId, status: 'ACTIVE', assignedAt: at },
+        { bypassDocumentValidation: true },
+      );
+    const notifier = createInAppNotifier({ db });
+    assert.equal((await notifier.account('ACCOUNT_APPROVED', String(userId), { version: 2 })).written, true);
+    assert.equal((await notifier.couponAssigned(String(couponId), [String(userId)])).written, 1);
+    assert.deepEqual(await sweepCouponExpiry({ db, notifier }), { notified: 1 });
+    assert.deepEqual(await sweepCouponExpiry({ db, notifier }), { notified: 0 });
+    const inbox = await createNotificationService({ db }).list({ user: { _id: userId }, query: {} });
+    assert.equal(inbox.items.length, 3);
+    const links = inbox.items.map((i) => i.actionUrl ?? null).sort();
+    assert.deepEqual(links, [null, 'app:/offers', 'app:/offers']);
   });
 });

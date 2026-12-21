@@ -291,3 +291,24 @@ export async function sweepLowStock({ db, notifier, threshold, clock = () => new
   }
   return { cleared: cleared.modifiedCount, alerted };
 }
+
+// Tells a customer once that a coupon assigned to them ends soon (COUPON_EXPIRING, PRD 17.5). The window is three days (D-0206). The
+// notice's own repeat key (assignment and end time) stops a second notice; if the Super Admin extends the coupon, a new end time
+// notifies again. Only published coupons that have not ended, and only assignments that are still active, are looked at.
+export async function sweepCouponExpiry({ db, notifier, clock = () => new Date(), days = 3, batchSize = 200 }) {
+  const now = clock();
+  const until = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  const coupons = await db
+    .collection('coupons')
+    .find({ status: 'PUBLISHED', validUntil: { $gt: now, $lte: until } }, { limit: batchSize })
+    .toArray();
+  let notified = 0;
+  for (const coupon of coupons) {
+    const rows = await db.collection('couponAssignments').find({ couponId: coupon._id, status: 'ACTIVE' }).toArray();
+    for (const assignment of rows) {
+      const r = await notifier.couponExpiring({ assignment, coupon });
+      if (r.written) notified += 1;
+    }
+  }
+  return { notified };
+}

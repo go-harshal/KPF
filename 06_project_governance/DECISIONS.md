@@ -411,3 +411,12 @@ Owner request 2026-12-20 ("continue"; I chose these next). PRD 15 (offers, banne
 - **Same rules as customer notices:** only the Super Admin's published wording in both languages is used and only when the event is on for in-app; best effort after commit; a crash between the change and the notice loses that notice.
 - **NOT wired:** CASH_REQUEST_PENDING (there is no cash module yet), notices for new customer sign-ups, payments needing review and imports. Push and e-mail copies do not exist (OPEN-19).
 - **Owner approval:** taken under the standing "decide to the best of your knowledge" instruction; the wording and Hindi stay unreviewed.
+
+## D-0206 Customer notices for account decisions and coupons (2026-12-21, owner request "customer notices for account, payment, cash and coupon changes")
+
+- **Wired:** ACCOUNT_APPROVED (approve and override-approve) and ACCOUNT_REJECTED after the decision commits; COUPON_ASSIGNED when a Super Admin or General Manager assigns a coupon to a customer; COUPON_EXPIRING from an hourly background check.
+- **Account notices carry no link and no reason.** The rejection reason and remarks stay in the app's account page; the notice only says a decision was made, like the e-mail already does. Each decision writes one notice (repeat key = customer and registration version).
+- **Coupon assigned:** one notice per active assignment, keyed by the assignment, so a re-assignment after a revoke notifies again; it opens the offers list (`app:/offers`). `{{couponCode}}` is the coupon code, or its name when it has no code; `{{expiryDate}}` is the end date in Indian time, empty when the coupon has none.
+- **Coupon expiring:** my choice (not in the PRD): notify once when a published coupon ends within three days. Keyed by assignment and end time, so extending the coupon can notify again. Revoked assignments and ended or unpublished coupons are skipped.
+- **Same rules as every notice:** only the Super Admin's published wording in both languages, only when the event is on for in-app; best effort after commit.
+- **NOT wired, and why:** PAYMENT_CONFIRMED and CASH_REQUEST_DECIDED (payment and cash modules do not exist: Razorpay credentials, cash collection not built); ACCOUNT_REGISTERED (no point in the flow where the customer is signed in and holds an inbox is agreed; the registration e-mail already covers it); ACCOUNT_DEACTIVATED (customer suspend/reactivate is not built). The events stay in the Super Admin's list.

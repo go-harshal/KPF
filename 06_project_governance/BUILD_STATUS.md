@@ -628,3 +628,5 @@ Notification links built (D-0202, contract draft.46): the app opens the order, t
 In-app notice writer built (D-0204, SEC-119): orders, tickets and complaints write the customer's notice from the Super Admin's published wording, with links, after commit, without duplicates. New event GRIEVANCE_UPDATED. NOT done: staff, account, payment and coupon notices; push and e-mail. CI run 50713591350 passed.
 
 Staff notices and staff inbox built (D-0205, SEC-120, contract draft.47): Super Admin and General Manager get in-app notices for orders awaiting review, escalated tickets and low stock, with a bell and an inbox page in the portal. NOT done: cash-request notices (no cash module), push and e-mail. CI run 50716183854 passed.
+
+Customer account and coupon notices built (D-0206, SEC-121): account approved or rejected, coupon assigned, coupon ending within three days. NOT done: payment and cash notices (modules not built), registered and deactivated notices. CI result pending.
