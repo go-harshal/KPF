@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.47';
+d.info.version = '1.1.0-draft.48';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,39 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.48: customer account status (D-0207)
+// PRD 7.4 lists Suspended and Deactivated customer states and 7.6 lets Super Admin and General Manager deactivate and reactivate users,
+// but the contract had operations for management accounts only. Three operations change a customer's account status. They reuse the
+// management accounts' request (a reason and the version the person saw); the version is the customer's own, as in GET /admin/customers/{id}.
+for (const [verb, what] of [
+  [
+    'suspend',
+    'Suspend a customer. An Active customer becomes Suspended: signed out everywhere, no catalogue, cart or orders, but sign-in, grievance and privacy requests stay available (PRD 7.4). 409 when the customer is not Active.',
+  ],
+  [
+    'deactivate',
+    'Deactivate a customer. An Active or Suspended customer becomes Deactivated: signed out everywhere and no access at all (PRD 7.4, 7.6). 409 when the customer is not Active or Suspended.',
+  ],
+  [
+    'reactivate',
+    'Reactivate a customer. A Suspended or Deactivated customer who was approved becomes Active again. 409 for a customer who was never approved. Needs a recent second step.',
+  ],
+])
+  add({
+    method: 'post',
+    path: `/admin/customers/{id}/${verb}`,
+    id: `post_admin_customers_id_${verb}`,
+    tag: 'Administration',
+    summary: `${verb[0].toUpperCase()}${verb.slice(1)} a customer account`,
+    desc: `${what} A reason is required and audited; the customer is told by e-mail that the status changed, never the reason. Open orders are not cancelled by this operation.`,
+    sec: 'admin',
+    req: 'UserStatusChangeRequest',
+    res: 'CustomerResource',
+    params: ['id'],
+    roles: SAGM,
+  });
+note('N37 draft.48: customer suspend, deactivate and reactivate, three operations on /admin/customers/{id} (D-0207)');
+
 // ---------------------------------------------------------------- draft.47: the staff notification inbox (D-0205)
 // PRD 17.5 sends in-app notices to staff too (order awaiting review, ticket escalated, low stock). The customer inbox is customer-only, so
 // staff get two operations of their own: list the signed-in staff member's notices and mark one read. The notice has the same shape as the
@@ -3324,7 +3357,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.47:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.48:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

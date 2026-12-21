@@ -682,6 +682,24 @@ export const OPERATIONS = Object.freeze({
   get_admin_customers: { m: 'GET', p: '/admin/customers', kind: 'management', fn: 'endUsers', level: 'read' },
   get_admin_customers_id: { m: 'GET', p: '/admin/customers/{id}', kind: 'management', fn: 'endUsers', level: 'read' },
   patch_admin_customers_id: { m: 'PATCH', p: '/admin/customers/{id}', kind: 'management', fn: 'endUsers', level: 'write' },
+  // Customer account status (D-0207). Super Admin and General Manager, the same people who edit a customer (endUsers write). Putting a
+  // customer back to ACTIVE needs the second step, like reactivating a management account.
+  post_admin_customers_id_suspend: { m: 'POST', p: '/admin/customers/{id}/suspend', kind: 'management', fn: 'endUsers', level: 'write' },
+  post_admin_customers_id_deactivate: {
+    m: 'POST',
+    p: '/admin/customers/{id}/deactivate',
+    kind: 'management',
+    fn: 'endUsers',
+    level: 'write',
+  },
+  post_admin_customers_id_reactivate: {
+    m: 'POST',
+    p: '/admin/customers/{id}/reactivate',
+    kind: 'management',
+    fn: 'endUsers',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_auth_admin_login: {
     m: 'POST',
     p: '/auth/admin/login',

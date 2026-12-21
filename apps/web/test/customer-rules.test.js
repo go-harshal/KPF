@@ -31,3 +31,26 @@ test('mistakes are listed with the API reason codes and nothing is sent for them
   const many = customerPatch(current, { fullName: '', alternateMobile: '1', gstin: '1', additionalInformation: 'x'.repeat(1001) });
   assert.deepEqual(many.problems, ['NAME_LENGTH', 'MOBILE_NOT_VALID', 'GSTIN_NOT_VALID', 'INFO_LENGTH']);
 });
+
+import { reasonProblem, statusActions } from '../lib/customer-rules.js';
+import { messages as allMessages } from '../lib/i18n.js';
+
+test('P1-506 the customer page offers only the status changes that fit, and needs a reason of 3 to 500 characters', () => {
+  assert.deepEqual(statusActions('ACTIVE'), ['suspend', 'deactivate']);
+  assert.deepEqual(statusActions('SUSPENDED'), ['reactivate', 'deactivate']);
+  assert.deepEqual(statusActions('DEACTIVATED'), ['reactivate']);
+  for (const s of ['PENDING_APPROVAL', 'REJECTED', 'DRAFT', 'DELETED', undefined]) assert.deepEqual(statusActions(s), [], String(s));
+  assert.equal(reasonProblem('ab'), 'TOO_SHORT');
+  assert.equal(reasonProblem('   a  '), 'TOO_SHORT');
+  assert.equal(reasonProblem('Unpaid dues'), null);
+  assert.equal(reasonProblem('x'.repeat(501)), 'TOO_LONG');
+  assert.equal(reasonProblem(undefined), 'TOO_SHORT');
+});
+
+test('P1-507 every customer status word exists in English and Hindi', () => {
+  const keys = Object.keys(allMessages.en).filter((k) =>
+    /^custd_(do|help|confirm|reason|msg_status|msg_neverApproved|msg_stepCancelled|statusGroup)/.test(k),
+  );
+  assert.ok(keys.length >= 16);
+  for (const k of keys) assert.ok(allMessages.hi[k], `Hindi ${k}`);
+});

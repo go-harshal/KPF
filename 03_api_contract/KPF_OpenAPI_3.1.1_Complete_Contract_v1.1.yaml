@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.47
+  version: 1.1.0-draft.48
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.47:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.48:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,203 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/customers/{id}/suspend:
+    post:
+      tags:
+        - Administration
+      operationId: post_admin_customers_id_suspend
+      summary: Suspend a customer account
+      description: "Suspend a customer. An Active customer becomes Suspended: signed out everywhere, no catalogue, cart or orders, but sign-in, grievance and privacy requests stay available (PRD 7.4). 409 when the customer is not Active. A reason is required and audited; the customer is told by e-mail that the status changed, never the reason. Open orders are not cancelled by this operation."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserStatusChangeRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: customers:suspend
+      x-record-scope: role-policy
+      x-audit-event:
+        name: customers.suspend
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+  /admin/customers/{id}/deactivate:
+    post:
+      tags:
+        - Administration
+      operationId: post_admin_customers_id_deactivate
+      summary: Deactivate a customer account
+      description: "Deactivate a customer. An Active or Suspended customer becomes Deactivated: signed out everywhere and no access at all (PRD 7.4, 7.6). 409 when the customer is not Active or Suspended. A reason is required and audited; the customer is told by e-mail that the status changed, never the reason. Open orders are not cancelled by this operation."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserStatusChangeRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: customers:deactivate
+      x-record-scope: role-policy
+      x-audit-event:
+        name: customers.deactivate
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: endUsers
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+  /admin/customers/{id}/reactivate:
+    post:
+      tags:
+        - Administration
+      operationId: post_admin_customers_id_reactivate
+      summary: Reactivate a customer account
+      description: Reactivate a customer. A Suspended or Deactivated customer who was approved becomes Active again. 409 for a customer who was never approved. Needs a recent second step. A reason is required and audited; the customer is told by e-mail that the status changed, never the reason. Open orders are not cancelled by this operation.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserStatusChangeRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: customers:reactivate
+      x-record-scope: role-policy
+      x-audit-event:
+        name: customers.reactivate
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: endUsers
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/notifications:
     get:
       tags:

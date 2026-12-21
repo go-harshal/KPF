@@ -88,6 +88,7 @@ import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD } from './services/g
 import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
 import { createMfaRequirementService } from './services/mfa-requirement-service.js';
+import { createCustomerStatusService } from './services/customer-status-service.js';
 import { createOnboardingService } from './services/onboarding-service.js';
 import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
@@ -175,6 +176,7 @@ export function buildApp({
     grievances: baseGrievances,
     notifier: createInAppNotifier({ db, clock, log }),
   });
+  const customerStatus = createCustomerStatusService({ client, db, clock, outbox, log, onboarding });
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
@@ -196,7 +198,7 @@ export function buildApp({
     ...createDraftHandlers({ drafts, onboarding }),
     ...createHandoffHandlers({ handoffs, drafts }),
     ...createCustomerSelfHandlers({ customerSelf }),
-    ...createAdminCustomerHandlers({ onboarding, customerSelf }),
+    ...createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus }),
     ...createAddressHandlers({ addressBook }),
     ...createUserAdminHandlers({ userAdmin, staffInvites }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),

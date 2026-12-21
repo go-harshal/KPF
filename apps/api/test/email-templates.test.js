@@ -19,7 +19,10 @@ const BILINGUAL = {
 test('templates: each one renders in English and Hindi with no gaps, and Hindi really is Devanagari', () => {
   assert.deepEqual([...TEMPLATE_NAMES].sort(), [
     'account_approved',
+    'account_deactivated',
+    'account_reactivated',
     'account_rejected',
+    'account_suspended',
     'details_in_use',
     'grievance_copy',
     'handoff_verify_email',
@@ -73,7 +76,7 @@ test('templates: the reset notice never carries the reason or any secret, and no
 });
 
 test('templates: the decision emails never carry the rejection reason or any profile detail', () => {
-  for (const name of ['account_approved', 'account_rejected'])
+  for (const name of ['account_approved', 'account_rejected', 'account_suspended', 'account_deactivated', 'account_reactivated'])
     for (const locale of ['en', 'hi']) {
       const m = render(name, locale, { reason: 'SECRET-REASON', fullName: 'SECRET-NAME', email: 'secret@example.test' });
       assert.ok(

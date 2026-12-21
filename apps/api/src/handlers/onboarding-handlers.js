@@ -61,8 +61,17 @@ export function createOnboardingHandlers({ onboarding }) {
 
 // Staff view of customers (GET list, GET one, PATCH). The edit needs the engine to see the record only to refuse Marketing, which
 // has no write grant at all, so nothing is loaded for it. The version comes from If-Match (required; the contract's 428).
-export function createAdminCustomerHandlers({ onboarding, customerSelf }) {
+export function createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus }) {
+  const status = (method) => ({
+    handle: async ({ req, user, ip }) => {
+      const r = await customerStatus[method]({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id });
+      return { status: r.status, data: r.data, headers: { ETag: etagFor(r.version) } };
+    },
+  });
   return {
+    post_admin_customers_id_suspend: status('suspend'),
+    post_admin_customers_id_deactivate: status('deactivate'),
+    post_admin_customers_id_reactivate: status('reactivate'),
     get_admin_customers: {
       handle: async ({ req, decision }) => ({
         status: 200,

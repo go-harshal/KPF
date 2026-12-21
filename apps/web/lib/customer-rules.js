@@ -32,3 +32,13 @@ export function customerPatch(current, fields) {
   }
   return { body, problems };
 }
+
+// Account status changes (D-0207): which buttons a customer in each status offers. The server decides again.
+const STATUS_ACTIONS = { ACTIVE: ['suspend', 'deactivate'], SUSPENDED: ['reactivate', 'deactivate'], DEACTIVATED: ['reactivate'] };
+export const statusActions = (status) => STATUS_ACTIONS[status] ?? [];
+
+// The reason is required, 3 to 500 characters; it is kept in the audit log and never e-mailed.
+export const reasonProblem = (text) => {
+  const n = String(text ?? '').trim().length;
+  return n < 3 ? 'TOO_SHORT' : n > 500 ? 'TOO_LONG' : null;
+};

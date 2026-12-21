@@ -1113,6 +1113,82 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('customer account status: suspend, deactivate, reactivate (D-0207)', () => {
+    const act = (role, id, verb, body, token) =>
+      call('POST', `/admin/customers/${id}/${verb}`, { token: token ?? staff[role].token, body });
+    const statusOf = async (id) => (await users().findOne({ _id: new ObjectId(id) })).accountStatus;
+    const versionOf = async (id) => (await ctx.db.collection('customerProfiles').findOne({ userId: new ObjectId(id) })).version;
+    let c;
+    before(async () => {
+      c = await newCustomer();
+      const ok = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    });
+
+    test('who may change a status: not Assistant Manager, not Marketing, not the customer; a bad body or version is refused', async () => {
+      const v = await versionOf(c.id);
+      const body = { reason: 'Unpaid dues reported', expectedVersion: v };
+      assert.equal((await act('ASSISTANT_MANAGER', c.id, 'suspend', body)).status, 403);
+      assert.equal((await act('GENERAL_MANAGER', c.id, 'suspend', body, c.token)).status, 403);
+      assert.equal((await call('POST', `/admin/customers/${c.id}/suspend`, { body })).status, 401);
+      for (const bad of [{ expectedVersion: v }, { reason: 'ab', expectedVersion: v }, { reason: 'fine reason' }, { ...body, extra: 1 }])
+        assert.equal((await act('GENERAL_MANAGER', c.id, 'suspend', bad)).status, 422, JSON.stringify(bad));
+      assert.equal((await act('GENERAL_MANAGER', c.id, 'suspend', { ...body, expectedVersion: v + 5 })).status, 412);
+      assert.equal((await act('GENERAL_MANAGER', placeId(97), 'suspend', body)).status, 404);
+      assert.equal(await statusOf(c.id), 'ACTIVE', 'nothing changed');
+    });
+
+    test('suspend signs the customer out and keeps sign-in, then reactivate restores access; each writes an audit event and one e-mail', async () => {
+      const before1 = await act('GENERAL_MANAGER', c.id, 'reactivate', { reason: 'Not suspended', expectedVersion: await versionOf(c.id) });
+      assert.equal(before1.status, 409, 'an Active customer cannot be reactivated');
+      const r = await act('GENERAL_MANAGER', c.id, 'suspend', { reason: 'Unpaid dues reported', expectedVersion: await versionOf(c.id) });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.status, 'SUSPENDED');
+      assert.equal(await statusOf(c.id), 'SUSPENDED');
+      assert.equal((await call('GET', '/customers/me', { token: c.token })).status, 401, 'the old token stopped working');
+      const login = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'phone' } });
+      assert.equal(login.status, 200, 'a suspended customer can still sign in');
+      assert.equal((await call('GET', '/catalogue/products', { token: login.json.data.accessToken })).status, 403, 'but cannot browse');
+      assert.equal(
+        (await act('GENERAL_MANAGER', c.id, 'suspend', { reason: 'Again', expectedVersion: await versionOf(c.id) })).status,
+        409,
+      );
+      const back = await act('GENERAL_MANAGER', c.id, 'reactivate', { reason: 'Dues paid', expectedVersion: await versionOf(c.id) });
+      assert.equal(back.status, 200, JSON.stringify(back.json));
+      assert.equal(await statusOf(c.id), 'ACTIVE');
+      const audits = await ctx.db
+        .collection('auditEvents')
+        .find({ targetId: c.id, action: { $regex: '^customer\\.' } })
+        .toArray();
+      assert.deepEqual(audits.map((a) => a.action).sort(), ['customer.reactivate', 'customer.suspend']);
+      assert.ok(audits.every((a) => typeof a.reason === 'string' && a.reason.length >= 3));
+      assert.equal((await outbox(c.email, 'account_suspended')).length, 1);
+      assert.equal((await outbox(c.email, 'account_reactivated')).length, 1);
+      const mail = (await outbox(c.email, 'account_suspended'))[0];
+      assert.ok(!JSON.stringify(mail).includes('Unpaid dues'), 'the reason is never e-mailed');
+    });
+
+    test('deactivate removes all access, and a customer who was never approved cannot be made active', async () => {
+      const r = await act('SUPER_ADMIN', c.id, 'deactivate', { reason: 'Closed the business', expectedVersion: await versionOf(c.id) });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(await statusOf(c.id), 'DEACTIVATED');
+      const login = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'phone' } });
+      assert.notEqual(login.status, 200, 'a deactivated customer cannot sign in');
+      assert.equal((await outbox(c.email, 'account_deactivated')).length, 1);
+      const raw = await users().findOne({ _id: new ObjectId(c.id) });
+      assert.equal(raw.deactivationReason, 'Closed the business');
+      const fresh = await newCustomer();
+      assert.equal(
+        (await act('SUPER_ADMIN', fresh.id, 'deactivate', { reason: 'Test', expectedVersion: 1 })).status,
+        409,
+        'not Active yet',
+      );
+      const back = await act('SUPER_ADMIN', c.id, 'reactivate', { reason: 'Reopened', expectedVersion: await versionOf(c.id) });
+      assert.equal(back.status, 200, JSON.stringify(back.json));
+      assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).deactivationReason, null);
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

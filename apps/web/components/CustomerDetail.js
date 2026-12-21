@@ -5,7 +5,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
-import { customerPatch } from '../lib/customer-rules.js';
+import { customerPatch, reasonProblem, statusActions } from '../lib/customer-rules.js';
+import useStepUp from './use-step-up.js';
 import { messages } from '../lib/i18n.js';
 
 const EMPTY = { fullName: '', alternateMobile: '', gstin: '', additionalInformation: '' };
@@ -21,6 +22,10 @@ export default function CustomerDetail({ lang, id, canWrite = false }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const panel = useRef(null);
+  const { guard, panel: stepUp } = useStepUp(lang);
+  const [verb, setVerb] = useState(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
   const note = useRef(null);
 
   useEffect(() => {
@@ -89,6 +94,35 @@ export default function CustomerDetail({ lang, id, canWrite = false }) {
     } else setResult('failed');
   }
 
+  async function changeStatus(e) {
+    e.preventDefault();
+    const bad = reasonProblem(reason);
+    if (bad) {
+      setReasonError(bad);
+      return;
+    }
+    setReasonError('');
+    setBusy(true);
+    guard(
+      () => apiSend('POST', `/admin/customers/${encodeURIComponent(id)}/${verb}`, { reason: reason.trim(), expectedVersion: c.version }),
+      (res) => {
+        setBusy(false);
+        if (res.ok) {
+          setC(res.data);
+          setEtag(res.etag);
+          setVerb(null);
+          setReason('');
+          setResult(`status_${verb}`);
+        } else if (res.status === 412) setResult('stale');
+        else if (res.status === 409) setResult(res.code === 'NEVER_APPROVED' ? 'neverApproved' : 'statusNotAllowed');
+        else if (res.status === 404) setResult('gone');
+        else if (res.status === 403) setResult(res.code === 'STEP_UP_CANCELLED' ? 'stepCancelled' : 'denied');
+        else if (res.status === 422) setReasonError('INVALID');
+        else setResult('failed');
+      },
+    );
+  }
+
   const fact = (label, value) => (
     <div className="fact">
       <dt>{label}</dt>
@@ -96,7 +130,7 @@ export default function CustomerDetail({ lang, id, canWrite = false }) {
     </div>
   );
   const isActive = c?.status === 'ACTIVE';
-  const good = result === 'saved' || result === 'unchanged';
+  const good = result === 'saved' || result === 'unchanged' || result.startsWith('status_');
 
   return (
     <section aria-labelledby="custd-h">
@@ -143,6 +177,59 @@ export default function CustomerDetail({ lang, id, canWrite = false }) {
               </button>
             </div>
           )}
+          {canWrite && !editing && statusActions(c.status).length > 0 && (
+            <div className="actions" role="group" aria-label={t.custd_statusGroup}>
+              {statusActions(c.status).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="button--secondary"
+                  aria-pressed={verb === v}
+                  onClick={() => {
+                    setVerb(v);
+                    setReason('');
+                    setReasonError('');
+                    setResult('');
+                  }}
+                >
+                  {t[`custd_do_${v}`]}
+                </button>
+              ))}
+            </div>
+          )}
+          {canWrite && verb && statusActions(c.status).includes(verb) && (
+            <form className="panel" onSubmit={changeStatus} noValidate aria-labelledby="custd-status-h">
+              <h2 id="custd-status-h">{t[`custd_do_${verb}`]}</h2>
+              <p>{t[`custd_help_${verb}`]}</p>
+              <label>
+                {t.custd_reason}
+                <textarea
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setReasonError('');
+                  }}
+                  rows={3}
+                  maxLength={500}
+                  aria-invalid={reasonError ? 'true' : undefined}
+                />
+              </label>
+              {reasonError && (
+                <p role="alert" className="form-error">
+                  {t[`custd_reason_${reasonError}`] ?? t.custd_msg_invalid}
+                </p>
+              )}
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {busy ? t.users_loading : t[`custd_confirm_${verb}`]}
+                </button>
+                <button type="button" className="button--secondary" onClick={() => setVerb(null)} disabled={busy}>
+                  {t.od_cancel}
+                </button>
+              </div>
+            </form>
+          )}
+          {stepUp}
           {editing && (
             <form className="panel" onSubmit={save} noValidate aria-labelledby="custd-edit-h">
               <h2 id="custd-edit-h" tabIndex={-1} ref={panel}>

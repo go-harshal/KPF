@@ -279,3 +279,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.47 (D-0205: the staff notification inbox)
 - New `GET /admin/notifications` (`get_admin_notifications`, optional `unreadOnly`) and `POST /admin/notifications/{id}/read` (`post_admin_notifications_id_read`), both self operations of any signed-in management user; operations 251 to 253.
 - New `AdminNotificationResource`: like the customer's, with `actionUrl` limited to `/portal/orders/{id}`, `/portal/tickets/{id}` or `/portal/inventory`.
+
+## draft.48 (D-0207: customer account status)
+- New `POST /admin/customers/{id}/suspend`, `/deactivate` and `/reactivate` (`post_admin_customers_id_suspend`, `_deactivate`, `_reactivate`), Super Admin and General Manager; operations 253 to 256. Request `UserStatusChangeRequest`, answer `CustomerResource`.

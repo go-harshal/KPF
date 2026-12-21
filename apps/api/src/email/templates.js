@@ -169,6 +169,42 @@ const T = {
         `नमस्कार,\n\nआपका ${BRAND} पंजीकरण स्वीकृत नहीं हुआ। कारण जानने के लिए ऐप खोलकर लॉग इन करें। कारण इस ईमेल में नहीं लिखा है।\n\nयदि आपने हमारे साथ पंजीकरण नहीं किया था, तो कृपया इस ईमेल को अनदेखा करें।\n\n${BRAND}`,
     },
   },
+  account_suspended: {
+    en: {
+      subject: `${BRAND}: your account is suspended`,
+      body: () =>
+        `Hello,\n\nYour ${BRAND} account has been suspended. You cannot place orders for now. You can still sign in to raise a complaint or a privacy request. The reason is not written in this email.\n\nIf you have questions, contact us through the app or the business contact.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका खाता निलंबित किया गया है`,
+      body: () =>
+        `नमस्कार,\n\nआपका ${BRAND} खाता निलंबित कर दिया गया है। फ़िलहाल आप ऑर्डर नहीं दे सकते। आप शिकायत या गोपनीयता अनुरोध के लिए अब भी लॉग इन कर सकते हैं। कारण इस ईमेल में नहीं लिखा है।\n\nकोई प्रश्न हो तो ऐप या व्यवसाय के संपर्क माध्यम से हमसे बात करें।\n\n${BRAND}`,
+    },
+  },
+  account_deactivated: {
+    en: {
+      subject: `${BRAND}: your account is deactivated`,
+      body: () =>
+        `Hello,\n\nYour ${BRAND} account has been deactivated and can no longer be used to sign in. The reason is not written in this email.\n\nIf you have questions, contact us through the app or the business contact.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका खाता निष्क्रिय किया गया है`,
+      body: () =>
+        `नमस्कार,\n\nआपका ${BRAND} खाता निष्क्रिय कर दिया गया है और अब लॉग इन के लिए उपयोग नहीं किया जा सकता। कारण इस ईमेल में नहीं लिखा है।\n\nकोई प्रश्न हो तो ऐप या व्यवसाय के संपर्क माध्यम से हमसे बात करें।\n\n${BRAND}`,
+    },
+  },
+  account_reactivated: {
+    en: {
+      subject: `${BRAND}: your account is active again`,
+      body: () =>
+        `Hello,\n\nYour ${BRAND} account is active again. Open the app and sign in to continue.\n\nIf you have questions, contact us through the app or the business contact.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका खाता फिर से सक्रिय है`,
+      body: () =>
+        `नमस्कार,\n\nआपका ${BRAND} खाता फिर से सक्रिय हो गया है। जारी रखने के लिए ऐप खोलकर लॉग इन करें।\n\nकोई प्रश्न हो तो ऐप या व्यवसाय के संपर्क माध्यम से हमसे बात करें।\n\n${BRAND}`,
+    },
+  },
   mfa_reset_notice: {
     en: {
       subject: `${BRAND}: your two-step verification was reset`,
