@@ -51,6 +51,7 @@ import { createExportService } from './services/export-service.js';
 import { createExportHandlers } from './handlers/export-handlers.js';
 import { createImportHandlers } from './handlers/import-handlers.js';
 import { createImportService } from './services/import-service.js';
+import { createInAppNotifier, withNotices } from './notifications/in-app-notifier.js';
 import { createNotificationService } from './services/notification-service.js';
 import { createNotificationConfigHandlers, createNotificationHandlers } from './handlers/notification-handlers.js';
 import { createNotificationConfigService } from './services/notification-config-service.js';
@@ -131,7 +132,7 @@ export function buildApp({
   const catalogueRead = createCatalogueReadService({ db, clock });
   const inventory = createInventoryService({ client, db, clock });
   const couponPricing = createCouponPricing({ db, clock });
-  const orders = createOrderService({ client, db, clock, catalogueRead, inventory, coupons: couponPricing });
+  const baseOrders = createOrderService({ client, db, clock, catalogueRead, inventory, coupons: couponPricing });
   const rz = env.razorpay;
   const paymentGateway =
     gateway ?? (rz?.keyId && rz?.keySecret ? createRazorpayGateway({ keyId: rz.keyId, keySecret: rz.keySecret }) : null);
@@ -156,9 +157,20 @@ export function buildApp({
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
-  const ticketService = createTicketService({ client, db, clock });
+  const baseTickets = createTicketService({ client, db, clock });
   const privacy = createPrivacyRequestService({ client, db, config: env, clock });
-  const grievances = createGrievanceService({ client, db, config: env, outbox, clock });
+  const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });
+  // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).
+  const {
+    orders,
+    tickets: ticketService,
+    grievances,
+  } = withNotices({
+    orders: baseOrders,
+    tickets: baseTickets,
+    grievances: baseGrievances,
+    notifier: createInAppNotifier({ db, clock, log }),
+  });
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });

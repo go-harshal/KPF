@@ -25,6 +25,7 @@ export const EVENTS = Object.freeze([
   ev('COUPON_ASSIGNED', 'CUSTOMER', ['customerName', 'couponCode', 'expiryDate']),
   ev('COUPON_EXPIRING', 'CUSTOMER', ['customerName', 'couponCode', 'expiryDate']),
   ev('TICKET_UPDATED', 'CUSTOMER', ['customerName', 'ticketNumber', 'status']),
+  ev('GRIEVANCE_UPDATED', 'CUSTOMER', ['customerName', 'referenceNumber', 'status']),
   // Staff (PRD 17.5: management alerts; 11.4: low stock goes to General Manager and Super Admin; 12: cash approvals)
   ev('ORDER_AWAITING_REVIEW', 'STAFF', ['customerName', 'orderNumber']),
   ev('CASH_REQUEST_PENDING', 'STAFF', ['customerName', 'orderNumber', 'amount']),

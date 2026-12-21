@@ -624,3 +624,5 @@ Customer mark-collected built (D-0200): confirm-once button on a ready order. Ap
 Customer Devices page built (D-0201): sessions list, sign out one, sign out of all. App tests pass, lint clean, bundles build. CI run 50663983278 passed.
 
 Notification links built (D-0202, contract draft.46): the app opens the order, ticket or complaint a notice is about. Owner answers recorded (D-0203). Server still writes no in-app notices. App tests 184 pass, lint clean, bundles build. CI run 50712092265 passed.
+
+In-app notice writer built (D-0204, SEC-119): orders, tickets and complaints write the customer's notice from the Super Admin's published wording, with links, after commit, without duplicates. New event GRIEVANCE_UPDATED. NOT done: staff, account, payment and coupon notices; push and e-mail. CI result pending.

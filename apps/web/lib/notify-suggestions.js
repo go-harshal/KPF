@@ -88,6 +88,12 @@ export const SUGGESTIONS = {
     'आपके टिकट की जानकारी',
     'नमस्ते {{customerName}}, टिकट {{ticketNumber}} की स्थिति अब: {{status}}। उत्तर पढ़ने के लिए कृपया ऐप खोलें।',
   ),
+  GRIEVANCE_UPDATED: S(
+    'Update on your complaint',
+    'Hello {{customerName}}, complaint {{referenceNumber}} is now: {{status}}. Please open the app for details.',
+    'आपकी शिकायत की जानकारी',
+    'नमस्ते {{customerName}}, शिकायत {{referenceNumber}} की स्थिति अब: {{status}}। विवरण के लिए कृपया ऐप खोलें।',
+  ),
   ORDER_AWAITING_REVIEW: S(
     'An order is waiting for review',
     'Order {{orderNumber}} from {{customerName}} is waiting for your review.',
