@@ -600,4 +600,4 @@ P1-547,D-0223,Customer app,"The header reads again only when something it shows 
 P1-548,D-0224,Customer app,"Get help with this order opens the request form with that order chosen and the order is sent with the request",passed in GitHub Actions run 50794212813,unit,PASS,apps/mobile/__tests__/support-flow.test.js
 P1-549,D-0224,Customer app,"An older order not in the loaded page, or an unreadable order list, still leaves the order chosen in the form",passed in GitHub Actions run 50794212813,unit,PASS,apps/mobile/__tests__/support-flow.test.js
 P1-550,D-0225,Customer app,"The sign-up note is shown read-only on the personal page and absent when there is none",passed in GitHub Actions run 50795185706,unit,PASS,apps/mobile/__tests__/own-details.test.js
-P1-551,D-0227,Customer app,"Device name is readable with maker model and version and falls back safely",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/device-name.test.js
+P1-551,D-0227,Customer app,"Device name is readable with maker model and version and falls back safely",passed in GitHub Actions run 50797680683,unit,PASS,apps/mobile/__tests__/device-name.test.js
