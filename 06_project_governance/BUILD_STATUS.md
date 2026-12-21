@@ -649,4 +649,4 @@ Switching a place back on with its customers (D-0214, contract draft.53): custom
 
 Alternate mobile and GSTIN read back (D-0215, contract draft.54): the customer own view returns the alternate mobile, GSTIN and extra note; Personal details in the app shows and edits the first two (they cannot be emptied once given). Staff views unchanged. CI run 50759764175 passed.
 
-Complaint escalation notice and staff e-mail correction (D-0217, D-0216, contract draft.55): the customer is now told when their complaint is passed to a senior; a staff account that has not activated can have its e-mail corrected, which ends the old link and sends a new one to the new address (Super Admin or General Manager, second step required). CI result pending.
+Complaint escalation notice and staff e-mail correction (D-0217, D-0216, contract draft.55): the customer is now told when their complaint is passed to a senior; a staff account that has not activated can have its e-mail corrected, which ends the old link and sends a new one to the new address (Super Admin or General Manager, second step required). CI run 50763135272 passed.
