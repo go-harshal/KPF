@@ -663,4 +663,4 @@ Header reads less (D-0223): the header reads cart, account and unread notices on
 
 Order page help shortcut (D-0224): the order page has a Get help with this order button that opens the support form with the order chosen. App tests 219 pass, lint clean. CI run 50794212813 passed.
 
-Sign-up note on the Personal page (D-0225): read-only display. App tests 220 pass, lint clean. CI result pending.
+Sign-up note on the Personal page (D-0225): read-only display. App tests 220 pass, lint clean. CI run 50795185706 passed.
