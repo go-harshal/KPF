@@ -7,7 +7,13 @@ import { cartBody, startingAddress, withLine } from './rules.js';
  * the cart's prices. An empty or missing cart starts at the default address and the type being shopped as.
  * Answers { ok: true, cart } | { ok: false, res } (a refused call) | { ok: false, reason, cartType? } (refused before anything was saved).
  */
-export async function addToCart(api, { productId, variantId, quantity, unitCode, customerType }) {
+export const addToCart = (api, { productId, variantId, quantity, unitCode, customerType }) => addLinesToCart(api, { lines: [{ productId, variantId, quantity, unitCode }], customerType });
+
+/**
+ * The same for several lines at once ("Order these items again"): they are added to what the cart already holds, never replacing it, and
+ * all or none are saved. Prices, availability and whether the account type is still approved are the server's to decide when it saves.
+ */
+export async function addLinesToCart(api, { lines, customerType }) {
   const got = await loadCart(api);
   if (!got.ok) return { ok: false, res: got.res };
   const cart = got.cart;
@@ -21,11 +27,15 @@ export async function addToCart(api, { productId, variantId, quantity, unitCode,
     addressId = startingAddress(me.data.addresses);
     if (!addressId) return { ok: false, reason: 'address' };
   }
-  const merged = withLine(cart?.lines ?? [], { productId, variantId, quantity, unitCode });
-  if (!merged.ok) return { ok: false, reason: merged.reason === 'TOO_MANY_LINES' ? 'tooMany' : 'tooLarge' };
+  let kept = cart?.lines ?? [];
+  for (const line of lines) {
+    const merged = withLine(kept, line);
+    if (!merged.ok) return { ok: false, reason: merged.reason === 'TOO_MANY_LINES' ? 'tooMany' : 'tooLarge' };
+    kept = merged.lines;
+  }
   const res = await saveCart(
     api,
-    cartBody({ cart, addressId, customerType, lines: merged.lines, couponCodes: cart?.couponCodes ?? [] }),
+    cartBody({ cart, addressId, customerType, lines: kept, couponCodes: cart?.couponCodes ?? [] }),
   );
   return res.ok ? { ok: true, cart: res.data } : { ok: false, res };
 }

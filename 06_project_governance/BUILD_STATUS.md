@@ -668,3 +668,5 @@ Sign-up note on the Personal page (D-0225): read-only display. App tests 220 pas
 Readable device names (D-0227). App tests 221 pass, lint clean. CI run 50797680683 passed.
 
 Pull-down refresh (D-0228) on Orders, Notifications, Support. App tests 224 pass, lint clean. CI run 50799322268 passed.
+
+Order these items again (D-0229). App tests 227 pass, lint clean. CI result pending.

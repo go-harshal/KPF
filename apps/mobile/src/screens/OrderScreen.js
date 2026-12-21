@@ -10,6 +10,8 @@ import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { newKey } from '../api/client.js';
+import { addLinesToCart } from '../cart/add.js';
+import { refusal } from '../cart/messages.js';
 import { acceptPrice, cancelOrder, collectOrder, loadOrder } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
 import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
@@ -49,6 +51,7 @@ export default function OrderScreen({ navigation, route }) {
   const cancelKey = useRef(null);
   const collectKey = useRef(null);
   const [collecting, setCollecting] = useState(false);
+  const [againProblem, setAgainProblem] = useState(null); // text of why the items could not be put in the cart
 
   const load = useCallback(async () => {
     const res = await loadOrder(api, id);
@@ -103,6 +106,19 @@ export default function OrderScreen({ navigation, route }) {
     collectKey.current = collectKey.current ?? newKey();
     settle(await collectOrder(api, id, order.version, collectKey.current), 'collected');
   };
+  const orderAgain = async () => {
+    if (busy || !order) return;
+    setBusy(true);
+    setProblem(null);
+    setAgainProblem(null);
+    setDone(null);
+    const out = await addLinesToCart(api, { lines: order.lines, customerType: order.selectedCustomerType });
+    setBusy(false);
+    if (out.ok) return setDone('again');
+    if (out.reason === 'typeDiffers') return setAgainProblem(t('cart_err_typeDiffers', { type: t(`type_${out.cartType}`) }));
+    if (out.reason) return setAgainProblem(t(`cart_err_${out.reason}`));
+    setAgainProblem(refusal(t, out.res).text);
+  };
   const reasonText = reason.trim();
   const reasonOk = reasonText.length >= 3 && reasonText.length <= 500;
   const cancel = async () => {
@@ -155,7 +171,12 @@ export default function OrderScreen({ navigation, route }) {
           </View>
           {done ? (
             <Notice kind="success" testID="order-done">
-              {t(done === 'accepted' ? 'od_acceptedDone' : done === 'collected' ? 'od_collectedDone' : 'od_cancelledDone')}
+              {t(done === 'accepted' ? 'od_acceptedDone' : done === 'collected' ? 'od_collectedDone' : done === 'again' ? 'od_againDone' : 'od_cancelledDone')}
+            </Notice>
+          ) : null}
+          {againProblem ? (
+            <Notice kind="danger" testID="order-again-problem">
+              {againProblem}
             </Notice>
           ) : null}
           {problem ? (
@@ -248,6 +269,9 @@ export default function OrderScreen({ navigation, route }) {
             ) : (
               <Button kind="secondary" label={t('od_cancel')} onPress={() => setCancelling(true)} testID="order-cancel" />
             )
+          ) : null}
+          {['COLLECTED', 'COMPLETED', 'REJECTED', 'CANCELLED'].includes(order.status) && order.lines?.length > 0 ? (
+            <Button kind="secondary" label={t('od_again')} onPress={orderAgain} busy={busy} testID="order-again" />
           ) : null}
           <Button kind="secondary" label={t('od_help')} onPress={() => navigation.navigate('SupportForm', { orderId: order.id, orderNumber: order.orderNumber })} testID="order-help" />
           <Button kind="secondary" label={t('od_toCatalogue')} onPress={() => navigation.navigate('Catalogue')} testID="order-catalogue" />

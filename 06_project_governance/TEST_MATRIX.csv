@@ -604,3 +604,6 @@ P1-551,D-0227,Customer app,"Device name is readable with maker model and version
 P1-552,D-0228,Customer app,"Pull down on Orders re-reads the list and shows a changed status without blanking it",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/orders-list.test.js
 P1-553,D-0228,Customer app,"Pull down on Support re-reads tickets and complaints",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/support-flow.test.js
 P1-554,D-0228,Customer app,"Pull down on Notifications re-reads and shows a new notice",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/notifications-flow.test.js
+P1-555,D-0229,Customer app,"Order again puts every line of a finished order in the cart with the order type and default address",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
+P1-556,D-0229,Customer app,"Order again adds to an existing cart and refuses a cart of another type without saving",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
+P1-557,D-0229,Customer app,"Order again shows a refusal in words and the button only appears for finished orders",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js

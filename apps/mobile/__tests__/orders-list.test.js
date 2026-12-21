@@ -168,3 +168,52 @@ test('P1-552 pulling the orders list down reads it again and shows the changed s
   expect(server.calls.filter(c => c.key === 'GET /orders').length).toBe(before + 1);
   expect(textOf(renderer)).not.toContain('Pending approval');
 });
+
+const L = (productId, quantity, extra = {}) => ({ productId, quantity, unitCode: 'KG', ...extra });
+const againApp = async ({ status = 'COLLECTED', cart = null, lines, put = ({ body }) => ({ data: { id: 'c1', ...body, priceVersion: 2 } }) } = {}) => {
+  const o = order(1, status, 20000, { lines: lines ?? [L('p1', '5'), L('p2', '2', { variantId: 'v1' })] });
+  return goOrder({
+    'GET /orders': { items: [o], nextCursor: null, requestId: 'r' },
+    'GET /orders/o1': { data: o },
+    'GET /cart': cart ? { data: cart } : jsonResponse(404, { code: 'NOT_FOUND' }),
+    'PUT /cart': put,
+  });
+};
+
+test('P1-555 "Order these items again" puts every line of a finished order in the cart, at the default address and the order type', async () => {
+  const { renderer, server } = await againApp();
+  await press(renderer, 'order-again');
+  const put = server.calls.filter(c => c.key === 'PUT /cart');
+  expect(put).toHaveLength(1);
+  expect(put[0].body).toMatchObject({ addressId: 'a1', selectedCustomerType: 'TRADER', lines: [L('p1', '5'), L('p2', '2', { variantId: 'v1' })] });
+  expect(textOf(renderer)).toContain('These items are in your cart');
+});
+
+test('P1-556 the items are added to a cart that already has lines (quantities of the same item add up); a cart for another type refuses and nothing is saved', async () => {
+  const cart = { id: 'c1', addressId: 'a1', selectedCustomerType: 'TRADER', lines: [L('p1', '1')], couponCodes: ['SAVE5'], priceVersion: 4 };
+  const first = await againApp({ cart });
+  await press(first.renderer, 'order-again');
+  const put = first.server.calls.filter(c => c.key === 'PUT /cart')[0].body;
+  expect(put.lines).toEqual([L('p1', '6'), L('p2', '2', { variantId: 'v1' })]);
+  expect(put.couponCodes).toEqual(['SAVE5']);
+  expect(put.expectedVersion).toBe(4);
+  const other = await againApp({ cart: { ...cart, selectedCustomerType: 'RESTAURANT' } });
+  await press(other.renderer, 'order-again');
+  expect(other.server.calls.filter(c => c.key === 'PUT /cart')).toHaveLength(0);
+  expect(byTestId(other.renderer, 'order-again-problem')).not.toHaveLength(0);
+});
+
+test('P1-557 a refused save is explained, and the button shows only for finished orders that have lines', async () => {
+  const refused = await againApp({ put: () => jsonResponse(409, { code: 'ADDRESS_NOT_AVAILABLE' }) });
+  await press(refused.renderer, 'order-again');
+  expect(byTestId(refused.renderer, 'order-again-problem')).not.toHaveLength(0);
+  expect(textOf(refused.renderer)).not.toContain('These items are in your cart');
+  for (const status of ['PENDING_APPROVAL', 'PROCESSING', 'READY_FOR_PICKUP']) {
+    const app = await againApp({ status });
+    expect(byTestId(app.renderer, 'order-again')).toHaveLength(0);
+  }
+  for (const status of ['COMPLETED', 'REJECTED', 'CANCELLED']) {
+    const app = await againApp({ status });
+    expect(byTestId(app.renderer, 'order-again')).not.toHaveLength(0);
+  }
+});

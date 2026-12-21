@@ -430,3 +430,4 @@ REQ-order-help-shortcut,A customer can ask for help about an order from the orde
 REQ-own-note-view,A customer can see the note given at sign-up on the personal page (read-only),D-0225,apps/mobile/src/screens/PersonalScreen.js,P1-550,IMPLEMENTED,Hindi unreviewed; not editable
 REQ-device-name,Signed-in devices list shows readable device names,D-0227,apps/mobile/src/app/device-name.js; apps/mobile/src/app/services.js,P1-551,IMPLEMENTED,Not tried on a real phone
 REQ-pull-refresh,Customer can pull list pages down to refresh,D-0228,apps/mobile/src/components/Screen.js; OrdersScreen.js; NotificationsScreen.js; SupportScreen.js,P1-552; P1-553; P1-554,IMPLEMENTED,Gesture not tried on a device
+REQ-order-again,Customer can put the items of a finished order back in the cart,D-0229,apps/mobile/src/cart/add.js; apps/mobile/src/screens/OrderScreen.js,P1-555; P1-556; P1-557,IMPLEMENTED,Hindi unreviewed; server decides price and availability
