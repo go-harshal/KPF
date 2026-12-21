@@ -2,7 +2,7 @@
 // the unique dedupe index stops a repeat, and the customer's inbox read returns it. Skips locally when MONGODB_URI is unset.
 import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ObjectId } from 'mongodb';
+import { Long, ObjectId } from 'mongodb';
 import crypto from 'node:crypto';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
@@ -133,11 +133,11 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     await db.collection('inventoryBalances').insertOne(
       {
         _id: balanceId,
-        locationCode: 'MAIN',
+        locationCode: 'CENTRAL',
         productId,
         variantId: null,
         unitCode: 'PCS',
-        onHandMicro: 4_000_000,
+        onHandMicro: Long.fromNumber(4_000_000),
         version: 1,
         updatedAt: at,
       },
