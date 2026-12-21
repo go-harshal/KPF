@@ -78,7 +78,6 @@ export default function RootNavigator() {
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Favourites" component={FavouritesScreen} />
             <Stack.Screen name="Devices" component={DevicesScreen} />
-            <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
             <Stack.Screen name="Support" component={SupportScreen} />
             <Stack.Screen name="SupportForm" component={SupportFormScreen} />
             <Stack.Screen name="Ticket" component={TicketScreen} />
@@ -97,6 +96,8 @@ export default function RootNavigator() {
           </>
         ) : null}
         {group === 'signedIn' ? <Stack.Screen name="Status" component={StatusScreen} /> : null}
+        {/* after Status, so it is never the first screen; a waiting, rejected or suspended customer reaches it from the status screen (D-0212) */}
+        {group === 'signedIn' ? <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} /> : null}
       </Stack.Navigator>
     </NavigationContainer>
   );

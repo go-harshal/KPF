@@ -467,3 +467,8 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - The person who escalates is also a Super Admin or General Manager and gets the notice too (same as the ticket notice; D-0205).
 - Wording is the Super Admin's: both events start off, with no published wording, so nothing is written until the Super Admin switches them on. Suggested English and Hindi wording is offered on the notification screen (Hindi unreviewed).
 - Contract draft.51: the staff notice link may also be `/portal/grievances/{id}`.
+
+## D-0212 Password change reachable from the status screen (2026-12-21, owner: "make the app's Account page reachable for suspended and pending customers, so they can change their password")
+- **Not the whole Account page.** That page reads addresses, personal details, types and devices, which the API keeps for approved customers (a Suspended customer has no `profile` rights). Opening it for the others would show errors or data they may not use. What the owner wants (a way to change the password) is reached by a **Change password** button on the status screen, shown for waiting, rejected and suspended customers. Approved customers still use the Account page. If you want the full Account page opened for them too, say so; it needs API gate changes (PRD 7.4 limits what a Suspended customer keeps) and a decision on what each status may see.
+- The password route already allowed these statuses (D-0210). The screen is registered after the status screen so it is never the first screen.
+- A Deactivated customer cannot sign in, so none of this applies to them.

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { jsonResponse, memoryStore, press, renderApp, textOf, type } from '../test-utils/harness.js';
+import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf, type } from '../test-utils/harness.js';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -57,4 +57,29 @@ test('a good change sends both passwords, says the other devices were signed out
   expect(textOf(renderer)).toContain('Your password was changed. Your other devices were signed out.');
   await press(renderer, 'pwc-back');
   expect(textOf(renderer)).toContain('Asha Sharma');
+});
+
+const asStatus = async (status, routes = {}) => {
+  const u = { ...user, status };
+  const app = await renderApp({
+    store: memoryStore('REF-0'),
+    routes: {
+      'POST /auth/refresh': { data: { user: u, accessToken: 'ACC', refreshToken: 'REF-1', expiresInSeconds: 600 } },
+      'GET /customers/me': { data: { ...u, requestedCustomerTypes: ['TRADER'], addresses: [] } },
+      ...routes,
+    },
+    enterCatalogue: false,
+  });
+  return app;
+};
+
+test.each(['PENDING_APPROVAL', 'REJECTED', 'SUSPENDED'])('a %s customer reaches the password page from the status screen and changes the password', async status => {
+  const { renderer, server } = await asStatus(status, { 'POST /customers/me/password': jsonResponse(204, null) });
+  if (status === 'SUSPENDED') await press(renderer, 'suspended-popup-close');
+  await press(renderer, 'status-change-password');
+  await fill(renderer, 'old-password-1', 'a-new-long-password', 'a-new-long-password');
+  expect(calls(server, 'POST /customers/me/password')).toHaveLength(1);
+  expect(textOf(renderer)).toContain('Your password was changed.');
+  await press(renderer, 'pwc-back');
+  expect(byTestId(renderer, 'status-heading').length).toBeGreaterThan(0); // back on the status screen
 });

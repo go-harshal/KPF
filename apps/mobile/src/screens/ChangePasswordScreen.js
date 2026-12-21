@@ -48,14 +48,14 @@ export default function ChangePasswordScreen({ navigation }) {
   return (
     <Screen>
       <Brand />
-      <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} />
+      <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} testID="pwc-top-back" />
       <AppText variant="heading">{t('pwc_title')}</AppText>
       {done ? (
         <>
           <Notice kind="success" testID="pwc-done">
             {t('pwc_done')}
           </Notice>
-          <Button label={t('pwc_back')} onPress={() => navigation.goBack()} testID="pwc-back" />
+          <Button label={t('back')} onPress={() => navigation.goBack()} testID="pwc-back" />
         </>
       ) : (
         <>
