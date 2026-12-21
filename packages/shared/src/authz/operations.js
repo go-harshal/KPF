@@ -227,6 +227,14 @@ export const OPERATIONS = Object.freeze({
   get_admin_geo_nodes: { m: 'GET', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'read' },
   post_admin_geo_nodes: { m: 'POST', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'create' },
   patch_admin_geo_nodes_id: { m: 'PATCH', p: '/admin/geo/nodes/{id}', kind: 'management', fn: 'areaPin', level: 'write' },
+  // What a Taluka or PIN code deactivation would do to its customers (D-0209). It names customers, so only the person who may switch the place off.
+  get_admin_geo_nodes_id_deactivation_preview: {
+    m: 'GET',
+    p: '/admin/geo/nodes/{id}/deactivation-preview',
+    kind: 'management',
+    fn: 'areaPin',
+    level: 'write',
+  },
   post_admin_marketing_pin_assignments: {
     m: 'POST',
     p: '/admin/marketing-pin-assignments',

@@ -1339,6 +1339,29 @@ describe('onboarding review and the customer own profile on a real replica set',
         talukaId: new ObjectId(),
         pinCode: '888888',
       });
+      // D-0209: the preview shows the split before anything changes, and changes nothing
+      const peek = () => call('GET', `/admin/geo/nodes/${placeId(5)}/deactivation-preview`, { token: staff.SUPER_ADMIN.token });
+      const before = await peek();
+      assert.equal(before.status, 200, JSON.stringify(before.json));
+      assert.equal(before.json.data.level, 'PIN_CODE');
+      assert.ok(before.json.data.toDeactivate >= 1 && before.json.data.keptWithOtherAddress >= 1);
+      assert.equal(before.json.data.pendingOrders, true);
+      assert.ok(before.json.data.keptCustomers.some((c) => c.id === both.id && c.otherAddresses === 1));
+      assert.equal((await users().findOne({ _id: new ObjectId(only.id) })).accountStatus, 'ACTIVE', 'a preview changes nothing');
+      assert.equal(
+        (await call('GET', `/admin/geo/nodes/${placeId(5)}/deactivation-preview`, { token: staff.GENERAL_MANAGER.token })).status,
+        403,
+        'only the Super Admin sees customer names here',
+      );
+      assert.equal(
+        (await call('GET', `/admin/geo/nodes/${placeId(1)}/deactivation-preview`, { token: staff.SUPER_ADMIN.token })).status,
+        422,
+        'a State cannot be previewed',
+      );
+      assert.equal(
+        (await call('GET', `/admin/geo/nodes/${new ObjectId()}/deactivation-preview`, { token: staff.SUPER_ADMIN.token })).status,
+        404,
+      );
       const blocked = await patchPin('INACTIVE', 1);
       assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
       assert.equal(blocked.json.code, 'GEO_AREA_HAS_PENDING_ORDERS');
@@ -1347,6 +1370,7 @@ describe('onboarding review and the customer own profile on a real replica set',
       await ctx.db.collection('orders').updateMany({ _id: { $ne: null } }, { $set: { status: 'COMPLETED' } });
       void open;
 
+      assert.equal((await peek()).json.data.pendingOrders, false);
       const done = await patchPin('INACTIVE', 1);
       assert.equal(done.status, 200, JSON.stringify(done.json));
       assert.equal((await users().findOne({ _id: new ObjectId(only.id) })).accountStatus, 'DEACTIVATED');

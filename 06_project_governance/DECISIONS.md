@@ -443,3 +443,9 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 
 ### D-0208 owner answer (2026-12-21 10:34 IST)
 - Release of held orders on reactivation stays **manual** (owner: "I too prefer Manual"). The open point in D-0208 is closed; staff resume each held order.
+
+## D-0209 Preview of what a Taluka or PIN code deactivation does (2026-12-21, owner: "go ahead as per the plan")
+- PRD 8.3 lets the Super Admin review customers with more than one address before the PIN cascade. The owner told me to continue with that plan; the exact screen was my choice (owner approval of the design: assumed under the standing "decide on the best of your knowledge").
+- Built as a **read-only preview** in the Edit form of a Taluka or PIN code: it appears when the Super Admin sets the status to Inactive on an Active place. It shows how many customers would be deactivated, how many are kept (another active address), how many are not active, whether pending orders or the 500-customer limit would refuse the change, and up to 50 kept customers by name with a link to the customer page. Contract draft.49, operation `get_admin_geo_nodes_id_deactivation_preview`, Super Admin only (it names customers).
+- **Not built, and not what the PRD might mean by a review:** an approve-or-exclude choice per customer before the cascade. The Super Admin can only look, then Save, then suspend or deactivate a kept customer by hand from the customer page. Open question to the owner: is a per-customer choice wanted?
+- The preview and the later Save are two separate reads; customers or orders can change between them. The Save re-checks everything inside its own transaction.

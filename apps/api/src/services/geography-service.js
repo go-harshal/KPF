@@ -218,6 +218,18 @@ export function createGeographyService({
       return page(filter, query, { detail: false });
     },
 
+    // D-0209: what switching a Taluka or PIN code off would do to its customers. Read only.
+    async deactivationPreview({ id }) {
+      const oid = idOf(id);
+      const node = oid ? await nodes.findOne({ _id: oid }) : null;
+      if (!node) throw notFound();
+      if (node.type !== 'TALUKA' && node.type !== 'PIN_CODE') throw validation([{ path: 'id', message: 'LEVEL_NOT_PREVIEWABLE' }]);
+      if (!areaCascade) throw new TypeError('areaCascade is required for the preview');
+      const counts = await areaCascade.previewForArea({ level: node.type, nodeId: String(oid) });
+      const pendingOrders = await areaGuard.hasPendingOrders({ level: node.type, nodeId: String(oid) });
+      return { level: node.type, ...counts, pendingOrders };
+    },
+
     async listAdmin(query = {}) {
       const filter = {};
       if (query.level !== undefined) {

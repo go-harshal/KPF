@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.48
+  version: 1.1.0-draft.49
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.48:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.49:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,53 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/geo/nodes/{id}/deactivation-preview:
+    get:
+      tags:
+        - Administration
+      operationId: get_admin_geo_nodes_id_deactivation_preview
+      summary: Preview switching a Taluka or PIN code off
+      description: Counts the customers who would be deactivated and lists those kept because they have an active address elsewhere. Only a Taluka or a PIN code can be previewed (422 otherwise); an unknown place answers 404. Read only. Super Admin only, because it names customers.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeoDeactivationPreviewEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: deactivation_preview:list
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: areaPin
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/customers/{id}/suspend:
     post:
       tags:
@@ -25918,6 +25965,71 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    GeoDeactivationPreview:
+      type: object
+      required:
+        - level
+        - toDeactivate
+        - keptWithOtherAddress
+        - notActive
+        - pendingOrders
+        - tooMany
+        - keptCustomers
+      properties:
+        level:
+          type: string
+          enum:
+            - TALUKA
+            - PIN_CODE
+        toDeactivate:
+          type: integer
+          minimum: 0
+          description: Active or Suspended customers whose only active addresses are in this place.
+        keptWithOtherAddress:
+          type: integer
+          minimum: 0
+          description: Customers who live here and also have an active address elsewhere. They are kept.
+        notActive:
+          type: integer
+          minimum: 0
+          description: Customers here who are waiting, rejected or already deactivated. Nothing to switch off.
+        pendingOrders:
+          type: boolean
+          description: True when orders for this place are still pending. The change is then refused with 409.
+        tooMany:
+          type: boolean
+          description: True when more than 500 customers live here. The change is then refused with 409.
+        keptCustomers:
+          type: array
+          maxItems: 50
+          description: Up to 50 of the kept customers, so the Super Admin can review them.
+          items:
+            type: object
+            required:
+              - id
+              - fullName
+              - otherAddresses
+            properties:
+              id:
+                type: string
+              fullName:
+                type: string
+              otherAddresses:
+                type: integer
+                minimum: 1
+            additionalProperties: false
+      additionalProperties: false
+    GeoDeactivationPreviewEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/GeoDeactivationPreview"
         requestId:
           type: string
       additionalProperties: false

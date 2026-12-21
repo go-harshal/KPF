@@ -23,6 +23,9 @@ export function createGeographyHandlers({ geography }) {
     post_admin_geo_nodes: {
       handle: async ({ req, user, ip }) => one(await geography.create({ body: req.body, actor: actorOf(user), ip, requestId: req.id })),
     },
+    get_admin_geo_nodes_id_deactivation_preview: {
+      handle: async ({ req }) => ({ status: 200, data: await geography.deactivationPreview({ id: req.params.id }) }),
+    },
     patch_admin_geo_nodes_id: {
       handle: async ({ req, user, ip }) =>
         one(

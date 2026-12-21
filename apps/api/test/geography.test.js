@@ -233,9 +233,10 @@ const GEO_OPS = [
   'get_admin_geo_nodes',
   'post_admin_geo_nodes',
   'patch_admin_geo_nodes_id',
+  'get_admin_geo_nodes_id_deactivation_preview',
 ];
 
-test('the handlers cover exactly the eight geography operations of the contract', () => {
+test('the handlers cover exactly the nine geography operations of the contract', () => {
   const handlers = createGeographyHandlers({ geography: {} });
   assert.deepEqual(Object.keys(handlers).sort(), [...GEO_OPS].sort());
   const fromPolicy = Object.entries(authz.OPERATIONS)

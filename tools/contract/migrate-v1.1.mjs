@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.48';
+d.info.version = '1.1.0-draft.49';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,70 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.49: what switching a Taluka or PIN code off would do (D-0209)
+// PRD 8.3 switches off the customers who live only in a Taluka or PIN code that is deactivated. Before confirming, the Super Admin sees
+// who would be switched off and who is kept because they have an active address elsewhere. Read only: it changes nothing.
+defs({
+  GeoDeactivationPreview: {
+    type: 'object',
+    required: ['level', 'toDeactivate', 'keptWithOtherAddress', 'notActive', 'pendingOrders', 'tooMany', 'keptCustomers'],
+    properties: {
+      level: { type: 'string', enum: ['TALUKA', 'PIN_CODE'] },
+      toDeactivate: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Active or Suspended customers whose only active addresses are in this place.',
+      },
+      keptWithOtherAddress: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Customers who live here and also have an active address elsewhere. They are kept.',
+      },
+      notActive: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Customers here who are waiting, rejected or already deactivated. Nothing to switch off.',
+      },
+      pendingOrders: {
+        type: 'boolean',
+        description: 'True when orders for this place are still pending. The change is then refused with 409.',
+      },
+      tooMany: { type: 'boolean', description: 'True when more than 500 customers live here. The change is then refused with 409.' },
+      keptCustomers: {
+        type: 'array',
+        maxItems: 50,
+        description: 'Up to 50 of the kept customers, so the Super Admin can review them.',
+        items: {
+          type: 'object',
+          required: ['id', 'fullName', 'otherAddresses'],
+          properties: {
+            id: { type: 'string' },
+            fullName: { type: 'string' },
+            otherAddresses: { type: 'integer', minimum: 1 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+});
+envelope('GeoDeactivationPreview');
+add({
+  method: 'get',
+  path: '/admin/geo/nodes/{id}/deactivation-preview',
+  id: 'get_admin_geo_nodes_id_deactivation_preview',
+  tag: 'Administration',
+  summary: 'Preview switching a Taluka or PIN code off',
+  desc: 'Counts the customers who would be deactivated and lists those kept because they have an active address elsewhere. Only a Taluka or a PIN code can be previewed (422 otherwise); an unknown place answers 404. Read only. Super Admin only, because it names customers.',
+  sec: 'admin',
+  res: 'GeoDeactivationPreview',
+  params: ['id'],
+  roles: ['SUPER_ADMIN'],
+});
+note(
+  'N38 draft.49: preview of the customers a Taluka or PIN code deactivation would switch off, get_admin_geo_nodes_id_deactivation_preview (D-0209)',
+);
 // ---------------------------------------------------------------- draft.48: customer account status (D-0207)
 // PRD 7.4 lists Suspended and Deactivated customer states and 7.6 lets Super Admin and General Manager deactivate and reactivate users,
 // but the contract had operations for management accounts only. Three operations change a customer's account status. They reuse the
@@ -3358,7 +3422,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.48:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.49:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

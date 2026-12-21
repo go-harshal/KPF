@@ -143,6 +143,43 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
    * elsewhere keeps the account and is counted in `keptWithOtherAddress`; Marketing assignments to the area's PIN codes are switched
    * off. Runs inside the geography service's transaction. Returns the e-mails to queue after the commit.
    */
+  // Read only: who a Taluka or PIN code deactivation would switch off, and who it would keep. The same split as deactivateForArea.
+  async function previewForArea({ level, nodeId }) {
+    const key = level === 'PIN_CODE' ? 'pinCodeId' : 'talukaId';
+    const node = new ObjectId(nodeId);
+    const here = await addresses.distinct('customerUserId', { [key]: node, isActive: true });
+    const tooMany = here.length > MAX_AREA_CUSTOMERS;
+    const counted = tooMany ? here.slice(0, MAX_AREA_CUSTOMERS) : here;
+    const other = await addresses
+      .aggregate([
+        { $match: { customerUserId: { $in: counted }, isActive: true, [key]: { $ne: node } } },
+        { $group: { _id: '$customerUserId', n: { $sum: 1 } } },
+      ])
+      .toArray();
+    const otherCount = new Map(other.map((r) => [String(r._id), r.n]));
+    const alone = counted.filter((id) => !otherCount.has(String(id)));
+    const rows = alone.length
+      ? await users.find({ _id: { $in: alone }, principalType: 'CUSTOMER' }, { projection: { accountStatus: 1 } }).toArray()
+      : [];
+    const live = rows.filter((u) => u.accountStatus === 'ACTIVE' || u.accountStatus === 'SUSPENDED').length;
+    const keptIds = counted.filter((id) => otherCount.has(String(id))).slice(0, 50);
+    const names = keptIds.length
+      ? await profiles.find({ userId: { $in: keptIds } }, { projection: { userId: 1, fullName: 1 } }).toArray()
+      : [];
+    const nameOf = new Map(names.map((p) => [String(p.userId), p.fullName]));
+    return {
+      toDeactivate: live,
+      keptWithOtherAddress: counted.length - alone.length,
+      notActive: alone.length - live,
+      tooMany,
+      keptCustomers: keptIds.map((id) => ({
+        id: String(id),
+        fullName: nameOf.get(String(id)) ?? '',
+        otherAddresses: otherCount.get(String(id)),
+      })),
+    };
+  }
+
   async function deactivateForArea({ level, nodeId, pinIds, actor, ip, requestId, session }) {
     const key = level === 'PIN_CODE' ? 'pinCodeId' : 'talukaId';
     const here = await addresses.distinct('customerUserId', { [key]: new ObjectId(nodeId), isActive: true }, { session });
@@ -249,6 +286,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
 
   return Object.freeze({
     deactivateForArea,
+    previewForArea,
     suspend: (args) => change({ ...args, action: 'suspend' }),
     deactivate: (args) => change({ ...args, action: 'deactivate' }),
     reactivate: (args) => change({ ...args, action: 'reactivate' }),

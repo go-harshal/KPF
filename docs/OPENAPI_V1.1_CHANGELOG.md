@@ -282,3 +282,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.48 (D-0207: customer account status)
 - New `POST /admin/customers/{id}/suspend`, `/deactivate` and `/reactivate` (`post_admin_customers_id_suspend`, `_deactivate`, `_reactivate`), Super Admin and General Manager; operations 253 to 256. Request `UserStatusChangeRequest`, answer `CustomerResource`.
+
+## draft.49 (D-0209: preview of a Taluka or PIN code deactivation)
+- New `GET /admin/geo/nodes/{id}/deactivation-preview` (`get_admin_geo_nodes_id_deactivation_preview`), Super Admin only; operations 256 to 257. Answer `GeoDeactivationPreview`: counts of customers to deactivate, kept (other active address) and not active, whether pending orders or more than 500 customers would refuse the change, and up to 50 kept customers by name.

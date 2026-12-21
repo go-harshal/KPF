@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import GeoDeactivationPreview from './GeoDeactivationPreview.js';
 
 const LEVELS = ['STATE', 'DISTRICT', 'TALUKA', 'VILLAGE_CITY', 'PIN_CODE'];
 const PAGE = 50;
@@ -257,6 +258,12 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
             </select>
           </label>
           {fields.status === 'INACTIVE' && form.kind === 'edit' && form.node.status === 'ACTIVE' && <p>{t.geo_offHelp}</p>}
+          {fields.status === 'INACTIVE' &&
+            form.kind === 'edit' &&
+            form.node.status === 'ACTIVE' &&
+            (form.node.level === 'TALUKA' || form.node.level === 'PIN_CODE') && (
+              <GeoDeactivationPreview key={form.node.id} lang={lang} nodeId={form.node.id} />
+            )}
           <div className="actions">
             <button type="submit" disabled={busy} aria-disabled={busy}>
               {t.geo_save}
