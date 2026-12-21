@@ -658,3 +658,5 @@ Customer app bottom tab bar (D-0220, Blueprint 7.2): Home, Catalogue, Orders, Of
 Customer app header and tab bar on every page (D-0220 changed, D-0221): the bottom bar now shows on every page of an approved customer and marks the page's own tab; a persistent header carries the mark, language switch, cart with line count and the pickup address with a saved-address chooser (locked on cart and checkout). WhatsApp button waits for the number. App tests 215 pass, lint clean. CI run 50771666340 passed.
 
 Unread notices count in the header (D-0222): the header shows a Notifications button with the number of unread notices. App tests 216 pass, lint clean. CI run 50775159806 passed.
+
+Header reads less (D-0223): the header reads cart, account and unread notices on first show, after a change it can see, or when 30 seconds old, not on every page change; placing an order now updates the cart count at once. App tests 217 pass, lint clean. CI result pending.

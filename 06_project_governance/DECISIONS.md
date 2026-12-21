@@ -551,3 +551,8 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - The header's address row now carries a "Notifications" button with a number badge of unread in-app notices (up to 100, shown "100+" when more wait), read with the cart on every page change and straight after a notice is opened. A screen reader hears "Notifications, 2 new". It opens the notifications page. Home keeps its own button.
 - Costs one more read (`GET /notifications?unreadOnly=true&limit=100`) per page change. Hindi reuses existing words.
 - Not built: a push badge on the phone icon (no push provider).
+
+## D-0223 The header reads less (2026-12-21, owner: "continue"; the follow-up I named in my last message)
+- D-0221/D-0222 made the header read the saved cart, the account and the unread notices on every page change. Now it reads them **the first time, right after something it shows was changed** (a cart save, placing an order, an address added, edited or removed, a notice opened) **or when the last read is older than 30 seconds**; one read at a time, and a change that arrives during a read triggers one more read afterwards.
+- This is a freshness window, not a shared store: the pages still make their own reads. Not built: one shared store for the pages too (a bigger refactor with no owner-visible gain).
+- **Consequence to know:** a notice that arrives from staff, or a cart changed on another phone, can take up to 30 seconds or the next change to show in the header. Placing an order now empties the count at once (it was only read on the next page change before).

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from 'react-test-renderer';
 import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf } from '../test-utils/harness.js';
-import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, unreadText } from '../src/header/rules.js';
+import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, shouldRead, unreadText } from '../src/header/rules.js';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -165,4 +165,23 @@ test('P1-546 the unread notices count: rules, the badge, a screen reader label a
   await press(renderer, 'header-notices');
   expect(byTestId(renderer, 'notifications-heading')).toHaveLength(1);
   expect(byTestId(renderer, 'app-header')).toHaveLength(1);
+});
+
+test('P1-547 the header reads again only when something it shows changed or its last read is old, not on every page change', async () => {
+  expect(shouldRead({ now: 1000, last: null, forced: false })).toBe(true);
+  expect(shouldRead({ now: 1000, last: 900, forced: false })).toBe(false);
+  expect(shouldRead({ now: 1000, last: 900, forced: true })).toBe(true);
+  expect(shouldRead({ now: 31000, last: 900, forced: false })).toBe(true);
+  const { renderer, server } = await open({ cart: { addressId: 'a1', selectedCustomerType: 'TRADER', lines: [line(1)], couponCodes: [], priceVersion: 1 } });
+  const reads = () => calls(server, 'GET /cart').length;
+  const first = reads();
+  expect(first).toBeGreaterThanOrEqual(1);
+  await press(renderer, 'tab-Orders');
+  await press(renderer, 'tab-Offers');
+  await press(renderer, 'tab-Account');
+  await press(renderer, 'tab-Home');
+  expect(reads()).toBe(first); // four page changes, no new reads of the cart
+  await press(renderer, 'header-address');
+  await press(renderer, 'header-address-a2'); // a change made from the header is read back at once
+  expect(reads()).toBeGreaterThan(first);
 });

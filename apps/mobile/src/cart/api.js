@@ -25,7 +25,11 @@ export const loadMe = api => api.get('/customers/me', { auth: 'required' });
 export const requestQuote = (api, body) => api.post('/orders/quote', body, { auth: 'required' });
 
 /** Place the order from a quote. The same key with the same quote always gives the same order, so a retry cannot place two. */
-export const placeOrder = (api, body, idempotencyKey) => api.post('/orders', body, { auth: 'required', idempotencyKey });
+export async function placeOrder(api, body, idempotencyKey) {
+  const res = await api.post('/orders', body, { auth: 'required', idempotencyKey });
+  if (res.ok) basketChanged(); // placing empties the saved cart
+  return res;
+}
 
 export const loadOrder = (api, id) => api.get(`/orders/${encodeURIComponent(id)}`, { auth: 'required' });
 

@@ -40,3 +40,9 @@ export function addressChange(addresses, cart, id) {
 
 /** The unread notices badge: '' at zero, '3', or '100+' when the first page of 100 is full and more are waiting. */
 export const unreadText = (count, more = false) => (count <= 0 ? '' : more ? `${count}+` : String(count));
+
+/** How long the header trusts what it last read when only the page changed. A cart save, an address change or an opened notice reads at once. */
+export const HEADER_MAX_AGE_MS = 30000;
+
+/** Whether the header should read again: the first time, after something it shows was changed, or when the last read is old. */
+export const shouldRead = ({ now, last, forced }) => forced === true || last === null || now - last >= HEADER_MAX_AGE_MS;

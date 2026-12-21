@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { editAddress } from '../account/api.js';
@@ -6,7 +6,7 @@ import { useAuth } from '../app/AuthProvider.js';
 import { cartBody } from '../cart/rules.js';
 import { loadCart, loadMe, saveCart } from '../cart/api.js';
 import { onBasketChange } from '../header/events.js';
-import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, unreadText } from '../header/rules.js';
+import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, shouldRead, unreadText } from '../header/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
@@ -29,18 +29,38 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOp
   const [problem, setProblem] = useState(false);
   const [tick, setTick] = useState(0);
 
-  useEffect(() => onBasketChange(() => setTick(n => n + 1)), []);
+  const last = useRef(null); // when the three things below were last read
+  const forced = useRef(false);
+  const flying = useRef(false);
+  useEffect(
+    () =>
+      onBasketChange(() => {
+        forced.current = true;
+        setTick(n => n + 1);
+      }),
+    [],
+  );
   const read = useCallback(async () => {
-    const [mine, basket, news] = await Promise.all([
-      loadMe(api),
-      loadCart(api),
-      api.get('/notifications', { auth: 'required', query: { unreadOnly: 'true', limit: 100 } }),
-    ]);
-    if (mine.ok) setMe(mine.data);
-    if (basket.ok) setCart(basket.cart);
-    if (news.ok) {
-      const page = news.page ?? news.data;
-      setUnread({ count: page?.items?.length ?? 0, more: Boolean(page?.nextCursor) });
+    if (flying.current) return;
+    if (!shouldRead({ now: Date.now(), last: last.current, forced: forced.current })) return;
+    flying.current = true;
+    forced.current = false;
+    try {
+      const [mine, basket, news] = await Promise.all([
+        loadMe(api),
+        loadCart(api),
+        api.get('/notifications', { auth: 'required', query: { unreadOnly: 'true', limit: 100 } }),
+      ]);
+      if (mine.ok) setMe(mine.data);
+      if (basket.ok) setCart(basket.cart);
+      if (news.ok) {
+        const page = news.page ?? news.data;
+        setUnread({ count: page?.items?.length ?? 0, more: Boolean(page?.nextCursor) });
+      }
+      last.current = Date.now();
+    } finally {
+      flying.current = false;
+      if (forced.current) setTick(n => n + 1); // something changed while this read was under way: read once more
     }
   }, [api]);
   useEffect(() => {
@@ -68,6 +88,7 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOp
     setBusy(false);
     setProblem(!ok);
     if (ok) setOpen(false);
+    forced.current = true;
     await read();
   }
 
