@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.54
+  version: 1.1.0-draft.55
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.54:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.55:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,75 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/users/{id}/email:
+    post:
+      tags:
+        - User administration
+      operationId: post_admin_users_id_email
+      summary: Correct the e-mail of a staff account that has not activated
+      description: Only for a staff member whose status is PENDING_ACTIVATION (409 NOT_PENDING_ACTIVATION for anyone else; an active person changes nothing here). The address is replaced, the unused link stops working and a new one is e-mailed to the NEW address only; the link is never returned and the old address is not written to. 422 EMAIL_NOT_VALID for a bad address and 422 EMAIL_UNCHANGED when it is the one already held; 409 USER_DETAILS_IN_USE when another account has it. Super Admin, or a General Manager for roles below General Manager (403 otherwise). Requires Idempotency-Key and a recent critical re-authentication. The audit event holds both addresses in masked form.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffEmailChangeRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: users:email
+      x-record-scope: role-policy
+      x-audit-event:
+        name: user.email.change
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
   /admin/geo/nodes/{id}/reactivation-preview:
     get:
       tags:
@@ -26136,6 +26205,16 @@ components:
           $ref: "#/components/schemas/InventoryLocationResource"
         requestId:
           type: string
+      additionalProperties: false
+    StaffEmailChangeRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
       additionalProperties: false
     GeoReactivationPreview:
       type: object

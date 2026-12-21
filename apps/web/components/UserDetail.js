@@ -27,6 +27,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
   const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | mfaOn | mfaOff | resend
   const [form, setForm] = useState(startForm(null));
   const [reason, setReason] = useState('');
+  const [newEmail, setNewEmail] = useState('');
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
@@ -66,6 +67,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
   const begin = (next) => {
     setForm(startForm(u));
     setReason('');
+    setNewEmail('');
     setProblems([]);
     setResult('');
     setMode(next);
@@ -114,6 +116,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     else if (res.status === 404) setResult('gone');
     else if (res.status === 403 && code === 'STEP_UP_CANCELLED') setResult('cancelled');
     else if (res.status === 403) setResult(code === 'SELF_MFA_RESET_REFUSED' ? 'selfMfa' : 'denied');
+    else if (res.status === 409 && mode === 'email' && code === 'USER_DETAILS_IN_USE') setResult('emailInUse');
     else if (res.status === 409)
       setResult(
         [
@@ -206,15 +209,37 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     guard(send, (res) => finish(res, 'resent'));
   }
 
+  async function changeEmail(e) {
+    e.preventDefault();
+    const address = newEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 254) return setProblems(['EMAIL_NOT_VALID']);
+    setProblems([]);
+    setBusy(true);
+    const sig = `${id}:email:${address.toLowerCase()}`;
+    if (attempt.current.sig !== sig) attempt.current = { sig, key: newKey() };
+    const send = () =>
+      apiSend('POST', `/admin/users/${encodeURIComponent(id)}/email`, { email: address }, { idempotencyKey: attempt.current.key });
+    guard(send, (res) => finish(res, 'emailChanged'));
+  }
+
   const fact = (label, value) => (
     <div className="fact">
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
   );
-  const good = ['saved', 'unchanged', 'deactivate', 'reactivate', 'reactivatePending', 'mfaReset', 'mfaOn', 'mfaOff', 'resent'].includes(
-    result,
-  );
+  const good = [
+    'saved',
+    'unchanged',
+    'deactivate',
+    'reactivate',
+    'reactivatePending',
+    'mfaReset',
+    'mfaOn',
+    'mfaOff',
+    'resent',
+    'emailChanged',
+  ].includes(result);
   const mfa = u ? mfaFact(u) : null;
   const ruleAction = canSwitchMfa && u ? mfaAction(u) : null;
   const rolesToGive = rolesTheActorMayGive(actorRole);
@@ -301,6 +326,11 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
               {may && u.status === 'PENDING_ACTIVATION' && (
                 <button type="button" onClick={() => begin('resend')}>
                   {t.sf_resend}
+                </button>
+              )}
+              {may && u.status === 'PENDING_ACTIVATION' && (
+                <button type="button" className="button--secondary" onClick={() => begin('email')}>
+                  {t.sf_changeEmail}
                 </button>
               )}
               {may && (u.status === 'ACTIVE' || u.status === 'PENDING_ACTIVATION') && (
@@ -396,6 +426,33 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
               <div className="actions">
                 <button type="submit" disabled={busy} aria-disabled={busy}>
                   {busy ? t.sf_resending : t.sf_resend}
+                </button>
+                <button type="button" className="button--secondary" onClick={close} disabled={busy}>
+                  {t.od_cancel}
+                </button>
+              </div>
+            </form>
+          )}
+          {mode === 'email' && (
+            <form className="panel" onSubmit={changeEmail} noValidate aria-labelledby="ud-email-h">
+              <h2 id="ud-email-h" tabIndex={-1} ref={panel}>
+                {t.sf_changeEmail}
+              </h2>
+              <p>{t.sf_changeEmailHelp}</p>
+              <label>
+                {t.sf_newEmail}
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(ev) => setNewEmail(ev.target.value)}
+                  maxLength={254}
+                  autoComplete="off"
+                  aria-invalid={problems.length > 0}
+                />
+              </label>
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {busy ? t.sf_resending : t.sf_changeEmailGo}
                 </button>
                 <button type="button" className="button--secondary" onClick={close} disabled={busy}>
                   {t.od_cancel}

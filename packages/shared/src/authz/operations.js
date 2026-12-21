@@ -200,6 +200,14 @@ export const OPERATIONS = Object.freeze({
     level: 'write',
     stepUp: 'critical',
   },
+  post_admin_users_id_email: {
+    m: 'POST',
+    p: '/admin/users/{id}/email',
+    kind: 'management',
+    fn: 'managementAccounts',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_admin_users_id_delete: {
     m: 'POST',
     p: '/admin/users/{id}/delete',

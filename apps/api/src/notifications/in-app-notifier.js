@@ -393,7 +393,11 @@ export function withNotices({ orders, tickets, grievances, notifier, onboarding 
       acknowledge: after(grievances, 'acknowledge', (r) =>
         notifier.grievance('GRIEVANCE_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'ACKNOWLEDGED' }),
       ),
-      escalate: after(grievances, 'escalate', (r) => notifier.grievanceEscalated(dataOf(r)?.id, { version: dataOf(r)?.version })),
+      // Staff are told, and so is the customer who raised it (the GRIEVANCE_UPDATED wording with the status words "passed to a senior").
+      escalate: after(grievances, 'escalate', async (r) => {
+        await notifier.grievanceEscalated(dataOf(r)?.id, { version: dataOf(r)?.version });
+        await notifier.grievance('GRIEVANCE_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'ESCALATED' });
+      }),
       resolve: after(grievances, 'resolve', (r) =>
         notifier.grievance('GRIEVANCE_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'RESOLVED' }),
       ),

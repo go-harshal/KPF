@@ -495,3 +495,18 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - The alternate mobile is returned in full to its own customer (the main mobile stays masked because it cannot be changed here). The extra note is returned by the API but the app has no field for it (sign-up never asked for it).
 - **App:** Personal details now shows editable Alternate mobile and GSTIN. Only fields that changed are sent. **They cannot be emptied once given** (the contract only accepts a valid value, so there is no way to clear one); the app says so in words instead of ignoring the empty field. Owner decision wanted: should a customer be able to remove them? It needs a contract change (null allowed) and a ruling that an order GSTIN may disappear from later orders.
 - Not done: the same fields for staff screens (no request).
+
+- **D-0215 owner answer (2026-12-21 14:10):** "Keep it as it is. Don't give removal option." The alternate mobile and GSTIN stay non-removable once given. Closed.
+
+## D-0216 A waiting staff account can have its e-mail corrected (2026-12-21, owner: "take changing a waiting staff account's e-mail address, which also needs the invitation link re-sent")
+- `PATCH /admin/users/{id}` still refuses an e-mail change (`EMAIL_CHANGE_NEEDS_VERIFICATION_FLOW`, D-0110). New `POST /admin/users/{id}/email` (contract draft.55, 261 operations) works **only while the account is PENDING_ACTIVATION**: the activation link is the proof that the address belongs to the person, so no separate verification flow is needed. An active person's address is not changed here.
+- One transaction: address and key replaced, version +1, older link ended, new link queued to the NEW address only, audit event `user.email.change`. The audit holds both addresses masked (`ab***@domain`) because audit evidence cannot be erased. Same people may do it as for "send a new link": Super Admin, or a General Manager below General Manager; recent critical second step and Idempotency-Key required.
+- Refusals: 422 `EMAIL_NOT_VALID`, 422 `EMAIL_UNCHANGED`, 409 `USER_DETAILS_IN_USE`, 409 `NOT_PENDING_ACTIVATION`, 403 above-role, 404.
+- **No notice goes to the old address** (it may be the mistyped one belonging to a stranger, and writing to it would reveal the account). Open for the owner: say if you want the person who invited to be told in-app instead.
+- Web: "Correct the e-mail address" on the staff person page (waiting accounts only). English and Hindi (Hindi unreviewed).
+- Not built: changing the e-mail of an ACTIVE staff member (needs a verify-new-address flow, still refused); changing the mobile is already in the normal edit.
+
+## D-0217 The customer is told when their complaint is escalated (2026-12-21, owner: "tell the customer when their complaint is escalated")
+- No new event: the existing customer event `GRIEVANCE_UPDATED` is written with the status words "passed to a senior" / "वरिष्ठ को भेजा गया" (the words already existed in `STATUS_WORDS`). The Super Admin's published wording for `GRIEVANCE_UPDATED` decides the text; if that event is off, nothing is sent. Staff get their own `GRIEVANCE_ESCALATED` notice as before.
+- Written after the escalate commits, de-duplicated by event, complaint and version; a failure never changes the escalate answer (same as every notice).
+- Hindi wording unreviewed. The notice shows the status only, never who it went to.

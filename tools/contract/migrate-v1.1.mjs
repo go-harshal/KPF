@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.54';
+d.info.version = '1.1.0-draft.55';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,31 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.55: correct the e-mail of a staff account that has not activated (D-0216)
+// PATCH /admin/users/{id} refuses an e-mail change (EMAIL_CHANGE_NEEDS_VERIFICATION_FLOW). For an account still waiting for its first
+// activation the e-mailed link is the verification, so the address can be corrected and the link sent again in one step.
+defs({
+  StaffEmailChangeRequest: {
+    type: 'object',
+    required: ['email'],
+    properties: { email: { type: 'string', format: 'email', maxLength: 254 } },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/users/{id}/email',
+  id: 'post_admin_users_id_email',
+  tag: 'User administration',
+  summary: 'Correct the e-mail of a staff account that has not activated',
+  desc: 'Only for a staff member whose status is PENDING_ACTIVATION (409 NOT_PENDING_ACTIVATION for anyone else; an active person changes nothing here). The address is replaced, the unused link stops working and a new one is e-mailed to the NEW address only; the link is never returned and the old address is not written to. 422 EMAIL_NOT_VALID for a bad address and 422 EMAIL_UNCHANGED when it is the one already held; 409 USER_DETAILS_IN_USE when another account has it. Super Admin, or a General Manager for roles below General Manager (403 otherwise). Requires Idempotency-Key and a recent critical re-authentication. The audit event holds both addresses in masked form.',
+  sec: 'admin',
+  req: 'StaffEmailChangeRequest',
+  res: 'UserResource',
+  params: ['id'],
+  roles: SAGM,
+});
+note('N44 draft.55: a waiting staff account gets its e-mail corrected and a new link, post_admin_users_id_email (D-0216)');
 // ---------------------------------------------------------------- draft.54: the customer reads back their own optional details (D-0215)
 // PATCH /customers/me can change the alternate mobile, GSTIN and additional information, but GET /customers/me never returned them, so
 // the app could not show what it had saved. They are now returned to the customer only (staff views leave them out).
@@ -3162,6 +3187,7 @@ for (const [path, item] of Object.entries(d.paths))
       if (op.operationId === 'post_admin_users_id_mfa_requirement') op['x-audit-event'].name = 'auth.admin.mfa.requirement.changed';
       if (op.operationId === 'post_admin_users') op['x-audit-event'].name = 'user.create'; // the names the server writes (D-0188)
       if (op.operationId === 'post_admin_users_id_activation_resend') op['x-audit-event'].name = 'user.activation.resend';
+      if (op.operationId === 'post_admin_users_id_email') op['x-audit-event'].name = 'user.email.change';
       nAudit++;
     }
     if (isAdmin && m === 'post' && SELF_APPROVE_FALSE.test(op.operationId)) op['x-self-approval-policy'] = false;
@@ -3572,7 +3598,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.54:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.55:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

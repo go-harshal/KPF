@@ -164,6 +164,10 @@ test('tickets and complaints link to their own page; a ticket with no customer i
   assert.equal(db.data.notifications[1].actionUrl, `app:/grievances/${g._id}`);
   assert.equal(db.data.notifications[1].body.hi, 'GRV-00000001 हल हो गया');
   assert.equal((await n.ticket('TICKET_UPDATED', String(db.data.tickets[1]._id), {})).reason, 'NOT_FOUND');
+  // an escalated complaint tells the customer it was passed to a senior, in both languages
+  await n.grievance('GRIEVANCE_UPDATED', String(g._id), { version: 3, statusKey: 'ESCALATED' });
+  assert.equal(db.data.notifications[2].body.en, 'GRV-00000001 is passed to a senior');
+  assert.equal(db.data.notifications[2].body.hi, 'GRV-00000001 वरिष्ठ को भेजा गया');
 });
 
 test('a staff event, an unknown event or a bad id writes nothing and never throws', async () => {

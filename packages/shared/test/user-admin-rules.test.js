@@ -124,3 +124,12 @@ test('activation: the link lasts 24 hours and two-step verification is mandatory
   assert.equal(r.mfaSetupRequired('MARKETING'), false);
   assert.equal(r.mfaSetupRequired('MARKETING', true), true, 'Super Admin may switch it on for the others');
 });
+
+test('checkEmailChange: the address is trimmed and keyed; an empty, missing or malformed one is refused', () => {
+  assert.deepEqual(r.checkEmailChange({ email: ' New.Name@Example.com ' }), {
+    ok: true,
+    value: { email: 'New.Name@Example.com', emailKey: 'new.name@example.com' },
+  });
+  for (const body of [{}, { email: '' }, { email: 'nobody' }, { email: 5 }, null])
+    assert.deepEqual(r.checkEmailChange(body), { ok: false, field: 'email', reason: 'EMAIL_NOT_VALID' });
+});

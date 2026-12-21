@@ -2,6 +2,7 @@
 // person set their own password with it.
 //   POST /admin/users                          create (Super Admin: General Manager, Assistant Manager, Marketing; General Manager: the last two)
 //   POST /admin/users/{id}/activation/resend   a new link for a person who has not activated (the old one stops working)
+//   POST /admin/users/{id}/email               correct the e-mail of a person who has not activated; a new link goes to the new address (D-0216)
 //   POST /auth/admin/activation/claim          public: the person sets the password with the e-mailed link
 // Rules that hold across all three:
 //  - the link goes ONLY to the registered e-mail address (PRD 7.2); no response, log line or audit event holds it, so the person who
@@ -23,6 +24,7 @@ import { toManagementUserResource } from './user-admin-service.js';
 
 const OP_CREATE = 'post_admin_users';
 const OP_RESEND = 'post_admin_users_id_activation_resend';
+const OP_EMAIL = 'post_admin_users_id_email';
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (errors) =>
@@ -34,6 +36,11 @@ const linkInvalid = () =>
     'Link not accepted',
     'The activation link is not valid, has expired, or was already used. Ask the person who invited you for a new one.',
   );
+// Audit evidence is kept for good, so addresses go in masked: "ab***@example.in".
+const maskEmail = (e) => {
+  const [local = '', domain = ''] = String(e ?? '').split('@');
+  return `${local.slice(0, 2)}***@${domain}`;
+};
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 
 export function createStaffInviteService({ client, db, activation, clock = () => new Date() }) {
@@ -171,6 +178,70 @@ export function createStaffInviteService({ client, db, activation, clock = () =>
             session,
           );
           return { status: 200, body: toManagementUserResource(target, { activationExpiresAt: expiresAt }) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, replayed: result.replayed };
+    },
+
+    // POST /admin/users/{id}/email. Only while the account waits for its first activation: the link is the proof the address is the person's.
+    async changeEmail({ id, body, idempotencyKey, actor, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const checked = rules.checkEmailChange(body);
+      if (!checked.ok) throw validation([{ path: checked.field, message: checked.reason }]);
+      const next = checked.value;
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `${OP_EMAIL}:${actor.id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: OP_EMAIL, id, body: { email: next.emailKey } }),
+        },
+        async (session) => {
+          const target = await users.findOne({ _id, principalType: 'MANAGEMENT' }, { session });
+          if (!target) throw notFound();
+          if (target.accountStatus !== 'PENDING_ACTIVATION')
+            throw new ApiError(
+              409,
+              'NOT_PENDING_ACTIVATION',
+              'Already set up',
+              'This person has already activated the account, or the account is not waiting for activation.',
+            );
+          if (target.emailKey === next.emailKey) throw validation([{ path: 'email', message: 'EMAIL_UNCHANGED' }]);
+          const at = clock();
+          let updated;
+          try {
+            updated = await users.findOneAndUpdate(
+              { _id, accountStatus: 'PENDING_ACTIVATION' },
+              { $set: { email: next.email, emailKey: next.emailKey, updatedAt: at }, $inc: { version: 1 } },
+              { session, returnDocument: 'after' },
+            );
+          } catch (err) {
+            if (err?.code === 11000)
+              throw new ApiError(
+                409,
+                'USER_DETAILS_IN_USE',
+                'Details already in use',
+                'That email address or mobile number already belongs to another account.',
+              );
+            throw err;
+          }
+          if (!updated)
+            throw new ApiError(409, 'NOT_PENDING_ACTIVATION', 'Already set up', 'The account is no longer waiting for activation.');
+          // issue() ends the older link and queues the e-mail to the address now held, in this same transaction.
+          const { expiresAt } = await activation.issue(updated, { issuedBy: actor.id, session });
+          await audit(
+            'user.email.change',
+            actor,
+            target,
+            { emailMasked: maskEmail(target.email) },
+            { emailMasked: maskEmail(updated.email), activationExpiresAt: expiresAt.toISOString() },
+            { ip, requestId },
+            session,
+          );
+          return { status: 200, body: toManagementUserResource(updated, { activationExpiresAt: expiresAt }) };
         },
         { clock },
       );

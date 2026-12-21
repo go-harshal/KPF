@@ -648,3 +648,5 @@ Choose kept customers (D-0213, contract draft.52): in the Edit form's preview th
 Switching a place back on with its customers (D-0214, contract draft.53): customers a Taluka or PIN code deactivates are now marked with that place. The Edit form of an inactive place shows them (all ticked) with a reason; Save switches the place on, then reactivates the ticked ones after the authenticator code. Two calls, not one transaction. Not rendered in a browser. CI run 50757689232 passed.
 
 Alternate mobile and GSTIN read back (D-0215, contract draft.54): the customer own view returns the alternate mobile, GSTIN and extra note; Personal details in the app shows and edits the first two (they cannot be emptied once given). Staff views unchanged. CI run 50759764175 passed.
+
+Complaint escalation notice and staff e-mail correction (D-0217, D-0216, contract draft.55): the customer is now told when their complaint is passed to a senior; a staff account that has not activated can have its e-mail corrected, which ends the old link and sends a new one to the new address (Super Admin or General Manager, second step required). CI result pending.

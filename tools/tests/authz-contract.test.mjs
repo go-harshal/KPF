@@ -24,7 +24,7 @@ const DUAL_AUTH_SIX = [
 ];
 
 test('every contract operation has exactly one authz map entry and the map lists nothing else', () => {
-  assert.equal(ops.length, 260);
+  assert.equal(ops.length, 261);
   const contractIds = ops.map((o) => o.op.operationId).sort();
   assert.deepEqual(Object.keys(OPERATIONS).sort(), contractIds);
   for (const o of ops) {
@@ -191,6 +191,7 @@ test('step-up operations: critical tier (D-0066) and standard tier, in both the 
     'post_admin_users',
     'post_admin_users_id_activation_resend',
     'post_admin_users_id_delete',
+    'post_admin_users_id_email',
     'post_admin_users_id_mfa_requirement',
     'post_admin_users_id_mfa_reset',
     'post_admin_users_id_reactivate',

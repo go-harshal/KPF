@@ -130,6 +130,8 @@ describe('staff invitations on a real replica set', { skip: URI ? false : 'MONGO
     call('POST', '/admin/users', { token, body, headers });
   const resend = (id, { role = 'SUPER_ADMIN', token = staff[role].token, headers = idem() } = {}) =>
     call('POST', `/admin/users/${id}/activation/resend`, { token, headers });
+  const changeEmail = (id, email, { role = 'SUPER_ADMIN', token = staff[role].token, headers = idem() } = {}) =>
+    call('POST', `/admin/users/${id}/email`, { token, headers, body: { email } });
   const claim = (email, activationToken, newPassword = NEW_PASSWORD) =>
     call('POST', '/auth/admin/activation/claim', { body: { email, activationToken, newPassword } });
   async function mailsTo(address) {
@@ -452,6 +454,61 @@ describe('staff invitations on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal((await mailsTo(body.email)).length, 2);
       assert.equal((await claim(body.email, newToken)).status, 200);
       assert.equal((await audit('user.activation.resend', u.id)).length, 1);
+    });
+
+    test('a wrong e-mail is corrected: the old link and address stop working, the new link goes to the new address only, the audit holds masked addresses', async () => {
+      const body = person();
+      const u = (await invite(body)).json.data;
+      const oldToken = await lastToken(body.email);
+      const fixed = `fixed-${rand(4)}@example.test`;
+      const key = `idem-${rand(10)}`;
+      const r = await changeEmail(u.id, fixed, { headers: { 'Idempotency-Key': key } });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.equal(r.json.data.email, fixed);
+      assert.equal(r.json.data.status, 'PENDING_ACTIVATION');
+      assert.equal(r.json.data.version, 2);
+      const newToken = await lastToken(fixed);
+      assert.equal(JSON.stringify(r.json).includes(newToken), false, 'the link is never returned');
+      assert.equal((await mailsTo(body.email)).length, 1, 'nothing more is sent to the old address');
+      assert.equal(await claims().countDocuments({ userId: new ObjectId(u.id), usedAt: null }), 1, 'one live link');
+      assert.equal((await claim(body.email, oldToken)).status, 400, 'the old link no longer works');
+      assert.equal((await changeEmail(u.id, fixed, { headers: { 'Idempotency-Key': key } })).status, 200, 'a retry is a replay');
+      assert.equal((await mailsTo(fixed)).length, 1, 'a replay sends nothing new');
+      const ev = await audit('user.email.change', u.id);
+      assert.equal(ev.length, 1);
+      assert.equal(JSON.stringify(ev[0]).includes(body.email), false, 'the audit event holds no full address');
+      assert.equal(JSON.stringify(ev[0]).includes(fixed), false);
+      assert.equal((await claim(fixed, newToken)).status, 200, 'the person activates with the new address');
+    });
+
+    test('the e-mail change refuses a bad, unchanged or taken address, an active person, a role above, and a missing key', async () => {
+      const body = person();
+      const u = (await invite(body)).json.data;
+      const bad = await changeEmail(u.id, 'not-an-address');
+      assert.equal(bad.status, 422);
+      assert.equal(bad.json.code, 'VALIDATION_ERROR');
+      const same = await changeEmail(u.id, body.email.toUpperCase());
+      assert.equal(same.status, 422);
+      assert.equal(same.json.meta.errors[0].message, 'EMAIL_UNCHANGED');
+      const other = person();
+      await invite(other);
+      const taken = await changeEmail(u.id, other.email);
+      assert.equal(taken.status, 409);
+      assert.equal(taken.json.code, 'USER_DETAILS_IN_USE');
+      assert.equal((await users().findOne({ _id: new ObjectId(u.id) })).emailKey, body.email, 'a refused change changes nothing');
+      assert.equal((await changeEmail(u.id, `x-${rand(3)}@example.test`, { headers: {} })).status, 400);
+
+      const done = person();
+      const d = (await invite(done)).json.data;
+      await claim(done.email, await lastToken(done.email));
+      const active = await changeEmail(d.id, `y-${rand(3)}@example.test`);
+      assert.equal(active.status, 409);
+      assert.equal(active.json.code, 'NOT_PENDING_ACTIVATION');
+
+      const gmTarget = (await invite(person({ role: 'GENERAL_MANAGER' }))).json.data;
+      assert.equal((await changeEmail(gmTarget.id, `z-${rand(3)}@example.test`, { role: 'GENERAL_MANAGER' })).status, 403);
+      assert.equal((await changeEmail(u.id, `w-${rand(3)}@example.test`, { role: 'ASSISTANT_MANAGER' })).status, 403);
+      assert.equal((await changeEmail(String(new ObjectId()), `v-${rand(3)}@example.test`)).status, 404);
     });
 
     test('a new link is only for someone waiting to activate, and only by someone who may manage that person', async () => {

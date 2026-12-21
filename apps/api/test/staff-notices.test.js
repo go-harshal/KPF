@@ -157,10 +157,16 @@ test('P1-523 an escalated complaint notifies staff with the complaint page link 
     orders: { placeOrder: noop, edit: noop, approve: noop, reject: noop, staffMove: noop },
     tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
     grievances: { acknowledge: noop, resolve: noop, escalate: async () => ({ status: 200, data: { id: 'g1', version: 6 } }) },
-    notifier: { grievanceEscalated: async (id, o) => void seen.push([id, o.version]) },
+    notifier: {
+      grievanceEscalated: async (id, o) => void seen.push([id, o.version]),
+      grievance: async (event, id, o) => void seen.push([event, id, o.version, o.statusKey]),
+    },
   });
   assert.deepEqual(await w.grievances.escalate({}), { status: 200, data: { id: 'g1', version: 6 } });
-  assert.deepEqual(seen, [['g1', 6]]);
+  assert.deepEqual(seen, [
+    ['g1', 6],
+    ['GRIEVANCE_UPDATED', 'g1', 6, 'ESCALATED'],
+  ]);
 });
 
 test('P1-494 placing an order and a customer edit send staff the review notice only when the order is waiting for review', async () => {

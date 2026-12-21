@@ -300,3 +300,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.54 (D-0215: the customer reads back their own optional details)
 - `CustomerResource` gains optional `alternateMobile`, `gstin` and `additionalInformation`, returned in the customer's own view only. No path, operation (still 260) or required field changed.
+
+## draft.55 (D-0216: correct the e-mail of a staff account that has not activated)
+- New `POST /admin/users/{id}/email` (`post_admin_users_id_email`, needs a recent second step and an Idempotency-Key) and `StaffEmailChangeRequest`; operations 260 to 261. Only for a status PENDING_ACTIVATION account; the new link goes to the new address.

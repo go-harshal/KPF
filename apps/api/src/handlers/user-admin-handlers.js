@@ -62,6 +62,20 @@ export function createUserAdminHandlers({ userAdmin, staffInvites }) {
         return { status: out.status, data: out.data };
       },
     },
+    post_admin_users_id_email: {
+      ...targeted,
+      handle: async ({ req, user, ip }) => {
+        const out = await staffInvites.changeEmail({
+          id: req.params.id,
+          body: req.body,
+          idempotencyKey: req.get('Idempotency-Key'),
+          actor: actorOf(user),
+          ip,
+          requestId: req.id,
+        });
+        return { status: out.status, data: out.data };
+      },
+    },
     post_admin_users_id_activation_resend: {
       ...targeted,
       handle: async ({ req, user, ip }) => {

@@ -130,3 +130,11 @@ export const mfaSetupRequired = (role, mfaRequired = false) => mfaRequired === t
 /** The one answer of "ask for a staff password reset link" (D-0189): the same for every address, so it cannot be used to find out who has an account. */
 export const ADMIN_FORGOT_MESSAGE = 'If a staff account uses that address, we have sent a password reset email to it.';
 export const adminForgotAcknowledgement = (requestId) => ({ requestId, message: ADMIN_FORGOT_MESSAGE });
+
+/** Checks the body of a staff e-mail change (D-0216). Answers { ok:true, value:{ email, emailKey } } or { ok:false, field, reason }. */
+export function checkEmailChange(body) {
+  const email = typeof body?.email === 'string' ? body.email.trim() : '';
+  const key = emailKey(email);
+  if (key === null) return { ok: false, field: 'email', reason: 'EMAIL_NOT_VALID' };
+  return { ok: true, value: { email, emailKey: key } };
+}
