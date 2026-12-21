@@ -601,6 +601,6 @@ P1-548,D-0224,Customer app,"Get help with this order opens the request form with
 P1-549,D-0224,Customer app,"An older order not in the loaded page, or an unreadable order list, still leaves the order chosen in the form",passed in GitHub Actions run 50794212813,unit,PASS,apps/mobile/__tests__/support-flow.test.js
 P1-550,D-0225,Customer app,"The sign-up note is shown read-only on the personal page and absent when there is none",passed in GitHub Actions run 50795185706,unit,PASS,apps/mobile/__tests__/own-details.test.js
 P1-551,D-0227,Customer app,"Device name is readable with maker model and version and falls back safely",passed in GitHub Actions run 50797680683,unit,PASS,apps/mobile/__tests__/device-name.test.js
-P1-552,D-0228,Customer app,"Pull down on Orders re-reads the list and shows a changed status without blanking it",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
-P1-553,D-0228,Customer app,"Pull down on Support re-reads tickets and complaints",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/support-flow.test.js
-P1-554,D-0228,Customer app,"Pull down on Notifications re-reads and shows a new notice",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/notifications-flow.test.js
+P1-552,D-0228,Customer app,"Pull down on Orders re-reads the list and shows a changed status without blanking it",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/orders-list.test.js
+P1-553,D-0228,Customer app,"Pull down on Support re-reads tickets and complaints",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/support-flow.test.js
+P1-554,D-0228,Customer app,"Pull down on Notifications re-reads and shows a new notice",passed in GitHub Actions run 50799322268,unit,PASS,apps/mobile/__tests__/notifications-flow.test.js
