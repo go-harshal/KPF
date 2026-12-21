@@ -1343,7 +1343,9 @@ describe('onboarding review and the customer own profile on a real replica set',
       assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
       assert.equal(blocked.json.code, 'GEO_AREA_HAS_PENDING_ORDERS');
       assert.equal((await users().findOne({ _id: new ObjectId(only.id) })).accountStatus, 'ACTIVE');
-      await ctx.db.collection('orders').updateOne({ _id: open }, { $set: { status: 'COMPLETED' } });
+      // the orders held earlier in this suite (D-0208) count as pending too, so every order here is finished before the retry
+      await ctx.db.collection('orders').updateMany({ _id: { $ne: null } }, { $set: { status: 'COMPLETED' } });
+      void open;
 
       const done = await patchPin('INACTIVE', 1);
       assert.equal(done.status, 200, JSON.stringify(done.json));
