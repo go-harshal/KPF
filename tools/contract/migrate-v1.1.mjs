@@ -359,7 +359,7 @@ const errs = (ifMatch, extra = []) => {
   }
   r[422] = { $ref: '#/components/responses/ValidationError' };
   r[429] = { $ref: '#/components/responses/RateLimited' };
-  for (const c of extra) r[c] = { $ref: `#/components/responses/${{ 410: 'Gone', 423: 'Locked' }[c]}` };
+  for (const c of extra) r[c] = c === 412 ? conflict : { $ref: `#/components/responses/${{ 410: 'Gone', 423: 'Locked' }[c]}` };
   r[500] = { $ref: '#/components/responses/InternalError' };
   return Object.fromEntries(Object.entries(r).sort((a, b) => a[0] - b[0]));
 };
@@ -2074,6 +2074,7 @@ for (const [verb, what] of [
     res: 'CustomerResource',
     params: ['id'],
     roles: SAGM,
+    extraErr: [412],
   });
 note('N37 draft.48: customer suspend, deactivate and reactivate, three operations on /admin/customers/{id} (D-0207)');
 

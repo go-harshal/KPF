@@ -18241,6 +18241,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -18306,6 +18307,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -18371,6 +18373,7 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412": *a6
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":

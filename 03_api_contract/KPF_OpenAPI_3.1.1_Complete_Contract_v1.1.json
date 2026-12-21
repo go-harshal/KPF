@@ -27956,6 +27956,16 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "412": {
+            "description": "Precondition failed; `If-Match` version does not match current record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
@@ -28055,6 +28065,16 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "412": {
+            "description": "Precondition failed; `If-Match` version does not match current record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
@@ -28153,6 +28173,16 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "description": "Precondition failed; `If-Match` version does not match current record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
