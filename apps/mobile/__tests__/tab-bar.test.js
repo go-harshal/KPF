@@ -7,7 +7,7 @@ import {
   renderApp,
   textOf,
 } from '../test-utils/harness.js';
-import { TABS, showsTabBar, tabReset } from '../src/navigation/tabs.js';
+import { TABS, showsTabBar, tabFor, tabReset } from '../src/navigation/tabs.js';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -65,7 +65,7 @@ const selected = renderer =>
         ?.selected,
   ).map(t => t.route);
 
-test('the rules: five places in the design order, the bar only for an approved customer on a main page, and a tab leaves Home beneath it', () => {
+test('the rules: five places in the design order, the bar for an approved customer on every page, the tab a page belongs to, and a tab leaves Home beneath it', () => {
   expect(TABS.map(t => t.route)).toEqual([
     'Home',
     'Catalogue',
@@ -74,11 +74,12 @@ test('the rules: five places in the design order, the bar only for an approved c
     'Account',
   ]);
   expect(showsTabBar('signedIn', true, 'Orders')).toBe(true);
-  expect(showsTabBar('signedIn', true, 'Product')).toBe(false);
-  expect(showsTabBar('signedIn', true, 'Cart')).toBe(false);
+  expect(showsTabBar('signedIn', true, 'Product')).toBe(true); // every page, not only the five (owner 2026-12-21)
+  expect(showsTabBar('signedIn', true, 'Cart')).toBe(true);
   expect(showsTabBar('signedIn', false, 'Home')).toBe(false);
   expect(showsTabBar('signedOut', true, 'Home')).toBe(false);
   expect(showsTabBar('signedIn', true, null)).toBe(false);
+  expect([tabFor('Orders'), tabFor('Product'), tabFor('Cart'), tabFor('Order'), tabFor('Addresses'), tabFor('Offers'), tabFor('Nowhere')]).toEqual(['Orders', 'Catalogue', 'Catalogue', 'Orders', 'Account', 'Offers', null]);
   expect(tabReset('Home')).toEqual({ index: 0, routes: [{ name: 'Home' }] });
   expect(tabReset('Orders')).toEqual({
     index: 1,
@@ -105,10 +106,13 @@ test('an approved customer sees the bar on Home with Home marked; each tab opens
   expect(byTestId(renderer, 'home-greeting').length).toBeGreaterThan(0);
 });
 
-test('the bar is gone on a detail page such as the cart and back on the main page', async () => {
+test('the bar stays on a detail page such as the cart, marks the tab it belongs to, and a tab press from there goes to that tab', async () => {
   const { renderer } = await open();
   await press(renderer, 'home-cart');
-  expect(byTestId(renderer, 'tab-bar')).toHaveLength(0);
+  expect(byTestId(renderer, 'tab-bar')).toHaveLength(1);
+  expect(selected(renderer)).toEqual(['Catalogue']);
+  await press(renderer, 'tab-Orders');
+  expect(selected(renderer)).toEqual(['Orders']);
 });
 
 test('each tab can be read by a screen reader: a tab with its name, and the page you are on is selected', async () => {

@@ -36,7 +36,9 @@ import VerifyEmailScreen from '../screens/VerifyEmailScreen.js';
 import WelcomeScreen from '../screens/WelcomeScreen.js';
 import TabBar from '../components/TabBar.js';
 import { TabBarContext } from './TabBarContext.js';
-import { showsTabBar, tabReset } from './tabs.js';
+import AppHeader from '../components/AppHeader.js';
+import { HeaderShownContext } from './ChromeContext.js';
+import { showsTabBar, tabFor, tabReset } from './tabs.js';
 import { useTheme } from '../theme/useTheme.js';
 
 const Stack = createNativeStackNavigator();
@@ -63,12 +65,15 @@ export default function RootNavigator() {
   const sync = () => setRoute(navRef.isReady() ? (navRef.getCurrentRoute()?.name ?? null) : null);
   const active = state.user?.status === 'ACTIVE'; // only an approved account sees products; the others stop at the status screen
   const bar = showsTabBar(group, active, route);
+  const header = group === 'signedIn' && active && route !== null; // the persistent header goes with the bar
   const go = name => {
     const next = tabReset(name);
-    if (next && name !== route) navRef.reset(next);
+    if (next && (name !== route || tabFor(route) !== route)) navRef.reset(next);
   };
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      {header ? <AppHeader routeName={route} onOpenCart={() => navRef.navigate('Cart')} onOpenAddresses={() => navRef.navigate('Addresses')} /> : null}
+      <HeaderShownContext.Provider value={header}>
       <TabBarContext.Provider value={bar}>
     <NavigationContainer theme={theme} ref={navRef} onReady={sync} onStateChange={sync}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -116,7 +121,8 @@ export default function RootNavigator() {
       </Stack.Navigator>
     </NavigationContainer>
       </TabBarContext.Provider>
-      {bar ? <TabBar current={route} onGo={go} /> : null}
+      </HeaderShownContext.Provider>
+      {bar ? <TabBar current={tabFor(route)} onGo={go} /> : null}
     </View>
   );
 }

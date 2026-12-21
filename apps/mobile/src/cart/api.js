@@ -1,6 +1,7 @@
 // The calls the cart, checkout and order screens make. Each returns the client's answer as it is ({ ok, status, data, code, errors });
 // only "no cart yet" is turned into a normal answer. Nothing here works out money.
 import { newKey } from '../api/client.js';
+import { basketChanged } from '../header/events.js';
 
 /** { ok: true, cart } (cart is null when none has been saved yet) or { ok: false, res }. */
 export async function loadCart(api) {
@@ -11,7 +12,11 @@ export async function loadCart(api) {
 }
 
 /** Save the whole cart (address, type, lines, codes). A fresh Idempotency-Key goes with every save. */
-export const saveCart = (api, body) => api.put('/cart', body, { auth: 'required', idempotencyKey: newKey() });
+export async function saveCart(api, body) {
+  const res = await api.put('/cart', body, { auth: 'required', idempotencyKey: newKey() });
+  if (res.ok) basketChanged(); // the header's cart count reads again
+  return res;
+}
 
 /** The account: its addresses and approved customer types. */
 export const loadMe = api => api.get('/customers/me', { auth: 'required' });

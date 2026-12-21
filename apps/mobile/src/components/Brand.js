@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { usePreferences } from '../i18n/LanguageProvider.js';
+import { useHeaderShown } from '../navigation/ChromeContext.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 import LanguageSwitch from './LanguageSwitch.js';
@@ -8,6 +9,7 @@ import LanguageSwitch from './LanguageSwitch.js';
 export default function Brand({ withLanguage = true }) {
   const { colors, layout } = useTheme();
   const { t } = usePreferences();
+  if (useHeaderShown()) return null; // the persistent header already carries the mark and the language switch
   return (
     <View style={styles.row}>
       <View style={styles.left}>
