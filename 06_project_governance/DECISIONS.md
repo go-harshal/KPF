@@ -561,3 +561,6 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - A secondary button on the customer's order page opens the request form with that order already chosen (the order number shows in the order field). The category stays "Order issue"; the customer still picks "Ask for help" or "Formal complaint", writes the subject and details, and sends. Nothing is filed by the button itself.
 - The order stays chosen and listed even if it is older than the page of orders the form loads, or that list cannot be read. The order id is sent with the request exactly as when picked by hand; the server still checks it belongs to the customer (422 `sup_err_order` path unchanged).
 - Hindi "इस ऑर्डर के बारे में मदद लें" is unreviewed. No API or contract change.
+
+## D-0225 Show the sign-up note on the customer's own details page (2026-12-21, my choice, owner can redirect)
+- The "additional information" note a customer gave at sign-up (already returned by the server since D-0215) is now shown read-only on the Personal page, under the fixed details, only when there is one. It cannot be edited or removed in the app: the owner has said given details are not removable, and has not asked for the note to be editable. Hindi label is an unreviewed draft. No API change.

@@ -105,6 +105,14 @@ export default function PersonalScreen({ navigation }) {
               <AppText>{value}</AppText>
             </View>
           ))}
+          {typeof me.additionalInformation === 'string' && me.additionalInformation.trim() ? (
+            <View style={styles.fixed} testID="personal-note">
+              <AppText variant="small" tone="muted">
+                {t('acc_note')}
+              </AppText>
+              <AppText selectable>{me.additionalInformation}</AppText>
+            </View>
+          ) : null}
           <AppText variant="small" tone="muted" testID="personal-locked">
             {t('acc_lockedNote')}
           </AppText>

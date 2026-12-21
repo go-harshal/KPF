@@ -72,3 +72,11 @@ test('a customer who gave neither sees empty fields and can add a GSTIN', async 
   await press(renderer, 'personal-save');
   expect(calls(server, 'PATCH /customers/me')[0].body).toEqual({ fullName: 'Asha Sharma', gstin: '27AAPFU0939F1ZV' });
 });
+
+test('P1-550 the note given at sign-up is shown read-only on the personal page, and nothing shows when there is none', async () => {
+  const withNote = await open({ additionalInformation: 'Weekly buyer for the Dewas market' });
+  expect(textOf(withNote.renderer)).toContain('Weekly buyer for the Dewas market');
+  expect(byTestId(withNote.renderer, 'personal-note')).not.toHaveLength(0);
+  const without = await open({});
+  expect(byTestId(without.renderer, 'personal-note')).toHaveLength(0);
+});
