@@ -166,7 +166,7 @@ test('P1-552 pulling the orders list down reads it again and shows the changed s
   expect(textOf(renderer)).toContain('KPF-ORD-00000001'); // the list stayed on screen while it was read
   await act(async () => pending);
   expect(server.calls.filter(c => c.key === 'GET /orders').length).toBe(before + 1);
-  expect(textOf(renderer)).not.toContain('Pending approval');
+  expect(textOf(renderer)).toContain('Approved, new total to accept');
 });
 
 const L = (productId, quantity, extra = {}) => ({ productId, quantity, unitCode: 'KG', ...extra });
@@ -216,4 +216,29 @@ test('P1-557 a refused save is explained, and the button shows only for finished
     const app = await againApp({ status });
     expect(byTestId(app.renderer, 'order-again')).not.toHaveLength(0);
   }
+});
+
+test('P1-558 the filter row asks the server for one status and says so when none match; All shows everything again', async () => {
+  const routes = base({
+    'GET /orders': ({ query }) =>
+      query.includes('status=READY_FOR_PICKUP')
+        ? { items: [order(2, 'READY_FOR_PICKUP', 52000)], nextCursor: null, requestId: 'r' }
+        : query.includes('status=COLLECTED')
+          ? { items: [], nextCursor: null, requestId: 'r' }
+          : { items: [order(1, 'PENDING_APPROVAL', 20000), order(2, 'READY_FOR_PICKUP', 52000)], nextCursor: null, requestId: 'r' },
+  });
+  const { renderer, server } = await renderApp({ store: memoryStore('REF-0'), routes });
+  await press(renderer, 'catalogue-orders');
+  expect(textOf(renderer)).toContain('KPF-ORD-00000001');
+  expect(byTestId(renderer, 'orders-filter-all')[0].props.accessibilityState.selected).toBe(true);
+  await press(renderer, 'orders-filter-READY_FOR_PICKUP');
+  const last = () => server.calls.filter(c => c.key === 'GET /orders').pop().query;
+  expect(last()).toContain('status=READY_FOR_PICKUP');
+  expect(textOf(renderer)).not.toContain('KPF-ORD-00000001');
+  expect(textOf(renderer)).toContain('KPF-ORD-00000002');
+  await press(renderer, 'orders-filter-COLLECTED');
+  expect(textOf(renderer)).toContain('No orders with this status.');
+  await press(renderer, 'orders-filter-all');
+  expect(last()).not.toContain('status=');
+  expect(textOf(renderer)).toContain('KPF-ORD-00000001');
 });

@@ -4,13 +4,14 @@ import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 
 /** One choice out of a few, all visible (radio buttons). `options` is [{ value, label }]. The chosen one is filled and ticked. */
-export default function ChoiceGroup({ label, options, value, onChange, error, hint }) {
+export default function ChoiceGroup({ label, options, value, onChange, error, hint, required = true, testID }) {
   const { colors, layout } = useTheme();
   const { reason } = usePreferences();
   return (
-    <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={label} testID={testID}>
       <AppText variant="small" style={styles.label}>
-        {label} *
+        {label}
+        {required ? ' *' : ''}
       </AppText>
       <View style={styles.options}>
         {options.map(o => {
@@ -18,6 +19,7 @@ export default function ChoiceGroup({ label, options, value, onChange, error, hi
           return (
             <Pressable
               key={o.value}
+              testID={testID ? `${testID}-${o.value || 'all'}` : undefined}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={o.label}

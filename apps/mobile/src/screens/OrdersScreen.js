@@ -5,6 +5,7 @@ import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
+import ChoiceGroup from '../components/ChoiceGroup.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import { cartFailure, statusKey } from '../cart/rules.js';
@@ -16,8 +17,11 @@ import { whenText } from './OrderScreen.js';
 /**
  * M20. The customer's own orders, newest first, 25 at a time. The server lists only this customer's orders; the list is read again
  * every time the screen comes back into view, so a cancelled or approved order shows its new status. Tapping a row opens the order page.
- * There is no status filter yet: the server filters by one status only, and "all" is what a person looks for first.
+ * A filter row narrows the list to one status the server can filter by (it filters by one status only); "All" is the first choice.
  */
+/** The statuses a customer most often looks for. The empty value means all orders. */
+export const ORDER_FILTERS = Object.freeze(['', 'PENDING_APPROVAL', 'PAYMENT_PENDING', 'READY_FOR_PICKUP', 'COLLECTED']);
+
 export default function OrdersScreen({ navigation }) {
   const { t } = usePreferences();
   const { api } = useAuth();
@@ -27,6 +31,7 @@ export default function OrdersScreen({ navigation }) {
   const [phase, setPhase] = useState('loading'); // loading | ready | failed
   const [failure, setFailure] = useState(null);
   const [more, setMore] = useState(false);
+  const [filter, setFilter] = useState('');
   const generation = useRef(0); // a slow answer to an older read must not overwrite a newer one
 
   const load = useCallback(
@@ -34,7 +39,7 @@ export default function OrdersScreen({ navigation }) {
       const mine = ++generation.current;
       if (cursor) setMore(true);
       else if (!quiet) setPhase('loading');
-      const res = await api.get('/orders', { auth: 'required', query: { limit: 25, cursor: cursor || undefined } });
+      const res = await api.get('/orders', { auth: 'required', query: { limit: 25, cursor: cursor || undefined, status: filter || undefined } });
       if (mine !== generation.current) return;
       setMore(false);
       if (!res.ok) {
@@ -48,7 +53,7 @@ export default function OrdersScreen({ navigation }) {
       setFailure(null);
       setPhase('ready');
     },
-    [api],
+    [api, filter],
   );
   useFocusEffect(
     useCallback(() => {
@@ -64,6 +69,14 @@ export default function OrdersScreen({ navigation }) {
       <AppText variant="heading" testID="orders-heading">
         {t('ord_title')}
       </AppText>
+      <ChoiceGroup
+        testID="orders-filter"
+        label={t('ord_show')}
+        required={false}
+        value={filter}
+        onChange={setFilter}
+        options={ORDER_FILTERS.map(v => ({ value: v, label: v ? t(statusKey(v)) : t('ord_all') }))}
+      />
       {phase === 'loading' ? <ActivityIndicator accessibilityLabel={t('loading')} /> : null}
       {phase === 'failed' ? (
         <>
@@ -73,7 +86,7 @@ export default function OrdersScreen({ navigation }) {
           <Button kind="secondary" label={t('retry')} onPress={() => load(null)} testID="orders-retry" />
         </>
       ) : null}
-      {phase === 'ready' && items.length === 0 ? <AppText testID="orders-empty">{t('ord_empty')}</AppText> : null}
+      {phase === 'ready' && items.length === 0 ? <AppText testID="orders-empty">{t(filter ? 'ord_emptyFiltered' : 'ord_empty')}</AppText> : null}
       {phase === 'ready'
         ? items.map(o => {
             const status = t(statusKey(o.status));
