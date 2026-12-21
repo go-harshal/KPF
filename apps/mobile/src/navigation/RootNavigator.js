@@ -1,4 +1,6 @@
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../app/AuthProvider.js';
 import AccountScreen from '../screens/AccountScreen.js';
@@ -32,6 +34,9 @@ import ResetPasswordScreen from '../screens/ResetPasswordScreen.js';
 import StatusScreen from '../screens/StatusScreen.js';
 import VerifyEmailScreen from '../screens/VerifyEmailScreen.js';
 import WelcomeScreen from '../screens/WelcomeScreen.js';
+import TabBar from '../components/TabBar.js';
+import { TabBarContext } from './TabBarContext.js';
+import { showsTabBar, tabReset } from './tabs.js';
 import { useTheme } from '../theme/useTheme.js';
 
 const Stack = createNativeStackNavigator();
@@ -53,9 +58,19 @@ export default function RootNavigator() {
     colors: { ...base.colors, background: colors.canvas, card: colors.surface, text: colors.ink, border: colors.line, primary: colors.primary },
   };
   const group = groupFor(state);
+  const navRef = useNavigationContainerRef();
+  const [route, setRoute] = useState(null); // the page on screen, so the bottom bar knows where it is
+  const sync = () => setRoute(navRef.isReady() ? (navRef.getCurrentRoute()?.name ?? null) : null);
   const active = state.user?.status === 'ACTIVE'; // only an approved account sees products; the others stop at the status screen
+  const bar = showsTabBar(group, active, route);
+  const go = name => {
+    const next = tabReset(name);
+    if (next && name !== route) navRef.reset(next);
+  };
   return (
-    <NavigationContainer theme={theme}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <TabBarContext.Provider value={bar}>
+    <NavigationContainer theme={theme} ref={navRef} onReady={sync} onStateChange={sync}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {group === 'boot' ? <Stack.Screen name="Boot" component={BootScreen} /> : null}
         {group === 'signedOut' ? (
@@ -100,5 +115,8 @@ export default function RootNavigator() {
         {group === 'signedIn' ? <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} /> : null}
       </Stack.Navigator>
     </NavigationContainer>
+      </TabBarContext.Provider>
+      {bar ? <TabBar current={route} onGo={go} /> : null}
+    </View>
   );
 }
