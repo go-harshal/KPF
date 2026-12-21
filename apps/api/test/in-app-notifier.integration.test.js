@@ -208,7 +208,7 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     assert.deepEqual(await sweepCouponExpiry({ db, notifier }), { notified: 0 });
     const inbox = await createNotificationService({ db }).list({ user: { _id: userId }, query: {} });
     assert.equal(inbox.items.length, 3);
-    const links = inbox.items.map((i) => i.actionUrl ?? null).sort();
-    assert.deepEqual(links, [null, 'app:/offers', 'app:/offers']);
+    const links = inbox.items.map((i) => i.actionUrl ?? 'none').sort();
+    assert.deepEqual(links, ['app:/offers', 'app:/offers', 'none']);
   });
 });
