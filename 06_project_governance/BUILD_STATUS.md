@@ -669,4 +669,4 @@ Readable device names (D-0227). App tests 221 pass, lint clean. CI run 507976806
 
 Pull-down refresh (D-0228) on Orders, Notifications, Support. App tests 224 pass, lint clean. CI run 50799322268 passed.
 
-Order these items again (D-0229). App tests 227 pass, lint clean. CI result pending.
+Order these items again (D-0229). App tests 227 pass, lint clean. CI run 50840160520 passed.
