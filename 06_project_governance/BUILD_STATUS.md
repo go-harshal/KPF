@@ -653,4 +653,4 @@ Complaint escalation notice and staff e-mail correction (D-0217, D-0216, contrac
 
 One-step place reactivation and inviter notice (D-0218, D-0219, contract draft.56): the place switch-on and the ticked customers now commit in one transaction (nothing changes if any customer cannot come back; the authenticator code is needed only when customers are named); the person who invited a staff member can be told in-app when the address is corrected (event off until wording is published). CI run 50766807635 passed.
 
-Customer app bottom tab bar (D-0220, Blueprint 7.2): Home, Catalogue, Orders, Offers, Account, words only, on the five main pages of an approved customer; the persistent header is not built. App tests 205 pass, lint clean. CI result pending.
+Customer app bottom tab bar (D-0220, Blueprint 7.2): Home, Catalogue, Orders, Offers, Account, words only, on the five main pages of an approved customer; the persistent header is not built. App tests 205 pass, lint clean. CI run 50768589274 passed.
