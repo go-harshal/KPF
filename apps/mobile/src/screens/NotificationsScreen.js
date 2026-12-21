@@ -1,3 +1,4 @@
+import { basketChanged } from '../header/events.js';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -65,7 +66,10 @@ export default function NotificationsScreen({ navigation }) {
     if (n.read) return;
     setProblem(null);
     const res = await api.post(`/notifications/${encodeURIComponent(n.id)}/read`, undefined, { auth: 'required' });
-    if (res.ok) setItems(prev => (prev ?? []).map(x => (x.id === n.id ? { ...x, read: true } : x)));
+    if (res.ok) {
+      setItems(prev => (prev ?? []).map(x => (x.id === n.id ? { ...x, read: true } : x)));
+      basketChanged(); // the header's unread count reads again
+    }
     else setProblem(cartFailure(res.status, res.code, res.errors));
   };
 

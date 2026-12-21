@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act } from 'react-test-renderer';
 import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf } from '../test-utils/harness.js';
-import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress } from '../src/header/rules.js';
+import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, unreadText } from '../src/header/rules.js';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -136,4 +136,33 @@ test.each(['PENDING_APPROVAL', 'SUSPENDED'])('a %s account has no header; its ow
   const { renderer } = await open({ status });
   expect(byTestId(renderer, 'app-header')).toHaveLength(0);
   expect(textOf(renderer)).toContain('Kunal Poultry Farms');
+});
+
+test('P1-546 the unread notices count: rules, the badge, a screen reader label and the button opens the notices', async () => {
+  expect([unreadText(0), unreadText(4), unreadText(100, true)]).toEqual(['', '4', '100+']);
+  const app = await renderApp({
+    store: memoryStore('REF-0'),
+    enterCatalogue: false,
+    routes: {
+      'POST /auth/refresh': { data: { user, accessToken: 'ACC', refreshToken: 'REF-1', expiresInSeconds: 600 } },
+      'GET /customers/me': { data: { ...user, requestedCustomerTypes: ['TRADER'], approvedCustomerTypes: ['TRADER'], addresses: [A1] } },
+      'GET /cart': jsonResponse(404, { code: 'CART_NOT_FOUND' }),
+      'GET /notifications': ({ query }) => {
+        const all = [
+          { id: 'n1', title: 'One', body: 'First', createdAt: '2026-12-21T09:00:00.000Z' },
+          { id: 'n2', title: 'Two', body: 'Second', read: false, createdAt: '2026-12-21T08:00:00.000Z' },
+        ];
+        return list(query.includes('unreadOnly=true') ? all.filter(n => !n.read) : all);
+      },
+      'GET /ads/active': jsonResponse(404, { code: 'NOT_FOUND' }),
+      'GET /catalogue/categories': list([]),
+      'GET /catalogue/products': list([]),
+    },
+  });
+  const { renderer } = app;
+  expect(textOf(renderer)).toContain('2');
+  expect(byTestId(renderer, 'header-notices')[0].props.accessibilityLabel).toBe('Notifications, 2 new');
+  await press(renderer, 'header-notices');
+  expect(byTestId(renderer, 'notifications-heading')).toHaveLength(1);
+  expect(byTestId(renderer, 'app-header')).toHaveLength(1);
 });

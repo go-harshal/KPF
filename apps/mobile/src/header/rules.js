@@ -37,3 +37,6 @@ export function addressChange(addresses, cart, id) {
   const makeDefault = target.isDefault !== true;
   return moveCart || makeDefault ? { cart: moveCart, makeDefault } : null;
 }
+
+/** The unread notices badge: '' at zero, '3', or '100+' when the first page of 100 is full and more are waiting. */
+export const unreadText = (count, more = false) => (count <= 0 ? '' : more ? `${count}+` : String(count));

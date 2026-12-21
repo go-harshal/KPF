@@ -546,3 +546,8 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - **Changed by this:** every page change now makes two extra reads (`GET /customers/me` and `GET /cart`). Fine for now; a shared store would avoid them.
 - **Not built:** the WhatsApp button (number not yet given; the label "Contact Kunal Poultry Farms on WhatsApp" is in the blueprint); a count of unread notices on the header. The Hindi header words (कार्ट, लेने का पता ...) are unreviewed.
 - **Gap to say plainly:** the blueprint calls the selector "delivery address"; Release 1 has no delivery, so it says "Pickup address". Not checked on a real phone: whether the two-row header fits a 360 pt wide screen with large text is untested.
+
+## D-0222 Unread notices count in the persistent header (2026-12-21, owner: "Continue"; my pick, offered in my last message)
+- The header's address row now carries a "Notifications" button with a number badge of unread in-app notices (up to 100, shown "100+" when more wait), read with the cart on every page change and straight after a notice is opened. A screen reader hears "Notifications, 2 new". It opens the notifications page. Home keeps its own button.
+- Costs one more read (`GET /notifications?unreadOnly=true&limit=100`) per page change. Hindi reuses existing words.
+- Not built: a push badge on the phone icon (no push provider).

@@ -6,7 +6,7 @@ import { useAuth } from '../app/AuthProvider.js';
 import { cartBody } from '../cart/rules.js';
 import { loadCart, loadMe, saveCart } from '../cart/api.js';
 import { onBasketChange } from '../header/events.js';
-import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress } from '../header/rules.js';
+import { activeAddresses, addressChange, canChangeAddress, cartCount, countText, currentAddress, unreadText } from '../header/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
@@ -17,12 +17,13 @@ import LanguageSwitch from './LanguageSwitch.js';
  * number of lines in it, and the pickup address in use with a way to choose another saved one. The WhatsApp button is not here yet (its
  * number has not been given). The address cannot be changed on the cart and checkout pages, which hold their own copy of the cart.
  */
-export default function AppHeader({ routeName, onOpenCart, onOpenAddresses }) {
+export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOpenNotices }) {
   const { t } = usePreferences();
   const { api } = useAuth();
   const { colors, layout } = useTheme();
   const [me, setMe] = useState(null);
   const [cart, setCart] = useState(null);
+  const [unread, setUnread] = useState({ count: 0, more: false });
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(false);
@@ -30,9 +31,17 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses }) {
 
   useEffect(() => onBasketChange(() => setTick(n => n + 1)), []);
   const read = useCallback(async () => {
-    const [mine, basket] = await Promise.all([loadMe(api), loadCart(api)]);
+    const [mine, basket, news] = await Promise.all([
+      loadMe(api),
+      loadCart(api),
+      api.get('/notifications', { auth: 'required', query: { unreadOnly: 'true', limit: 100 } }),
+    ]);
     if (mine.ok) setMe(mine.data);
     if (basket.ok) setCart(basket.cart);
+    if (news.ok) {
+      const page = news.page ?? news.data;
+      setUnread({ count: page?.items?.length ?? 0, more: Boolean(page?.nextCursor) });
+    }
   }, [api]);
   useEffect(() => {
     read();
@@ -95,6 +104,8 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses }) {
           </Pressable>
         </View>
 
+        <View style={styles.placeRow}>
+          <View style={styles.placeMain}>
         {me && live.length === 0 ? (
           <Pressable testID="header-add-address" accessibilityRole="button" onPress={onOpenAddresses} style={[styles.place, { minHeight: layout.minTouchTarget }]}>
             <AppText variant="small" style={{ color: colors.primary, fontWeight: '600' }}>
@@ -121,6 +132,26 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses }) {
             </AppText>
           </Pressable>
         ) : null}
+
+          </View>
+          <Pressable
+            testID="header-notices"
+            accessibilityRole="button"
+            accessibilityLabel={unread.count > 0 ? `${t('home_notifications')}, ${t(unread.more ? 'home_unreadMore' : 'home_unread', { count: unread.count })}` : t('home_notifications')}
+            onPress={onOpenNotices}
+            style={[styles.cart, { minHeight: layout.minTouchTarget, borderColor: colors.line, borderRadius: layout.radius }]}>
+            <AppText variant="small" style={{ color: colors.primary, fontWeight: '600' }}>
+              {t('home_notifications')}
+            </AppText>
+            {unread.count > 0 ? (
+              <View testID="header-notices-count" style={[styles.badge, { backgroundColor: colors.primary }]}>
+                <AppText variant="caption" style={{ color: colors.onPrimary, fontWeight: '700' }}>
+                  {unreadText(unread.count, unread.more)}
+                </AppText>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
 
         {open && mayChange ? (
           <View accessibilityRole="radiogroup" accessibilityLabel={t('hdr_change')} style={styles.list}>
@@ -170,6 +201,8 @@ const styles = StyleSheet.create({
   cart: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, paddingHorizontal: 10 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   place: { justifyContent: 'center' },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  placeMain: { flex: 1 },
   list: { gap: 6, paddingBottom: 4 },
   option: { paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
 });

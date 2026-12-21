@@ -656,3 +656,5 @@ One-step place reactivation and inviter notice (D-0218, D-0219, contract draft.5
 Customer app bottom tab bar (D-0220, Blueprint 7.2): Home, Catalogue, Orders, Offers, Account, words only, on the five main pages of an approved customer; the persistent header is not built. App tests 205 pass, lint clean. CI run 50768589274 passed.
 
 Customer app header and tab bar on every page (D-0220 changed, D-0221): the bottom bar now shows on every page of an approved customer and marks the page's own tab; a persistent header carries the mark, language switch, cart with line count and the pickup address with a saved-address chooser (locked on cart and checkout). WhatsApp button waits for the number. App tests 215 pass, lint clean. CI run 50771666340 passed.
+
+Unread notices count in the header (D-0222): the header shows a Notifications button with the number of unread notices. App tests 216 pass, lint clean. CI result pending.

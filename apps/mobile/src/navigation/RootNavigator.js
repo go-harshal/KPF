@@ -72,7 +72,7 @@ export default function RootNavigator() {
   };
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
-      {header ? <AppHeader routeName={route} onOpenCart={() => navRef.navigate('Cart')} onOpenAddresses={() => navRef.navigate('Addresses')} /> : null}
+      {header ? <AppHeader routeName={route} onOpenCart={() => navRef.navigate('Cart')} onOpenAddresses={() => navRef.navigate('Addresses')} onOpenNotices={() => navRef.navigate('Notifications')} /> : null}
       <HeaderShownContext.Provider value={header}>
       <TabBarContext.Provider value={bar}>
     <NavigationContainer theme={theme} ref={navRef} onReady={sync} onStateChange={sync}>
