@@ -71,3 +71,34 @@ export function accountFailure(status, code) {
   if (status === 422 || status === 400) return 'invalid';
   return 'failed';
 }
+
+const OWN_MOBILE = /^(\+91)?[0-9]{10}$/;
+const OWN_GSTIN = /^[0-9A-Z]{15}$/;
+
+/** The alternate mobile as the customer types it: ten digits, without +91. */
+export const altMobileForForm = stored => String(stored ?? '').replace(/^\+91/, '');
+
+/**
+ * The optional details a customer may change (D-0215). The server cannot clear one once given, so emptying a filled field is refused
+ * here in words instead of being silently ignored. Returns { field: reasonCode }.
+ */
+export function checkOwnDetails({ alternateMobile, gstin }, current = {}) {
+  const e = {};
+  const alt = String(alternateMobile ?? '').replace(/[\s-]+/g, '');
+  const g = String(gstin ?? '').trim().toUpperCase();
+  if (alt === '' && current.alternateMobile) e.alternateMobile = 'CANNOT_CLEAR';
+  else if (alt !== '' && !OWN_MOBILE.test(alt)) e.alternateMobile = 'MOBILE_NOT_VALID';
+  if (g === '' && current.gstin) e.gstin = 'CANNOT_CLEAR';
+  else if (g !== '' && !OWN_GSTIN.test(g)) e.gstin = 'GSTIN_NOT_VALID';
+  return e;
+}
+
+/** The PATCH /customers/me body: the name, and each optional detail only when it was filled and differs from what is stored. */
+export function ownDetailsBody({ fullName, alternateMobile, gstin }, current = {}) {
+  const body = { fullName };
+  const alt = String(alternateMobile ?? '').replace(/[\s-]+/g, '');
+  const g = String(gstin ?? '').trim().toUpperCase();
+  if (alt !== '' && alt.replace(/^\+91/, '') !== altMobileForForm(current.alternateMobile)) body.alternateMobile = alt;
+  if (g !== '' && g !== (current.gstin ?? '')) body.gstin = g;
+  return body;
+}

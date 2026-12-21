@@ -489,3 +489,9 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - Switching the place on does not reactivate anyone by itself (unchanged from D-0208); the Super Admin must tick them.
 - As in D-0208, held orders are not released by reactivation; staff resume them.
 - Contract draft.53 (260 operations).
+
+## D-0215 The customer reads back, and edits, their alternate mobile and GSTIN (2026-12-21, owner: "Continue"; my pick from the candidate list)
+- **Gap found:** `PATCH /customers/me` accepted the alternate mobile, GSTIN and additional information, but `GET /customers/me` never returned them, so the app could not show what was saved (the Personal details page said so in a comment). Contract draft.54: `CustomerResource` gains optional `alternateMobile`, `gstin` and `additionalInformation`, filled **only in the customer own view**; staff views are unchanged (P1-528 checks both).
+- The alternate mobile is returned in full to its own customer (the main mobile stays masked because it cannot be changed here). The extra note is returned by the API but the app has no field for it (sign-up never asked for it).
+- **App:** Personal details now shows editable Alternate mobile and GSTIN. Only fields that changed are sent. **They cannot be emptied once given** (the contract only accepts a valid value, so there is no way to clear one); the app says so in words instead of ignoring the empty field. Owner decision wanted: should a customer be able to remove them? It needs a contract change (null allowed) and a ruling that an order GSTIN may disappear from later orders.
+- Not done: the same fields for staff screens (no request).

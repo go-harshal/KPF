@@ -8,21 +8,24 @@ import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
-import { saveName } from '../account/api.js';
-import { accountFailure, checkName } from '../account/rules.js';
+import { saveDetails } from '../account/api.js';
+import { accountFailure, altMobileForForm, checkName, checkOwnDetails, ownDetailsBody } from '../account/rules.js';
 import { loadMe } from '../cart/api.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 
 /**
  * M25, personal details. A customer may change their own name here. The mobile number, e-mail and business name are shown but cannot
- * be changed in the app (PRD 7.5: those use the farm's controlled process). Alternate mobile, GSTIN and the extra note are not shown
- * because the server does not send them back, so they are left out rather than shown blank.
+ * be changed in the app (PRD 7.5: those use the farm's controlled process). The alternate mobile and GSTIN are shown and can be
+ * changed (D-0215); once given they cannot be emptied, because the server has no way to clear them.
  */
 export default function PersonalScreen({ navigation }) {
   const { t } = usePreferences();
   const { api } = useAuth();
   const [me, setMe] = useState(null);
   const [name, setName] = useState('');
+  const [alt, setAlt] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [detailErrors, setDetailErrors] = useState({});
   const [error, setError] = useState(null);
   const [problem, setProblem] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -36,6 +39,8 @@ export default function PersonalScreen({ navigation }) {
         if (res.ok) {
           setMe(res.data);
           setName(res.data.fullName);
+          setAlt(altMobileForForm(res.data.alternateMobile));
+          setGstin(res.data.gstin ?? '');
         } else setProblem(accountFailure(res.status, res.code));
       });
       return () => {
@@ -47,16 +52,20 @@ export default function PersonalScreen({ navigation }) {
   const save = async () => {
     if (busy) return;
     const bad = checkName(name);
+    const detailBad = checkOwnDetails({ alternateMobile: alt, gstin }, me ?? {});
     setError(bad);
+    setDetailErrors(detailBad);
     setSaved(false);
-    if (bad) return;
+    if (bad || Object.keys(detailBad).length > 0) return;
     setBusy(true);
     setProblem(null);
-    const res = await saveName(api, name.trim().replace(/\s+/g, ' '));
+    const res = await saveDetails(api, ownDetailsBody({ fullName: name.trim().replace(/\s+/g, ' '), alternateMobile: alt, gstin }, me ?? {}));
     setBusy(false);
     if (res.ok) {
       setMe(res.data);
       setName(res.data.fullName);
+      setAlt(altMobileForForm(res.data.alternateMobile));
+      setGstin(res.data.gstin ?? '');
       setSaved(true);
     } else setProblem(accountFailure(res.status, res.code));
   };
@@ -86,6 +95,8 @@ export default function PersonalScreen({ navigation }) {
       {me ? (
         <>
           <TextField testID="personal-name" label={t('fullName')} value={name} onChangeText={v => { setName(v); setSaved(false); setError(null); }} error={error ?? undefined} maxLength={120} autoComplete="name" />
+          <TextField testID="personal-alt" label={t('alternateMobile')} optional prefix={t('mobilePrefix')} value={alt} onChangeText={v => { setAlt(v.replace(/[^0-9]/g, '')); setSaved(false); setDetailErrors(e => ({ ...e, alternateMobile: null })); }} error={detailErrors.alternateMobile ?? undefined} keyboardType="number-pad" maxLength={10} />
+          <TextField testID="personal-gstin" label={t('gstin')} optional value={gstin} onChangeText={v => { setGstin(v.toUpperCase()); setSaved(false); setDetailErrors(e => ({ ...e, gstin: null })); }} error={detailErrors.gstin ?? undefined} autoCapitalize="characters" autoCorrect={false} maxLength={15} />
           {fixed.map(([label, value]) => (
             <View key={label} style={styles.fixed}>
               <AppText variant="small" tone="muted">

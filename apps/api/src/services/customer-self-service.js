@@ -22,6 +22,11 @@ export function toSelfResource({ profile, user, addresses }) {
   const { customer } = toOnboardingResource({ profile, user, addresses });
   const own = { ...customer };
   delete own.approvedBy;
+  // The customer's own optional details, which they may change (PATCH /customers/me) and so must be able to read back (D-0215). Staff
+  // views of the customer do not carry them.
+  if (profile.alternateMobile) own.alternateMobile = profile.alternateMobile;
+  if (profile.gstin) own.gstin = profile.gstin;
+  if (profile.additionalInfo) own.additionalInformation = profile.additionalInfo;
   return own;
 }
 

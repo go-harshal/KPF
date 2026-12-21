@@ -192,6 +192,19 @@ test('the resource never carries a password hash, a raw mobile number, or any fi
   assert.ok(text.includes('+91XXXXXX3210'));
 });
 
+test('P1-528 the customer reads back the alternate mobile, GSTIN and note they gave; staff views of the customer do not carry them', () => {
+  const own = baseProfile({ alternateMobile: '+919123456780', gstin: '27AAPFU0939F1ZV', additionalInfo: 'Call after 6 pm' });
+  const mine = toSelfResource({ profile: own, user: baseUser, addresses: [baseAddress] });
+  assert.equal(mine.alternateMobile, '+919123456780');
+  assert.equal(mine.gstin, '27AAPFU0939F1ZV');
+  assert.equal(mine.additionalInformation, 'Call after 6 pm');
+  assert.deepEqual(verdict('get_customers_me', 200, { data: mine, requestId: 'r1' }), []);
+  const none = toSelfResource({ profile: baseProfile(), user: baseUser, addresses: [baseAddress] });
+  for (const k of ['alternateMobile', 'gstin', 'additionalInformation']) assert.equal(k in none, false, k);
+  const staff = toOnboardingResource({ profile: own, user: baseUser, addresses: [baseAddress] }).customer;
+  for (const k of ['alternateMobile', 'gstin', 'additionalInformation']) assert.equal(k in staff, false, k);
+});
+
 test('the customer sees their own profile without the approver, and the rejection reason when rejected', () => {
   const mine = toSelfResource({ profile: approved, user: { ...baseUser, accountStatus: 'ACTIVE' }, addresses: [baseAddress] });
   assert.equal(mine.approvedBy, undefined);

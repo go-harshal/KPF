@@ -577,6 +577,7 @@ describe('onboarding review and the customer own profile on a real replica set',
       assert.equal(me.json.data.version, 1);
       assert.equal(me.json.data.addresses.length, 1);
       assert.equal(me.json.data.mobileMasked, `+91XXXXXX${c.body.mobile.slice(-4)}`);
+      assert.equal(me.json.data.alternateMobile, '+919123456780', 'the customer can read back their own alternate number (D-0215)');
       assert.equal(JSON.stringify(me.json).includes(c.body.mobile + '"'), false, 'the full number is not sent back');
     });
 
@@ -602,6 +603,8 @@ describe('onboarding review and the customer own profile on a real replica set',
       });
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.data.fullName, 'Asha Verma');
+      assert.equal(r.json.data.gstin, '27AAPFU0939F1ZV');
+      assert.equal(r.json.data.additionalInformation, 'Delivery contact is my brother');
       assert.equal(r.json.data.version, before.version + 1);
       const after = await profiles().findOne({ userId: new ObjectId(c.id) });
       assert.equal(after.alternateMobile, '+919876500001');

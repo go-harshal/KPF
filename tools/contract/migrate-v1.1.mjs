@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.53';
+d.info.version = '1.1.0-draft.54';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,27 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.54: the customer reads back their own optional details (D-0215)
+// PATCH /customers/me can change the alternate mobile, GSTIN and additional information, but GET /customers/me never returned them, so
+// the app could not show what it had saved. They are now returned to the customer only (staff views leave them out).
+Object.assign(S.CustomerResource.properties, {
+  alternateMobile: {
+    type: 'string',
+    description:
+      "Only in the customer's own view (GET and PATCH /customers/me): the alternate mobile number as +91 and ten digits. Absent when none was given.",
+  },
+  gstin: {
+    type: 'string',
+    description:
+      "Only in the customer's own view: the GSTIN they gave (15 capital letters and digits, shape checked only). Absent when none was given.",
+  },
+  additionalInformation: {
+    type: 'string',
+    maxLength: 1000,
+    description: "Only in the customer's own view: the extra note they gave. Absent when none was given.",
+  },
+});
+note('N43 draft.54: CustomerResource gains alternateMobile, gstin and additionalInformation, returned to the customer only (D-0215)');
 // ---------------------------------------------------------------- draft.53: switching a Taluka or PIN code back on, with its customers (D-0214)
 // A cascade (D-0208) records which place deactivated each customer. After the place is switched back on (an ordinary PATCH), the Super
 // Admin reviews those customers and reactivates the ones chosen. Super Admin only, with a recent second step.
@@ -3551,7 +3572,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.53:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.54:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

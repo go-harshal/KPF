@@ -297,3 +297,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.53 (D-0214: switching a Taluka or PIN code back on, with its customers)
 - New `GET /admin/geo/nodes/{id}/reactivation-preview` (`get_admin_geo_nodes_id_reactivation_preview`) and `POST /admin/geo/nodes/{id}/reactivate-customers` (`post_admin_geo_nodes_id_reactivate_customers`, needs a recent second step), both Super Admin only; operations 258 to 260. New `GeoReactivationPreview`, `GeoReactivateCustomersRequest`, `GeoReactivateCustomersResult`.
+
+## draft.54 (D-0215: the customer reads back their own optional details)
+- `CustomerResource` gains optional `alternateMobile`, `gstin` and `additionalInformation`, returned in the customer's own view only. No path, operation (still 260) or required field changed.
