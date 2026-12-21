@@ -428,3 +428,4 @@ REQ-header-unread-count,The persistent header shows the number of unread notices
 REQ-header-fewer-reads,The persistent header avoids reading on every page change,D-0223,apps/mobile/src/components/AppHeader.js; apps/mobile/src/header/rules.js,P1-547,IMPLEMENTED,30 second freshness window
 REQ-order-help-shortcut,A customer can ask for help about an order from the order page with the order already chosen,PRD 11; D-0224,apps/mobile/src/screens/OrderScreen.js; apps/mobile/src/screens/SupportFormScreen.js,P1-548; P1-549,IMPLEMENTED,Hindi unreviewed
 REQ-own-note-view,A customer can see the note given at sign-up on the personal page (read-only),D-0225,apps/mobile/src/screens/PersonalScreen.js,P1-550,IMPLEMENTED,Hindi unreviewed; not editable
+REQ-device-name,Signed-in devices list shows readable device names,D-0227,apps/mobile/src/app/device-name.js; apps/mobile/src/app/services.js,P1-551,IMPLEMENTED,Not tried on a real phone
