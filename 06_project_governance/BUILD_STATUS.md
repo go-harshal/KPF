@@ -629,4 +629,4 @@ In-app notice writer built (D-0204, SEC-119): orders, tickets and complaints wri
 
 Staff notices and staff inbox built (D-0205, SEC-120, contract draft.47): Super Admin and General Manager get in-app notices for orders awaiting review, escalated tickets and low stock, with a bell and an inbox page in the portal. NOT done: cash-request notices (no cash module), push and e-mail. CI run 50716183854 passed.
 
-Customer account and coupon notices built (D-0206, SEC-121): account approved or rejected, coupon assigned, coupon ending within three days. NOT done: payment and cash notices (modules not built), registered and deactivated notices. CI result pending.
+Customer account and coupon notices built (D-0206, SEC-121): account approved or rejected, coupon assigned, coupon ending within three days. NOT done: payment and cash notices (modules not built), registered and deactivated notices. CI run 50718353924 passed.
