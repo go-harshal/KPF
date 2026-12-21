@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.51';
+d.info.version = '1.1.0-draft.52';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,18 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.52: choose kept customers to deactivate as well (D-0213)
+// Switching a Taluka or PIN code off keeps customers who have an active address elsewhere (D-0208). The Super Admin may pick some of
+// them (shown in the preview) to be deactivated too. Only on a PATCH that switches a Taluka or PIN code off.
+S.GeoNodeRequest.properties.alsoDeactivateCustomerIds = {
+  type: 'array',
+  maxItems: 50,
+  uniqueItems: true,
+  items: { type: 'string', pattern: '^[a-f0-9]{24}$' },
+  description:
+    'Only on a PATCH that switches a Taluka or PIN code off. Ids of customers who live there AND have an active address elsewhere (the kept customers in the deactivation preview) who are to be deactivated as well. 422 (path alsoDeactivateCustomerIds, message ALSO_DEACTIVATE_NOT_APPLICABLE) when the change does not switch such a place off, 422 (message ALSO_DEACTIVATE_NOT_ALLOWED) when a listed customer is not one of the kept customers of that place. Not accepted on create.',
+};
+note('N41 draft.52: GeoNodeRequest.alsoDeactivateCustomerIds, the Super Admin picks kept customers to deactivate with a place (D-0213)');
 // ---------------------------------------------------------------- draft.50: a customer changes their own password (D-0210)
 // The contract had only the e-mailed reset link. A signed-in customer can now change the password in the app with the current one.
 defs({
@@ -3455,7 +3467,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.51:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.52:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

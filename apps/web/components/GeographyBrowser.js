@@ -24,6 +24,9 @@ const REASONS = new Set([
   'LEVEL_CANNOT_CHANGE',
   'CODE_CANNOT_CHANGE',
   'PARENT_CANNOT_CHANGE',
+  'ALSO_DEACTIVATE_NOT_ALLOWED',
+  'ALSO_DEACTIVATE_NOT_APPLICABLE',
+  'ALSO_DEACTIVATE_NOT_VALID',
 ]);
 const blank = { code: '', nameEn: '', nameHi: '', sortOrder: '', status: 'ACTIVE' };
 
@@ -40,6 +43,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const [problems, setProblems] = useState([]);
+  const [alsoIds, setAlsoIds] = useState([]); // kept customers the Super Admin ticked to be deactivated with the place (D-0213)
   const latest = useRef(0);
   const heading = useRef(null);
   const panel = useRef(null);
@@ -101,6 +105,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setFields(blank);
     setProblems([]);
     setResult('');
+    setAlsoIds([]);
     setForm({ kind: 'create' });
   }
   function openEdit(node) {
@@ -113,6 +118,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     });
     setProblems([]);
     setResult('');
+    setAlsoIds([]);
     setForm({ kind: 'edit', node });
   }
   const edit = (name) => (e) => setFields((f) => ({ ...f, [name]: e.target.value }));
@@ -131,6 +137,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
       parentId: isEdit ? (form.node.parentId ?? null) : (parent?.id ?? null),
       status: fields.status,
       ...(sort !== '' ? { sortOrder: Number(sort) } : {}),
+      ...(isEdit && alsoIds.length > 0 && fields.status === 'INACTIVE' ? { alsoDeactivateCustomerIds: alsoIds } : {}),
     };
     setBusy(true);
     setProblems([]);
@@ -262,7 +269,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
             form.kind === 'edit' &&
             form.node.status === 'ACTIVE' &&
             (form.node.level === 'TALUKA' || form.node.level === 'PIN_CODE') && (
-              <GeoDeactivationPreview key={form.node.id} lang={lang} nodeId={form.node.id} />
+              <GeoDeactivationPreview key={form.node.id} lang={lang} nodeId={form.node.id} chosen={alsoIds} onChange={setAlsoIds} />
             )}
           <div className="actions">
             <button type="submit" disabled={busy} aria-disabled={busy}>

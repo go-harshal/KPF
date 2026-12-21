@@ -1322,6 +1322,97 @@ describe('onboarding review and the customer own profile on a real replica set',
       );
     });
 
+    test('the Super Admin may choose kept customers to deactivate too; anyone else listed is refused (D-0213)', async () => {
+      const at = new Date();
+      await ctx.db.collection('geoNodes').insertOne({
+        _id: nodeId(6),
+        type: 'PIN_CODE',
+        code: '999998',
+        parentId: nodeId(4),
+        nameEn: 'Test 999998',
+        nameHi: 'परीक्षण 999998',
+        active: true,
+        sortOrder: 0,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      });
+      const here = { pinCodeId: nodeId(6), pinCode: '999998' };
+      const lone = await approved(); // lives only here
+      const kept = await approved(); // here and elsewhere, chosen
+      const stays = await approved(); // here and elsewhere, not chosen
+      const outsider = await approved(); // not here at all
+      for (const c of [lone, kept, stays])
+        await ctx.db.collection('customerAddresses').updateMany({ customerUserId: new ObjectId(c.id) }, { $set: here });
+      for (const c of [kept, stays]) {
+        const first = await ctx.db.collection('customerAddresses').findOne({ customerUserId: new ObjectId(c.id) });
+        const { _id, ...rest } = first;
+        void _id;
+        await ctx.db.collection('customerAddresses').insertOne({
+          ...rest,
+          label: 'Elsewhere',
+          isDefault: false,
+          pinCodeId: new ObjectId(),
+          talukaId: new ObjectId(),
+          pinCode: '777777',
+        });
+      }
+      const patch = (status, extra, version = 1, id = 6) =>
+        call('PATCH', '/admin/geo/nodes/' + placeId(id), {
+          token: staff.SUPER_ADMIN.token,
+          headers: { 'If-Match': `"${version}"` },
+          body: {
+            level: 'PIN_CODE',
+            code: '999998',
+            name: { en: 'Test 999998', hi: 'परीक्षण 999998' },
+            parentId: placeId(4),
+            status,
+            ...extra,
+          },
+        });
+      const refuse = async (r, message) => {
+        assert.equal(r.status, 422, JSON.stringify(r.json));
+        assert.ok(JSON.stringify(r.json).includes(message), JSON.stringify(r.json));
+      };
+      await refuse(await patch('INACTIVE', { alsoDeactivateCustomerIds: [outsider.id] }), 'ALSO_DEACTIVATE_NOT_ALLOWED');
+      await refuse(await patch('INACTIVE', { alsoDeactivateCustomerIds: [lone.id] }), 'ALSO_DEACTIVATE_NOT_ALLOWED');
+      assert.equal(
+        (await patch('INACTIVE', { alsoDeactivateCustomerIds: ['nope'] })).status,
+        422,
+        'a malformed id is refused by the contract',
+      );
+      await refuse(await patch('ACTIVE', { alsoDeactivateCustomerIds: [kept.id] }), 'ALSO_DEACTIVATE_NOT_APPLICABLE');
+      const createWith = await call('POST', '/admin/geo/nodes', {
+        token: staff.SUPER_ADMIN.token,
+        body: {
+          level: 'PIN_CODE',
+          code: '999997',
+          name: { en: 'X', hi: 'क' },
+          parentId: placeId(4),
+          status: 'ACTIVE',
+          alsoDeactivateCustomerIds: [kept.id],
+        },
+      });
+      assert.equal(createWith.status, 422);
+      for (const c of [lone, kept, stays, outsider])
+        assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'ACTIVE', 'a refused change touches nobody');
+
+      const preview = await call('GET', `/admin/geo/nodes/${placeId(6)}/deactivation-preview`, { token: staff.SUPER_ADMIN.token });
+      assert.deepEqual(preview.json.data.keptCustomers.map((c) => c.id).sort(), [kept.id, stays.id].sort());
+      const done = await patch('INACTIVE', { alsoDeactivateCustomerIds: [kept.id] });
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      const status = async (c) => (await users().findOne({ _id: new ObjectId(c.id) })).accountStatus;
+      assert.equal(await status(lone), 'DEACTIVATED');
+      assert.equal(await status(kept), 'DEACTIVATED', 'the chosen customer is deactivated');
+      assert.equal(await status(stays), 'ACTIVE', 'a kept customer who was not chosen stays');
+      assert.equal(await status(outsider), 'ACTIVE');
+      const node = await ctx.db.collection('auditEvents').findOne({ action: 'nodes.update', targetId: placeId(6) });
+      assert.equal(node.after.customersDeactivatedByChoice, 1);
+      const why = await ctx.db.collection('auditEvents').findOne({ targetId: kept.id, action: 'customer.deactivate' });
+      assert.match(why.reason, /chosen by the Super Admin/);
+      assert.equal((await outbox(kept.email, 'account_deactivated')).length, 1);
+    });
+
     test('a pending order in the PIN code blocks the change; once it is finished the customers who live only there are deactivated', async () => {
       const only = await approved();
       const both = await approved();

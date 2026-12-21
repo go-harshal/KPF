@@ -291,3 +291,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.51 (D-0211: staff notices may open a complaint)
 - `AdminNotificationResource.actionUrl` may also be `/portal/grievances/{id}`. No path, operation (still 258) or required field changed.
+
+## draft.52 (D-0213: choose kept customers to deactivate with a place)
+- `GeoNodeRequest` gains optional `alsoDeactivateCustomerIds` (at most 50 customer ids). No path, operation (still 258) or required field changed.

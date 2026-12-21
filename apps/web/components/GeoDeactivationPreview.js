@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { apiGet } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 
-export default function GeoDeactivationPreview({ lang, nodeId }) {
+export default function GeoDeactivationPreview({ lang, nodeId, chosen = [], onChange = () => {} }) {
   const t = messages[lang];
   const [state, setState] = useState({ phase: 'loading' });
 
@@ -39,9 +39,18 @@ export default function GeoDeactivationPreview({ lang, nodeId }) {
       {d.keptCustomers.length > 0 && (
         <>
           <p>{t.gdp_keptHelp}</p>
+          {chosen.length > 0 && <p role="status">{t.gdp_chosen.replace('{n}', String(chosen.length))}</p>}
           <ul>
             {d.keptCustomers.map((c) => (
               <li key={c.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(c.id)}
+                    onChange={(e) => onChange(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))}
+                  />{' '}
+                  {t.gdp_alsoDeactivate}
+                </label>{' '}
                 <Link href={`/portal/customers/${encodeURIComponent(c.id)}`}>{c.fullName || c.id}</Link>{' '}
                 {t.gdp_otherAddresses.replace('{n}', String(c.otherAddresses))}
               </li>

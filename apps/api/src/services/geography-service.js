@@ -50,6 +50,17 @@ const REASON_FIELD = Object.freeze({
 const validation = (errors) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', { meta: { errors } });
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+/** The customers a Super Admin chose to deactivate with a place (D-0213): up to 50 distinct ids, or a problem message. */
+export function parseAlsoDeactivate(raw) {
+  if (raw === undefined || raw === null) return { ok: true, ids: [] };
+  if (!Array.isArray(raw) || raw.length > 50) return { ok: false, reason: 'ALSO_DEACTIVATE_NOT_VALID' };
+  const ids = [];
+  for (const x of raw) {
+    if (typeof x !== 'string' || !HEX24.test(x) || ids.includes(x)) return { ok: false, reason: 'ALSO_DEACTIVATE_NOT_VALID' };
+    ids.push(x);
+  }
+  return { ok: true, ids };
+}
 const idOf = (raw) => (typeof raw === 'string' && HEX24.test(raw) ? new ObjectId(raw) : null);
 
 export function toGeoResource(doc, { detail = false } = {}) {
@@ -250,6 +261,8 @@ export function createGeographyService({
     },
 
     async create({ body, actor, ip, requestId }) {
+      if (body?.alsoDeactivateCustomerIds !== undefined)
+        throw validation([{ path: 'alsoDeactivateCustomerIds', message: 'ALSO_DEACTIVATE_NOT_APPLICABLE' }]);
       const checked = rules.checkNode({
         level: body?.level,
         code: body?.code,
@@ -316,6 +329,8 @@ export function createGeographyService({
       });
       if (!checked.ok) throw validation([{ path: REASON_FIELD[checked.reason], message: checked.reason }]);
       const v = checked.value;
+      const also = parseAlsoDeactivate(body?.alsoDeactivateCustomerIds);
+      if (!also.ok) throw validation([{ path: 'alsoDeactivateCustomerIds', message: also.reason }]);
       let cascade = null;
       const result = await runInTransaction(client, async (session) => {
         cascade = null;
@@ -336,6 +351,9 @@ export function createGeographyService({
         if (v.nameHi !== current.nameHi) set.nameHi = v.nameHi;
         if (sortGiven && v.sortOrder !== current.sortOrder) set.sortOrder = v.sortOrder;
         if (v.active !== current.active) set.active = v.active;
+        const switchesOff = set.active === false && (current.type === 'TALUKA' || current.type === 'PIN_CODE');
+        if (also.ids.length > 0 && !switchesOff)
+          throw validation([{ path: 'alsoDeactivateCustomerIds', message: 'ALSO_DEACTIVATE_NOT_APPLICABLE' }]);
         if (Object.keys(set).length === 0) return current; // nothing to change: no write, no new version, no audit event
 
         if (set.active === false && (await areaGuard.hasPendingOrders({ level: current.type, nodeId: String(current._id) }, { session })))
@@ -354,6 +372,7 @@ export function createGeographyService({
             level: current.type,
             nodeId: String(oid),
             pinIds,
+            alsoDeactivate: also.ids,
             actor,
             ip,
             requestId,
@@ -375,6 +394,7 @@ export function createGeographyService({
               ? {
                   ...auditView(updated),
                   customersDeactivated: cascade.deactivated,
+                  customersDeactivatedByChoice: cascade.deactivatedByChoice,
                   customersKeptWithOtherAddress: cascade.keptWithOtherAddress,
                   customersNotActive: cascade.skipped,
                   marketingAssignmentsChanged: cascade.assignmentsChanged,

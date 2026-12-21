@@ -180,7 +180,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
     };
   }
 
-  async function deactivateForArea({ level, nodeId, pinIds, actor, ip, requestId, session }) {
+  async function deactivateForArea({ level, nodeId, pinIds, alsoDeactivate = [], actor, ip, requestId, session }) {
     const key = level === 'PIN_CODE' ? 'pinCodeId' : 'talukaId';
     const here = await addresses.distinct('customerUserId', { [key]: new ObjectId(nodeId), isActive: true }, { session });
     if (here.length > MAX_AREA_CUSTOMERS)
@@ -199,13 +199,21 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
         )
       ).map(String),
     );
+    // D-0213: the Super Admin may choose some of the kept customers to deactivate too; each must be one of them.
+    const chosen = new Set(alsoDeactivate.map(String));
+    const hereSet = new Set(here.map(String));
+    for (const id of chosen)
+      if (!hereSet.has(id) || !elsewhere.has(id)) throw invalid('alsoDeactivateCustomerIds', 'ALSO_DEACTIVATE_NOT_ALLOWED');
     const emails = [];
     let deactivated = 0;
+    let byChoice = 0;
     let kept = 0;
     let skipped = 0;
     const why = `Area deactivated (${level === 'PIN_CODE' ? 'PIN code' : 'Taluka'} ${nodeId})`;
+    const whyChosen = `${why}, chosen by the Super Admin`;
     for (const userId of here) {
-      if (elsewhere.has(String(userId))) {
+      const picked = chosen.has(String(userId));
+      if (elsewhere.has(String(userId)) && !picked) {
         kept += 1;
         continue;
       }
@@ -220,9 +228,10 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
         skipped += 1; // not Active or Suspended (waiting, rejected, already deactivated): nothing to switch off
         continue;
       }
-      await applyChange({ session, user, profile, rule, reason: why, actor, ip, requestId, id: String(userId) });
+      await applyChange({ session, user, profile, rule, reason: picked ? whyChosen : why, actor, ip, requestId, id: String(userId) });
       emails.push({ to: user.email, template: rule.template, locale: user.language === 'hi' ? 'hi' : 'en' });
       deactivated += 1;
+      if (picked) byChoice += 1;
     }
     const pins = level === 'PIN_CODE' ? [new ObjectId(nodeId)] : pinIds.map((x) => new ObjectId(x));
     let assignmentsChanged = 0;
@@ -242,7 +251,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
         assignmentsChanged += 1;
       }
     }
-    return { emails, deactivated, keptWithOtherAddress: kept, skipped, assignmentsChanged };
+    return { emails, deactivated, deactivatedByChoice: byChoice, keptWithOtherAddress: kept, skipped, assignmentsChanged };
   }
 
   async function change({ action, id, body, actor, ip, requestId }) {

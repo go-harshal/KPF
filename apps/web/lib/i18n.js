@@ -512,7 +512,9 @@ export const messages = {
     gdp_notActive: '{n} customers here are waiting, rejected or already deactivated. Nothing changes for them.',
     gdp_pending: 'Orders for this place are still pending, so Save will be refused until they are finished.',
     gdp_tooMany: 'More than 500 customers live here, so Save will be refused. Ask the development team to run it in parts.',
-    gdp_keptHelp: 'Kept customers (open one to suspend or deactivate it by hand if you want):',
+    gdp_keptHelp: 'Kept customers. Tick the ones to deactivate as well when you save; the rest stay active:',
+    gdp_alsoDeactivate: 'Also deactivate',
+    gdp_chosen: '{n} kept customers will be deactivated too when you save.',
     gdp_otherAddresses: '({n} other active addresses)',
     gdp_more: '…and {n} more.',
     geo_offHelp:
@@ -545,6 +547,10 @@ export const messages = {
     geo_problem_PARENT_NOT_FOUND: 'The place above was not found.',
     geo_problem_LEVEL_CANNOT_CHANGE: 'A place never changes its level.',
     geo_problem_CODE_CANNOT_CHANGE: 'A place never changes its code.',
+    geo_problem_ALSO_DEACTIVATE_NOT_ALLOWED:
+      'A ticked customer no longer lives here with another active address. Close this form, open it again and choose again.',
+    geo_problem_ALSO_DEACTIVATE_NOT_APPLICABLE: 'Customers can be deactivated this way only when a Taluka or PIN code is switched off.',
+    geo_problem_ALSO_DEACTIVATE_NOT_VALID: 'The list of ticked customers is not valid.',
     geo_problem_PARENT_CANNOT_CHANGE: 'A place never moves to another parent.',
     od_approve: 'Approve order',
     od_reject: 'Reject order',
@@ -2753,7 +2759,9 @@ export const messages = {
     gdp_notActive: '{n} ग्राहक यहाँ प्रतीक्षा में, अस्वीकृत या पहले से निष्क्रिय हैं। उनके लिए कुछ नहीं बदलेगा।',
     gdp_pending: 'इस स्थान के ऑर्डर अभी लंबित हैं, इसलिए उनके पूरे होने तक सहेजना मना रहेगा।',
     gdp_tooMany: '500 से अधिक ग्राहक यहाँ रहते हैं, इसलिए सहेजना मना रहेगा। विकास टीम से हिस्सों में चलवाएँ।',
-    gdp_keptHelp: 'बने रहने वाले ग्राहक (चाहें तो एक खोलकर हाथ से निलंबित या निष्क्रिय करें):',
+    gdp_keptHelp: 'बने रहने वाले ग्राहक। सहेजते समय जिन्हें भी निष्क्रिय करना हो उन पर निशान लगाएँ; बाकी सक्रिय रहेंगे:',
+    gdp_alsoDeactivate: 'इन्हें भी निष्क्रिय करें',
+    gdp_chosen: 'सहेजने पर {n} बने रहने वाले ग्राहक भी निष्क्रिय किए जाएँगे।',
     gdp_otherAddresses: '({n} अन्य सक्रिय पते)',
     gdp_more: '…और {n} और।',
     geo_offHelp:
@@ -2786,6 +2794,10 @@ export const messages = {
     geo_problem_PARENT_NOT_FOUND: 'ऊपर का स्थान नहीं मिला।',
     geo_problem_LEVEL_CANNOT_CHANGE: 'स्थान का स्तर कभी नहीं बदलता।',
     geo_problem_CODE_CANNOT_CHANGE: 'स्थान का कोड कभी नहीं बदलता।',
+    geo_problem_ALSO_DEACTIVATE_NOT_ALLOWED:
+      'निशान लगाया गया कोई ग्राहक अब किसी अन्य सक्रिय पते के साथ यहाँ नहीं रहता। यह फ़ॉर्म बंद करके फिर खोलें और दोबारा चुनें।',
+    geo_problem_ALSO_DEACTIVATE_NOT_APPLICABLE: 'ग्राहकों को इस तरह केवल तब निष्क्रिय किया जा सकता है जब कोई तालुका या पिन कोड बंद किया जाए।',
+    geo_problem_ALSO_DEACTIVATE_NOT_VALID: 'निशान लगाए गए ग्राहकों की सूची मान्य नहीं है।',
     geo_problem_PARENT_CANNOT_CHANGE: 'स्थान कभी दूसरे ऊपरी स्थान के अंतर्गत नहीं जाता।',
     od_approve: 'ऑर्डर अनुमोदित करें',
     od_reject: 'ऑर्डर अस्वीकार करें',

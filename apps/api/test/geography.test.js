@@ -14,7 +14,12 @@ import { authz, geographyRules as rules } from '@kpf/shared';
 import { COLLECTION_SPECS } from '../src/db/indexes.js';
 import { GEO_NODES, GEO_TYPES, geoNodesSpec } from '../src/db/geo.js';
 import { createGeographyHandlers } from '../src/handlers/geography-handlers.js';
-import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD, toGeoResource } from '../src/services/geography-service.js';
+import {
+  createGeographyService,
+  NO_ORDERS_MODULE_YET_GUARD,
+  parseAlsoDeactivate,
+  toGeoResource,
+} from '../src/services/geography-service.js';
 
 const execFileAsync = promisify(execFile);
 const CLI = fileURLToPath(new URL('../scripts/import-geography.js', import.meta.url));
@@ -368,4 +373,13 @@ test('the import tool refuses bad usage and unusable files (exit 2) before it co
   } finally {
     await fsp.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('P1-526 the list of customers chosen with a place: none is fine, up to 50 distinct ids, anything else is refused', () => {
+  const id = (n) => n.toString(16).padStart(24, '0');
+  assert.deepEqual(parseAlsoDeactivate(undefined), { ok: true, ids: [] });
+  assert.deepEqual(parseAlsoDeactivate([id(1), id(2)]), { ok: true, ids: [id(1), id(2)] });
+  assert.equal(parseAlsoDeactivate(Array.from({ length: 50 }, (_, i) => id(i + 1))).ok, true);
+  for (const bad of ['x', {}, [id(1), id(1)], ['nope'], [5], Array.from({ length: 51 }, (_, i) => id(i + 1))])
+    assert.deepEqual(parseAlsoDeactivate(bad), { ok: false, reason: 'ALSO_DEACTIVATE_NOT_VALID' });
 });
