@@ -241,3 +241,37 @@ test('the support page reads in Hindi', async () => {
   expect(textOf(renderer)).toContain('हमारी टीम के पास');
   expect(textOf(renderer)).toContain('पावती दी गई');
 });
+
+const ORD = { id: 'o1', orderNumber: 'KPF-2026-0001', status: 'PENDING_APPROVAL', customerId: 'u1', addressId: 'a1', pinCode: '455001', selectedCustomerType: 'TRADER', lines: [], subtotalPaise: 1000, discountPaise: 0, gstIncludedPaise: 0, totalPaise: 1000, currency: 'INR', createdAt: '2026-12-18T09:25:00.000Z', version: 1 };
+
+test('P1-548 "Get help with this order" opens the request form with that order already chosen, and the order is sent with the request', async () => {
+  const routes = base({ 'GET /orders': page([ORD]), 'GET /orders/o1': { data: ORD }, 'GET /tickets': page([]), 'GET /customers/me/grievances': page([]), 'POST /tickets': jsonResponse(500, { code: 'INTERNAL' }) });
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'home-orders');
+  await press(renderer, 'orders-row-o1');
+  await press(renderer, 'order-help');
+  expect(byTestId(renderer, 'supportform-order')[0].props.accessibilityLabel).toContain('KPF-2026-0001');
+  await type(renderer, 'supportform-title', 'Wrong weight delivered');
+  await type(renderer, 'supportform-description', 'The order weighed less than shown.');
+  await press(renderer, 'supportform-submit');
+  expect(calls(server, 'POST /tickets')[0].body).toMatchObject({ orderId: 'o1', category: 'Order issue' });
+});
+
+test('P1-549 an older order that is not in the loaded page of orders is still chosen in the form, even if the list cannot be read', async () => {
+  let n = 0;
+  const routes = base({
+    'GET /orders': () => (++n === 1 ? page([ORD]) : jsonResponse(500, { code: 'INTERNAL' })),
+    'GET /orders/o1': { data: ORD },
+    'GET /tickets': page([]),
+    'GET /customers/me/grievances': page([]),
+    'POST /customers/me/grievances': jsonResponse(500, { code: 'INTERNAL' }),
+  });
+  const { renderer } = await open(routes);
+  await press(renderer, 'home-orders');
+  await press(renderer, 'orders-row-o1');
+  await press(renderer, 'order-help');
+  expect(byTestId(renderer, 'supportform-order')[0].props.accessibilityLabel).toContain('KPF-2026-0001');
+  expect(textOf(renderer)).not.toContain('could not');
+  await press(renderer, 'supportform-order');
+  expect(textOf(renderer)).toContain('KPF-2026-0001');
+});

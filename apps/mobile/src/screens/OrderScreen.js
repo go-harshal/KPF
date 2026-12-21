@@ -249,6 +249,7 @@ export default function OrderScreen({ navigation, route }) {
               <Button kind="secondary" label={t('od_cancel')} onPress={() => setCancelling(true)} testID="order-cancel" />
             )
           ) : null}
+          <Button kind="secondary" label={t('od_help')} onPress={() => navigation.navigate('SupportForm', { orderId: order.id, orderNumber: order.orderNumber })} testID="order-help" />
           <Button kind="secondary" label={t('od_toCatalogue')} onPress={() => navigation.navigate('Catalogue')} testID="order-catalogue" />
         </>
       ) : null}

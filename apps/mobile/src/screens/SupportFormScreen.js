@@ -19,12 +19,14 @@ import { createGrievance, createTicket, loadOrderChoices } from '../support/api.
  * their own orders, a subject and a description. There is no attachment: the server does not accept attachments yet. The request is sent
  * with one Idempotency-Key kept until the text or choices change, so a repeated tap or a retry after a lost answer cannot file it twice.
  */
-export default function SupportFormScreen({ navigation }) {
+export default function SupportFormScreen({ navigation, route }) {
+  // Opened from an order page: that order is already chosen and stays in the list even when it is older than the page of orders loaded.
+  const from = typeof route?.params?.orderId === 'string' && route.params.orderId ? { id: route.params.orderId, label: String(route.params.orderNumber ?? route.params.orderId) } : null;
   const { t } = usePreferences();
   const { api } = useAuth();
   const [kind, setKind] = useState('ticket');
   const [category, setCategory] = useState('Order issue');
-  const [orderId, setOrderId] = useState('');
+  const [orderId, setOrderId] = useState(from?.id ?? '');
   const [orders, setOrders] = useState({ status: 'loading', items: [] });
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -38,14 +40,15 @@ export default function SupportFormScreen({ navigation }) {
     (async () => {
       const res = await loadOrderChoices(api);
       if (!live) return;
-      if (!res.ok) return setOrders({ status: 'failed', items: [] });
+      if (!res.ok) return setOrders(from ? { status: 'ready', items: [from] } : { status: 'failed', items: [] });
       const p = res.page ?? res.data;
-      setOrders({ status: 'ready', items: (p.items ?? []).map(o => ({ id: o.id, label: o.orderNumber })) });
+      const loaded = (p.items ?? []).map(o => ({ id: o.id, label: o.orderNumber }));
+      setOrders({ status: 'ready', items: from && !loaded.some(o => o.id === from.id) ? [from, ...loaded] : loaded });
     })();
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api]); // eslint-disable-line react-hooks/exhaustive-deps -- `from` comes from the route and does not change while the page is open
 
   const edit = setter => v => {
     setter(v);

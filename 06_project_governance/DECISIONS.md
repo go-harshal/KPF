@@ -556,3 +556,8 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - D-0221/D-0222 made the header read the saved cart, the account and the unread notices on every page change. Now it reads them **the first time, right after something it shows was changed** (a cart save, placing an order, an address added, edited or removed, a notice opened) **or when the last read is older than 30 seconds**; one read at a time, and a change that arrives during a read triggers one more read afterwards.
 - This is a freshness window, not a shared store: the pages still make their own reads. Not built: one shared store for the pages too (a bigger refactor with no owner-visible gain).
 - **Consequence to know:** a notice that arrives from staff, or a cart changed on another phone, can take up to 30 seconds or the next change to show in the header. Placing an order now empties the count at once (it was only read on the next page change before).
+
+## D-0224 "Get help with this order" on the order page (2026-12-21, owner: "take the order page shortcut to the support form")
+- A secondary button on the customer's order page opens the request form with that order already chosen (the order number shows in the order field). The category stays "Order issue"; the customer still picks "Ask for help" or "Formal complaint", writes the subject and details, and sends. Nothing is filed by the button itself.
+- The order stays chosen and listed even if it is older than the page of orders the form loads, or that list cannot be read. The order id is sent with the request exactly as when picked by hand; the server still checks it belongs to the customer (422 `sup_err_order` path unchanged).
+- Hindi "इस ऑर्डर के बारे में मदद लें" is unreviewed. No API or contract change.
