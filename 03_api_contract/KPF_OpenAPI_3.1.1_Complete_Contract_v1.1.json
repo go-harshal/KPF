@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.52",
+    "version": "1.1.0-draft.53",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.52:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.53:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -27922,6 +27922,178 @@
         }
       }
     },
+    "/admin/geo/nodes/{id}/reactivation-preview": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "get_admin_geo_nodes_id_reactivation_preview",
+        "summary": "Review the customers a Taluka or PIN code switched off",
+        "description": "Lists, by name, the customers whose account was deactivated by this Taluka or PIN code (not those deactivated by hand or by another place), whether the place and every place above it are active, and how many cannot come back. Only a Taluka or a PIN code (422 otherwise); an unknown place answers 404. Read only. Super Admin only.",
+        "responses": {
+          "200": {
+            "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoReactivationPreviewEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "x-required-roles": [
+          "SUPER_ADMIN"
+        ],
+        "x-permission-action": "reactivation_preview:list",
+        "x-record-scope": "global",
+        "x-authz-kind": "management",
+        "x-authz-function": "areaPin",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
+      }
+    },
+    "/admin/geo/nodes/{id}/reactivate-customers": {
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "post_admin_geo_nodes_id_reactivate_customers",
+        "summary": "Reactivate customers a Taluka or PIN code switched off",
+        "description": "Reactivates the listed customers, all or none. Each must have been deactivated by this very place and must have been approved (422 REACTIVATE_NOT_ALLOWED otherwise, nothing changes). The place and every place above it must be active (409 GEO_PLACE_NOT_ACTIVE). Each customer gets the reactivation e-mail; their held orders stay on hold for staff to resume (D-0208). Needs a recent second step. Super Admin only.",
+        "responses": {
+          "200": {
+            "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoReactivateCustomersResultEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeoReactivateCustomersRequest"
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN"
+        ],
+        "x-permission-action": "nodes:reactivate_customers",
+        "x-record-scope": "global",
+        "x-audit-event": {
+          "name": "nodes.reactivate_customers",
+          "fields": [
+            "actor",
+            "target",
+            "before",
+            "after",
+            "reason",
+            "requestId"
+          ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-step-up": true,
+        "x-authz-step-up-tier": "critical",
+        "x-authz-function": "areaPin",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL"
+        }
+      }
+    },
     "/customers/me/password": {
       "post": {
         "tags": [
@@ -39053,6 +39225,134 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/InventoryLocationResource"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GeoReactivationPreview": {
+        "type": "object",
+        "required": [
+          "level",
+          "placeActive",
+          "chainActive",
+          "customers",
+          "notReactivatable",
+          "tooMany"
+        ],
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "TALUKA",
+              "PIN_CODE"
+            ]
+          },
+          "placeActive": {
+            "type": "boolean"
+          },
+          "chainActive": {
+            "type": "boolean",
+            "description": "True when every place above this one is active (the place itself is switched on by the same save). Customers can be reactivated only then."
+          },
+          "customers": {
+            "type": "array",
+            "maxItems": 500,
+            "description": "Customers this place deactivated who can come back (they were approved), by name.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "fullName"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fullName": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "notReactivatable": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Customers this place deactivated who were never approved and so cannot be reactivated this way."
+          },
+          "tooMany": {
+            "type": "boolean",
+            "description": "True when more than 500 customers were deactivated by this place; only the first 500 can be handled here."
+          }
+        },
+        "additionalProperties": false
+      },
+      "GeoReactivateCustomersRequest": {
+        "type": "object",
+        "required": [
+          "customerIds",
+          "reason"
+        ],
+        "properties": {
+          "customerIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "GeoReactivateCustomersResult": {
+        "type": "object",
+        "required": [
+          "reactivated"
+        ],
+        "properties": {
+          "reactivated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "GeoReactivationPreviewEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "requestId"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeoReactivationPreview"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GeoReactivateCustomersResultEnvelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "requestId"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeoReactivateCustomersResult"
           },
           "requestId": {
             "type": "string"

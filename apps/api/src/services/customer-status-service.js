@@ -56,12 +56,12 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
   const addresses = db.collection(CUSTOMER_ADDRESSES);
 
   // The change itself, inside the caller's transaction: account status, token version, sessions, held orders, audit event.
-  async function applyChange({ session, user, profile, rule, reason, actor, ip, requestId, id }) {
+  async function applyChange({ session, user, profile, rule, reason, actor, ip, requestId, id, areaId = null }) {
     const userId = user._id;
     const at = clock();
     const set = { accountStatus: rule.to, updatedAt: at };
-    if (rule.to === 'DEACTIVATED') Object.assign(set, { deactivatedAt: at, deactivationReason: reason });
-    if (rule.to === 'ACTIVE') Object.assign(set, { deactivatedAt: null, deactivationReason: null });
+    if (rule.to === 'DEACTIVATED') Object.assign(set, { deactivatedAt: at, deactivationReason: reason, deactivatedByAreaId: areaId });
+    if (rule.to === 'ACTIVE') Object.assign(set, { deactivatedAt: null, deactivationReason: null, deactivatedByAreaId: null });
     const moved = await users.updateOne(
       { _id: userId, accountStatus: user.accountStatus },
       { $set: set, $inc: { authVersion: 1 } },
@@ -228,7 +228,18 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
         skipped += 1; // not Active or Suspended (waiting, rejected, already deactivated): nothing to switch off
         continue;
       }
-      await applyChange({ session, user, profile, rule, reason: picked ? whyChosen : why, actor, ip, requestId, id: String(userId) });
+      await applyChange({
+        session,
+        user,
+        profile,
+        rule,
+        reason: picked ? whyChosen : why,
+        actor,
+        ip,
+        requestId,
+        id: String(userId),
+        areaId: new ObjectId(nodeId),
+      });
       emails.push({ to: user.email, template: rule.template, locale: user.language === 'hi' ? 'hi' : 'en' });
       deactivated += 1;
       if (picked) byChoice += 1;
@@ -252,6 +263,81 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
       }
     }
     return { emails, deactivated, deactivatedByChoice: byChoice, keptWithOtherAddress: kept, skipped, assignmentsChanged };
+  }
+
+  const MAX_REACTIVATE = 500;
+
+  // D-0214: the customers that this Taluka or PIN code's deactivation switched off and that can come back (never approved ones cannot).
+  async function reactivationPreviewForArea({ nodeId }) {
+    const rows = await users
+      .find(
+        { principalType: 'CUSTOMER', accountStatus: 'DEACTIVATED', deactivatedByAreaId: new ObjectId(nodeId) },
+        { projection: { _id: 1 } },
+      )
+      .limit(MAX_REACTIVATE + 1)
+      .toArray();
+    const tooMany = rows.length > MAX_REACTIVATE;
+    const ids = rows.slice(0, MAX_REACTIVATE).map((r) => r._id);
+    const profs = ids.length
+      ? await profiles.find({ userId: { $in: ids } }, { projection: { userId: 1, fullName: 1, approval: 1 } }).toArray()
+      : [];
+    const customers = profs
+      .filter((p) => p.approval?.status === 'APPROVED')
+      .map((p) => ({ id: String(p.userId), fullName: p.fullName ?? '' }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName) || a.id.localeCompare(b.id));
+    return { customers, notReactivatable: ids.length - customers.length, tooMany };
+  }
+
+  // Reactivates the listed customers, all or none. Each must have been deactivated by this very place and must have been approved.
+  async function reactivateForArea({ nodeId, customerIds, reason, actor, ip, requestId }) {
+    if (!Array.isArray(customerIds) || customerIds.length < 1 || customerIds.length > MAX_REACTIVATE)
+      throw invalid('customerIds', 'CUSTOMER_IDS_NOT_VALID');
+    const text = typeof reason === 'string' ? reason.trim() : '';
+    if (text.length < 3 || text.length > 500) throw invalid('reason', 'LENGTH_3_TO_500');
+    const ids = [];
+    for (const raw of customerIds) {
+      if (typeof raw !== 'string' || !/^[0-9a-f]{24}$/i.test(raw) || ids.includes(raw))
+        throw invalid('customerIds', 'CUSTOMER_IDS_NOT_VALID');
+      ids.push(raw);
+    }
+    const node = new ObjectId(nodeId);
+    const mails = await runInTransaction(client, async (session) => {
+      const out = [];
+      for (const raw of ids) {
+        const userId = new ObjectId(raw);
+        const user = await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session });
+        const profile = user ? await profiles.findOne({ userId }, { session }) : null;
+        if (
+          !user ||
+          !profile ||
+          user.accountStatus !== 'DEACTIVATED' ||
+          String(user.deactivatedByAreaId ?? '') !== String(node) ||
+          statusChangeProblem({ action: 'reactivate', status: user.accountStatus, approval: profile.approval?.status })
+        )
+          throw invalid('customerIds', 'REACTIVATE_NOT_ALLOWED');
+        await applyChange({
+          session,
+          user,
+          profile,
+          rule: CUSTOMER_STATUS_ACTIONS.reactivate,
+          reason: `${text} (place ${nodeId} switched back on)`,
+          actor,
+          ip,
+          requestId,
+          id: raw,
+        });
+        out.push({ to: user.email, template: CUSTOMER_STATUS_ACTIONS.reactivate.template, locale: user.language === 'hi' ? 'hi' : 'en' });
+      }
+      return out;
+    });
+    for (const m of mails) {
+      try {
+        await outbox?.enqueue(m);
+      } catch {
+        log('error', { message: 'could not queue the customer status e-mail' });
+      }
+    }
+    return { reactivated: mails.length };
   }
 
   async function change({ action, id, body, actor, ip, requestId }) {
@@ -296,6 +382,8 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
   return Object.freeze({
     deactivateForArea,
     previewForArea,
+    reactivationPreviewForArea,
+    reactivateForArea,
     suspend: (args) => change({ ...args, action: 'suspend' }),
     deactivate: (args) => change({ ...args, action: 'deactivate' }),
     reactivate: (args) => change({ ...args, action: 'reactivate' }),

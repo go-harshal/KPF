@@ -54,6 +54,8 @@ export const usersSpec = Object.freeze({
         fullName: bson('string', { maxLength: 120 }),
         deactivatedAt: nullable('date'),
         deactivationReason: nullable('string'),
+        // Customers only: the Taluka or PIN code whose deactivation switched this account off (D-0214). Cleared when the account is reactivated.
+        deactivatedByAreaId: nullable('objectId'),
         // Staff invited by e-mail start as PENDING_ACTIVATION with no password; the activation link sets it (D-0188).
         activatedAt: nullable('date'),
       },
@@ -70,5 +72,9 @@ export const usersSpec = Object.freeze({
       options: { name: 'uniq_single_super_admin', unique: true, partialFilterExpression: { managementRole: 'SUPER_ADMIN' } },
     },
     { key: { principalType: 1, accountStatus: 1, createdAt: 1 }, options: { name: 'queue_principal_status_created' } },
+    {
+      key: { deactivatedByAreaId: 1 },
+      options: { name: 'by_deactivating_area', partialFilterExpression: { deactivatedByAreaId: { $type: 'objectId' } } },
+    },
   ],
 });

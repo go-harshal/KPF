@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.52';
+d.info.version = '1.1.0-draft.53';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,90 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.53: switching a Taluka or PIN code back on, with its customers (D-0214)
+// A cascade (D-0208) records which place deactivated each customer. After the place is switched back on (an ordinary PATCH), the Super
+// Admin reviews those customers and reactivates the ones chosen. Super Admin only, with a recent second step.
+defs({
+  GeoReactivationPreview: {
+    type: 'object',
+    required: ['level', 'placeActive', 'chainActive', 'customers', 'notReactivatable', 'tooMany'],
+    properties: {
+      level: { type: 'string', enum: ['TALUKA', 'PIN_CODE'] },
+      placeActive: { type: 'boolean' },
+      chainActive: {
+        type: 'boolean',
+        description:
+          'True when every place above this one is active (the place itself is switched on by the same save). Customers can be reactivated only then.',
+      },
+      customers: {
+        type: 'array',
+        maxItems: 500,
+        description: 'Customers this place deactivated who can come back (they were approved), by name.',
+        items: {
+          type: 'object',
+          required: ['id', 'fullName'],
+          properties: { id: { type: 'string' }, fullName: { type: 'string' } },
+          additionalProperties: false,
+        },
+      },
+      notReactivatable: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Customers this place deactivated who were never approved and so cannot be reactivated this way.',
+      },
+      tooMany: {
+        type: 'boolean',
+        description: 'True when more than 500 customers were deactivated by this place; only the first 500 can be handled here.',
+      },
+    },
+    additionalProperties: false,
+  },
+  GeoReactivateCustomersRequest: {
+    type: 'object',
+    required: ['customerIds', 'reason'],
+    properties: {
+      customerIds: { type: 'array', minItems: 1, maxItems: 500, uniqueItems: true, items: { type: 'string', pattern: '^[a-f0-9]{24}$' } },
+      reason: { type: 'string', minLength: 3, maxLength: 500 },
+    },
+    additionalProperties: false,
+  },
+  GeoReactivateCustomersResult: {
+    type: 'object',
+    required: ['reactivated'],
+    properties: { reactivated: { type: 'integer', minimum: 0 } },
+    additionalProperties: false,
+  },
+});
+envelope('GeoReactivationPreview');
+envelope('GeoReactivateCustomersResult');
+add({
+  method: 'get',
+  path: '/admin/geo/nodes/{id}/reactivation-preview',
+  id: 'get_admin_geo_nodes_id_reactivation_preview',
+  tag: 'Administration',
+  summary: 'Review the customers a Taluka or PIN code switched off',
+  desc: 'Lists, by name, the customers whose account was deactivated by this Taluka or PIN code (not those deactivated by hand or by another place), whether the place and every place above it are active, and how many cannot come back. Only a Taluka or a PIN code (422 otherwise); an unknown place answers 404. Read only. Super Admin only.',
+  sec: 'admin',
+  res: 'GeoReactivationPreview',
+  params: ['id'],
+  roles: ['SUPER_ADMIN'],
+});
+add({
+  method: 'post',
+  path: '/admin/geo/nodes/{id}/reactivate-customers',
+  id: 'post_admin_geo_nodes_id_reactivate_customers',
+  tag: 'Administration',
+  summary: 'Reactivate customers a Taluka or PIN code switched off',
+  desc: 'Reactivates the listed customers, all or none. Each must have been deactivated by this very place and must have been approved (422 REACTIVATE_NOT_ALLOWED otherwise, nothing changes). The place and every place above it must be active (409 GEO_PLACE_NOT_ACTIVE). Each customer gets the reactivation e-mail; their held orders stay on hold for staff to resume (D-0208). Needs a recent second step. Super Admin only.',
+  sec: 'admin',
+  req: 'GeoReactivateCustomersRequest',
+  res: 'GeoReactivateCustomersResult',
+  params: ['id'],
+  roles: ['SUPER_ADMIN'],
+});
+note(
+  'N42 draft.53: review and reactivate the customers a Taluka or PIN code switched off, get_admin_geo_nodes_id_reactivation_preview and post_admin_geo_nodes_id_reactivate_customers (D-0214)',
+);
 // ---------------------------------------------------------------- draft.52: choose kept customers to deactivate as well (D-0213)
 // Switching a Taluka or PIN code off keeps customers who have an active address elsewhere (D-0208). The Super Admin may pick some of
 // them (shown in the preview) to be deactivated too. Only on a PATCH that switches a Taluka or PIN code off.
@@ -3467,7 +3551,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.52:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.53:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

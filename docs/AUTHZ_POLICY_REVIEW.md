@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 22, self 10, customer 54, management 167, deprecated 1, handoff 4. Policy grants by basis: PRD 56, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 22, self 10, customer 54, management 169, deprecated 1, handoff 4. Policy grants by basis: PRD 56, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -361,6 +361,8 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_geo_nodes | management | areaPin.read | SA GM AM |  |
 | post_admin_geo_nodes | management | areaPin.create | SA |  |
 | patch_admin_geo_nodes_id | management | areaPin.write | SA |  |
+| get_admin_geo_nodes_id_reactivation_preview | management | areaPin.write | SA |  |
+| post_admin_geo_nodes_id_reactivate_customers | management | areaPin.write | SA | step-up |
 | get_admin_geo_nodes_id_deactivation_preview | management | areaPin.write | SA |  |
 | post_admin_marketing_pin_assignments | management | pinAssignments.create | SA |  |
 | patch_admin_marketing_pin_assignments_id | management | pinAssignments.write | SA |  |

@@ -294,3 +294,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.52 (D-0213: choose kept customers to deactivate with a place)
 - `GeoNodeRequest` gains optional `alsoDeactivateCustomerIds` (at most 50 customer ids). No path, operation (still 258) or required field changed.
+
+## draft.53 (D-0214: switching a Taluka or PIN code back on, with its customers)
+- New `GET /admin/geo/nodes/{id}/reactivation-preview` (`get_admin_geo_nodes_id_reactivation_preview`) and `POST /admin/geo/nodes/{id}/reactivate-customers` (`post_admin_geo_nodes_id_reactivate_customers`, needs a recent second step), both Super Admin only; operations 258 to 260. New `GeoReactivationPreview`, `GeoReactivateCustomersRequest`, `GeoReactivateCustomersResult`.

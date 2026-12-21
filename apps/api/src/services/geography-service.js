@@ -229,6 +229,61 @@ export function createGeographyService({
       return page(filter, query, { detail: false });
     },
 
+    // D-0214: the customers a Taluka or PIN code's deactivation switched off, for the Super Admin to review before switching it back on.
+    async reactivationPreview({ id }) {
+      const oid = idOf(id);
+      const node = oid ? await nodes.findOne({ _id: oid }) : null;
+      if (!node) throw notFound();
+      if (node.type !== 'TALUKA' && node.type !== 'PIN_CODE') throw validation([{ path: 'id', message: 'LEVEL_NOT_PREVIEWABLE' }]);
+      if (!areaCascade) throw new TypeError('areaCascade is required for the preview');
+      const found = await areaCascade.reactivationPreviewForArea({ nodeId: String(oid) });
+      const above = node.parentId ? await nodes.findOne({ _id: node.parentId }) : null;
+      const chainActive = above ? await chainIsActive(above) : true; // the places above; the place itself is switched on by the same Save
+      return { level: node.type, placeActive: node.active === true, chainActive, ...found };
+    },
+
+    // D-0214: reactivate customers this place's deactivation switched off. The place must be on again, with every place above it.
+    async reactivateCustomers({ id, body, actor, ip, requestId }) {
+      const oid = idOf(id);
+      const node = oid ? await nodes.findOne({ _id: oid }) : null;
+      if (!node) throw notFound();
+      if (node.type !== 'TALUKA' && node.type !== 'PIN_CODE') throw validation([{ path: 'id', message: 'LEVEL_NOT_PREVIEWABLE' }]);
+      if (!(await chainIsActive(node)))
+        throw new ApiError(
+          409,
+          'GEO_PLACE_NOT_ACTIVE',
+          'Place is not active',
+          'Switch the place, and every place above it, back on before reactivating its customers.',
+        );
+      const done = await areaCascade.reactivateForArea({
+        nodeId: String(oid),
+        customerIds: body?.customerIds,
+        reason: body?.reason,
+        actor,
+        ip,
+        requestId,
+      });
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(actor.id),
+          actorRole: actor.role,
+          actorName: actor.fullName,
+          action: 'nodes.reactivate_customers',
+          module: 'geography',
+          targetType: 'geoNode',
+          targetId: String(oid),
+          before: null,
+          after: { customersReactivated: done.reactivated },
+          ip: ip ?? null,
+          requestId,
+          reason: String(body.reason).trim(),
+        },
+        { clock },
+      );
+      return done;
+    },
+
     // D-0209: what switching a Taluka or PIN code off would do to its customers. Read only.
     async deactivationPreview({ id }) {
       const oid = idOf(id);

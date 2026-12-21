@@ -227,6 +227,23 @@ export const OPERATIONS = Object.freeze({
   get_admin_geo_nodes: { m: 'GET', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'read' },
   post_admin_geo_nodes: { m: 'POST', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'create' },
   patch_admin_geo_nodes_id: { m: 'PATCH', p: '/admin/geo/nodes/{id}', kind: 'management', fn: 'areaPin', level: 'write' },
+  // Switching a Taluka or PIN code back on and bringing back its customers (D-0214). Names customers and changes accounts, so Super Admin
+  // only (areaPin write) and a recent second step, like reactivating one customer.
+  get_admin_geo_nodes_id_reactivation_preview: {
+    m: 'GET',
+    p: '/admin/geo/nodes/{id}/reactivation-preview',
+    kind: 'management',
+    fn: 'areaPin',
+    level: 'write',
+  },
+  post_admin_geo_nodes_id_reactivate_customers: {
+    m: 'POST',
+    p: '/admin/geo/nodes/{id}/reactivate-customers',
+    kind: 'management',
+    fn: 'areaPin',
+    level: 'write',
+    stepUp: 'critical',
+  },
   // What a Taluka or PIN code deactivation would do to its customers (D-0209). It names customers, so only the person who may switch the place off.
   get_admin_geo_nodes_id_deactivation_preview: {
     m: 'GET',

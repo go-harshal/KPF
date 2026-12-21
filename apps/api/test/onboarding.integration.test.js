@@ -1411,6 +1411,40 @@ describe('onboarding review and the customer own profile on a real replica set',
       const why = await ctx.db.collection('auditEvents').findOne({ targetId: kept.id, action: 'customer.deactivate' });
       assert.match(why.reason, /chosen by the Super Admin/);
       assert.equal((await outbox(kept.email, 'account_deactivated')).length, 1);
+
+      // D-0214: the way back. Review, switch the place on, reactivate the chosen customers.
+      const reviewUrl = `/admin/geo/nodes/${placeId(6)}/reactivation-preview`;
+      const review = await call('GET', reviewUrl, { token: staff.SUPER_ADMIN.token });
+      assert.equal(review.status, 200, JSON.stringify(review.json));
+      assert.equal(review.json.data.placeActive, false);
+      assert.deepEqual(
+        review.json.data.customers.map((c) => c.id).sort(),
+        [lone.id, kept.id].sort(),
+        'only the customers this place switched off',
+      );
+      assert.equal((await call('GET', reviewUrl, { token: staff.GENERAL_MANAGER.token })).status, 403);
+      const back = (ids, reason = 'The place is open again', token = staff.SUPER_ADMIN.token) =>
+        call('POST', `/admin/geo/nodes/${placeId(6)}/reactivate-customers`, { token, body: { customerIds: ids, reason } });
+      const early = await back([lone.id]);
+      assert.equal(early.status, 409, JSON.stringify(early.json));
+      assert.equal(early.json.code, 'GEO_PLACE_NOT_ACTIVE');
+      const on = await patch('ACTIVE', {}, 2);
+      assert.equal(on.status, 200, JSON.stringify(on.json));
+      assert.equal(await status(lone), 'DEACTIVATED', 'switching the place on does not reactivate anyone by itself');
+      assert.equal((await back([lone.id], 'x')).status, 422, 'a reason is needed');
+      assert.equal((await back([lone.id, outsider.id])).status, 422, 'a customer this place did not switch off is refused');
+      assert.equal(await status(lone), 'DEACTIVATED', 'a refused request changes nobody');
+      assert.equal((await back([lone.id], 'ok then', staff.GENERAL_MANAGER.token)).status, 403);
+      const ok = await back([lone.id, kept.id]);
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.reactivated, 2);
+      assert.equal(await status(lone), 'ACTIVE');
+      assert.equal(await status(kept), 'ACTIVE');
+      assert.equal((await users().findOne({ _id: new ObjectId(lone.id) })).deactivatedByAreaId, null);
+      assert.equal((await outbox(lone.email, 'account_reactivated')).length, 1);
+      assert.ok(await ctx.db.collection('auditEvents').findOne({ action: 'nodes.reactivate_customers', targetId: placeId(6) }));
+      assert.equal((await call('GET', reviewUrl, { token: staff.SUPER_ADMIN.token })).json.data.customers.length, 0);
+      assert.equal((await back([lone.id])).status, 422, 'the same customer cannot be reactivated twice');
     });
 
     test('a pending order in the PIN code blocks the change; once it is finished the customers who live only there are deactivated', async () => {

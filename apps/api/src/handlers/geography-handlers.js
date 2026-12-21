@@ -26,6 +26,15 @@ export function createGeographyHandlers({ geography }) {
     get_admin_geo_nodes_id_deactivation_preview: {
       handle: async ({ req }) => ({ status: 200, data: await geography.deactivationPreview({ id: req.params.id }) }),
     },
+    get_admin_geo_nodes_id_reactivation_preview: {
+      handle: async ({ req }) => ({ status: 200, data: await geography.reactivationPreview({ id: req.params.id }) }),
+    },
+    post_admin_geo_nodes_id_reactivate_customers: {
+      handle: async ({ req, user, ip }) => ({
+        status: 200,
+        data: await geography.reactivateCustomers({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id }),
+      }),
+    },
     patch_admin_geo_nodes_id: {
       handle: async ({ req, user, ip }) =>
         one(

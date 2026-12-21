@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import GeoDeactivationPreview from './GeoDeactivationPreview.js';
+import GeoReactivationReview from './GeoReactivationReview.js';
+import useStepUp from './use-step-up.js';
 
 const LEVELS = ['STATE', 'DISTRICT', 'TALUKA', 'VILLAGE_CITY', 'PIN_CODE'];
 const PAGE = 50;
@@ -43,6 +45,9 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const [problems, setProblems] = useState([]);
+  const { guard, panel: stepUpPanel } = useStepUp(lang);
+  const [backIds, setBackIds] = useState([]); // customers ticked to be reactivated when the place is switched back on (D-0214)
+  const [backReason, setBackReason] = useState('');
   const [alsoIds, setAlsoIds] = useState([]); // kept customers the Super Admin ticked to be deactivated with the place (D-0213)
   const latest = useRef(0);
   const heading = useRef(null);
@@ -106,6 +111,8 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setProblems([]);
     setResult('');
     setAlsoIds([]);
+    setBackIds([]);
+    setBackReason('');
     setForm({ kind: 'create' });
   }
   function openEdit(node) {
@@ -119,6 +126,8 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setProblems([]);
     setResult('');
     setAlsoIds([]);
+    setBackIds([]);
+    setBackReason('');
     setForm({ kind: 'edit', node });
   }
   const edit = (name) => (e) => setFields((f) => ({ ...f, [name]: e.target.value }));
@@ -130,6 +139,13 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     if (!code || !fields.nameEn.trim() || !fields.nameHi.trim()) return setResult('required');
     if (sort !== '' && !(/^\d{1,5}$/.test(sort) && Number(sort) <= 99999)) return setResult('sortInvalid');
     const isEdit = form.kind === 'edit';
+    const switchingOn =
+      isEdit &&
+      form.node.status === 'INACTIVE' &&
+      fields.status === 'ACTIVE' &&
+      (form.node.level === 'TALUKA' || form.node.level === 'PIN_CODE');
+    const bringBack = switchingOn && backIds.length > 0;
+    if (bringBack && backReason.trim().length < 3) return setResult('backReason');
     const body = {
       level: isEdit ? form.node.level : level,
       code,
@@ -144,7 +160,20 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     const res = isEdit
       ? await apiSend('PATCH', `/admin/geo/nodes/${encodeURIComponent(form.node.id)}`, body, { ifMatch: `"${form.node.version}"` })
       : await apiSend('POST', '/admin/geo/nodes', body);
-    if (res.ok) {
+    if (res.ok && bringBack) {
+      // The place is on. Now the ticked customers, which needs a fresh authenticator code; if that is cancelled or fails, the place stays on.
+      const placeId = form.node.id;
+      await load(null);
+      setForm(null);
+      await guard(
+        () =>
+          apiSend('POST', `/admin/geo/nodes/${encodeURIComponent(placeId)}/reactivate-customers`, {
+            customerIds: backIds,
+            reason: backReason.trim(),
+          }),
+        (r) => setResult(r.ok ? 'savedBack' : r.code === 'STEP_UP_CANCELLED' ? 'backCancelled' : 'backFailed'),
+      );
+    } else if (res.ok) {
       await load(null); // show the list as the server holds it before saying so
       setForm(null);
       setResult(isEdit ? 'saved' : 'created');
@@ -160,7 +189,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setBusy(false);
   }
 
-  const good = result === 'saved' || result === 'created';
+  const good = result === 'saved' || result === 'created' || result === 'savedBack';
   const canOpenPlace = (n) => LEVELS.indexOf(n.level) < LEVELS.length - 1;
 
   return (
@@ -271,6 +300,20 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
             (form.node.level === 'TALUKA' || form.node.level === 'PIN_CODE') && (
               <GeoDeactivationPreview key={form.node.id} lang={lang} nodeId={form.node.id} chosen={alsoIds} onChange={setAlsoIds} />
             )}
+          {fields.status === 'ACTIVE' &&
+            form.kind === 'edit' &&
+            form.node.status === 'INACTIVE' &&
+            (form.node.level === 'TALUKA' || form.node.level === 'PIN_CODE') && (
+              <GeoReactivationReview
+                key={form.node.id}
+                lang={lang}
+                nodeId={form.node.id}
+                chosen={backIds}
+                onChange={setBackIds}
+                reason={backReason}
+                onReason={setBackReason}
+              />
+            )}
           <div className="actions">
             <button type="submit" disabled={busy} aria-disabled={busy}>
               {t.geo_save}
@@ -281,6 +324,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
           </div>
         </form>
       )}
+      {stepUpPanel}
       <p role={result && !good ? 'alert' : 'status'} ref={note} tabIndex={-1} className={result && !good ? 'form-error' : 'table-note'}>
         {result && t[`geo_msg_${result}`]}
       </p>

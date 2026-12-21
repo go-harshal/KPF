@@ -644,3 +644,5 @@ Coupon-revoked and complaint-escalated notices (D-0211, contract draft.51): `COU
 Password change for customers who are not approved (D-0212): the status screen has a Change password button for waiting, rejected and suspended customers. The full Account page was not opened for them (it shows data the API keeps for approved customers). Mobile only; no API change. CI run 50747918673 passed.
 
 Choose kept customers (D-0213, contract draft.52): in the Edit form's preview the Super Admin can tick kept customers (another active address) to be deactivated with the Taluka or PIN code; the ticks go in the same save. Kept customers not ticked stay active. Up to 50 can be listed and ticked. Not rendered in a browser. CI run 50750916260 passed.
+
+Switching a place back on with its customers (D-0214, contract draft.53): customers a Taluka or PIN code deactivates are now marked with that place. The Edit form of an inactive place shows them (all ticked) with a reason; Save switches the place on, then reactivates the ticked ones after the authenticator code. Two calls, not one transaction. Not rendered in a browser. CI result pending.
