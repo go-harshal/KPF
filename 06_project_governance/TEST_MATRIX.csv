@@ -607,4 +607,4 @@ P1-554,D-0228,Customer app,"Pull down on Notifications re-reads and shows a new 
 P1-555,D-0229,Customer app,"Order again puts every line of a finished order in the cart with the order type and default address",passed in GitHub Actions run 50840160520,unit,PASS,apps/mobile/__tests__/orders-list.test.js
 P1-556,D-0229,Customer app,"Order again adds to an existing cart and refuses a cart of another type without saving",passed in GitHub Actions run 50840160520,unit,PASS,apps/mobile/__tests__/orders-list.test.js
 P1-557,D-0229,Customer app,"Order again shows a refusal in words and the button only appears for finished orders",passed in GitHub Actions run 50840160520,unit,PASS,apps/mobile/__tests__/orders-list.test.js
-P1-558,D-0230,Customer app,"Orders filter asks the server for one status, says so when none match, and All shows everything",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
+P1-558,D-0230,Customer app,"Orders filter asks the server for one status, says so when none match, and All shows everything",passed in GitHub Actions run 50851398795,unit,PASS,apps/mobile/__tests__/orders-list.test.js
