@@ -528,5 +528,5 @@ P1-475,D-0201,Mobile devices,"Devices list: this device marked in words, no sign
 P1-476,D-0201,Mobile devices,"Sign out one device: row removed; refusal explained; repeat allowed",passed in GitHub Actions run 50663983278,unit,PASS,apps/mobile/__tests__/devices-flow.test.js
 P1-477,D-0201,Mobile devices,"Sign out of all devices: asks once, calls logout-all, phone signed out",passed in GitHub Actions run 50663983278,unit,PASS,apps/mobile/__tests__/devices-flow.test.js
 P1-478,D-0201,Mobile devices,"Sign out of all refused: stays signed in; list retry, paging and Hindi",passed in GitHub Actions run 50663983278,unit,PASS,apps/mobile/__tests__/devices-flow.test.js
-P1-479,D-0202,Mobile notification links,"Notification link parsing: only listed in-app forms give a screen; others none",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/notifications-flow.test.js
-P1-480,D-0202,Mobile notification links,"Opening a notice with a link marks it read and opens its subject; an unknown link only expands",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/notifications-flow.test.js
+P1-479,D-0202,Mobile notification links,"Notification link parsing: only listed in-app forms give a screen; others none",passed in GitHub Actions run 50712092265,unit,PASS,apps/mobile/__tests__/notifications-flow.test.js
+P1-480,D-0202,Mobile notification links,"Opening a notice with a link marks it read and opens its subject; an unknown link only expands",passed in GitHub Actions run 50712092265,unit,PASS,apps/mobile/__tests__/notifications-flow.test.js
