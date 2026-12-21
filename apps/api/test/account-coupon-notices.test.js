@@ -53,7 +53,7 @@ const noop = async () => ({});
 const base = {
   orders: { placeOrder: noop, edit: noop, approve: noop, reject: noop, staffMove: noop },
   tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
-  grievances: { acknowledge: noop, resolve: noop },
+  grievances: { acknowledge: noop, escalate: noop, resolve: noop },
 };
 const asha = { _id: new ObjectId(), fullName: 'Asha Sharma' };
 const ravi = { _id: new ObjectId(), fullName: 'Ravi Patel' };
@@ -160,8 +160,37 @@ test('P1-502 the coupon sweep notifies only active assignees of published coupon
 test('P1-503 the coupon assign wrapper notifies the listed customers and never changes the answer', async () => {
   const seen = [];
   const notifier = { couponAssigned: async (id, ids) => void seen.push([id, ids]) };
-  const real = { assign: async () => ({ status: 200, data: { id: 'c1' } }) };
+  const real = { assign: async () => ({ status: 200, data: { id: 'c1' } }), revoke: async () => ({}) };
   const w = withNotices({ ...base, notifier, coupons: real });
   assert.deepEqual(await w.coupons.assign({ id: 'c1', body: { customerIds: ['u1', 'u2'] } }), { status: 200, data: { id: 'c1' } });
   assert.deepEqual(seen, [['c1', ['u1', 'u2']]]);
+});
+
+test('P1-521 a revoked coupon assignment tells the customer the code and nothing about the reason; an active one, or a repeat, writes nothing', async () => {
+  const revoked = { ...assignment(coupon, asha, 'REVOKED'), version: 2, revokeReason: 'SECRET REASON' };
+  const active = assignment(coupon, ravi);
+  const db = fakeDb({
+    users: [asha, ravi],
+    coupons: [coupon],
+    couponAssignments: [revoked, active],
+    ...wording('COUPON_REVOKED', '{{couponCode}} was taken back', '{{couponCode}} वापस लिया गया'),
+  });
+  const n = createInAppNotifier({ db });
+  assert.equal((await n.couponRevoked(String(revoked._id))).written, true);
+  assert.equal((await n.couponRevoked(String(revoked._id))).written, false, 'the same revoke is not written twice');
+  assert.equal((await n.couponRevoked(String(active._id))).written, false, 'an assignment that is still active is not announced');
+  const row = db.data.notifications[0];
+  assert.equal(String(row.customerUserId), String(asha._id));
+  assert.equal(row.actionUrl, 'app:/offers');
+  assert.equal(row.body.en, 'WELCOME10 was taken back');
+  assert.equal(JSON.stringify(row).includes('SECRET REASON'), false);
+});
+
+test('P1-522 the coupon revoke wrapper notifies for the assignment revoked and never changes the answer', async () => {
+  const seen = [];
+  const notifier = { couponRevoked: async (id) => void seen.push(id) };
+  const real = { assign: async () => ({}), revoke: async () => ({ status: 200, data: { id: 'a1' } }) };
+  const w = withNotices({ ...base, notifier, coupons: real });
+  assert.deepEqual(await w.coupons.revoke({ id: 'c1', assignmentId: 'a1', body: { reason: 'x' } }), { status: 200, data: { id: 'a1' } });
+  assert.deepEqual(seen, ['a1']);
 });

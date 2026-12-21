@@ -82,6 +82,12 @@ export const SUGGESTIONS = {
     'आपका कूपन जल्द समाप्त होने वाला है',
     'नमस्ते {{customerName}}, आपका कूपन {{couponCode}} {{expiryDate}} को समाप्त हो रहा है।',
   ),
+  COUPON_REVOKED: S(
+    'A coupon was taken back',
+    'Hello {{customerName}}, your coupon {{couponCode}} can no longer be used.',
+    'एक कूपन वापस ले लिया गया',
+    'नमस्ते {{customerName}}, आपका कूपन {{couponCode}} अब उपयोग नहीं किया जा सकता।',
+  ),
   TICKET_UPDATED: S(
     'Update on your ticket',
     'Hello {{customerName}}, ticket {{ticketNumber}} is now: {{status}}. Please open the app to read the reply.',
@@ -111,6 +117,12 @@ export const SUGGESTIONS = {
     'Ticket {{ticketNumber}} has been escalated and needs your attention.',
     'एक टिकट आगे बढ़ाया गया है',
     'टिकट {{ticketNumber}} को आगे बढ़ाया गया है और उसे आपके ध्यान की ज़रूरत है।',
+  ),
+  GRIEVANCE_ESCALATED: S(
+    'A complaint has been escalated',
+    'Complaint {{referenceNumber}} has been escalated and needs your attention.',
+    'एक शिकायत आगे बढ़ाई गई है',
+    'शिकायत {{referenceNumber}} को आगे बढ़ाया गया है और उसे आपके ध्यान की ज़रूरत है।',
   ),
   LOW_STOCK_ALERT: S(
     'Low stock',

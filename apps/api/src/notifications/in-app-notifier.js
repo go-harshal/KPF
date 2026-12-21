@@ -8,7 +8,12 @@ import { STAFF, eventOf } from './events.js';
 
 const LANGS = ['en', 'hi'];
 // The link forms the contract allows (draft.46). Built here from an id the server itself holds, never from request text.
-const WEB = { order: (id) => `/portal/orders/${id}`, ticket: (id) => `/portal/tickets/${id}`, stock: () => '/portal/inventory' };
+const WEB = {
+  order: (id) => `/portal/orders/${id}`,
+  ticket: (id) => `/portal/tickets/${id}`,
+  grievance: (id) => `/portal/grievances/${id}`,
+  stock: () => '/portal/inventory',
+};
 const LINK = { order: (id) => `app:/orders/${id}`, ticket: (id) => `app:/tickets/${id}`, grievance: (id) => `app:/grievances/${id}` };
 
 // The words for {{status}}, per language. Unreviewed drafts (the Hindi especially); the owner's reviewers should check them.
@@ -170,6 +175,20 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
       });
     },
 
+    /** A complaint was escalated. `referenceNumber` is the complaint's own reference. */
+    async grievanceEscalated(id, { version } = {}) {
+      const _id = oid(id);
+      const g = _id ? await db.collection('grievances').findOne({ _id }, { projection: { referenceNumber: 1, version: 1 } }) : null;
+      if (!g) return { written: 0, reason: 'NOT_FOUND' };
+      return deliverStaff({
+        event: 'GRIEVANCE_ESCALATED',
+        link: WEB.grievance(String(_id)),
+        subjectId: String(_id),
+        version: version ?? g.version,
+        details: () => ({ referenceNumber: g.referenceNumber }),
+      });
+    },
+
     /** One stock line is at or below the low-stock threshold. `quantity` is in whole units as text. */
     async lowStock({ balanceId, productName, quantity, episode }) {
       return deliverStaff({
@@ -210,6 +229,23 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         if (r.written) written += 1;
       }
       return { written };
+    },
+
+    /** One assignment of a coupon was taken back. Keyed by the assignment's version, so a later assignment and revoke notify again. The reason is never in the notice. */
+    async couponRevoked(assignmentId) {
+      const _id = oid(assignmentId);
+      const a = _id ? await db.collection('couponAssignments').findOne({ _id }) : null;
+      if (!a || a.status !== 'REVOKED') return { written: false, reason: 'NOT_FOUND' };
+      const c = await db.collection('coupons').findOne({ _id: a.couponId }, { projection: { code: 1, name: 1 } });
+      if (!c) return { written: false, reason: 'NOT_FOUND' };
+      return deliver({
+        event: 'COUPON_REVOKED',
+        customerUserId: a.customerUserId,
+        link: 'app:/offers',
+        subjectId: String(a._id),
+        version: a.version,
+        details: () => ({ couponCode: c.code ?? c.name }),
+      });
     },
 
     /** One assignment of a coupon that ends soon. Keyed by the assignment and the end time, so extending the coupon can notify again. */
@@ -317,6 +353,7 @@ export function withNotices({ orders, tickets, grievances, notifier, onboarding 
           coupons: {
             ...coupons,
             assign: after(coupons, 'assign', (r, args) => notifier.couponAssigned(args?.id, args?.body?.customerIds ?? [])),
+            revoke: after(coupons, 'revoke', (r, args) => notifier.couponRevoked(args?.assignmentId)),
           },
         }
       : {}),
@@ -356,6 +393,7 @@ export function withNotices({ orders, tickets, grievances, notifier, onboarding 
       acknowledge: after(grievances, 'acknowledge', (r) =>
         notifier.grievance('GRIEVANCE_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'ACKNOWLEDGED' }),
       ),
+      escalate: after(grievances, 'escalate', (r) => notifier.grievanceEscalated(dataOf(r)?.id, { version: dataOf(r)?.version })),
       resolve: after(grievances, 'resolve', (r) =>
         notifier.grievance('GRIEVANCE_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'RESOLVED' }),
       ),

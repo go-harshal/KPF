@@ -288,3 +288,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.50 (D-0210: a customer changes their own password)
 - New `POST /customers/me/password` (`post_customers_me_password`), customer only, answers 204; operations 257 to 258. Request `PasswordChangeRequest` (`currentPassword`, `newPassword` 12 to 256). 422 `CURRENT_PASSWORD_WRONG` or `PASSWORD_REJECTED`.
+
+## draft.51 (D-0211: staff notices may open a complaint)
+- `AdminNotificationResource.actionUrl` may also be `/portal/grievances/{id}`. No path, operation (still 258) or required field changed.

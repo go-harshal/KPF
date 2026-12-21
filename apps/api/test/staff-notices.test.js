@@ -13,6 +13,7 @@ function fakeDb(seed = {}) {
     users: [],
     orders: [],
     tickets: [],
+    grievances: [],
     products: [],
     inventoryBalances: [],
     ...seed,
@@ -135,6 +136,33 @@ test('P1-493 an escalated ticket notifies staff with its page link; a customer-o
   assert.equal(db.data.notifications[0].body.en, 'Escalated: Wrong item');
 });
 
+test('P1-523 an escalated complaint notifies staff with the complaint page link and its reference; the wrapper does so after the escalate and keeps the answer', async () => {
+  const g = { _id: new ObjectId(), referenceNumber: 'GRV-2026-0003', version: 5 };
+  const db = fakeDb({
+    users: [sa, gm, am],
+    grievances: [g],
+    ...wording('GRIEVANCE_ESCALATED', 'Complaint {{referenceNumber}} escalated', 'शिकायत {{referenceNumber}} आगे बढ़ी'),
+  });
+  const notifier = createInAppNotifier({ db });
+  const r = await notifier.grievanceEscalated(String(g._id));
+  assert.equal(r.written, 2, 'Super Admin and General Manager, not the Assistant Manager');
+  assert.equal(db.data.notifications[0].actionUrl, `/portal/grievances/${g._id}`);
+  assert.equal(db.data.notifications[0].body.en, 'Complaint GRV-2026-0003 escalated');
+  assert.equal((await notifier.grievanceEscalated(String(g._id))).written, 0, 'the same version is not written twice');
+  assert.equal((await notifier.grievanceEscalated(String(new ObjectId()))).reason, 'NOT_FOUND');
+
+  const seen = [];
+  const noop = async () => ({});
+  const w = withNotices({
+    orders: { placeOrder: noop, edit: noop, approve: noop, reject: noop, staffMove: noop },
+    tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
+    grievances: { acknowledge: noop, resolve: noop, escalate: async () => ({ status: 200, data: { id: 'g1', version: 6 } }) },
+    notifier: { grievanceEscalated: async (id, o) => void seen.push([id, o.version]) },
+  });
+  assert.deepEqual(await w.grievances.escalate({}), { status: 200, data: { id: 'g1', version: 6 } });
+  assert.deepEqual(seen, [['g1', 6]]);
+});
+
 test('P1-494 placing an order and a customer edit send staff the review notice only when the order is waiting for review', async () => {
   const calls = [];
   const notifier = {
@@ -155,7 +183,7 @@ test('P1-494 placing an order and a customer edit send staff the review notice o
   const a = withNotices({
     orders: mk('PENDING_APPROVAL'),
     tickets: { escalate: async () => ({ data: { id: 't1', version: 3 } }), reply: noop, resolve: noop, reopen: noop },
-    grievances: { acknowledge: noop, resolve: noop },
+    grievances: { acknowledge: noop, escalate: noop, resolve: noop },
     notifier,
   });
   await a.orders.placeOrder({});
@@ -170,7 +198,7 @@ test('P1-494 placing an order and a customer edit send staff the review notice o
   const b = withNotices({
     orders: mk('CONFIRMED'),
     tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
-    grievances: { acknowledge: noop, resolve: noop },
+    grievances: { acknowledge: noop, escalate: noop, resolve: noop },
     notifier,
   });
   await b.orders.placeOrder({});

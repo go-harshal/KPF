@@ -31,6 +31,7 @@ N39 draft.50: a customer changes their own password, post_customers_me_password 
 N38 draft.49: preview of the customers a Taluka or PIN code deactivation would switch off, get_admin_geo_nodes_id_deactivation_preview (D-0209)
 N37 draft.48: customer suspend, deactivate and reactivate, three operations on /admin/customers/{id} (D-0207)
 N36 draft.47: staff notification inbox, two new operations get_admin_notifications and post_admin_notifications_id_read (D-0205)
+N40 draft.51: staff notice links may open a complaint, /portal/grievances/{id} (D-0211)
 N35 draft.46: NotificationResource.actionUrl is limited to a fixed set of in-app links (pattern and description); no operation or required field changes (D-0202)
 N34 draft.45: OrderQuoteRequest gains an optional gstin and OrderResource an optional buyerGstin; no operation or required field changes (D-0192)
 N33 draft.44: CartLineResource and OrderLineResource gain an optional variantName (the chosen option, in English and Hindi); no operation or required field changes (D-0191)

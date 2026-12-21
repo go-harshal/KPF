@@ -457,3 +457,13 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - An e-mail `password_changed` tells the customer it happened (never the password); it cannot leave until a sender exists (OPEN-19). The audit event holds no password.
 - Available to Pending, Rejected and Suspended customers by the API. The app shows it on the Account page, which only approved customers reach; a Suspended or Pending customer has no in-app way to it yet and uses "Forgot password?".
 - Management accounts are not covered (their password rules and second step are a separate flow, D-0189).
+
+### D-0210 owner answer (2026-12-21 12:07 IST)
+- After a password change this phone **stays signed in** (owner: "Keep it signed in"). The open point is closed.
+
+## D-0211 Coupon-revoked and complaint-escalated notices (2026-12-21, owner: "Take the customer coupon-revocation notice and the complaint-escalation notice next")
+- Two new events in the fixed list (PRD 17.5 names coupon assignment/expiry and ticket updates/escalations; revocation and complaint escalation are my additions at the owner's request). `COUPON_REVOKED` goes to the customer whose assignment was taken back; placeholders `customerName`, `couponCode` only, so the revoke reason can never appear. `GRIEVANCE_ESCALATED` goes to the active Super Admin and General Manager (same audience as `TICKET_ESCALATED`); placeholder `referenceNumber`; link `/portal/grievances/{id}`.
+- **The complaint-escalation notice goes to staff, not to the customer.** The customer already gets GRIEVANCE_UPDATED when the status changes; I did not tell the customer about internal escalation. Open question if you want the customer told too.
+- The person who escalates is also a Super Admin or General Manager and gets the notice too (same as the ticket notice; D-0205).
+- Wording is the Super Admin's: both events start off, with no published wording, so nothing is written until the Super Admin switches them on. Suggested English and Hindi wording is offered on the notification screen (Hindi unreviewed).
+- Contract draft.51: the staff notice link may also be `/portal/grievances/{id}`.

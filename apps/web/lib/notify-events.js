@@ -17,10 +17,12 @@ export const NOTIFY_EVENTS = [
   { key: 'CASH_REQUEST_DECIDED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber', 'status'] },
   { key: 'COUPON_ASSIGNED', audience: 'CUSTOMER', placeholders: ['customerName', 'couponCode', 'expiryDate'] },
   { key: 'COUPON_EXPIRING', audience: 'CUSTOMER', placeholders: ['customerName', 'couponCode', 'expiryDate'] },
+  { key: 'COUPON_REVOKED', audience: 'CUSTOMER', placeholders: ['customerName', 'couponCode'] },
   { key: 'TICKET_UPDATED', audience: 'CUSTOMER', placeholders: ['customerName', 'ticketNumber', 'status'] },
   { key: 'GRIEVANCE_UPDATED', audience: 'CUSTOMER', placeholders: ['customerName', 'referenceNumber', 'status'] },
   { key: 'ORDER_AWAITING_REVIEW', audience: 'STAFF', placeholders: ['customerName', 'orderNumber'] },
   { key: 'CASH_REQUEST_PENDING', audience: 'STAFF', placeholders: ['customerName', 'orderNumber', 'amount'] },
   { key: 'TICKET_ESCALATED', audience: 'STAFF', placeholders: ['ticketNumber'] },
+  { key: 'GRIEVANCE_ESCALATED', audience: 'STAFF', placeholders: ['referenceNumber'] },
   { key: 'LOW_STOCK_ALERT', audience: 'STAFF', placeholders: ['productName', 'quantity'] },
 ];

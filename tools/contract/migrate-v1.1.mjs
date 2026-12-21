@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.50';
+d.info.version = '1.1.0-draft.51';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2219,6 +2219,13 @@ add({
   status: '204',
 });
 note('N36 draft.47: staff notification inbox, two new operations get_admin_notifications and post_admin_notifications_id_read (D-0205)');
+// ---------------------------------------------------------------- draft.51: a staff notice may open a complaint (D-0211)
+// A complaint that is escalated now notifies staff, and the notice opens /portal/grievances/{id}.
+must(S.AdminNotificationResource && S.AdminNotificationResource.properties.actionUrl, 'staff notification actionUrl exists');
+S.AdminNotificationResource.properties.actionUrl.pattern = '^/portal/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$';
+S.AdminNotificationResource.properties.actionUrl.description =
+  'The management-portal page the notice is about: /portal/orders/{id}, /portal/tickets/{id}, /portal/grievances/{id} or /portal/inventory. Absent when there is none. The portal follows only these forms.';
+note('N40 draft.51: staff notice links may open a complaint, /portal/grievances/{id} (D-0211)');
 // ---------------------------------------------------------------- draft.46: what a notification link may hold (D-0202)
 // The owner (2026-12-21): a notification opens its own subject. NotificationResource.actionUrl was a bare string with no stated values, so
 // the app could not know where to go. It is now one of a fixed set of in-app links; anything else is not followed by the app.
@@ -3448,7 +3455,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.50:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.51:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

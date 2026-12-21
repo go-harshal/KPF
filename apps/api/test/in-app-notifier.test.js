@@ -237,7 +237,11 @@ test('wrapped services return exactly what the real ones return, call the right 
     escalate: async () => ({ data: { id: 't1' } }),
     other: async () => 'x',
   };
-  const grievances = { acknowledge: async () => ({ data: { id: 'g1' } }), resolve: async () => ({ data: { id: 'g1' } }) };
+  const grievances = {
+    acknowledge: async () => ({ data: { id: 'g1' } }),
+    resolve: async () => ({ data: { id: 'g1' } }),
+    escalate: async () => ({ data: { id: 'g1' } }),
+  };
   const w = withNotices({ orders, tickets, grievances, notifier });
   assert.equal(w.orders.marker, 'kept');
   assert.deepEqual(await w.orders.placeOrder(), { status: 201, data: { id: 'o1', version: 1 } });
