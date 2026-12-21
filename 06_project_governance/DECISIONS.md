@@ -564,3 +564,6 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 
 ## D-0225 Show the sign-up note on the customer's own details page (2026-12-21, my choice, owner can redirect)
 - The "additional information" note a customer gave at sign-up (already returned by the server since D-0215) is now shown read-only on the Personal page, under the fixed details, only when there is one. It cannot be edited or removed in the app: the owner has said given details are not removable, and has not asked for the note to be editable. Hindi label is an unreviewed draft. No API change.
+
+## D-0226 Hindi labels for the order help button and the sign-up note approved (2026-12-21 17:37, owner)
+- Owner: "Hindi Labels are reviewed and approved", in reply to my message naming "इस ऑर्डर के बारे में मदद लें" (D-0224) and "साइन-अप के समय दिया गया नोट" (D-0225). Those two are approved. Other unreviewed Hindi text (header words, status words) is not covered unless the owner says so.
