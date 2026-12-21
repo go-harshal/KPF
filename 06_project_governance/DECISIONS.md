@@ -510,3 +510,17 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - No new event: the existing customer event `GRIEVANCE_UPDATED` is written with the status words "passed to a senior" / "वरिष्ठ को भेजा गया" (the words already existed in `STATUS_WORDS`). The Super Admin's published wording for `GRIEVANCE_UPDATED` decides the text; if that event is off, nothing is sent. Staff get their own `GRIEVANCE_ESCALATED` notice as before.
 - Written after the escalate commits, de-duplicated by event, complaint and version; a failure never changes the escalate answer (same as every notice).
 - Hindi wording unreviewed. The notice shows the status only, never who it went to.
+
+- **D-0216 owner answer (2026-12-21 14:32):** the person who sent the invitation is to get an in-app notice when the address is corrected. Built as D-0219.
+
+## D-0218 Switching a place back on and reactivating its customers is one save (2026-12-21, owner: "take the one-step place reactivation")
+- D-0214 did it in two calls (PATCH, then POST reactivate-customers) and said so: a failure in the second left the place on. Contract draft.56: the PATCH of a Taluka or PIN code takes optional `alsoReactivateCustomerIds` (1 to 500 ids from the reactivation preview) and `alsoReactivateReason` (3 to 500). The place switch-on, every reactivation, their audit events and the place audit event commit in ONE transaction; the customer e-mails are queued after the commit.
+- **All or none.** One customer who cannot come back (422 `REACTIVATE_NOT_ALLOWED`, path remapped to the new field), a place above still off (409 `GEO_PLACE_NOT_ACTIVE`), a bad id list or a missing reason leaves the place OFF and everyone deactivated. The web page now says "nothing was changed" in those cases instead of "the place is on, but...".
+- **Second step only when it matters.** A plain place edit still needs no authenticator code. A PATCH that names customers needs the critical recent-authentication window (403 with the tier otherwise), the same as reactivating one customer. Done by a new optional handler hook `sensitive(req)` that the router passes to the engine as `ctx.sensitive` (the engine already supported it); no operation-catalogue entry changed.
+- Only for a place going INACTIVE to ACTIVE (422 `ALSO_REACTIVATE_NOT_APPLICABLE` otherwise, also on create). `POST /admin/geo/nodes/{id}/reactivate-customers` stays for a place that is already on, or for customers chosen later. Held orders are still NOT released (D-0208, owner: manual).
+- The place audit event records `customersReactivated` and the reason; each customer keeps their own `customer.reactivate` event.
+- Not changed: the 500 cap; the reason is one text for all ticked customers.
+
+## D-0219 The person who invited a staff member is told when the address is corrected (2026-12-21, owner: "Yes. Please add the option.")
+- New staff-audience event `STAFF_EMAIL_CORRECTED` (placeholder `{{staffName}}`). Like every event it is OFF until the Super Admin publishes wording and turns it on in notification routing (that is the "option"). Only the person who issued the FIRST invitation link is told (not every Super Admin and General Manager), and not when they made the correction themselves. If that person is no longer an active Super Admin or General Manager, nobody is told. No link (the notice opens no page), no address in the text, only the person's name.
+- Written after the correction commits, de-duplicated by event, person and version; a failure never changes the answer.

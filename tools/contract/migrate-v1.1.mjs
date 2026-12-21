@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.55';
+d.info.version = '1.1.0-draft.56';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,27 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.56: switch a place back on and reactivate its customers in one save (D-0218)
+// D-0214 made this two calls (PATCH, then POST reactivate-customers). The PATCH now takes the ticked customers and the reason, so the
+// switch-on and the reactivations commit together or not at all.
+Object.assign(S.GeoNodeRequest.properties, {
+  alsoReactivateCustomerIds: {
+    type: 'array',
+    minItems: 1,
+    maxItems: 500,
+    uniqueItems: true,
+    items: { type: 'string', pattern: '^[a-f0-9]{24}$' },
+    description:
+      'Only on a PATCH that switches a Taluka or PIN code from INACTIVE to ACTIVE. Ids from the reactivation preview of customers this place deactivated, to be reactivated in the same transaction. Needs alsoReactivateReason and a recent critical re-authentication (403 STEP_UP_REQUIRED otherwise; a PATCH without this field needs none). All or none: if any customer cannot come back (422 REACTIVATE_NOT_ALLOWED) or a place above is still off (409 GEO_PLACE_NOT_ACTIVE) the place is NOT switched on either. 422 ALSO_REACTIVATE_NOT_APPLICABLE when the change does not switch such a place on. Not accepted on create.',
+  },
+  alsoReactivateReason: {
+    type: 'string',
+    minLength: 3,
+    maxLength: 500,
+    description: 'Required with alsoReactivateCustomerIds; kept in the audit trail of the place and of each customer.',
+  },
+});
+note('N45 draft.56: GeoNodeRequest.alsoReactivateCustomerIds and alsoReactivateReason, one-step place reactivation (D-0218)');
 // ---------------------------------------------------------------- draft.55: correct the e-mail of a staff account that has not activated (D-0216)
 // PATCH /admin/users/{id} refuses an e-mail change (EMAIL_CHANGE_NEEDS_VERIFICATION_FLOW). For an account still waiting for its first
 // activation the e-mailed link is the verification, so the address can be corrected and the link sent again in one step.
@@ -3598,7 +3619,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.55:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.56:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

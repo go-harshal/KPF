@@ -324,3 +324,29 @@ test('start-up refuses a handler that asks for a rate limit when the limiter has
     }),
   );
 });
+
+test('P1-536 a handler may ask for the critical re-authentication for one call only: stale sign-in is refused with the tier when it does, and not otherwise', async () => {
+  const stale = { ...SA, recentAuthAt: Date.now() - 3 * 3600 * 1000 };
+  const op = authz.OPERATIONS.patch_admin_geo_nodes_id;
+  assert.notEqual(op.stepUp, 'critical', 'a plain place edit needs no second step');
+  let ran = 0;
+  await start({
+    patch_admin_geo_nodes_id: {
+      sensitive: (req) => Array.isArray(req.body?.alsoReactivateCustomerIds) && req.body.alsoReactivateCustomerIds.length > 0,
+      handle: async () => ((ran += 1), { data: {} }),
+    },
+  });
+  try {
+    const path = op.p.replace('{id}', '0123456789abcdef01234567');
+    const hot = await send('PATCH', path, { principal: stale, body: { alsoReactivateCustomerIds: ['0123456789abcdef01234567'] } });
+    assert.equal(hot.status, 403);
+    assert.equal((await hot.json()).meta?.stepUpTier, 'critical');
+    assert.equal(ran, 0, 'the handler body never ran');
+    const plain = await send('PATCH', path, { principal: stale, body: { status: 'ACTIVE' } });
+    assert.notEqual(plain.status, 403, 'a plain edit is not asked for the second step');
+    const fresh = await send('PATCH', path, { principal: SA, body: { alsoReactivateCustomerIds: ['0123456789abcdef01234567'] } });
+    assert.notEqual(fresh.status, 403, 'a recent sign-in passes');
+  } finally {
+    await stop();
+  }
+});

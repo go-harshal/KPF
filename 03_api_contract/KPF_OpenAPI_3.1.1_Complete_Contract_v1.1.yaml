@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.55
+  version: 1.1.0-draft.56
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.55:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.56:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19958,6 +19958,20 @@ components:
             - ACTIVE
             - INACTIVE
           description: ACTIVE or INACTIVE. A place is usable only while it and every place above it are ACTIVE; switching a place off hides what is below it without changing the status stored there, and switching it on again brings it back.
+        alsoReactivateCustomerIds:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[a-f0-9]{24}$
+          description: "Only on a PATCH that switches a Taluka or PIN code from INACTIVE to ACTIVE. Ids from the reactivation preview of customers this place deactivated, to be reactivated in the same transaction. Needs alsoReactivateReason and a recent critical re-authentication (403 STEP_UP_REQUIRED otherwise; a PATCH without this field needs none). All or none: if any customer cannot come back (422 REACTIVATE_NOT_ALLOWED) or a place above is still off (409 GEO_PLACE_NOT_ACTIVE) the place is NOT switched on either. 422 ALSO_REACTIVATE_NOT_APPLICABLE when the change does not switch such a place on. Not accepted on create."
+        alsoReactivateReason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required with alsoReactivateCustomerIds; kept in the audit trail of the place and of each customer.
         alsoDeactivateCustomerIds:
           type: array
           maxItems: 50

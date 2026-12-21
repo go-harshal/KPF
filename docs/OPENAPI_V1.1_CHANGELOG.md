@@ -303,3 +303,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.55 (D-0216: correct the e-mail of a staff account that has not activated)
 - New `POST /admin/users/{id}/email` (`post_admin_users_id_email`, needs a recent second step and an Idempotency-Key) and `StaffEmailChangeRequest`; operations 260 to 261. Only for a status PENDING_ACTIVATION account; the new link goes to the new address.
+
+## draft.56 (D-0218: switch a place back on and reactivate its customers in one save)
+- `GeoNodeRequest` gains optional `alsoReactivateCustomerIds` (1 to 500 ids) and `alsoReactivateReason` (3 to 500). The PATCH then needs a recent critical re-authentication and commits the switch-on and the reactivations together or not at all. No path or operation (still 261) changed; `post_admin_geo_nodes_id_reactivate_customers` stays for a place that is already on.

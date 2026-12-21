@@ -4,7 +4,7 @@
 //   3. the authorisation engine: deny by default, an unknown operation is denied;
 //   4. body checks against the contract schema (415 wrong content type, 422 invalid), then the attempt limit;
 //   5. the handler. An operation with no handler yet answers 501 AFTER authorisation, never before.
-// A handler is { rateLimit?(req, { ip, principal }), load?(req, principal), purpose?(req), handle(ctx) } and returns { status, data, headers }.
+// A handler is { rateLimit?(req, { ip, principal }), load?(req, principal), purpose?(req), sensitive?(req), handle(ctx) } and returns { status, data, headers }.
 import express from 'express';
 import { authz, ApiError } from '@kpf/shared';
 import { describeErrors } from './validators.js';
@@ -67,6 +67,8 @@ export function buildOperationRouter({
       const principal = resolved.principal;
       const ctx = {};
       if (handler?.purpose) ctx.purpose = handler.purpose(req);
+      // A handler that knows this particular call is a sensitive change asks for the critical re-authentication window (D-0218).
+      if (handler?.sensitive) ctx.sensitive = handler.sensitive(req) === true;
       if (handler?.load) {
         const loaded = await handler.load(req, principal);
         if (loaded?.resource) ctx.resource = loaded.resource;

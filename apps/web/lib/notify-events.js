@@ -25,4 +25,5 @@ export const NOTIFY_EVENTS = [
   { key: 'TICKET_ESCALATED', audience: 'STAFF', placeholders: ['ticketNumber'] },
   { key: 'GRIEVANCE_ESCALATED', audience: 'STAFF', placeholders: ['referenceNumber'] },
   { key: 'LOW_STOCK_ALERT', audience: 'STAFF', placeholders: ['productName', 'quantity'] },
+  { key: 'STAFF_EMAIL_CORRECTED', audience: 'STAFF', placeholders: ['staffName'] },
 ];

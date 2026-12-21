@@ -1448,6 +1448,79 @@ describe('onboarding review and the customer own profile on a real replica set',
       assert.ok(await ctx.db.collection('auditEvents').findOne({ action: 'nodes.reactivate_customers', targetId: placeId(6) }));
       assert.equal((await call('GET', reviewUrl, { token: staff.SUPER_ADMIN.token })).json.data.customers.length, 0);
       assert.equal((await back([lone.id])).status, 422, 'the same customer cannot be reactivated twice');
+
+      // D-0218: switching the place on and bringing customers back is ONE save, all or none.
+      const off = await patch('INACTIVE', {}, 3);
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+      assert.equal(await status(lone), 'DEACTIVATED');
+      const mailsBefore = (await outbox(lone.email, 'account_reactivated')).length;
+      const placeOn = async () => (await ctx.db.collection('geoNodes').findOne({ _id: new ObjectId(placeId(6)) })).active;
+      const one = (extra, token) =>
+        call('PATCH', '/admin/geo/nodes/' + placeId(6), {
+          token,
+          headers: { 'If-Match': '"4"' },
+          body: {
+            level: 'PIN_CODE',
+            code: '999998',
+            name: { en: 'Test 999998', hi: 'परीक्षण 999998' },
+            parentId: placeId(4),
+            status: 'ACTIVE',
+            ...extra,
+          },
+        });
+      const SA = staff.SUPER_ADMIN.token;
+      const reason = 'The place is open again';
+      // a bad request leaves the place off AND everyone deactivated
+      assert.equal((await one({ alsoReactivateCustomerIds: [lone.id] }, SA)).status, 422, 'a reason is needed');
+      assert.equal((await one({ alsoReactivateCustomerIds: [lone.id, outsider.id], alsoReactivateReason: reason }, SA)).status, 422);
+      assert.equal(await placeOn(), false, 'a customer who cannot come back keeps the place off too');
+      assert.equal(await status(lone), 'DEACTIVATED');
+      assert.equal(
+        (await one({ alsoReactivateCustomerIds: [], alsoReactivateReason: reason }, SA)).status,
+        422,
+        'empty list refused by the contract',
+      );
+      // without a recent authenticator check, the critical window decides (403 with the step-up hint), but a plain switch-on does not need it
+      await ctx.db
+        .collection('authSessions')
+        .updateMany({ userId: new ObjectId(staff.SUPER_ADMIN.id) }, { $set: { recentAuthAt: new Date(Date.now() - 3 * 3600 * 1000) } });
+      const stale = await one({ alsoReactivateCustomerIds: [lone.id], alsoReactivateReason: reason }, SA);
+      assert.equal(stale.status, 403, JSON.stringify(stale.json));
+      assert.equal(stale.json.meta?.stepUpTier, 'critical');
+      assert.equal(await placeOn(), false);
+      await ctx.db
+        .collection('authSessions')
+        .updateMany({ userId: new ObjectId(staff.SUPER_ADMIN.id) }, { $set: { recentAuthAt: new Date() } });
+      assert.equal(
+        (await one({ alsoReactivateCustomerIds: [lone.id], alsoReactivateReason: reason }, staff.GENERAL_MANAGER.token)).status,
+        403,
+      );
+      const both = await one({ alsoReactivateCustomerIds: [lone.id], alsoReactivateReason: reason }, SA);
+      assert.equal(both.status, 200, JSON.stringify(both.json));
+      assert.equal(await placeOn(), true, 'the place is on');
+      assert.equal(await status(lone), 'ACTIVE', 'and the customer is back, from one request');
+      assert.equal((await outbox(lone.email, 'account_reactivated')).length, mailsBefore + 1);
+      const audit = await ctx.db
+        .collection('auditEvents')
+        .findOne({ action: 'nodes.update', targetId: placeId(6), 'after.customersReactivated': 1 });
+      assert.ok(audit, 'the place audit event says how many came back');
+      assert.equal(audit.reason, reason);
+      assert.ok(await ctx.db.collection('auditEvents').findOne({ targetId: lone.id, action: 'customer.reactivate' }));
+      // a place that is already on cannot take the field
+      const already = await call('PATCH', '/admin/geo/nodes/' + placeId(6), {
+        token: SA,
+        headers: { 'If-Match': '"5"' },
+        body: {
+          level: 'PIN_CODE',
+          code: '999998',
+          name: { en: 'Test 999998', hi: 'परीक्षण 999998' },
+          parentId: placeId(4),
+          status: 'ACTIVE',
+          alsoReactivateCustomerIds: [kept.id],
+          alsoReactivateReason: reason,
+        },
+      });
+      assert.equal(already.status, 422, JSON.stringify(already.json));
     });
 
     test('a pending order in the PIN code blocks the change; once it is finished the customers who live only there are deactivated', async () => {

@@ -18,6 +18,7 @@ import {
   createGeographyService,
   NO_ORDERS_MODULE_YET_GUARD,
   parseAlsoDeactivate,
+  parseAlsoReactivate,
   toGeoResource,
 } from '../src/services/geography-service.js';
 
@@ -384,4 +385,27 @@ test('P1-526 the list of customers chosen with a place: none is fine, up to 50 d
   assert.equal(parseAlsoDeactivate(Array.from({ length: 50 }, (_, i) => id(i + 1))).ok, true);
   for (const bad of ['x', {}, [id(1), id(1)], ['nope'], [5], Array.from({ length: 51 }, (_, i) => id(i + 1))])
     assert.deepEqual(parseAlsoDeactivate(bad), { ok: false, reason: 'ALSO_DEACTIVATE_NOT_VALID' });
+});
+
+test('P1-535 the customers brought back with a place switch-on: ids and a reason go together, up to 500 distinct ids, reason 3 to 500', () => {
+  const id = (n) => n.toString(16).padStart(24, '0');
+  assert.deepEqual(parseAlsoReactivate(undefined, undefined), { ok: true, ids: [], reason: null });
+  assert.deepEqual(parseAlsoReactivate([id(1), id(2)], '  Open again '), { ok: true, ids: [id(1), id(2)], reason: 'Open again' });
+  assert.equal(
+    parseAlsoReactivate(
+      Array.from({ length: 500 }, (_, i) => id(i + 1)),
+      'ok then',
+    ).ok,
+    true,
+  );
+  for (const bad of ['x', {}, [id(1), id(1)], ['nope'], [5], Array.from({ length: 501 }, (_, i) => id(i + 1))])
+    assert.equal(parseAlsoReactivate(bad, 'ok then').reason, 'ALSO_REACTIVATE_NOT_VALID');
+  assert.deepEqual(parseAlsoReactivate([id(1)], undefined), { ok: false, path: 'alsoReactivateReason', reason: 'LENGTH_3_TO_500' });
+  assert.deepEqual(parseAlsoReactivate([id(1)], 'x'), { ok: false, path: 'alsoReactivateReason', reason: 'LENGTH_3_TO_500' });
+  assert.equal(parseAlsoReactivate([id(1)], 'y'.repeat(501)).reason, 'LENGTH_3_TO_500');
+  assert.deepEqual(parseAlsoReactivate(undefined, 'a reason'), {
+    ok: false,
+    path: 'alsoReactivateReason',
+    reason: 'ALSO_REACTIVATE_NOT_APPLICABLE',
+  });
 });

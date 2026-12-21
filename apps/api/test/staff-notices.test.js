@@ -16,6 +16,7 @@ function fakeDb(seed = {}) {
     grievances: [],
     products: [],
     inventoryBalances: [],
+    activationClaims: [],
     ...seed,
   };
   const test1 = (v, x) => {
@@ -32,7 +33,11 @@ function fakeDb(seed = {}) {
     data,
     collection: (name) => ({
       findOne: async (q) => data[name].find((r) => match(r, q)) ?? null,
-      find: (q) => ({ toArray: async () => data[name].filter((r) => match(r, q)) }),
+      find: (q) => {
+        const rows = data[name].filter((r) => match(r, q));
+        const cursor = { sort: () => cursor, limit: () => cursor, toArray: async () => rows };
+        return cursor;
+      },
       insertOne: async (doc) => {
         if (
           name === 'notifications' &&
@@ -258,4 +263,42 @@ test('P1-497 when the low-stock notice is switched off the stock line is still m
   const r = await sweepLowStock({ db, notifier: createInAppNotifier({ db }), threshold: 10 });
   assert.equal(r.alerted, 0);
   assert.notEqual(b.lowStockAlertedAt, null);
+});
+
+test('P1-534 a corrected staff e-mail tells only the person who first invited them, not themselves, and never carries an address; the wrapper keeps the answer', async () => {
+  const invitee = { ...staff('ASSISTANT_MANAGER', 'PENDING_ACTIVATION'), fullName: 'Ravi Patil', version: 2 };
+  const claim = (issuedBy) => ({ userId: invitee._id, purpose: 'STAFF_INVITE', issuedBy });
+  const seed = (claims) => ({
+    users: [sa, gm, am, invitee],
+    activationClaims: claims,
+    ...wording('STAFF_EMAIL_CORRECTED', 'Address of {{staffName}} corrected', '{{staffName}} का पता सुधारा'),
+  });
+  // the first invitation was sent by the General Manager; a later link (a resend by the Super Admin) does not change who is told
+  const db = fakeDb(seed([claim(gm._id), claim(sa._id)]));
+  const n = createInAppNotifier({ db });
+  const r = await n.staffEmailCorrected(String(invitee._id), { version: 2, correctedBy: String(sa._id) });
+  assert.equal(r.written, 1);
+  assert.equal(String(db.data.notifications[0].staffUserId), String(gm._id));
+  assert.equal(db.data.notifications[0].body.en, 'Address of Ravi Patil corrected');
+  assert.equal(db.data.notifications[0].actionUrl, null);
+  assert.equal((await n.staffEmailCorrected(String(invitee._id), { version: 2, correctedBy: String(sa._id) })).written, 0, 'not twice');
+  // the inviter corrected it themselves: nothing to tell
+  const own = createInAppNotifier({ db: fakeDb(seed([claim(gm._id)])) });
+  assert.equal((await own.staffEmailCorrected(String(invitee._id), { version: 3, correctedBy: String(gm._id) })).reason, 'NOT_APPLICABLE');
+  // no claim on record, or an unknown person
+  assert.equal((await createInAppNotifier({ db: fakeDb(seed([])) }).staffEmailCorrected(String(invitee._id), {})).reason, 'NOT_APPLICABLE');
+  assert.equal((await n.staffEmailCorrected(String(new ObjectId()), {})).reason, 'NOT_FOUND');
+
+  const seen = [];
+  const noop = async () => ({});
+  const w = withNotices({
+    orders: { placeOrder: noop, edit: noop, approve: noop, reject: noop, staffMove: noop },
+    tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
+    grievances: { acknowledge: noop, resolve: noop, escalate: noop },
+    staffInvites: { marker: 'kept', changeEmail: async () => ({ status: 200, data: { id: 'u1', version: 3 } }) },
+    notifier: { staffEmailCorrected: async (id, o) => void seen.push([id, o.version, o.correctedBy]) },
+  });
+  assert.equal(w.staffInvites.marker, 'kept');
+  assert.deepEqual(await w.staffInvites.changeEmail({ id: 'u1', actor: { id: 'a1' } }), { status: 200, data: { id: 'u1', version: 3 } });
+  assert.deepEqual(seen, [['u1', 3, 'a1']]);
 });

@@ -289,7 +289,9 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
   }
 
   // Reactivates the listed customers, all or none. Each must have been deactivated by this very place and must have been approved.
-  async function reactivateForArea({ nodeId, customerIds, reason, actor, ip, requestId }) {
+  // With `session` the changes join the caller's transaction (the place switch-on, D-0218): nothing is queued here and the e-mails come
+  // back in `emails` for the caller to queue after its own commit. Without one, this runs its own transaction and queues them.
+  async function reactivateForArea({ nodeId, customerIds, reason, actor, ip, requestId, session: joined = null }) {
     if (!Array.isArray(customerIds) || customerIds.length < 1 || customerIds.length > MAX_REACTIVATE)
       throw invalid('customerIds', 'CUSTOMER_IDS_NOT_VALID');
     const text = typeof reason === 'string' ? reason.trim() : '';
@@ -301,7 +303,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
       ids.push(raw);
     }
     const node = new ObjectId(nodeId);
-    const mails = await runInTransaction(client, async (session) => {
+    const work = async (session) => {
       const out = [];
       for (const raw of ids) {
         const userId = new ObjectId(raw);
@@ -329,7 +331,12 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
         out.push({ to: user.email, template: CUSTOMER_STATUS_ACTIONS.reactivate.template, locale: user.language === 'hi' ? 'hi' : 'en' });
       }
       return out;
-    });
+    };
+    if (joined) {
+      const emails = await work(joined);
+      return { reactivated: emails.length, emails };
+    }
+    const mails = await runInTransaction(client, work);
     for (const m of mails) {
       try {
         await outbox?.enqueue(m);

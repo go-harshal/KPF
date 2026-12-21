@@ -124,6 +124,12 @@ export const SUGGESTIONS = {
     'एक शिकायत आगे बढ़ाई गई है',
     'शिकायत {{referenceNumber}} को आगे बढ़ाया गया है और उसे आपके ध्यान की ज़रूरत है।',
   ),
+  STAFF_EMAIL_CORRECTED: S(
+    'An invitation address was corrected',
+    'The e-mail address of {{staffName}}, whom you invited, was corrected and a new link was sent to it.',
+    'आमंत्रण का ईमेल पता सुधारा गया',
+    'जिन {{staffName}} को आपने आमंत्रित किया था, उनका ईमेल पता सुधारा गया और नए पते पर नया लिंक भेजा गया।',
+  ),
   LOW_STOCK_ALERT: S(
     'Low stock',
     '{{productName}} is low: {{quantity}} left.',

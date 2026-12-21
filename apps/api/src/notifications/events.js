@@ -33,6 +33,8 @@ export const EVENTS = Object.freeze([
   ev('TICKET_ESCALATED', 'STAFF', ['ticketNumber']),
   ev('GRIEVANCE_ESCALATED', 'STAFF', ['referenceNumber']),
   ev('LOW_STOCK_ALERT', 'STAFF', ['productName', 'quantity']),
+  // Only the person who sent the invitation gets this one (D-0219), not every Super Admin and General Manager.
+  ev('STAFF_EMAIL_CORRECTED', 'STAFF', ['staffName']),
 ]);
 
 const BY_KEY = new Map(EVENTS.map((e) => [e.key, e]));

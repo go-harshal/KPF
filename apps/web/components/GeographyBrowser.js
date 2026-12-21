@@ -154,39 +154,37 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
       status: fields.status,
       ...(sort !== '' ? { sortOrder: Number(sort) } : {}),
       ...(isEdit && alsoIds.length > 0 && fields.status === 'INACTIVE' ? { alsoDeactivateCustomerIds: alsoIds } : {}),
+      // One save: the place goes on and the ticked customers come back together, or nothing changes (D-0218).
+      ...(bringBack ? { alsoReactivateCustomerIds: backIds, alsoReactivateReason: backReason.trim() } : {}),
     };
     setBusy(true);
     setProblems([]);
-    const res = isEdit
-      ? await apiSend('PATCH', `/admin/geo/nodes/${encodeURIComponent(form.node.id)}`, body, { ifMatch: `"${form.node.version}"` })
-      : await apiSend('POST', '/admin/geo/nodes', body);
-    if (res.ok && bringBack) {
-      // The place is on. Now the ticked customers, which needs a fresh authenticator code; if that is cancelled or fails, the place stays on.
-      const placeId = form.node.id;
-      await load(null);
-      setForm(null);
-      await guard(
-        () =>
-          apiSend('POST', `/admin/geo/nodes/${encodeURIComponent(placeId)}/reactivate-customers`, {
-            customerIds: backIds,
-            reason: backReason.trim(),
-          }),
-        (r) => setResult(r.ok ? 'savedBack' : r.code === 'STEP_UP_CANCELLED' ? 'backCancelled' : 'backFailed'),
-      );
-    } else if (res.ok) {
-      await load(null); // show the list as the server holds it before saying so
-      setForm(null);
-      setResult(isEdit ? 'saved' : 'created');
-    } else if (res.status === 422) {
-      setProblems(res.errors.map((x) => x.message).filter((m) => REASONS.has(m)));
-      setResult('invalid');
-    } else if (res.status === 409 && res.code === 'GEO_NODE_EXISTS') setResult('exists');
-    else if (res.status === 409 && res.code === 'GEO_AREA_HAS_PENDING_ORDERS') setResult('pendingOrders');
-    else if (res.status === 412 || res.status === 428) setResult('stale');
-    else if (res.status === 403) setResult('denied');
-    else if (res.status === 404) setResult('gone');
-    else setResult('failed');
-    setBusy(false);
+    const send = () =>
+      isEdit
+        ? apiSend('PATCH', `/admin/geo/nodes/${encodeURIComponent(form.node.id)}`, body, { ifMatch: `"${form.node.version}"` })
+        : apiSend('POST', '/admin/geo/nodes', body);
+    const finish = async (res) => {
+      if (res.ok) {
+        await load(null); // show the list as the server holds it before saying so
+        setForm(null);
+        setResult(bringBack ? 'savedBack' : isEdit ? 'saved' : 'created');
+      } else if (res.code === 'STEP_UP_CANCELLED') setResult('backCancelled');
+      else if (res.status === 422 && bringBack && (res.errors ?? []).some((x) => x.message === 'REACTIVATE_NOT_ALLOWED'))
+        setResult('backFailed');
+      else if (res.status === 409 && res.code === 'GEO_PLACE_NOT_ACTIVE') setResult('backChainOff');
+      else if (res.status === 422) {
+        setProblems(res.errors.map((x) => x.message).filter((m) => REASONS.has(m)));
+        setResult('invalid');
+      } else if (res.status === 409 && res.code === 'GEO_NODE_EXISTS') setResult('exists');
+      else if (res.status === 409 && res.code === 'GEO_AREA_HAS_PENDING_ORDERS') setResult('pendingOrders');
+      else if (res.status === 412 || res.status === 428) setResult('stale');
+      else if (res.status === 403) setResult('denied');
+      else if (res.status === 404) setResult('gone');
+      else setResult('failed');
+      setBusy(false);
+    };
+    if (bringBack) await guard(send, finish);
+    else await finish(await send());
   }
 
   const good = result === 'saved' || result === 'created' || result === 'savedBack';

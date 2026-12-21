@@ -36,6 +36,8 @@ export function createGeographyHandlers({ geography }) {
       }),
     },
     patch_admin_geo_nodes_id: {
+      // Switching a place on AND reactivating customers in the same save needs the same recent authenticator check as reactivating them alone.
+      sensitive: (req) => Array.isArray(req.body?.alsoReactivateCustomerIds) && req.body.alsoReactivateCustomerIds.length > 0,
       handle: async ({ req, user, ip }) =>
         one(
           await geography.update({

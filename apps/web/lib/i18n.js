@@ -529,9 +529,10 @@ export const messages = {
     geo_msg_saved: 'The place was saved.',
     geo_msg_savedBack:
       'The place is switched on and the customers you ticked were reactivated. Their held orders stay on hold until staff resume them.',
-    geo_msg_backCancelled:
-      'The place is switched on, but the customers were not reactivated because the code was not entered. Open the place again to choose them.',
-    geo_msg_backFailed: 'The place is switched on, but the customers could not be reactivated. Open the place again and review them.',
+    geo_msg_backCancelled: 'Nothing was changed. The place is still off and no customer was reactivated, because the code was not entered.',
+    geo_msg_backFailed:
+      'Nothing was changed. The place is still off and no customer was reactivated, because one of the ticked customers cannot come back. Open the place again and review them.',
+    geo_msg_backChainOff: 'Nothing was changed. A place above this one is still off. Switch the places above on first.',
     geo_msg_backReason: 'Write a short reason (at least 3 letters) for reactivating the customers, or untick them all.',
     gra_title: 'Customers this place switched off',
     gra_loading: 'Looking for the customers this place switched off…',
@@ -2058,6 +2059,7 @@ export const messages = {
     nt_ev_TICKET_ESCALATED: 'Ticket escalated',
     nt_ev_GRIEVANCE_ESCALATED: 'Complaint escalated',
     nt_ev_LOW_STOCK_ALERT: 'Low stock',
+    nt_ev_STAFF_EMAIL_CORRECTED: 'Invitation address corrected',
     im_title: 'Import opening stock',
     im_intro:
       'Bring in the stock you hold today from a CSV file, one row for each product (and variant). Choose the file, say which column is which, check it, then post it. Checking writes nothing.',
@@ -2800,8 +2802,10 @@ export const messages = {
     geo_msg_created: 'स्थान जोड़ दिया गया।',
     geo_msg_saved: 'स्थान सहेज लिया गया।',
     geo_msg_savedBack: 'स्थान चालू हो गया है और आपके चुने ग्राहक फिर सक्रिय कर दिए गए हैं। उनके रोके गए ऑर्डर तब तक रुके रहेंगे जब तक स्टाफ उन्हें फिर शुरू न करे।',
-    geo_msg_backCancelled: 'स्थान चालू हो गया है, पर कोड नहीं भरा गया इसलिए ग्राहक सक्रिय नहीं हुए। उन्हें चुनने के लिए स्थान फिर खोलें।',
-    geo_msg_backFailed: 'स्थान चालू हो गया है, पर ग्राहक सक्रिय नहीं हो सके। स्थान फिर खोलकर उनकी समीक्षा करें।',
+    geo_msg_backCancelled: 'कुछ नहीं बदला। स्थान अब भी बंद है और कोई ग्राहक सक्रिय नहीं हुआ, क्योंकि कोड नहीं भरा गया।',
+    geo_msg_backFailed:
+      'कुछ नहीं बदला। स्थान अब भी बंद है और कोई ग्राहक सक्रिय नहीं हुआ, क्योंकि चुने गए ग्राहकों में से एक वापस नहीं आ सकता। स्थान फिर खोलकर उनकी समीक्षा करें।',
+    geo_msg_backChainOff: 'कुछ नहीं बदला। इसके ऊपर का कोई स्थान अभी बंद है। पहले ऊपर के स्थान चालू करें।',
     geo_msg_backReason: 'ग्राहकों को फिर सक्रिय करने का छोटा कारण लिखें (कम से कम 3 अक्षर), या सभी का निशान हटा दें।',
     gra_title: 'इस स्थान ने जिन ग्राहकों को बंद किया',
     gra_loading: 'इस स्थान द्वारा बंद किए गए ग्राहक खोजे जा रहे हैं…',
@@ -4311,6 +4315,7 @@ export const messages = {
     nt_ev_TICKET_ESCALATED: 'टिकट आगे बढ़ाया गया',
     nt_ev_GRIEVANCE_ESCALATED: 'शिकायत आगे बढ़ाई गई',
     nt_ev_LOW_STOCK_ALERT: 'स्टॉक कम',
+    nt_ev_STAFF_EMAIL_CORRECTED: 'आमंत्रण का पता सुधारा गया',
     im_title: 'शुरुआती स्टॉक आयात करें',
     im_intro:
       'आज आपके पास जो स्टॉक है उसे CSV फ़ाइल से लाएँ, हर उत्पाद (और वेरिएंट) के लिए एक पंक्ति। फ़ाइल चुनें, बताएँ कि कौन-सा कॉलम क्या है, जाँचें, फिर पोस्ट करें। जाँचने से कुछ दर्ज नहीं होता।',

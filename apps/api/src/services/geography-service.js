@@ -61,6 +61,27 @@ export function parseAlsoDeactivate(raw) {
   }
   return { ok: true, ids };
 }
+/** The customers to reactivate in the same save that switches a place back on (D-0218): 1 to 500 distinct ids and a reason of 3 to 500. */
+export function parseAlsoReactivate(ids, reason) {
+  if (ids === undefined || ids === null)
+    return reason === undefined || reason === null
+      ? { ok: true, ids: [], reason: null }
+      : { ok: false, path: 'alsoReactivateReason', reason: 'ALSO_REACTIVATE_NOT_APPLICABLE' };
+  if (!Array.isArray(ids) || ids.length > 500) return { ok: false, path: 'alsoReactivateCustomerIds', reason: 'ALSO_REACTIVATE_NOT_VALID' };
+  const seen = [];
+  for (const x of ids) {
+    if (typeof x !== 'string' || !HEX24.test(x) || seen.includes(x))
+      return { ok: false, path: 'alsoReactivateCustomerIds', reason: 'ALSO_REACTIVATE_NOT_VALID' };
+    seen.push(x);
+  }
+  if (seen.length === 0)
+    return reason === undefined || reason === null
+      ? { ok: true, ids: [], reason: null }
+      : { ok: false, path: 'alsoReactivateReason', reason: 'ALSO_REACTIVATE_NOT_APPLICABLE' };
+  const text = typeof reason === 'string' ? reason.trim() : '';
+  if (text.length < 3 || text.length > 500) return { ok: false, path: 'alsoReactivateReason', reason: 'LENGTH_3_TO_500' };
+  return { ok: true, ids: seen, reason: text };
+}
 const idOf = (raw) => (typeof raw === 'string' && HEX24.test(raw) ? new ObjectId(raw) : null);
 
 export function toGeoResource(doc, { detail = false } = {}) {
@@ -386,9 +407,13 @@ export function createGeographyService({
       const v = checked.value;
       const also = parseAlsoDeactivate(body?.alsoDeactivateCustomerIds);
       if (!also.ok) throw validation([{ path: 'alsoDeactivateCustomerIds', message: also.reason }]);
+      const back = parseAlsoReactivate(body?.alsoReactivateCustomerIds, body?.alsoReactivateReason);
+      if (!back.ok) throw validation([{ path: back.path, message: back.reason }]);
       let cascade = null;
+      let reactivated = null;
       const result = await runInTransaction(client, async (session) => {
         cascade = null;
+        reactivated = null;
         const current = await nodes.findOne({ _id: oid }, { session });
         if (!current) throw notFound();
         if (current.version !== expected)
@@ -409,6 +434,16 @@ export function createGeographyService({
         const switchesOff = set.active === false && (current.type === 'TALUKA' || current.type === 'PIN_CODE');
         if (also.ids.length > 0 && !switchesOff)
           throw validation([{ path: 'alsoDeactivateCustomerIds', message: 'ALSO_DEACTIVATE_NOT_APPLICABLE' }]);
+        const switchesOn = set.active === true && (current.type === 'TALUKA' || current.type === 'PIN_CODE');
+        if (back.ids.length > 0 && !switchesOn)
+          throw validation([{ path: 'alsoReactivateCustomerIds', message: 'ALSO_REACTIVATE_NOT_APPLICABLE' }]);
+        if (back.ids.length > 0 && current.parentId && !(await chainIsActive(await nodes.findOne({ _id: current.parentId }, { session }))))
+          throw new ApiError(
+            409,
+            'GEO_PLACE_NOT_ACTIVE',
+            'Place is not active',
+            'Switch the place, and every place above it, back on before reactivating its customers.',
+          );
         if (Object.keys(set).length === 0) return current; // nothing to change: no write, no new version, no audit event
 
         if (set.active === false && (await areaGuard.hasPendingOrders({ level: current.type, nodeId: String(current._id) }, { session })))
@@ -434,6 +469,27 @@ export function createGeographyService({
             session,
           });
         }
+        // D-0218: the ticked customers come back in this same transaction, so a customer who cannot come back undoes the switch-on too.
+        if (back.ids.length > 0) {
+          try {
+            reactivated = await areaCascade.reactivateForArea({
+              nodeId: String(oid),
+              customerIds: back.ids,
+              reason: back.reason,
+              actor,
+              ip,
+              requestId,
+              session,
+            });
+          } catch (err) {
+            const first = err?.meta?.errors?.[0];
+            if (err instanceof ApiError && err.status === 422 && first)
+              throw validation([
+                { path: first.path === 'reason' ? 'alsoReactivateReason' : 'alsoReactivateCustomerIds', message: first.message },
+              ]);
+            throw err;
+          }
+        }
         await appendAuditEvent(
           db,
           {
@@ -445,26 +501,29 @@ export function createGeographyService({
             targetType: 'geoNode',
             targetId: String(oid),
             before: auditView(current),
-            after: cascade
-              ? {
-                  ...auditView(updated),
-                  customersDeactivated: cascade.deactivated,
-                  customersDeactivatedByChoice: cascade.deactivatedByChoice,
-                  customersKeptWithOtherAddress: cascade.keptWithOtherAddress,
-                  customersNotActive: cascade.skipped,
-                  marketingAssignmentsChanged: cascade.assignmentsChanged,
-                }
-              : auditView(updated),
+            after: {
+              ...auditView(updated),
+              ...(cascade
+                ? {
+                    customersDeactivated: cascade.deactivated,
+                    customersDeactivatedByChoice: cascade.deactivatedByChoice,
+                    customersKeptWithOtherAddress: cascade.keptWithOtherAddress,
+                    customersNotActive: cascade.skipped,
+                    marketingAssignmentsChanged: cascade.assignmentsChanged,
+                  }
+                : {}),
+              ...(reactivated ? { customersReactivated: reactivated.reactivated } : {}),
+            },
             ip: ip ?? null,
             requestId,
-            reason: null,
+            reason: reactivated ? back.reason : null,
           },
           { session, clock },
         );
         return updated;
       });
       // After the commit, best effort: tell each deactivated customer that the status changed (never why).
-      for (const m of cascade?.emails ?? []) {
+      for (const m of [...(cascade?.emails ?? []), ...(reactivated?.emails ?? [])]) {
         try {
           await outbox?.enqueue(m);
         } catch {

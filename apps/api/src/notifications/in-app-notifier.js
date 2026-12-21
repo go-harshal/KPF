@@ -108,13 +108,21 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
   }
 
   /** Writes one notice for every active Super Admin and General Manager (the staff audience, PRD 11.4 and 17.5). Never throws. */
-  async function deliverStaff({ event, link, subjectId, version, details, customerName }) {
+  async function deliverStaff({ event, link, subjectId, version, details, customerName, only = null }) {
     try {
       const w = await wording(event, 'STAFF', details, customerName);
       if (w.reason) return { written: 0, reason: w.reason };
       const people = await db
         .collection('users')
-        .find({ principalType: 'MANAGEMENT', accountStatus: 'ACTIVE', managementRole: { $in: STAFF } }, { projection: { _id: 1 } })
+        .find(
+          {
+            principalType: 'MANAGEMENT',
+            accountStatus: 'ACTIVE',
+            managementRole: { $in: STAFF },
+            ...(only ? { _id: { $in: only } } : {}),
+          },
+          { projection: { _id: 1 } },
+        )
         .toArray();
       let written = 0;
       for (const p of people) {
@@ -186,6 +194,32 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         subjectId: String(_id),
         version: version ?? g.version,
         details: () => ({ referenceNumber: g.referenceNumber }),
+      });
+    },
+
+    /**
+     * The e-mail of a staff account that had not activated was corrected (D-0219). Only the person who sent the first invitation is
+     * told, and not when they made the correction themselves. The notice carries the person's name, never either address.
+     */
+    async staffEmailCorrected(userId, { version, correctedBy } = {}) {
+      const _id = oid(userId);
+      const target = _id ? await db.collection('users').findOne({ _id }, { projection: { fullName: 1, version: 1 } }) : null;
+      if (!target) return { written: 0, reason: 'NOT_FOUND' };
+      const first = await db
+        .collection('activationClaims')
+        .find({ userId: _id, purpose: 'STAFF_INVITE' }, { projection: { issuedBy: 1 } })
+        .sort({ createdAt: 1 })
+        .limit(1)
+        .toArray();
+      const inviter = first[0]?.issuedBy ?? null;
+      if (!inviter || String(inviter) === String(correctedBy ?? '')) return { written: 0, reason: 'NOT_APPLICABLE' };
+      return deliverStaff({
+        event: 'STAFF_EMAIL_CORRECTED',
+        link: null,
+        subjectId: String(_id),
+        version: version ?? target.version,
+        details: () => ({ staffName: target.fullName ?? '' }),
+        only: [inviter],
       });
     },
 
@@ -318,7 +352,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
  * Wraps the order, ticket and grievance services so the change they make also writes the customer's notice. Only the listed
  * operations are wrapped; every result passes through unchanged and a notice problem never reaches the caller.
  */
-export function withNotices({ orders, tickets, grievances, notifier, onboarding = null, coupons = null }) {
+export function withNotices({ orders, tickets, grievances, notifier, onboarding = null, coupons = null, staffInvites = null }) {
   const after = (service, name, fn) => {
     const original = service[name].bind(service);
     return async (...args) => {
@@ -344,6 +378,16 @@ export function withNotices({ orders, tickets, grievances, notifier, onboarding 
             ...onboarding,
             review: after(onboarding, 'review', (r, args) =>
               decided(args?.operationId === 'post_admin_onboarding_id_reject' ? 'ACCOUNT_REJECTED' : 'ACCOUNT_APPROVED')(r, args),
+            ),
+          },
+        }
+      : {}),
+    ...(staffInvites
+      ? {
+          staffInvites: {
+            ...staffInvites,
+            changeEmail: after(staffInvites, 'changeEmail', (r, args) =>
+              notifier.staffEmailCorrected(args?.id, { version: dataOf(r)?.version, correctedBy: args?.actor?.id }),
             ),
           },
         }

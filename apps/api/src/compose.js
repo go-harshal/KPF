@@ -138,7 +138,7 @@ export function buildApp({
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
   const userAdmin = createUserAdminService({ client, db, clock, activation: activationIssuer });
-  const staffInvites = createStaffInviteService({ client, db, activation: activationIssuer, clock });
+  const baseStaffInvites = createStaffInviteService({ client, db, activation: activationIssuer, clock });
   const staffRecovery = createStaffRecoveryService({ client, db, config: env, outbox, clock });
   const catalogueMasters = createCatalogueMastersService({ client, db, clock });
   const productService = createProductService({ client, db, clock });
@@ -181,9 +181,11 @@ export function buildApp({
     grievances,
     onboarding,
     coupons: couponService,
+    staffInvites,
   } = withNotices({
     onboarding: baseOnboarding,
     coupons: baseCouponService,
+    staffInvites: baseStaffInvites,
     orders: baseOrders,
     tickets: baseTickets,
     grievances: baseGrievances,
