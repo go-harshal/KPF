@@ -631,4 +631,4 @@ Staff notices and staff inbox built (D-0205, SEC-120, contract draft.47): Super 
 
 Customer account and coupon notices built (D-0206, SEC-121): account approved or rejected, coupon assigned, coupon ending within three days. NOT done: payment and cash notices (modules not built), registered and deactivated notices. CI run 50718353924 passed.
 
-Customer suspend, deactivate and reactivate built (D-0207, SEC-122, contract draft.48): three operations, buttons with a reason on the customer page, e-mail notices. NOT done: handling of open orders (owner question), PIN cascade, in-app deactivated notice (the customer cannot open an inbox). CI result pending.
+Customer suspend, deactivate and reactivate built (D-0207, SEC-122, contract draft.48): three operations, buttons with a reason on the customer page, e-mail notices. NOT done: handling of open orders (owner question), PIN cascade, in-app deactivated notice (the customer cannot open an inbox). CI run 50720516842 passed.
