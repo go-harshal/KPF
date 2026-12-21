@@ -29,6 +29,7 @@ import { createPinAssignmentHandlers } from './handlers/pin-assignment-handlers.
 import { createPinAssignmentService } from './services/pin-assignment-service.js';
 import { createMfaResetHandlers } from './handlers/mfa-reset-handlers.js';
 import { createMfaRequirementHandlers } from './handlers/mfa-requirement-handlers.js';
+import { createCustomerPasswordService } from './services/customer-password-service.js';
 import { createAdminCustomerHandlers, createCustomerSelfHandlers, createOnboardingHandlers } from './handlers/onboarding-handlers.js';
 import { createPublicHandlers } from './handlers/public-handlers.js';
 import { createSessionHandlers } from './handlers/session-handlers.js';
@@ -133,6 +134,7 @@ export function buildApp({
   const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts });
   const pinAssignments = createPinAssignmentService({ client, db, clock });
   const customerSelf = createCustomerSelfService({ client, db, clock });
+  const customerPassword = createCustomerPasswordService({ db, auth, outbox, clock, log });
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
   const userAdmin = createUserAdminService({ client, db, clock, activation: activationIssuer });
@@ -207,7 +209,7 @@ export function buildApp({
     ...createOnboardingHandlers({ onboarding }),
     ...createDraftHandlers({ drafts, onboarding }),
     ...createHandoffHandlers({ handoffs, drafts }),
-    ...createCustomerSelfHandlers({ customerSelf }),
+    ...createCustomerSelfHandlers({ customerSelf, customerPassword }),
     ...createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus }),
     ...createAddressHandlers({ addressBook }),
     ...createUserAdminHandlers({ userAdmin, staffInvites }),

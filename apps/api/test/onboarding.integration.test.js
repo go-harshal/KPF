@@ -1389,6 +1389,44 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('a customer changes their own password (D-0210)', () => {
+    const change = (token, currentPassword, newPassword) =>
+      call('POST', '/customers/me/password', { token, body: { currentPassword, newPassword } });
+
+    test('the current password is checked, the new one must pass the rules; success ends the other devices only', async () => {
+      const c = await newCustomer(); // waiting for approval: a pending customer may change the password too
+      const other = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'tablet' } });
+      assert.equal(other.status, 200);
+      const otherToken = other.json.data.accessToken;
+      const NEW = 'A-brand-new-passphrase-2027';
+
+      assert.equal((await call('POST', '/customers/me/password', { body: {} })).status, 401);
+      const wrong = await change(c.token, 'not-the-password', NEW);
+      assert.equal(wrong.status, 422, JSON.stringify(wrong.json));
+      assert.equal(wrong.json.code, 'CURRENT_PASSWORD_WRONG');
+      const weak = await change(c.token, PASSWORD, 'password1234');
+      assert.equal(weak.status, 422, JSON.stringify(weak.json));
+      assert.equal(weak.json.code, 'PASSWORD_REJECTED');
+      const same = await change(c.token, PASSWORD, PASSWORD);
+      assert.equal(same.status, 422);
+      assert.equal(same.json.code, 'PASSWORD_REJECTED');
+      assert.equal((await call('GET', '/customers/me', { token: otherToken })).status, 200, 'nothing changed yet');
+
+      const done = await change(c.token, PASSWORD, NEW);
+      assert.equal(done.status, 204, JSON.stringify(done.json));
+      assert.equal((await call('GET', '/customers/me', { token: c.token })).status, 200, 'this device stays signed in');
+      assert.equal((await call('GET', '/customers/me', { token: otherToken })).status, 401, 'the other device is signed out');
+      const old = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'phone' } });
+      assert.equal(old.status, 401);
+      const fresh = await call('POST', '/auth/login', { body: { identifier: c.email, password: NEW, deviceName: 'phone' } });
+      assert.equal(fresh.status, 200);
+      assert.equal((await outbox(c.email, 'password_changed')).length, 1);
+      const audit = await ctx.db.collection('auditEvents').findOne({ targetId: c.id, action: 'customer.password_change' });
+      assert.ok(audit);
+      assert.equal(JSON.stringify(audit).includes(NEW), false, 'the audit event never holds a password');
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

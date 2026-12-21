@@ -241,6 +241,7 @@ GET,/admin/pricing/class-defaults,get_admin_pricing_class_defaults,Pricing,Defau
 PUT,/admin/pricing/class-defaults,put_admin_pricing_class_defaults,Pricing,Set or remove the default pricing class for a customer type in a PIN code,PriceClassDefaultRequest,PriceClassDefaultResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/inventory/location,get_admin_inventory_location,Inventory,The central stock location,,InventoryLocationResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 PUT,/admin/inventory/location,put_admin_inventory_location,Inventory,Enter and validate the central stock location,InventoryLocationRequest,InventoryLocationResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/customers/me/password,post_customers_me_password,Customers,Change my password,PasswordChangeRequest,,Bearer token,
 GET,/admin/geo/nodes/{id}/deactivation-preview,get_admin_geo_nodes_id_deactivation_preview,Administration,Preview switching a Taluka or PIN code off,,GeoDeactivationPreviewEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/customers/{id}/suspend,post_admin_customers_id_suspend,Administration,Suspend a customer account,UserStatusChangeRequest,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/customers/{id}/deactivate,post_admin_customers_id_deactivate,Administration,Deactivate a customer account,UserStatusChangeRequest,CustomerResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

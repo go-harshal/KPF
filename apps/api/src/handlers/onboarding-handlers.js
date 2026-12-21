@@ -107,11 +107,17 @@ export function createAdminCustomerHandlers({ onboarding, customerSelf, customer
   };
 }
 
-export function createCustomerSelfHandlers({ customerSelf }) {
+export function createCustomerSelfHandlers({ customerSelf, customerPassword }) {
   return {
     get_customers_me: { handle: async ({ user }) => customerSelf.me({ user }) },
     patch_customers_me: {
       handle: async ({ req, user, ip }) => customerSelf.patch({ user, body: req.body, ip, requestId: req.id }),
+    },
+    post_customers_me_password: {
+      handle: async ({ req, user, session, ip }) => {
+        await customerPassword.change({ user, session, body: req.body, ip, requestId: req.id });
+        return { status: 204 };
+      },
     },
   };
 }

@@ -456,6 +456,7 @@ test('every handler the slice adds exists, and each one is an operation the engi
     'post_admin_onboarding_id_approve',
     'post_admin_onboarding_id_override_approve',
     'post_admin_onboarding_id_reject',
+    'post_customers_me_password',
   ]);
   const known = new Set(Object.keys(authz.OPERATIONS));
   for (const id of Object.keys(handlers)) assert.ok(known.has(id), id);

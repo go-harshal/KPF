@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.49';
+d.info.version = '1.1.0-draft.50';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,32 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.50: a customer changes their own password (D-0210)
+// The contract had only the e-mailed reset link. A signed-in customer can now change the password in the app with the current one.
+defs({
+  PasswordChangeRequest: {
+    type: 'object',
+    required: ['currentPassword', 'newPassword'],
+    properties: {
+      currentPassword: { type: 'string', minLength: 1, maxLength: 256 },
+      newPassword: { type: 'string', minLength: 12, maxLength: 256 },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/customers/me/password',
+  id: 'post_customers_me_password',
+  tag: 'Customers',
+  summary: 'Change my password',
+  desc: 'The signed-in customer changes the password. The current password must be right (422 CURRENT_PASSWORD_WRONG; repeated wrong answers lock sign-in like wrong sign-in attempts do, and a locked account answers the same). The new one must pass the password rules and differ from the current one (422 PASSWORD_REJECTED). Every other signed-in device is signed out; this one stays signed in. The customer is told by e-mail that the password changed, never the password. Available to Pending, Rejected and Suspended customers too. Answers 204.',
+  sec: 'cust',
+  req: 'PasswordChangeRequest',
+  status: '204',
+  scope: 'customer-owned',
+});
+note('N39 draft.50: a customer changes their own password, post_customers_me_password (D-0210)');
 // ---------------------------------------------------------------- draft.49: what switching a Taluka or PIN code off would do (D-0209)
 // PRD 8.3 switches off the customers who live only in a Taluka or PIN code that is deactivated. Before confirming, the Super Admin sees
 // who would be switched off and who is kept because they have an active address elsewhere. Read only: it changes nothing.
@@ -3422,7 +3448,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.49:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.50:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

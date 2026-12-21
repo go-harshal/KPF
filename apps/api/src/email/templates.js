@@ -205,6 +205,18 @@ const T = {
         `नमस्कार,\n\nआपका ${BRAND} खाता फिर से सक्रिय हो गया है। जारी रखने के लिए ऐप खोलकर लॉग इन करें।\n\nकोई प्रश्न हो तो ऐप या व्यवसाय के संपर्क माध्यम से हमसे बात करें।\n\n${BRAND}`,
     },
   },
+  password_changed: {
+    en: {
+      subject: `${BRAND}: your password was changed`,
+      body: () =>
+        `Hello,\n\nThe password of your ${BRAND} account was just changed, and your other signed-in devices were signed out.\n\nIf this was not you, use "Forgot password?" in the app to set a new one, and contact us through the business contact.\n\n${BRAND}`,
+    },
+    hi: {
+      subject: `${BRAND}: आपका पासवर्ड बदला गया है`,
+      body: () =>
+        `नमस्कार,\n\nआपके ${BRAND} खाते का पासवर्ड अभी बदला गया है, और आपके अन्य लॉग इन डिवाइस लॉग आउट कर दिए गए हैं।\n\nयदि यह आपने नहीं किया, तो ऐप में "पासवर्ड भूल गए?" से नया पासवर्ड बनाएँ और व्यवसाय के संपर्क माध्यम से हमें बताएँ।\n\n${BRAND}`,
+    },
+  },
   mfa_reset_notice: {
     en: {
       subject: `${BRAND}: your two-step verification was reset`,

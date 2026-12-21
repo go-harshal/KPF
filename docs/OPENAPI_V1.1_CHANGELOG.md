@@ -285,3 +285,6 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 
 ## draft.49 (D-0209: preview of a Taluka or PIN code deactivation)
 - New `GET /admin/geo/nodes/{id}/deactivation-preview` (`get_admin_geo_nodes_id_deactivation_preview`), Super Admin only; operations 256 to 257. Answer `GeoDeactivationPreview`: counts of customers to deactivate, kept (other active address) and not active, whether pending orders or more than 500 customers would refuse the change, and up to 50 kept customers by name.
+
+## draft.50 (D-0210: a customer changes their own password)
+- New `POST /customers/me/password` (`post_customers_me_password`), customer only, answers 204; operations 257 to 258. Request `PasswordChangeRequest` (`currentPassword`, `newPassword` 12 to 256). 422 `CURRENT_PASSWORD_WRONG` or `PASSWORD_REJECTED`.

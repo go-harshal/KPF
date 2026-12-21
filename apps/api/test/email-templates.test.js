@@ -29,6 +29,7 @@ test('templates: each one renders in English and Hindi with no gaps, and Hindi r
     'mfa_requirement_off',
     'mfa_requirement_on',
     'mfa_reset_notice',
+    'password_changed',
     'password_reset',
     'staff_invite',
     'staff_password_changed',
