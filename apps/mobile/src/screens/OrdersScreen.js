@@ -30,10 +30,10 @@ export default function OrdersScreen({ navigation }) {
   const generation = useRef(0); // a slow answer to an older read must not overwrite a newer one
 
   const load = useCallback(
-    async cursor => {
+    async (cursor, quiet) => {
       const mine = ++generation.current;
       if (cursor) setMore(true);
-      else setPhase('loading');
+      else if (!quiet) setPhase('loading');
       const res = await api.get('/orders', { auth: 'required', query: { limit: 25, cursor: cursor || undefined } });
       if (mine !== generation.current) return;
       setMore(false);
@@ -56,8 +56,10 @@ export default function OrdersScreen({ navigation }) {
     }, [load]),
   );
 
+  const refresh = useCallback(() => load(null, true), [load]);
+
   return (
-    <Screen>
+    <Screen onRefresh={refresh}>
       <Brand />
       <AppText variant="heading" testID="orders-heading">
         {t('ord_title')}

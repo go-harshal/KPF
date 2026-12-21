@@ -69,7 +69,7 @@ export default function SupportScreen({ navigation }) {
   const card = { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius, minHeight: layout.minTouchTarget };
   const loading = !tickets && !grievances && !failure;
   return (
-    <Screen>
+    <Screen onRefresh={load}>
       <Brand />
       <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} testID="support-back" />
       <AppText variant="heading" testID="support-heading">

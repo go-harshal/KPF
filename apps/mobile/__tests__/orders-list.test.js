@@ -148,3 +148,23 @@ test('a refused collect (the order moved on) is explained and the order is read 
   expect(textOf(renderer)).toContain('This order has moved on');
   expect(server.calls.filter(c => c.key === 'GET /orders/o1').length).toBe(reads + 1);
 });
+
+test('P1-552 pulling the orders list down reads it again and shows the changed status without blanking the list first', async () => {
+  const { act } = require('react-test-renderer');
+  let status = 'PENDING_APPROVAL';
+  const routes = base({ 'GET /orders': () => ({ items: [order(1, status, 20000)], nextCursor: null, requestId: 'r' }) });
+  const { renderer, server } = await renderApp({ store: memoryStore('REF-0'), routes });
+  await press(renderer, 'catalogue-orders');
+  expect(textOf(renderer)).toContain('Pending approval');
+  const before = server.calls.filter(c => c.key === 'GET /orders').length;
+  status = 'CONFIRMED';
+  const control = renderer.root.findAll(n => n.props.testID === 'screen-refresh' && typeof n.props.onRefresh === 'function')[0];
+  let pending;
+  await act(async () => {
+    pending = control.props.onRefresh();
+  });
+  expect(textOf(renderer)).toContain('KPF-ORD-00000001'); // the list stayed on screen while it was read
+  await act(async () => pending);
+  expect(server.calls.filter(c => c.key === 'GET /orders').length).toBe(before + 1);
+  expect(textOf(renderer)).not.toContain('Pending approval');
+});

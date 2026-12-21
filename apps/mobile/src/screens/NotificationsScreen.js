@@ -74,8 +74,10 @@ export default function NotificationsScreen({ navigation }) {
   };
 
   const groups = groupByDay(items ?? []);
+  const refresh = useCallback(() => load(null, unreadOnly), [load, unreadOnly]);
+
   return (
-    <Screen>
+    <Screen onRefresh={refresh}>
       <Brand />
       <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} testID="notifications-back" />
       <AppText variant="heading" testID="notifications-heading">

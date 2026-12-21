@@ -275,3 +275,13 @@ test('P1-549 an older order that is not in the loaded page of orders is still ch
   await press(renderer, 'supportform-order');
   expect(textOf(renderer)).toContain('KPF-2026-0001');
 });
+
+test('P1-553 pulling the support page down reads tickets and complaints again', async () => {
+  const routes = base({ 'GET /tickets': page([]), 'GET /customers/me/grievances': page([]) });
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'home-support');
+  const control = () => renderer.root.findAll(n => n.props.testID === 'screen-refresh' && typeof n.props.onRefresh === 'function')[0];
+  const n0 = calls(server, 'GET /tickets').length;
+  await act(async () => control().props.onRefresh());
+  expect(calls(server, 'GET /tickets').length).toBe(n0 + 1);
+});

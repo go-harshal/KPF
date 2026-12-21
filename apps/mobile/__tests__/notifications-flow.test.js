@@ -148,3 +148,15 @@ test('opening a notice with a link marks it read and goes to its order, ticket o
   expect(calls(server, 'GET /orders/o1').length).toBeGreaterThan(0);
   expect(textOf(renderer)).toContain('KPF-2026-0001');
 });
+
+test('P1-554 pulling the notices page down reads it again and shows a new notice', async () => {
+  let items = [note('1')];
+  const routes = base({ 'GET /notifications': () => page(items) });
+  const { renderer } = await open(routes);
+  await press(renderer, 'home-notifications');
+  expect(textOf(renderer)).not.toContain('Title 9');
+  items = [note('9'), note('1')];
+  const control = renderer.root.findAll(n => n.props.testID === 'screen-refresh' && typeof n.props.onRefresh === 'function')[0];
+  await act(async () => control.props.onRefresh());
+  expect(textOf(renderer)).toContain('Title 9');
+});

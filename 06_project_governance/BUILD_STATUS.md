@@ -666,3 +666,5 @@ Order page help shortcut (D-0224): the order page has a Get help with this order
 Sign-up note on the Personal page (D-0225): read-only display. App tests 220 pass, lint clean. CI run 50795185706 passed.
 
 Readable device names (D-0227). App tests 221 pass, lint clean. CI run 50797680683 passed.
+
+Pull-down refresh (D-0228) on Orders, Notifications, Support. App tests 224 pass, lint clean. CI result pending.
