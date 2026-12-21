@@ -100,7 +100,15 @@ function decodeCursor(raw) {
   }
 }
 
-export function createGeographyService({ client, db, clock = () => new Date(), areaGuard }) {
+export function createGeographyService({
+  client,
+  db,
+  clock = () => new Date(),
+  areaGuard,
+  areaCascade = null,
+  outbox = null,
+  log = () => {},
+}) {
   if (!areaGuard || typeof areaGuard.hasPendingOrders !== 'function')
     throw new TypeError('areaGuard is required (see NO_ORDERS_MODULE_YET_GUARD)');
   const nodes = db.collection(GEO_NODES);
@@ -182,6 +190,17 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
       }
     }
     return out;
+  }
+
+  // Every PIN code below a place (village or city, then PIN codes), found level by level.
+  async function pinCodesUnder(nodeId, session) {
+    let parents = [nodeId];
+    for (const type of ['VILLAGE_CITY', 'PIN_CODE']) {
+      const rows = await nodes.find({ parentId: { $in: parents }, type }, { session, projection: { _id: 1 } }).toArray();
+      parents = rows.map((r) => r._id);
+      if (parents.length === 0) return [];
+    }
+    return parents.map(String);
   }
 
   const service = {
@@ -285,7 +304,9 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
       });
       if (!checked.ok) throw validation([{ path: REASON_FIELD[checked.reason], message: checked.reason }]);
       const v = checked.value;
-      return runInTransaction(client, async (session) => {
+      let cascade = null;
+      const result = await runInTransaction(client, async (session) => {
+        cascade = null;
         const current = await nodes.findOne({ _id: oid }, { session });
         if (!current) throw notFound();
         if (current.version !== expected)
@@ -314,6 +335,19 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
           );
 
         const updated = await updateVersioned(nodes, { _id: oid }, expected, { $set: set }, { session, now: clock });
+        // PRD 8.3: switching a Taluka or PIN code off switches off the customers who live only there, and Marketing assignments.
+        if (set.active === false && areaCascade && (current.type === 'TALUKA' || current.type === 'PIN_CODE')) {
+          const pinIds = current.type === 'TALUKA' ? await pinCodesUnder(oid, session) : [];
+          cascade = await areaCascade.deactivateForArea({
+            level: current.type,
+            nodeId: String(oid),
+            pinIds,
+            actor,
+            ip,
+            requestId,
+            session,
+          });
+        }
         await appendAuditEvent(
           db,
           {
@@ -325,7 +359,15 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
             targetType: 'geoNode',
             targetId: String(oid),
             before: auditView(current),
-            after: auditView(updated),
+            after: cascade
+              ? {
+                  ...auditView(updated),
+                  customersDeactivated: cascade.deactivated,
+                  customersKeptWithOtherAddress: cascade.keptWithOtherAddress,
+                  customersNotActive: cascade.skipped,
+                  marketingAssignmentsChanged: cascade.assignmentsChanged,
+                }
+              : auditView(updated),
             ip: ip ?? null,
             requestId,
             reason: null,
@@ -334,6 +376,15 @@ export function createGeographyService({ client, db, clock = () => new Date(), a
         );
         return updated;
       });
+      // After the commit, best effort: tell each deactivated customer that the status changed (never why).
+      for (const m of cascade?.emails ?? []) {
+        try {
+          await outbox?.enqueue(m);
+        } catch {
+          log('error', { message: 'could not queue a customer status e-mail after an area change' });
+        }
+      }
+      return result;
     },
 
     // Registration: the five places named by the address must exist, form one chain, and all be active. Answers null when they do

@@ -5,7 +5,7 @@ import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
-import { ObjectId } from 'mongodb';
+import { Long, ObjectId } from 'mongodb';
 import { totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
@@ -1186,6 +1186,180 @@ describe('onboarding review and the customer own profile on a real replica set',
       const back = await act('SUPER_ADMIN', c.id, 'reactivate', { reason: 'Reopened', expectedVersion: await versionOf(c.id) });
       assert.equal(back.status, 200, JSON.stringify(back.json));
       assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).deactivationReason, null);
+    });
+  });
+
+  // Orders are inserted directly (valid to the collection's own rules): placing one needs a catalogue, prices and stock, which are
+  // not what these tests are about.
+  let orderSeq = 0;
+  async function insertOrder(customer, status) {
+    const address = await ctx.db.collection('customerAddresses').findOne({ customerUserId: new ObjectId(customer.id) });
+    const at = new Date();
+    orderSeq += 1;
+    const { insertedId } = await ctx.db.collection('orders').insertOne({
+      orderNumber: `KPF-ORD-${String(90000000 + orderSeq)}`,
+      customerUserId: new ObjectId(customer.id),
+      addressId: address._id,
+      pinCodeId: address.pinCodeId,
+      pinCode: '999999',
+      selectedCustomerType: 'TRADER',
+      lines: [
+        {
+          productId: new ObjectId(),
+          variantId: null,
+          quantity: '1',
+          quantityMicro: Long.fromNumber(1_000_000),
+          unitCode: 'KG',
+          unitPricePaise: 10000,
+          lineTotalPaise: 10000,
+          gstRateBps: null,
+          gstIncludedPaise: 0,
+          priceRuleId: 'r1',
+        },
+      ],
+      subtotalPaise: 10000,
+      discountPaise: 0,
+      gstIncludedPaise: 0,
+      totalPaise: 10000,
+      status,
+      acceptedTermsVersion: 't1',
+      quoteId: new ObjectId(),
+      statusHistory: [],
+      version: 1,
+      createdAt: at,
+      updatedAt: at,
+    });
+    return insertedId;
+  }
+  const orderRow = (id) => ctx.db.collection('orders').findOne({ _id: id });
+  const approved = async () => {
+    const x = await newCustomer();
+    const ok = await decide('GENERAL_MANAGER', x.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    return x;
+  };
+  const statusCall = (role, id, verb, reason) =>
+    ctx.db
+      .collection('customerProfiles')
+      .findOne({ userId: new ObjectId(id) })
+      .then((p) =>
+        call('POST', `/admin/customers/${id}/${verb}`, { token: staff[role].token, body: { reason, expectedVersion: p.version } }),
+      );
+
+  describe('open orders are held when a customer is suspended or deactivated (D-0208)', () => {
+    test('suspend holds every moving order and leaves finished ones; reactivate does not release; staff resume goes back to where each was', async () => {
+      const h = await approved();
+      const confirmed = await insertOrder(h, 'CONFIRMED');
+      const processing = await insertOrder(h, 'PROCESSING');
+      const completed = await insertOrder(h, 'COMPLETED');
+      const r = await statusCall('GENERAL_MANAGER', h.id, 'suspend', 'Unpaid dues reported');
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      for (const [id, from] of [
+        [confirmed, 'CONFIRMED'],
+        [processing, 'PROCESSING'],
+      ]) {
+        const o = await orderRow(id);
+        assert.deepEqual([o.status, o.heldFrom, o.version], ['ON_HOLD', from, 2]);
+        assert.match(o.statusReason, /suspended: Unpaid dues reported/);
+        assert.equal(o.statusHistory.at(-1).status, 'ON_HOLD');
+      }
+      assert.deepEqual([(await orderRow(completed)).status, (await orderRow(completed)).version], ['COMPLETED', 1]);
+      const audit = await ctx.db.collection('auditEvents').findOne({ targetId: h.id, action: 'customer.suspend' });
+      assert.equal(audit.after.ordersHeld, 2);
+      assert.equal((await statusCall('GENERAL_MANAGER', h.id, 'reactivate', 'Dues paid')).status, 200);
+      assert.equal((await orderRow(confirmed)).status, 'ON_HOLD', 'reactivating does not release the orders');
+      const resume = await call('POST', `/admin/orders/${confirmed}/processing`, {
+        token: staff.GENERAL_MANAGER.token,
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: { expectedVersion: 2 },
+      });
+      assert.equal(resume.status, 200, JSON.stringify(resume.json));
+      const back = await orderRow(confirmed);
+      assert.deepEqual([back.status, back.heldFrom], ['CONFIRMED', null]);
+    });
+
+    test('deactivate holds the orders too', async () => {
+      const h = await approved();
+      const pending = await insertOrder(h, 'PENDING_APPROVAL');
+      assert.equal((await statusCall('SUPER_ADMIN', h.id, 'deactivate', 'Closed the business')).status, 200);
+      const o = await orderRow(pending);
+      assert.deepEqual([o.status, o.heldFrom], ['ON_HOLD', 'PENDING_APPROVAL']);
+      assert.match(o.statusReason, /deactivated: Closed the business/);
+    });
+  });
+
+  describe('deactivating a PIN code (PRD 8.3, D-0208)', () => {
+    const nodeId = (n) => new ObjectId(placeId(n));
+    const patchPin = (status, version) =>
+      call('PATCH', '/admin/geo/nodes/' + placeId(5), {
+        token: staff.SUPER_ADMIN.token,
+        headers: { 'If-Match': `"${version}"` },
+        body: { level: 'PIN_CODE', code: '999999', name: { en: 'Test PIN', hi: 'परीक्षण पिन' }, parentId: placeId(4), status },
+      });
+    before(async () => {
+      const at = new Date();
+      const chain = [
+        ['STATE', 'TSTATE', null],
+        ['DISTRICT', 'TDIST', 1],
+        ['TALUKA', 'TTALUK', 2],
+        ['VILLAGE_CITY', 'TTOWN', 3],
+        ['PIN_CODE', '999999', 4],
+      ];
+      await ctx.db.collection('geoNodes').insertMany(
+        chain.map(([type, code, parent], i) => ({
+          _id: nodeId(i + 1),
+          type,
+          code,
+          parentId: parent ? nodeId(parent) : null,
+          nameEn: `Test ${code}`,
+          nameHi: `परीक्षण ${code}`,
+          active: true,
+          sortOrder: 0,
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        })),
+      );
+    });
+
+    test('a pending order in the PIN code blocks the change; once it is finished the customers who live only there are deactivated', async () => {
+      const only = await approved();
+      const both = await approved();
+      const waiting = await newCustomer(); // never approved
+      const open = await insertOrder(only, 'CONFIRMED');
+      // the second customer also has an active address in another PIN code
+      const first = await ctx.db.collection('customerAddresses').findOne({ customerUserId: new ObjectId(both.id) });
+      const { _id, ...rest } = first;
+      void _id;
+      await ctx.db.collection('customerAddresses').insertOne({
+        ...rest,
+        label: 'Second',
+        isDefault: false,
+        pinCodeId: new ObjectId(),
+        talukaId: new ObjectId(),
+        pinCode: '888888',
+      });
+      const blocked = await patchPin('INACTIVE', 1);
+      assert.equal(blocked.status, 409, JSON.stringify(blocked.json));
+      assert.equal(blocked.json.code, 'GEO_AREA_HAS_PENDING_ORDERS');
+      assert.equal((await users().findOne({ _id: new ObjectId(only.id) })).accountStatus, 'ACTIVE');
+      await ctx.db.collection('orders').updateOne({ _id: open }, { $set: { status: 'COMPLETED' } });
+
+      const done = await patchPin('INACTIVE', 1);
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal((await users().findOne({ _id: new ObjectId(only.id) })).accountStatus, 'DEACTIVATED');
+      assert.equal((await users().findOne({ _id: new ObjectId(both.id) })).accountStatus, 'ACTIVE', 'another address keeps the account');
+      assert.equal(
+        (await users().findOne({ _id: new ObjectId(waiting.id) })).accountStatus,
+        'PENDING_APPROVAL',
+        'a waiting account is not touched',
+      );
+      assert.equal((await outbox(only.email, 'account_deactivated')).length, 1);
+      const node = await ctx.db.collection('auditEvents').findOne({ action: 'nodes.update', targetId: placeId(5) });
+      assert.ok(node.after.customersDeactivated >= 1 && node.after.customersKeptWithOtherAddress >= 1);
+      const cust = await ctx.db.collection('auditEvents').findOne({ targetId: only.id, action: 'customer.deactivate' });
+      assert.match(cust.reason, /^Area deactivated/);
+      assert.equal((await call('GET', '/customers/me', { token: only.token })).status, 401, 'signed out');
     });
   });
 

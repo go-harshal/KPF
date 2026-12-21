@@ -84,7 +84,8 @@ import { createPriceRuleService } from './services/price-rule-service.js';
 import { createProductService } from './services/product-service.js';
 import { createUserAdminService } from './services/user-admin-service.js';
 import { createAddressService } from './services/address-service.js';
-import { createGeographyService, NO_ORDERS_MODULE_YET_GUARD } from './services/geography-service.js';
+import { createOrdersAreaGuard } from './services/area-guard.js';
+import { createGeographyService } from './services/geography-service.js';
 import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
 import { createMfaRequirementService } from './services/mfa-requirement-service.js';
@@ -115,12 +116,22 @@ export function buildApp({
   const outbox = createOutbox({ db, clock });
   // Nothing is served until a Super Admin (or the import tool) adds places: the master starts empty. The pending-orders guard is
   // the stand-in named in services/geography-service.js (SEC-059) until the orders module exists.
-  const geographyService = createGeographyService({ client, db, clock, areaGuard: NO_ORDERS_MODULE_YET_GUARD });
+  const baseOnboarding = createOnboardingService({ client, db, clock, outbox, log });
+  const customerStatus = createCustomerStatusService({ client, db, clock, outbox, log, onboarding: baseOnboarding });
+  // Deactivating a Taluka or PIN code is refused while orders there are pending and switches off the customers who live only there.
+  const geographyService = createGeographyService({
+    client,
+    db,
+    clock,
+    areaGuard: createOrdersAreaGuard({ db }),
+    areaCascade: customerStatus,
+    outbox,
+    log,
+  });
   const accounts = createPublicAccountService({ client, db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
   const drafts = createDraftService({ client, db, clock, geography: geography ?? geographyService });
   const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts });
   const pinAssignments = createPinAssignmentService({ client, db, clock });
-  const baseOnboarding = createOnboardingService({ client, db, clock, outbox, log });
   const customerSelf = createCustomerSelfService({ client, db, clock });
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
@@ -176,7 +187,6 @@ export function buildApp({
     grievances: baseGrievances,
     notifier: createInAppNotifier({ db, clock, log }),
   });
-  const customerStatus = createCustomerStatusService({ client, db, clock, outbox, log, onboarding });
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });

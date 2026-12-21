@@ -4,11 +4,15 @@
 //  - A reason is required and goes only to the audit log; the customer is e-mailed that the status changed, never the reason.
 //  - The change is made against the version the person saw (the customer profile's version), in one transaction with the audit event.
 //  - Every access token issued before the change stops working (authVersion), and every session is ended.
-//  - Open orders are NOT cancelled or touched here: the PRD does not say what should happen to them (recorded as an open question).
+//  - Open orders are put ON HOLD when a customer is suspended or deactivated (owner ruling 2026-12-21): the order keeps its place in
+//    `heldFrom` and a reason, stock is not touched (nothing is reserved). Reactivating the customer does NOT release them: staff
+//    resume each held order (the existing resume step goes back to `heldFrom`).
+//  - Deactivating a Taluka or PIN code deactivates the customers whose only active addresses are there (PRD 8.3, owner ruling
+//    2026-12-21): `deactivateForArea`, called by the geography service inside its own transaction.
 import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { CUSTOMER_PROFILES } from '../db/customers.js';
+import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
 
@@ -33,10 +37,176 @@ const invalid = (path, message) =>
     meta: { errors: [{ path, message }] },
   });
 
+// The orders that a suspension or deactivation puts on hold: everything still moving that is not already on hold or in a stock
+// exception (those already wait for staff).
+export const HOLDABLE_ORDER_STATUSES = Object.freeze([
+  'PENDING_APPROVAL',
+  'CONFIRMED',
+  'PAYMENT_PENDING',
+  'PROCESSING',
+  'READY_FOR_PICKUP',
+]);
+const MAX_AREA_CUSTOMERS = 500;
+
 export function createCustomerStatusService({ client, db, clock = () => new Date(), outbox, log = () => {}, onboarding }) {
   const users = db.collection('users');
   const profiles = db.collection(CUSTOMER_PROFILES);
   const sessions = db.collection('authSessions');
+  const orders = db.collection('orders');
+  const addresses = db.collection(CUSTOMER_ADDRESSES);
+
+  // The change itself, inside the caller's transaction: account status, token version, sessions, held orders, audit event.
+  async function applyChange({ session, user, profile, rule, reason, actor, ip, requestId, id }) {
+    const userId = user._id;
+    const at = clock();
+    const set = { accountStatus: rule.to, updatedAt: at };
+    if (rule.to === 'DEACTIVATED') Object.assign(set, { deactivatedAt: at, deactivationReason: reason });
+    if (rule.to === 'ACTIVE') Object.assign(set, { deactivatedAt: null, deactivationReason: null });
+    const moved = await users.updateOne(
+      { _id: userId, accountStatus: user.accountStatus },
+      { $set: set, $inc: { authVersion: 1 } },
+      { session },
+    );
+    if (moved.matchedCount !== 1)
+      throw new ApiError(409, 'STATUS_NOT_ALLOWED', 'Not allowed', 'The account changed state during this change.');
+    const updated = await updateVersioned(profiles, { userId }, profile.version, { $set: {} }, { session, now: clock });
+    const leaving = rule.to !== 'ACTIVE';
+    const ended = leaving
+      ? (
+          await sessions.updateMany(
+            { userId, revokedAt: null },
+            { $set: { revokedAt: at, revokedReason: `CUSTOMER_${rule.to}` } },
+            { session },
+          )
+        ).modifiedCount
+      : 0;
+    const held = leaving ? await holdOpenOrders({ session, userId, rule, reason, actor, at }) : [];
+    await appendAuditEvent(
+      db,
+      {
+        actorUserId: String(actor.id),
+        actorRole: actor.role,
+        actorName: actor.fullName,
+        action: rule.audit,
+        module: 'customers',
+        targetType: 'customer',
+        targetId: id,
+        before: { accountStatus: user.accountStatus, version: profile.version },
+        after: {
+          accountStatus: rule.to,
+          version: updated.version,
+          sessionsEnded: ended,
+          ordersHeld: held.length,
+          ...(held.length ? { heldOrderIds: held.slice(0, 50) } : {}),
+        },
+        ip: ip ?? null,
+        requestId,
+        reason,
+      },
+      { session, clock },
+    );
+  }
+
+  // Each open order goes to ON_HOLD one by one (one version check each), remembering where it was in `heldFrom`.
+  async function holdOpenOrders({ session, userId, rule, reason, actor, at }) {
+    const open = await orders
+      .find(
+        { customerUserId: userId, status: { $in: [...HOLDABLE_ORDER_STATUSES] } },
+        { session, projection: { _id: 1, status: 1, version: 1 } },
+      )
+      .toArray();
+    const note = `Customer account ${rule.to === 'SUSPENDED' ? 'suspended' : 'deactivated'}: ${reason}`.slice(0, 500);
+    const held = [];
+    for (const o of open) {
+      const done = await orders.updateOne(
+        { _id: o._id, version: o.version, status: o.status },
+        {
+          $set: { status: 'ON_HOLD', heldFrom: o.status, statusReason: note, pendingPrice: null, updatedAt: at },
+          $inc: { version: 1 },
+          $push: {
+            statusHistory: {
+              $each: [{ status: 'ON_HOLD', at, by: { id: String(actor.id), role: actor.role, fullName: actor.fullName }, note }],
+              $slice: -60,
+            },
+          },
+        },
+        { session },
+      );
+      if (done.matchedCount === 1) held.push(String(o._id));
+    }
+    return held;
+  }
+
+  /**
+   * PRD 8.3: a Taluka or PIN code was just deactivated. Customers whose ONLY active addresses are in that area are deactivated (their
+   * open orders can not exist: the area guard refuses the deactivation while orders are pending). A customer with an active address
+   * elsewhere keeps the account and is counted in `keptWithOtherAddress`; Marketing assignments to the area's PIN codes are switched
+   * off. Runs inside the geography service's transaction. Returns the e-mails to queue after the commit.
+   */
+  async function deactivateForArea({ level, nodeId, pinIds, actor, ip, requestId, session }) {
+    const key = level === 'PIN_CODE' ? 'pinCodeId' : 'talukaId';
+    const here = await addresses.distinct('customerUserId', { [key]: new ObjectId(nodeId), isActive: true }, { session });
+    if (here.length > MAX_AREA_CUSTOMERS)
+      throw new ApiError(
+        409,
+        'GEO_CASCADE_TOO_LARGE',
+        'Too many customers',
+        `More than ${MAX_AREA_CUSTOMERS} customers live here. Ask the development team to run the change in parts.`,
+      );
+    const elsewhere = new Set(
+      (
+        await addresses.distinct(
+          'customerUserId',
+          { customerUserId: { $in: here }, isActive: true, [key]: { $ne: new ObjectId(nodeId) } },
+          { session },
+        )
+      ).map(String),
+    );
+    const emails = [];
+    let deactivated = 0;
+    let kept = 0;
+    let skipped = 0;
+    const why = `Area deactivated (${level === 'PIN_CODE' ? 'PIN code' : 'Taluka'} ${nodeId})`;
+    for (const userId of here) {
+      if (elsewhere.has(String(userId))) {
+        kept += 1;
+        continue;
+      }
+      const user = await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session });
+      const profile = user ? await profiles.findOne({ userId }, { session }) : null;
+      const rule = CUSTOMER_STATUS_ACTIONS.deactivate;
+      if (
+        !user ||
+        !profile ||
+        statusChangeProblem({ action: 'deactivate', status: user.accountStatus, approval: profile.approval?.status })
+      ) {
+        skipped += 1; // not Active or Suspended (waiting, rejected, already deactivated): nothing to switch off
+        continue;
+      }
+      await applyChange({ session, user, profile, rule, reason: why, actor, ip, requestId, id: String(userId) });
+      emails.push({ to: user.email, template: rule.template, locale: user.language === 'hi' ? 'hi' : 'en' });
+      deactivated += 1;
+    }
+    const pins = level === 'PIN_CODE' ? [new ObjectId(nodeId)] : pinIds.map((x) => new ObjectId(x));
+    let assignmentsChanged = 0;
+    if (pins.length > 0) {
+      const rows = await db
+        .collection('marketingPinAssignments')
+        .find({ pinCodeIds: { $in: pins } }, { session })
+        .toArray();
+      const gone = new Set(pins.map(String));
+      for (const a of rows) {
+        const left = a.pinCodeIds.filter((x) => !gone.has(String(x)));
+        // the list may not be empty (the collection says so), so the last PIN code switches the assignment off instead
+        const set = left.length > 0 ? { pinCodeIds: left } : { active: false };
+        await db
+          .collection('marketingPinAssignments')
+          .updateOne({ _id: a._id, version: a.version }, { $set: { ...set, updatedAt: clock() }, $inc: { version: 1 } }, { session });
+        assignmentsChanged += 1;
+      }
+    }
+    return { emails, deactivated, keptWithOtherAddress: kept, skipped, assignmentsChanged };
+  }
 
   async function change({ action, id, body, actor, ip, requestId }) {
     const rule = CUSTOMER_STATUS_ACTIONS[action];
@@ -63,46 +233,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
             ? 'This customer was never approved, so the account cannot be made active this way.'
             : 'The customer is not in a state this change applies to.',
         );
-      const at = clock();
-      const set = { accountStatus: rule.to, updatedAt: at };
-      if (rule.to === 'DEACTIVATED') Object.assign(set, { deactivatedAt: at, deactivationReason: reason });
-      if (rule.to === 'ACTIVE') Object.assign(set, { deactivatedAt: null, deactivationReason: null });
-      const moved = await users.updateOne(
-        { _id: userId, accountStatus: user.accountStatus },
-        { $set: set, $inc: { authVersion: 1 } },
-        { session },
-      );
-      if (moved.matchedCount !== 1)
-        throw new ApiError(409, 'STATUS_NOT_ALLOWED', 'Not allowed', 'The account changed state during this change.');
-      const updated = await updateVersioned(profiles, { userId }, profile.version, { $set: {} }, { session, now: clock });
-      const ended =
-        rule.to === 'ACTIVE'
-          ? 0
-          : (
-              await sessions.updateMany(
-                { userId, revokedAt: null },
-                { $set: { revokedAt: at, revokedReason: `CUSTOMER_${rule.to}` } },
-                { session },
-              )
-            ).modifiedCount;
-      await appendAuditEvent(
-        db,
-        {
-          actorUserId: String(actor.id),
-          actorRole: actor.role,
-          actorName: actor.fullName,
-          action: rule.audit,
-          module: 'customers',
-          targetType: 'customer',
-          targetId: id,
-          before: { accountStatus: user.accountStatus, version: profile.version },
-          after: { accountStatus: rule.to, version: updated.version, sessionsEnded: ended },
-          ip: ip ?? null,
-          requestId,
-          reason,
-        },
-        { session, clock },
-      );
+      await applyChange({ session, user, profile, rule, reason, actor, ip, requestId, id });
       return { email: user.email, language: user.language };
     });
 
@@ -117,6 +248,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
   }
 
   return Object.freeze({
+    deactivateForArea,
     suspend: (args) => change({ ...args, action: 'suspend' }),
     deactivate: (args) => change({ ...args, action: 'deactivate' }),
     reactivate: (args) => change({ ...args, action: 'reactivate' }),

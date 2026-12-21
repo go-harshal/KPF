@@ -134,6 +134,13 @@ export const messages = {
       'A manager did not approve this account. Please contact Kunal Poultry Farms to find out more.',
     suspendedHeading: 'Your account is suspended',
     suspendedBadge: 'SUSPENDED',
+    suspendedPopupBody:
+      'Your account has been suspended. You cannot browse or order for now, and your open orders are on hold. You can still raise a complaint or a privacy request. Please contact Kunal Poultry Farms.',
+    deactivatedHeading: 'Your account is deactivated',
+    deactivatedBody:
+      'Your account has been deactivated and can no longer be used to sign in. Your open orders are on hold. Please contact Kunal Poultry Farms.',
+    popupClose: 'OK',
+    ACCOUNT_DEACTIVATED: 'Your account has been deactivated and cannot be used to sign in.',
     suspendedBody:
       'This account cannot be used right now. Please contact Kunal Poultry Farms.',
     profileDetails: 'PROFILE DETAILS',
@@ -704,6 +711,13 @@ export const messages = {
       'प्रबंधक ने यह खाता स्वीकृत नहीं किया। अधिक जानकारी के लिए कृपया कुणाल पोल्ट्री फार्म्स से संपर्क करें।',
     suspendedHeading: 'आपका खाता निलंबित है',
     suspendedBadge: 'निलंबित',
+    suspendedPopupBody:
+      'आपका खाता निलंबित कर दिया गया है। फ़िलहाल आप ब्राउज़ या ऑर्डर नहीं कर सकते, और आपके खुले ऑर्डर रोके गए हैं। आप शिकायत या गोपनीयता अनुरोध अब भी कर सकते हैं। कृपया कुणाल पोल्ट्री फार्म्स से संपर्क करें।',
+    deactivatedHeading: 'आपका खाता निष्क्रिय है',
+    deactivatedBody:
+      'आपका खाता निष्क्रिय कर दिया गया है और अब लॉग इन के लिए उपयोग नहीं किया जा सकता। आपके खुले ऑर्डर रोके गए हैं। कृपया कुणाल पोल्ट्री फार्म्स से संपर्क करें।',
+    popupClose: 'ठीक है',
+    ACCOUNT_DEACTIVATED: 'आपका खाता निष्क्रिय कर दिया गया है और लॉग इन के लिए उपयोग नहीं किया जा सकता।',
     suspendedBody:
       'यह खाता अभी उपयोग नहीं किया जा सकता। कृपया कुणाल पोल्ट्री फार्म्स से संपर्क करें।',
     profileDetails: 'प्रोफ़ाइल का विवरण',

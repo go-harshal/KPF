@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
+import AccountPopup from '../components/AccountPopup.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
@@ -19,6 +20,7 @@ export default function LoginScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [popup, setPopup] = useState(false);
 
   const submit = async () => {
     const found = checkLogin({ identifier, password });
@@ -28,13 +30,24 @@ export default function LoginScreen({ navigation }) {
     setBusy(true);
     const res = await login({ identifier: normalizeIdentifier(identifier), password });
     setBusy(false);
-    if (!res.ok) setFailure(res.code ?? 'UNKNOWN_ERROR');
+    if (!res.ok) {
+      setFailure(res.code ?? 'UNKNOWN_ERROR');
+      if (res.code === 'ACCOUNT_DEACTIVATED') setPopup(true);
+    }
     // On success the session changes and the navigator replaces this screen; nothing else to do here.
   };
 
   const typedEmail = identifier.includes('@') ? identifier.trim() : '';
   return (
     <Screen>
+      <AccountPopup
+        visible={popup}
+        heading={t('deactivatedHeading')}
+        body={t('deactivatedBody')}
+        closeLabel={t('popupClose')}
+        onClose={() => setPopup(false)}
+        testID="deactivated-popup"
+      />
       <Brand />
       <Button kind="text" label={t('back')} onPress={() => navigation.goBack()} />
       <AppText variant="heading">{t('signInTitle')}</AppText>

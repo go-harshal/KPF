@@ -632,3 +632,5 @@ Staff notices and staff inbox built (D-0205, SEC-120, contract draft.47): Super 
 Customer account and coupon notices built (D-0206, SEC-121): account approved or rejected, coupon assigned, coupon ending within three days. NOT done: payment and cash notices (modules not built), registered and deactivated notices. CI run 50718353924 passed.
 
 Customer suspend, deactivate and reactivate built (D-0207, SEC-122, contract draft.48): three operations, buttons with a reason on the customer page, e-mail notices. NOT done: handling of open orders (owner question), PIN cascade, in-app deactivated notice (the customer cannot open an inbox). CI run 50720516842 passed.
+
+Held orders, PIN cascade and suspended/deactivated popup built (D-0208, SEC-123): open orders go on hold, switching a Taluka or PIN off deactivates the customers who live only there (real pending-orders check replaces the stand-in), and the app shows a popup. NOT done: automatic release of held orders on reactivation, a pre-cascade review screen. CI result pending.

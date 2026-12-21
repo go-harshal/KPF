@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
+import AccountPopup from '../components/AccountPopup.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
@@ -30,6 +31,9 @@ export default function StatusScreen({ navigation }) {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const status = state.user?.status;
+  // A suspended customer is told in a popup each time this screen opens, and again if the status turns to suspended while it is open.
+  const [popupFor, setPopupFor] = useState(null);
+  const popupOpen = status === 'SUSPENDED' && popupFor !== 'SUSPENDED';
   const variant = VARIANTS[status] ?? VARIANTS.PENDING_APPROVAL;
 
   const load = useCallback(async () => {
@@ -72,6 +76,14 @@ export default function StatusScreen({ navigation }) {
           <Button kind="text" label={t('signOut')} onPress={logout} testID="status-sign-out" />
         </View>
       }>
+      <AccountPopup
+        visible={popupOpen}
+        heading={t('suspendedHeading')}
+        body={t('suspendedPopupBody')}
+        closeLabel={t('popupClose')}
+        onClose={() => setPopupFor('SUSPENDED')}
+        testID="suspended-popup"
+      />
       <Brand />
       <AppText variant="small" tone="muted">
         {t('statusTitle')}

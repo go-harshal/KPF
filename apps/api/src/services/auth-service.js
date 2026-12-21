@@ -142,6 +142,15 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
       await recordFailure(user);
       throw invalidCustomerCredentials();
     }
+    // The password was right, so this person may be told the account was deactivated (the app shows it as a popup, D-0208). Anyone
+    // without the password still gets the same plain failure, so this does not reveal who has an account.
+    if (user.accountStatus === 'DEACTIVATED')
+      throw new ApiError(
+        403,
+        'ACCOUNT_DEACTIVATED',
+        'Account deactivated',
+        'This account has been deactivated and cannot be used to sign in.',
+      );
     if (!CUSTOMER_LOGIN_STATUSES.includes(user.accountStatus)) throw invalidCustomerCredentials();
     await clearFailures(user);
     const created = await createSession(user, { channel: 'MOBILE', deviceName });
