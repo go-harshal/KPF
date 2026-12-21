@@ -275,3 +275,7 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.46 (D-0202: what a notification link may hold)
 - `NotificationResource.actionUrl` is limited by a pattern to `app:/orders/{id}`, `app:/tickets/{id}`, `app:/grievances/{id}` and the lists `app:/orders`, `app:/offers`, `app:/favourites`, `app:/support`.
 - No path, operation (still 251) or required field changed. No server code writes in-app notices yet; this fixes the format they must use.
+
+## draft.47 (D-0205: the staff notification inbox)
+- New `GET /admin/notifications` (`get_admin_notifications`, optional `unreadOnly`) and `POST /admin/notifications/{id}/read` (`post_admin_notifications_id_read`), both self operations of any signed-in management user; operations 251 to 253.
+- New `AdminNotificationResource`: like the customer's, with `actionUrl` limited to `/portal/orders/{id}`, `/portal/tickets/{id}` or `/portal/inventory`.

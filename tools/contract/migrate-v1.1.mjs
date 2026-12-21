@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.46';
+d.info.version = '1.1.0-draft.47';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,57 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.47: the staff notification inbox (D-0205)
+// PRD 17.5 sends in-app notices to staff too (order awaiting review, ticket escalated, low stock). The customer inbox is customer-only, so
+// staff get two operations of their own: list the signed-in staff member's notices and mark one read. The notice has the same shape as the
+// customer's; its link is a management-portal path. Self operations: nobody reads another person's notices.
+defs({
+  AdminNotificationResource: {
+    type: 'object',
+    required: ['id', 'title', 'channel', 'read', 'createdAt'],
+    properties: {
+      id: { type: 'string' },
+      title: ref('BilingualText'),
+      body: ref('BilingualText'),
+      channel: { type: 'string', enum: ['IN_APP'] },
+      read: { type: 'boolean' },
+      createdAt: { ...dt },
+      actionUrl: {
+        type: 'string',
+        maxLength: 300,
+        pattern: '^/portal/(orders|tickets)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$',
+        description:
+          'The management-portal page the notice is about: /portal/orders/{id}, /portal/tickets/{id} or /portal/inventory. Absent when there is none. The portal follows only these forms.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+pageEnvelope('AdminNotificationResource');
+add({
+  method: 'get',
+  path: '/admin/notifications',
+  id: 'get_admin_notifications',
+  tag: 'Notifications',
+  summary: 'Staff notification inbox',
+  desc: "The signed-in staff member's own in-app notices, newest first. Notices go to the active Super Admin and General Manager; every other role gets an empty list. Optional unreadOnly. A notice is written only when the Super Admin has switched its event on for in-app and published its wording.",
+  sec: 'admin',
+  res: 'AdminNotificationResource',
+  list: true,
+  q: [{ name: 'unreadOnly', in: 'query', schema: { type: 'boolean' } }],
+});
+add({
+  method: 'post',
+  path: '/admin/notifications/{id}/read',
+  id: 'post_admin_notifications_id_read',
+  tag: 'Notifications',
+  summary: 'Mark a staff notice read',
+  desc: "Marks one of the signed-in staff member's own notices read. Reading twice is harmless. Another person's notice, or none, answers 404.",
+  sec: 'admin',
+  params: ['id'],
+  status: '204',
+});
+note('N36 draft.47: staff notification inbox, two new operations get_admin_notifications and post_admin_notifications_id_read (D-0205)');
 // ---------------------------------------------------------------- draft.46: what a notification link may hold (D-0202)
 // The owner (2026-12-21): a notification opens its own subject. NotificationResource.actionUrl was a bare string with no stated values, so
 // the app could not know where to go. It is now one of a fixed set of in-app links; anything else is not followed by the app.
@@ -3273,7 +3324,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.46:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.47:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

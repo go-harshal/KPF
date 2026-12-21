@@ -5,6 +5,11 @@ import { ApiError } from '@kpf/shared';
 export function createNotificationHandlers({ notifications }) {
   return {
     get_notifications: { handle: async ({ req, user }) => ({ status: 200, page: await notifications.list({ user, query: req.query }) }) },
+    // The staff inbox (D-0205): the signed-in staff member's own notices. Somebody else's notice answers 404.
+    get_admin_notifications: {
+      handle: async ({ req, user }) => ({ status: 200, page: await notifications.list({ user, query: req.query, staff: true }) }),
+    },
+    post_admin_notifications_id_read: { handle: ({ req, user }) => notifications.markRead({ user, id: req.params.id, staff: true }) },
     post_notifications_id_read: {
       load: async (req, principal) => {
         if (principal.kind !== 'customer') return {};

@@ -253,3 +253,41 @@ export async function purgeAbandonedUploads({ db, storage, hours = 24, clock = (
     );
   return { expired, abandoned, leftovers, temporaryFiles: temporary };
 }
+
+// Tells Super Admin and General Manager once when a stock line falls to the low-stock threshold or below (D-0205, PRD 11.4). The
+// alert is claimed on the stock line itself (lowStockAlertedAt) in one atomic step, so two workers cannot both send it; the flag is
+// cleared when stock is back above the threshold, so the next fall alerts again. No threshold set means no alert. Whole units.
+const unitsText = (micro) => {
+  const m = BigInt(micro);
+  const whole = m / 1_000_000n;
+  const frac = (m % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : String(whole);
+};
+export async function sweepLowStock({ db, notifier, threshold, clock = () => new Date(), batchSize = 100 }) {
+  if (!Number.isInteger(threshold) || threshold < 0) return { cleared: 0, alerted: 0 };
+  const balances = db.collection('inventoryBalances');
+  const limit = BigInt(threshold) * 1_000_000n;
+  const cleared = await balances.updateMany(
+    { lowStockAlertedAt: { $ne: null }, onHandMicro: { $gt: Number(limit) } },
+    { $set: { lowStockAlertedAt: null } },
+  );
+  const low = await balances.find({ onHandMicro: { $lte: Number(limit) }, lowStockAlertedAt: null }, { limit: batchSize }).toArray();
+  let alerted = 0;
+  for (const b of low) {
+    const at = clock();
+    const claimed = await balances.findOneAndUpdate(
+      { _id: b._id, lowStockAlertedAt: null, onHandMicro: { $lte: Number(limit) } },
+      { $set: { lowStockAlertedAt: at } },
+    );
+    if (!claimed) continue;
+    const product = await db.collection('products').findOne({ _id: b.productId }, { projection: { name: 1 } });
+    const r = await notifier.lowStock({
+      balanceId: b._id,
+      productName: product?.name ?? { en: 'A product', hi: 'एक उत्पाद' },
+      quantity: unitsText(b.onHandMicro),
+      episode: at.getTime(),
+    });
+    if (r.written > 0) alerted += 1;
+  }
+  return { cleared: cleared.modifiedCount, alerted };
+}

@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { createInAppNotifier } from '../src/notifications/in-app-notifier.js';
+import { sweepLowStock } from '../src/worker/jobs.js';
 import { createNotificationService } from '../src/services/notification-service.js';
 
 const URI = process.env.MONGODB_URI;
@@ -89,5 +90,71 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     assert.equal(item.read, false);
     assert.equal(item.title.en, 'Order update');
     assert.match(item.body.en, /^Order KPF-2026-0001 is approved$/);
+  });
+
+  test('staff notices pass validation, reach only their owner, repeat safely, and the low-stock sweep alerts once per fall', async () => {
+    const db = ctx.db;
+    const at = new Date();
+    const admin = new ObjectId();
+    const other = new ObjectId();
+    await db.collection('users').insertMany(
+      [
+        { _id: admin, principalType: 'MANAGEMENT', accountStatus: 'ACTIVE', managementRole: 'SUPER_ADMIN' },
+        { _id: other, principalType: 'MANAGEMENT', accountStatus: 'ACTIVE', managementRole: 'ASSISTANT_MANAGER' },
+      ],
+      { bypassDocumentValidation: true },
+    );
+    await db.collection('notificationConfig').updateOne(
+      { _id: 'ROUTING' },
+      {
+        $set: { routes: [{ event: 'LOW_STOCK_ALERT', channels: ['IN_APP'], enabled: true }], version: 3, updatedAt: at },
+        $setOnInsert: { createdAt: at },
+      },
+      { upsert: true, bypassDocumentValidation: true },
+    );
+    const snap = (body) => ({ subject: null, body, version: 1, publishedAt: at });
+    await db.collection('notificationTemplates').insertMany(
+      ['en', 'hi'].map((language) => ({
+        key: 'LOW_STOCK_ALERT',
+        channel: 'IN_APP',
+        language,
+        body: 'x',
+        status: 'PUBLISHED',
+        publishedSnapshot: snap('{{productName}}: {{quantity}}'),
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      })),
+      { bypassDocumentValidation: true },
+    );
+    const productId = new ObjectId();
+    await db.collection('products').insertOne({ _id: productId, name: { en: 'Eggs tray', hi: 'अंडे' } }, { bypassDocumentValidation: true });
+    const balanceId = new ObjectId();
+    await db.collection('inventoryBalances').insertOne(
+      {
+        _id: balanceId,
+        locationCode: 'MAIN',
+        productId,
+        variantId: null,
+        unitCode: 'PCS',
+        onHandMicro: 4_000_000,
+        version: 1,
+        updatedAt: at,
+      },
+      { bypassDocumentValidation: true },
+    );
+    const notifier = createInAppNotifier({ db });
+    assert.deepEqual(await sweepLowStock({ db, notifier, threshold: 10 }), { cleared: 0, alerted: 1 });
+    assert.deepEqual(await sweepLowStock({ db, notifier, threshold: 10 }), { cleared: 0, alerted: 0 });
+    assert.equal(await db.collection('notifications').countDocuments({ staffUserId: admin }), 1);
+    assert.equal(await db.collection('notifications').countDocuments({ staffUserId: other }), 0);
+    const service = createNotificationService({ db });
+    const inbox = await service.list({ user: { _id: admin }, query: {}, staff: true });
+    assert.equal(inbox.items.length, 1);
+    assert.equal(inbox.items[0].actionUrl, '/portal/inventory');
+    assert.equal((await service.list({ user: { _id: other }, query: {}, staff: true })).items.length, 0);
+    await assert.rejects(() => service.markRead({ user: { _id: other }, id: inbox.items[0].id, staff: true }), { status: 404 });
+    await service.markRead({ user: { _id: admin }, id: inbox.items[0].id, staff: true });
+    assert.equal((await service.list({ user: { _id: admin }, query: { unreadOnly: 'true' }, staff: true })).items.length, 0);
   });
 });

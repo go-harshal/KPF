@@ -219,6 +219,8 @@ test('wrapped services return exactly what the real ones return, call the right 
     order: async (e, id, o) => void calls.push(['order', e, id, o.version]),
     ticket: async (e, id, o) => void calls.push(['ticket', e, id, o.statusKey]),
     grievance: async (e, id, o) => void calls.push(['grievance', e, id, o.statusKey]),
+    orderAwaitingReview: async () => {},
+    ticketEscalated: async () => {},
   };
   const orders = {
     marker: 'kept',
@@ -226,11 +228,13 @@ test('wrapped services return exactly what the real ones return, call the right 
     approve: async () => ({ status: 200, data: { id: 'o1', version: 2 } }),
     reject: async () => ({ status: 200, data: { id: 'o1', version: 2 } }),
     staffMove: async () => ({ status: 200, data: { id: 'o1', version: 5 } }),
+    edit: async () => ({ status: 200, data: { id: 'o1', version: 6 } }),
   };
   const tickets = {
     reply: async () => ({ data: { id: 't1', version: 2 } }),
     resolve: async () => ({ data: { id: 't1' } }),
     reopen: async () => ({ data: { id: 't1' } }),
+    escalate: async () => ({ data: { id: 't1' } }),
     other: async () => 'x',
   };
   const grievances = { acknowledge: async () => ({ data: { id: 'g1' } }), resolve: async () => ({ data: { id: 'g1' } }) };

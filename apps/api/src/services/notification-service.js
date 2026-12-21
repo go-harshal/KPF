@@ -29,9 +29,9 @@ export function createNotificationService({ db, clock = () => new Date() }) {
       const row = _id ? await col.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
       return row ? { ownerId: String(row.customerUserId) } : null;
     },
-    async list({ user, query }) {
+    async list({ user, query, staff = false }) {
       const limit = parseLimit(query.limit);
-      const filter = { customerUserId: user._id };
+      const filter = { [staff ? 'staffUserId' : 'customerUserId']: user._id };
       if (query.unreadOnly !== undefined) {
         if (!['true', 'false'].includes(query.unreadOnly)) throw validation('unreadOnly', 'MUST_BE_TRUE_OR_FALSE');
         if (query.unreadOnly === 'true') filter.readAt = null;
@@ -48,11 +48,12 @@ export function createNotificationService({ db, clock = () => new Date() }) {
       const page = rows.slice(0, limit);
       return { items: page.map(toNotificationResource), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
     },
-    async markRead({ user, id }) {
+    async markRead({ user, id, staff = false }) {
+      const who = staff ? 'staffUserId' : 'customerUserId';
       const _id = oidOf(id);
       if (!_id) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
-      const done = await col.updateOne({ _id, customerUserId: user._id, readAt: null }, { $set: { readAt: clock() } });
-      if (done.matchedCount === 0 && !(await col.findOne({ _id, customerUserId: user._id }, { projection: { _id: 1 } })))
+      const done = await col.updateOne({ _id, [who]: user._id, readAt: null }, { $set: { readAt: clock() } });
+      if (done.matchedCount === 0 && !(await col.findOne({ _id, [who]: user._id }, { projection: { _id: 1 } })))
         throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
       return { status: 204 };
     },

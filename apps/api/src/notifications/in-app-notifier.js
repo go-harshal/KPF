@@ -4,10 +4,11 @@
 // A notice is best effort and written after the change has committed, so it can never block or undo an order, ticket or complaint
 // change; a failure is logged and swallowed. The same change never writes twice (dedupe key event:subject:version).
 import { ObjectId } from 'mongodb';
-import { eventOf } from './events.js';
+import { STAFF, eventOf } from './events.js';
 
 const LANGS = ['en', 'hi'];
 // The link forms the contract allows (draft.46). Built here from an id the server itself holds, never from request text.
+const WEB = { order: (id) => `/portal/orders/${id}`, ticket: (id) => `/portal/tickets/${id}`, stock: () => '/portal/inventory' };
 const LINK = { order: (id) => `app:/orders/${id}`, ticket: (id) => `app:/tickets/${id}`, grievance: (id) => `app:/grievances/${id}` };
 
 // The words for {{status}}, per language. Unreviewed drafts (the Hindi especially); the owner's reviewers should check them.
@@ -40,47 +41,91 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
   const templates = db.collection('notificationTemplates');
   const notices = db.collection('notifications');
 
-  /** Writes one notice. Returns { written, reason }. Never throws. */
+  // The routing and wording for an event, as { title, body } in both languages, or { reason } when it is off or unpublished.
+  async function wording(event, audience, details, name) {
+    const ev = eventOf(event);
+    if (!ev || ev.audience !== audience) return { reason: 'NOT_APPLICABLE' };
+    const route = ((await config.findOne({ _id: 'ROUTING' }))?.routes ?? []).find((r) => r.event === event);
+    if (!route?.enabled || !route.channels.includes('IN_APP')) return { reason: 'OFF' };
+    const rows = await templates.find({ key: event, channel: 'IN_APP', language: { $in: LANGS } }).toArray();
+    const snap = Object.fromEntries(rows.map((r) => [r.language, r.publishedSnapshot]));
+    if (!snap.en || !snap.hi) return { reason: 'NOT_PUBLISHED' };
+    const title = {};
+    const body = {};
+    for (const lang of LANGS) {
+      const values = { customerName: name ?? '', ...details(lang) };
+      const allowed = Object.fromEntries(ev.placeholders.map((p) => [p, values[p]]));
+      const text = fill(snap[lang].body, allowed);
+      if (snap[lang].subject) {
+        title[lang] = clip(fill(snap[lang].subject, allowed), 500);
+        body[lang] = clip(text, 500);
+      } else {
+        title[lang] = clip(text, 120);
+        body[lang] = clip(text, 500);
+      }
+    }
+    return { title, body };
+  }
+
+  async function insert(doc) {
+    try {
+      await notices.insertOne({ channel: 'IN_APP', readAt: null, createdAt: clock(), ...doc });
+      return true;
+    } catch (err) {
+      if (err?.code === 11000) return false;
+      throw err;
+    }
+  }
+
+  /** Writes one customer notice. Returns { written, reason }. Never throws. */
   async function deliver({ event, customerUserId, link, subjectId, version, details }) {
     try {
-      const ev = eventOf(event);
-      if (!ev || ev.audience !== 'CUSTOMER' || !customerUserId) return { written: false, reason: 'NOT_APPLICABLE' };
-      const route = ((await config.findOne({ _id: 'ROUTING' }))?.routes ?? []).find((r) => r.event === event);
-      if (!route?.enabled || !route.channels.includes('IN_APP')) return { written: false, reason: 'OFF' };
-      const rows = await templates.find({ key: event, channel: 'IN_APP', language: { $in: LANGS } }).toArray();
-      const snap = Object.fromEntries(rows.map((r) => [r.language, r.publishedSnapshot]));
-      if (!snap.en || !snap.hi) return { written: false, reason: 'NOT_PUBLISHED' };
+      if (!customerUserId) return { written: false, reason: 'NOT_APPLICABLE' };
       const user = await db.collection('users').findOne({ _id: customerUserId }, { projection: { fullName: 1 } });
-      const title = {};
-      const body = {};
-      for (const lang of LANGS) {
-        const values = { customerName: user?.fullName ?? '', ...details(lang) };
-        const allowed = Object.fromEntries(ev.placeholders.map((p) => [p, values[p]]));
-        const text = fill(snap[lang].body, allowed);
-        if (snap[lang].subject) {
-          title[lang] = clip(fill(snap[lang].subject, allowed), 500);
-          body[lang] = clip(text, 500);
-        } else {
-          title[lang] = clip(text, 120);
-          body[lang] = clip(text, 500);
-        }
-      }
-      await notices.insertOne({
+      const w = await wording(event, 'CUSTOMER', details, user?.fullName);
+      if (w.reason) return { written: false, reason: w.reason };
+      const done = await insert({
         customerUserId,
         event,
-        title,
-        body,
-        channel: 'IN_APP',
+        title: w.title,
+        body: w.body,
         actionUrl: link,
-        readAt: null,
         dedupeKey: `${event}:${subjectId}:${version}`,
-        createdAt: clock(),
       });
-      return { written: true };
+      return done ? { written: true } : { written: false, reason: 'DUPLICATE' };
     } catch (err) {
-      if (err?.code === 11000) return { written: false, reason: 'DUPLICATE' };
-      log('warn', 'in-app notice not written', { event, error: err?.message });
+      log('warn', { message: 'in-app notice not written', event, error: err?.name });
       return { written: false, reason: 'ERROR' };
+    }
+  }
+
+  /** Writes one notice for every active Super Admin and General Manager (the staff audience, PRD 11.4 and 17.5). Never throws. */
+  async function deliverStaff({ event, link, subjectId, version, details, customerName }) {
+    try {
+      const w = await wording(event, 'STAFF', details, customerName);
+      if (w.reason) return { written: 0, reason: w.reason };
+      const people = await db
+        .collection('users')
+        .find({ principalType: 'MANAGEMENT', accountStatus: 'ACTIVE', managementRole: { $in: STAFF } }, { projection: { _id: 1 } })
+        .toArray();
+      let written = 0;
+      for (const p of people) {
+        if (
+          await insert({
+            staffUserId: p._id,
+            event,
+            title: w.title,
+            body: w.body,
+            actionUrl: link,
+            dedupeKey: `${event}:${subjectId}:${version}`,
+          })
+        )
+          written += 1;
+      }
+      return { written };
+    } catch (err) {
+      log('warn', { message: 'staff notice not written', event, error: err?.name });
+      return { written: 0, reason: 'ERROR' };
     }
   }
 
@@ -88,6 +133,50 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
 
   return {
     deliver,
+    deliverStaff,
+
+    /** An order is waiting for Super Admin or General Manager review (placed, or sent back by an edit). */
+    async orderAwaitingReview(id, { version } = {}) {
+      const _id = oid(id);
+      const o = _id
+        ? await db.collection('orders').findOne({ _id }, { projection: { customerUserId: 1, orderNumber: 1, version: 1 } })
+        : null;
+      if (!o) return { written: 0, reason: 'NOT_FOUND' };
+      const c = await db.collection('users').findOne({ _id: o.customerUserId }, { projection: { fullName: 1 } });
+      return deliverStaff({
+        event: 'ORDER_AWAITING_REVIEW',
+        link: WEB.order(String(_id)),
+        subjectId: String(_id),
+        version: version ?? o.version,
+        customerName: c?.fullName,
+        details: () => ({ orderNumber: o.orderNumber }),
+      });
+    },
+
+    /** A ticket was escalated. `ticketNumber` carries the ticket's subject line: tickets have no number. */
+    async ticketEscalated(id, { version } = {}) {
+      const _id = oid(id);
+      const t = _id ? await db.collection('tickets').findOne({ _id }, { projection: { title: 1, version: 1 } }) : null;
+      if (!t) return { written: 0, reason: 'NOT_FOUND' };
+      return deliverStaff({
+        event: 'TICKET_ESCALATED',
+        link: WEB.ticket(String(_id)),
+        subjectId: String(_id),
+        version: version ?? t.version,
+        details: () => ({ ticketNumber: t.title }),
+      });
+    },
+
+    /** One stock line is at or below the low-stock threshold. `quantity` is in whole units as text. */
+    async lowStock({ balanceId, productName, quantity, episode }) {
+      return deliverStaff({
+        event: 'LOW_STOCK_ALERT',
+        link: WEB.stock(),
+        subjectId: String(balanceId),
+        version: episode,
+        details: (lang) => ({ productName: productName[lang] ?? productName.en, quantity }),
+      });
+    },
 
     /** `statusKey` names the words for {{status}} (see STATUS_WORDS); defaults to the order's own status. */
     async order(event, id, { version, statusKey } = {}) {
@@ -164,7 +253,14 @@ export function withNotices({ orders, tickets, grievances, notifier }) {
   return {
     orders: {
       ...orders,
-      placeOrder: after(orders, 'placeOrder', (r) => notifier.order('ORDER_PLACED', dataOf(r)?.id, { version: dataOf(r)?.version })),
+      placeOrder: after(orders, 'placeOrder', async (r) => {
+        await notifier.order('ORDER_PLACED', dataOf(r)?.id, { version: dataOf(r)?.version });
+        if (dataOf(r)?.status === 'PENDING_APPROVAL') await notifier.orderAwaitingReview(dataOf(r)?.id, { version: dataOf(r)?.version });
+      }),
+      edit: after(orders, 'edit', async (r) => {
+        // a customer's edit sends the order back to review (owner ruling): staff are told again
+        if (dataOf(r)?.status === 'PENDING_APPROVAL') await notifier.orderAwaitingReview(dataOf(r)?.id, { version: dataOf(r)?.version });
+      }),
       approve: after(orders, 'approve', (r) => notifier.order('ORDER_APPROVED', dataOf(r)?.id, { version: dataOf(r)?.version })),
       reject: after(orders, 'reject', (r) => notifier.order('ORDER_REJECTED', dataOf(r)?.id, { version: dataOf(r)?.version })),
       staffMove: after(orders, 'staffMove', (r, rule) =>
@@ -175,6 +271,7 @@ export function withNotices({ orders, tickets, grievances, notifier }) {
     },
     tickets: {
       ...tickets,
+      escalate: after(tickets, 'escalate', (r) => notifier.ticketEscalated(dataOf(r)?.id, { version: dataOf(r)?.version })),
       reply: after(tickets, 'reply', (r) =>
         notifier.ticket('TICKET_UPDATED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'REPLIED' }),
       ),

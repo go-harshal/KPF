@@ -55,6 +55,8 @@ export const inventoryBalancesSpec = spec(
     onHandMicro: bson('long', { minimum: 0 }),
     version: bson('int', { minimum: 1 }),
     updatedAt: bson('date'),
+    // set when the low-stock alert went out for this stock line, cleared once stock is back above the threshold (D-0205)
+    lowStockAlertedAt: nullable('date'),
   },
   [{ key: { locationCode: 1, productId: 1, variantId: 1 }, options: { name: 'uniq_location_product_variant', unique: true } }],
 );

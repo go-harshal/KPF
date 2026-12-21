@@ -623,6 +623,8 @@ export const OPERATIONS = Object.freeze({
     gate: 'active',
     owned: true,
   },
+  get_admin_notifications: { m: 'GET', p: '/admin/notifications', kind: 'self', principals: ['management'] },
+  post_admin_notifications_id_read: { m: 'POST', p: '/admin/notifications/{id}/read', kind: 'self', principals: ['management'] },
   get_admin_settings: { m: 'GET', p: '/admin/settings', kind: 'management', fn: 'settings', level: 'read' },
   patch_admin_settings_key: {
     m: 'PATCH',

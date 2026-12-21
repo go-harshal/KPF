@@ -16,9 +16,15 @@ export const notificationsSpec = Object.freeze({
   validator: {
     $jsonSchema: {
       bsonType: 'object',
-      required: ['customerUserId', 'title', 'channel', 'readAt', 'createdAt'],
+      required: ['title', 'channel', 'readAt', 'createdAt'],
+      // exactly one recipient: a customer or a staff member (D-0205)
+      oneOf: [
+        { required: ['customerUserId'], not: { required: ['staffUserId'] } },
+        { required: ['staffUserId'], not: { required: ['customerUserId'] } },
+      ],
       properties: {
         customerUserId: bson('objectId'),
+        staffUserId: bson('objectId'),
         title: text(),
         body: { oneOf: [{ bsonType: 'null' }, text()] },
         channel: { enum: NOTIFICATION_CHANNELS },
@@ -35,7 +41,23 @@ export const notificationsSpec = Object.freeze({
     { key: { customerUserId: 1, createdAt: -1, _id: -1 }, options: { name: 'by_customer_newest' } },
     {
       key: { customerUserId: 1, dedupeKey: 1 },
-      options: { name: 'uniq_customer_dedupe', unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
+      options: {
+        name: 'uniq_customer_dedupe',
+        unique: true,
+        partialFilterExpression: { dedupeKey: { $type: 'string' }, customerUserId: { $type: 'objectId' } },
+      },
+    },
+    {
+      key: { staffUserId: 1, createdAt: -1, _id: -1 },
+      options: { name: 'by_staff_newest', partialFilterExpression: { staffUserId: { $type: 'objectId' } } },
+    },
+    {
+      key: { staffUserId: 1, dedupeKey: 1 },
+      options: {
+        name: 'uniq_staff_dedupe',
+        unique: true,
+        partialFilterExpression: { dedupeKey: { $type: 'string' }, staffUserId: { $type: 'objectId' } },
+      },
     },
   ],
 });

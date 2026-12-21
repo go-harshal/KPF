@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.46
+  version: 1.1.0-draft.47
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.46:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.47:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18217,6 +18217,98 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/notifications:
+    get:
+      tags:
+        - Notifications
+      operationId: get_admin_notifications
+      summary: Staff notification inbox
+      description: The signed-in staff member's own in-app notices, newest first. Notices go to the active Super Admin and General Manager; every other role gets an empty list. Optional unreadOnly. A notice is written only when the Super Admin has switched its event on for in-app and published its wording.
+      responses:
+        "200":
+          description: Filtered, permission-scoped page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminNotificationResourcePageEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema:
+            type: boolean
+        - *a1
+        - *a2
+      x-permission-action: notifications:list
+      x-record-scope: own-account
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+  /admin/notifications/{id}/read:
+    post:
+      tags:
+        - Notifications
+      operationId: post_admin_notifications_id_read
+      summary: Mark a staff notice read
+      description: Marks one of the signed-in staff member's own notices read. Reading twice is harmless. Another person's notice, or none, answers 404.
+      responses:
+        "204":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a5
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      x-permission-action: notifications:read
+      x-record-scope: own-account
+      x-audit-event:
+        name: notifications.read
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: self
+      x-authz-principals:
+        - management
   /admin/users/{id}/mfa/requirement:
     post:
       tags:
@@ -25626,6 +25718,53 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    AdminNotificationResource:
+      type: object
+      required:
+        - id
+        - title
+        - channel
+        - read
+        - createdAt
+      properties:
+        id:
+          type: string
+        title:
+          $ref: "#/components/schemas/BilingualText"
+        body:
+          $ref: "#/components/schemas/BilingualText"
+        channel:
+          type: string
+          enum:
+            - IN_APP
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        actionUrl:
+          type: string
+          maxLength: 300
+          pattern: ^/portal/(orders|tickets)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$
+          description: "The management-portal page the notice is about: /portal/orders/{id}, /portal/tickets/{id} or /portal/inventory. Absent when there is none. The portal follows only these forms."
+      additionalProperties: false
+    AdminNotificationResourcePageEnvelope:
+      type: object
+      required:
+        - items
+        - requestId
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminNotificationResource"
+        nextCursor:
+          type:
+            - string
+            - "null"
         requestId:
           type: string
       additionalProperties: false

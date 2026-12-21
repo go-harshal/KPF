@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import SideMenu from '../../components/SideMenu.js';
+import InboxBell from '../../components/InboxBell.js';
 import Preferences from '../../components/Preferences.js';
 import SignOutButton from '../../components/SignOutButton.js';
 import { bff } from '../../lib/bff-instance.js';
@@ -24,6 +25,7 @@ export default async function PortalLayout({ children }) {
     <div className="shell" lang={lang}>
       <header className="shell__bar">
         <strong className="shell__brand">{t.appName}</strong>
+        <InboxBell lang={lang} />
         <Preferences lang={lang} />
         <span className="shell__who">
           {user.fullName || user.email}{' '}
