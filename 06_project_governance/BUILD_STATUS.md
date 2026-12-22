@@ -673,4 +673,4 @@ Order these items again (D-0229). App tests 227 pass, lint clean. CI run 5084016
 
 Orders list status filter (D-0230). App tests 228 pass, lint clean. CI run 50851398795 passed.
 
-Empty cart control (D-0231). App tests 230 pass, lint clean. CI result pending.
+Empty cart control (D-0231). App tests 230 pass, lint clean. CI run 50977453566 passed.
