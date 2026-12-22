@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.81';
+d.info.version = '1.1.0-draft.82';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3981,6 +3981,125 @@ note('N70 draft.79: import type LEDGER_OPENING, the opening balance of customer 
 note('N71 draft.80: wastage and stock issue are recorded as their own kinds of stock change (D-0287)');
 // ---------------------------------------------------------------- draft.81: more dashboard figures (PRD 16.2; D-0289)
 note('N72 draft.81: dashboard figures may be whole percentages (PERCENT) (D-0289)');
+// ---------------------------------------------------------------- draft.82: the business's own statements (PRD 14.1; D-0290)
+{
+  const money = { type: 'integer' };
+  const kind = { type: 'string', enum: ['CASH', 'BANK', 'EXPENSE', 'SUPPLIER'] };
+  const side = { type: 'string', enum: ['DEBIT', 'CREDIT'] };
+  const object = (required, properties) => ({ type: 'object', required, properties, additionalProperties: false });
+  Object.assign(S, {
+    BookAccountResource: object(['id', 'kind', 'name', 'balancePaise', 'currency', 'createdAt'], {
+      id: { type: 'string' },
+      kind,
+      name: { type: 'string' },
+      balancePaise: { ...money, description: 'Debits less credits.' },
+      currency: { type: 'string', const: 'INR' },
+      createdAt: { type: 'string', format: 'date-time' },
+    }),
+    BookAccountRequest: object(['kind', 'name'], {
+      kind: { type: 'string', enum: ['BANK', 'EXPENSE', 'SUPPLIER'], description: 'The cash statement exists already.' },
+      name: { type: 'string', minLength: 2, maxLength: 80 },
+    }),
+    BookEntryRequest: object(['entryType', 'side', 'amountPaise', 'effectiveDate', 'note'], {
+      entryType: { type: 'string', enum: ['OPENING_BALANCE', 'ENTRY'] },
+      side,
+      amountPaise: { type: 'integer', minimum: 0 },
+      effectiveDate: { type: 'string', format: 'date' },
+      note: { type: 'string', minLength: 3, maxLength: 500 },
+    }),
+    BookEntryResource: object(['id', 'entryType', 'side', 'amountPaise', 'postedAt'], {
+      id: { type: 'string' },
+      entryType: { type: 'string', enum: ['OPENING_BALANCE', 'ENTRY', 'COUNTER_CASH'] },
+      side,
+      amountPaise: money,
+      currency: { type: 'string', const: 'INR' },
+      description: { type: 'string' },
+      postedAt: { type: 'string', format: 'date-time' },
+      createdBy: ref('ActorResource'),
+    }),
+  });
+  S.BookStatementResource = object(['account', 'entries', 'openingBalancePaise', 'closingBalancePaise'], {
+    account: ref('BookAccountResource'),
+    entries: { type: 'array', items: ref('BookEntryResource') },
+    openingBalancePaise: money,
+    debitTotalPaise: money,
+    creditTotalPaise: money,
+    closingBalancePaise: money,
+    from: { type: 'string', format: 'date' },
+    to: { type: 'string', format: 'date' },
+    nextCursor: { type: 'string', description: 'Present when older entries exist.' },
+  });
+  pageEnvelope('BookAccountResource');
+  envelope('BookAccountResource');
+  envelope('BookStatementResource');
+  const idem = { $ref: '#/components/parameters/IdempotencyKey' };
+  const common = { tag: 'Ledgers', sec: 'admin', roles: ['SUPER_ADMIN'] };
+  add({
+    ...common,
+    method: 'get',
+    path: '/admin/books',
+    id: 'get_admin_books',
+    summary: "The business's cash, bank, expense and supplier statements",
+    desc: 'Super Admin only. All statements in one page, each with its balance. The cash statement is made on first use.',
+    res: 'BookAccountResource',
+    list: true,
+  });
+  add({
+    ...common,
+    method: 'post',
+    path: '/admin/books',
+    id: 'post_admin_books',
+    summary: 'Add a bank, expense or supplier statement',
+    desc: 'Super Admin only, with a recent second check. 409 STATEMENT_EXISTS for the same kind and name. Requires Idempotency-Key.',
+    req: 'BookAccountRequest',
+    res: 'BookAccountResource',
+    status: '201',
+    q: [idem],
+  });
+  add({
+    ...common,
+    method: 'get',
+    path: '/admin/books/{id}/statement',
+    id: 'get_admin_books_id_statement',
+    summary: 'Entries of one statement',
+    desc: 'The latest entries, oldest first. The cash statement includes counter cash from the customer statements, as money in.',
+    res: 'BookStatementResource',
+    params: ['id'],
+    q: [
+      { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 } },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+    ],
+  });
+  add({
+    ...common,
+    method: 'post',
+    path: '/admin/books/{id}/entries',
+    id: 'post_admin_books_id_entries',
+    summary: 'Add an entry to a statement',
+    desc: 'Super Admin only, with a recent critical second check. Entries cannot be changed or removed. One opening balance per statement (409 OPENING_BALANCE_EXISTS). Cash and bank: debit is money in. Expense: debit is money spent. Supplier: credit is money owed to them. Requires Idempotency-Key.',
+    req: 'BookEntryRequest',
+    res: 'BookAccountResource',
+    status: '201',
+    params: ['id'],
+    q: [idem],
+  });
+  for (const [path, method, action, audit] of [
+    ['/admin/books', 'get', 'books:list'],
+    ['/admin/books', 'post', 'books:create', 'books.create'],
+    ['/admin/books/{id}/statement', 'get', 'books:view'],
+    ['/admin/books/{id}/entries', 'post', 'books:add_entry', 'books.add_entry'],
+  ]) {
+    const op = d.paths[path][method];
+    op['x-permission-action'] = action;
+    if (audit) {
+      op['x-idempotency-required'] = true;
+      op['x-audit-event'] = { name: audit, fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
+    }
+  }
+  S.ExportRequest.properties.exportType.enum.splice(S.ExportRequest.properties.exportType.enum.indexOf('LEDGER') + 1, 0, 'BOOK');
+  d.paths['/admin/exports'].post.description += ' BOOK (filters accountId): one cash, bank, expense or supplier statement.';
+}
+note("N73 draft.82: the business's cash, bank, expense and supplier statements (D-0290)");
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4427,7 +4546,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.81:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.82:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 11, customer 55, management 184, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 11, customer 55, management 188, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
 
 ## 2. Policy table
 
@@ -85,6 +85,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | ledgers | GM | read | ALL |  | OWNER | Q-01: no scope limit for General Manager (6.3) |
 | ledgers | AM | read | ALL |  | OWNER | Q-02: Assistant Manager reads what General Manager reads (6.4) |
 | ledgers | MK | read | MARKETING_SCOPE |  | PRD | 6.5 "related customer ledger balances" |
+| books | SA | read,configure | ALL |  | PRD-INTERPRETED | 14.2 "Super Admin manages ... opening balances, supplier historical balance treatment" |
 | reports | SA | read | ALL |  | PRD | 6.2 "manage ... reports" |
 | reports | GM | read | ALL |  | INFERRED | 6.3 view data within scope |
 | reports | AM | read | ALL |  | INFERRED | 6.4 |
@@ -139,6 +140,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | cashCollection | SA | override | INFERRED | cash correction is not mentioned in the PRD; limited to the one Super Admin |
 | payments | GM | read | INFERRED | 6.3 "view data within the General Manager permission scope" |
 | payments | AM | read | INFERRED | 6.4 reads what General Manager can see |
+| books | SA | read,configure | PRD-INTERPRETED | 14.2 "Super Admin manages ... opening balances, supplier historical balance treatment" |
 | reports | GM | read | INFERRED | 6.3 view data within scope |
 | reports | AM | read | INFERRED | 6.4 |
 | imports | SA | read,create,write | INFERRED | PRD requires CSV/Excel import and Super Admin validation of templates (19; Appendix B item 11) but names no other role |
@@ -448,6 +450,10 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_ledgers_id_statement | management | ledgers.read | SA GM AM MK |  |
 | post_admin_ledgers_id_opening_balance | management | ledgers.configure | SA | step-up |
 | post_admin_ledger_adjustments | management | ledgers.configure | SA | step-up |
+| get_admin_books | management | books.read | SA |  |
+| post_admin_books | management | books.configure | SA | step-up |
+| get_admin_books_id_statement | management | books.read | SA |  |
+| post_admin_books_id_entries | management | books.configure | SA | step-up |
 | get_invoices_id | customer |  | customer (active) | owned |
 | get_invoices_id_download | customer |  | customer (active) | owned |
 | get_admin_reports_sales_monthly | management | reports.read | SA GM AM |  |

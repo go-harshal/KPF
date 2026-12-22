@@ -234,6 +234,13 @@ export const POLICY = Object.freeze({
     ASSISTANT_MANAGER: [g(['read'], 'ALL', OWN, 'Q-02: Assistant Manager reads what General Manager reads (6.4)')],
     MARKETING: [g(['read'], 'MARKETING_SCOPE', PRD, '6.5 "related customer ledger balances"')],
   },
+  // The business's own cash, bank, expense and supplier statements (D-0290). Nobody but the Super Admin is given them: PRD 6 names
+  // no other role for the business's money (the customer statements above are a separate function).
+  books: {
+    SUPER_ADMIN: [
+      g(['read', 'configure'], 'ALL', INT, '14.2 "Super Admin manages ... opening balances, supplier historical balance treatment"'),
+    ],
+  },
   reports: {
     SUPER_ADMIN: [g(['read'], 'ALL', PRD, '6.2 "manage ... reports"')],
     GENERAL_MANAGER: [g(['read'], 'ALL', INF, '6.3 view data within scope')],

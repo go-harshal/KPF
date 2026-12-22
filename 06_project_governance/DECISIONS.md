@@ -1113,3 +1113,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not covered.** Payment, invoice and collection figures; SLA compliance; average units per order (units differ between products); stock conflicts. The new Hindi card names are unreviewed.
 
+## D-0290 — Cash, bank, expense and supplier statements (2026-12-22)
+
+**Requirement.** PRD 14.1 lists transaction statements for customer accounts, supplier historical and opening balances, cash, bank, Razorpay clearing, expenses and adjustments; 14.2 says a transaction statement is enough, not double entry.
+
+**Decision (mine).** Super Admin only, to read and to write: PRD 6 names no other role for the business's money. One cash statement; any number of bank, expense and supplier statements (limit 200). Entries are only added, with a date, an amount and a note; one opening balance per statement. Balance is debit less credit: money held for cash and bank, money spent for an expense, and a negative figure for what is owed to a supplier. Counter cash is not copied: the cash statement reads it from the customer statements, so it cannot be entered twice. Each statement exports to Excel.
+
+**Not covered.** Razorpay clearing (waits for payments). A transfer between two statements is two entries made by hand: a counter-cash deposit is not moved from Cash to Bank by the bank transaction number. No supplier master (PRD 14.1 excludes it). Accountant check of the direction rule is needed. The new Hindi words are unreviewed.
+

@@ -47,6 +47,14 @@ business data in the order given there (settings, farm location, units, categori
 **Payments:** there is no online payment yet. An approved order waits at "Payment pending" until counter cash is recorded and
 confirmed (below). Do not hand over goods against an order that is not "Processing" or later.
 
+## Business statements (Super Admin only)
+
+**Business statements** holds the cash, bank, expense and supplier statements. **Add a statement** for each bank account, each kind
+of expense and each supplier; the cash statement is already there. Open one, **Add an entry** (the first can be the opening
+balance), or **Download as Excel**. Counter cash appears on the cash statement by itself. When you take cash to the bank, add a
+"Money out" entry on Cash and a "Money in" entry on the bank statement. Entries cannot be changed; put a mistake right with
+another entry. This is not your accountant's books.
+
 ## Cash at the counter (Super Admin only)
 
 Switch it on once: **Settings → Cash at the counter → Allow counter cash → Save** (asks for your authenticator code).

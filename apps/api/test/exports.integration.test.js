@@ -13,6 +13,7 @@ import { createFileStorage } from '../src/uploads/storage.js';
 import { createExportService } from '../src/services/export-service.js';
 import { createDashboardService } from '../src/services/dashboard-service.js';
 import { createLedgerService } from '../src/services/ledger-service.js';
+import { createBookService } from '../src/services/book-service.js';
 import { totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
@@ -209,6 +210,7 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
       storage,
       dashboard: createDashboardService({ db: ctx.db }),
       ledger: createLedgerService({ client: null, db: ctx.db }),
+      books: createBookService({ client: null, db: ctx.db }),
     });
   const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
   const jobs = () => ctx.db.collection('exportJobs');
@@ -384,6 +386,119 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     assert.match(sheet, /<v>2500<\/v>/);
     assert.match(sheet, /inlineStr"><is><t xml:space="preserve">=1\+1 old cash book/, 'text, never a formula');
     assert.doesNotMatch(sheet, /<f>/);
+  });
+
+  test('cash, bank, expense and supplier statements: Super Admin only, add-only, counter cash counted once (D-0290)', async () => {
+    await jobs().deleteMany({});
+    const cashEntry = (amountPaise, txnAt, description) =>
+      ctx.db.collection('ledgerEntries').insertOne({
+        accountId: new ObjectId(),
+        customerUserId: new ObjectId(),
+        entryType: 'PAYMENT_CASH',
+        side: 'CREDIT',
+        amountPaise,
+        txnAt: new Date(txnAt),
+        sourceType: 'RECEIPT',
+        sourceId: rand(8),
+        description,
+        createdBy: null,
+        createdAt: new Date(),
+      });
+    await ctx.db.collection('ledgerEntries').deleteMany({ entryType: 'PAYMENT_CASH' });
+
+    for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+      assert.equal((await call('GET', '/admin/books', { token: as(role) })).status, 403, role);
+    assert.equal((await call('GET', '/admin/books')).status, 401);
+    const first = await call('GET', '/admin/books', { token: T() });
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal(first.json.items.length, 1);
+    const cash = first.json.items[0];
+    assert.deepEqual([cash.kind, cash.name, cash.balancePaise], ['CASH', 'Cash', 0]);
+    assert.equal((await call('GET', '/admin/books', { token: T() })).json.items.length, 1, 'made once');
+
+    const add = (body, headers = idem(), token = T()) => call('POST', '/admin/books', { token, body, headers });
+    assert.equal((await add({ kind: 'CASH', name: 'Second till' })).status, 422);
+    assert.equal((await add({ kind: 'BANK', name: ' ' })).status, 422);
+    assert.equal((await add({ kind: 'BANK', name: 'Current account' }, {})).status, 400, 'Idempotency-Key is required');
+    assert.equal((await add({ kind: 'BANK', name: 'Current account' }, idem(), as('GENERAL_MANAGER'))).status, 403);
+    const key = idem();
+    const bank = await add({ kind: 'BANK', name: 'Current  account' }, key);
+    assert.equal(bank.status, 201, JSON.stringify(bank.json));
+    assert.equal(bank.json.data.name, 'Current account');
+    assert.equal((await add({ kind: 'BANK', name: 'Current  account' }, key)).json.data.id, bank.json.data.id, 'a repeat is the same one');
+    const again = await add({ kind: 'BANK', name: 'CURRENT ACCOUNT' });
+    assert.equal(again.status, 409);
+    assert.equal(again.json.code, 'STATEMENT_EXISTS');
+    const supplier = (await add({ kind: 'SUPPLIER', name: 'Feed seller' })).json.data;
+
+    const enter = (id, over = {}, headers = idem(), token = T()) =>
+      call('POST', `/admin/books/${id}/entries`, {
+        token,
+        headers,
+        body: { entryType: 'ENTRY', side: 'DEBIT', amountPaise: 5000, effectiveDate: '2026-05-02', note: 'test entry', ...over },
+      });
+    for (const bad of [
+      { amountPaise: 0 },
+      { amountPaise: -1 },
+      { effectiveDate: '2999-01-01' },
+      { effectiveDate: '2026-02-30' },
+      { note: 'x' },
+    ])
+      assert.equal((await enter(cash.id, bad)).status, 422, JSON.stringify(bad));
+    assert.equal((await enter(cash.id, {}, idem(), as('GENERAL_MANAGER'))).status, 403);
+    assert.equal((await enter(String(new ObjectId()))).status, 404);
+    const opening = { entryType: 'OPENING_BALANCE', amountPaise: 100000, effectiveDate: '2026-04-01', note: 'till on 1 April' };
+    assert.equal((await enter(cash.id, opening)).status, 201);
+    const twice = await enter(cash.id, opening);
+    assert.equal(twice.status, 409);
+    assert.equal(twice.json.code, 'OPENING_BALANCE_EXISTS');
+    await cashEntry(30000, '2026-05-01T06:00:00Z', 'KPF-ORD-000000000001');
+    const spent = idem();
+    const out = { side: 'CREDIT', amountPaise: 20000, effectiveDate: '2026-05-03', note: 'paid to bank' };
+    const paid = await enter(cash.id, out, spent);
+    assert.equal(paid.json.data.balancePaise, 110000, 'opening 1000 + counter cash 300 - 200');
+    assert.equal((await enter(cash.id, out, spent)).json.data.balancePaise, 110000, 'a repeat adds nothing');
+
+    const statement = (await call('GET', `/admin/books/${cash.id}/statement`, { token: T() })).json.data;
+    assert.deepEqual(
+      statement.entries.map((e) => [e.entryType, e.side, e.amountPaise]),
+      [
+        ['OPENING_BALANCE', 'DEBIT', 100000],
+        ['COUNTER_CASH', 'DEBIT', 30000],
+        ['ENTRY', 'CREDIT', 20000],
+      ],
+    );
+    assert.deepEqual(
+      [statement.openingBalancePaise, statement.debitTotalPaise, statement.creditTotalPaise, statement.closingBalancePaise],
+      [0, 130000, 20000, 110000],
+    );
+    const latest = (await call('GET', `/admin/books/${cash.id}/statement?limit=1`, { token: T() })).json.data;
+    assert.deepEqual([latest.openingBalancePaise, latest.closingBalancePaise, latest.entries.length], [130000, 110000, 1]);
+    const older = (await call('GET', `/admin/books/${cash.id}/statement?limit=1&cursor=${latest.nextCursor}`, { token: T() })).json.data;
+    assert.deepEqual([older.entries[0].entryType, older.openingBalancePaise, older.closingBalancePaise], ['COUNTER_CASH', 100000, 130000]);
+    assert.equal((await call('GET', `/admin/books/${cash.id}/statement`, { token: as('MARKETING') })).status, 403);
+
+    // Owing a supplier is a negative balance; counter cash is on the cash statement only.
+    await enter(supplier.id, { side: 'CREDIT', amountPaise: 70000, note: 'old dues' });
+    const owed = (await call('GET', `/admin/books/${supplier.id}/statement`, { token: T() })).json.data;
+    assert.equal(owed.closingBalancePaise, -70000);
+    assert.equal(owed.entries.length, 1);
+    assert.equal(await ctx.db.collection('auditEvents').countDocuments({ action: 'BOOK_ENTRY_ADDED', targetId: cash.id }), 2);
+
+    const request = { exportType: 'BOOK', filters: { accountId: cash.id } };
+    assert.equal((await ask('GENERAL_MANAGER', request)).status, 403);
+    assert.equal((await ask('SUPER_ADMIN', { exportType: 'BOOK', filters: { accountId: String(new ObjectId()) } })).status, 404);
+    const made = await ask('SUPER_ADMIN', request);
+    assert.equal(made.status, 202, JSON.stringify(made.json));
+    assert.deepEqual(await worker().processQueued(), { built: 1, failed: 0 });
+    const file = await fetchFile(made.json.data.id, T());
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('content-disposition'), /filename="kpf-book-[0-9a-f]{6}\.xlsx"$/);
+    const sheet = strFromU8(unzipSync(new Uint8Array(file.bytes))['xl/worksheets/sheet1.xml']);
+    assert.match(sheet, /Counter cash received/);
+    assert.match(sheet, /KPF-ORD-000000000001/);
+    assert.match(sheet, /<v>1100<\/v>/);
+    await ctx.db.collection('ledgerEntries').deleteMany({ entryType: 'PAYMENT_CASH' });
   });
 
   test('a file is removed once its time is up: status EXPIRED, download is 410, and the stored file is gone', async () => {

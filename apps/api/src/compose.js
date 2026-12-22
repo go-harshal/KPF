@@ -64,6 +64,8 @@ import { maskBody } from './services/masking.js';
 import { createSettingsHandlers } from './handlers/settings-handlers.js';
 import { createCashHandlers } from './handlers/cash-handlers.js';
 import { createLedgerHandlers } from './handlers/ledger-handlers.js';
+import { createBookHandlers } from './handlers/book-handlers.js';
+import { createBookService } from './services/book-service.js';
 import { createCashService } from './services/cash-service.js';
 import { createLedgerService } from './services/ledger-service.js';
 import { createCouponService } from './services/coupon-service.js';
@@ -187,7 +189,16 @@ export function buildApp({
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
   const ledgerService = createLedgerService({ client, db, clock });
-  const exportService = createExportService({ client, db, storage, dashboard: dashboardService, ledger: ledgerService, clock });
+  const bookService = createBookService({ client, db, clock });
+  const exportService = createExportService({
+    client,
+    db,
+    storage,
+    dashboard: dashboardService,
+    ledger: ledgerService,
+    books: bookService,
+    clock,
+  });
   const importService = createImportService({
     client,
     db,
@@ -244,6 +255,7 @@ export function buildApp({
     ...createBankNumberHandlers({ bankNumbers }),
     ...createCashHandlers({ cashService }),
     ...createLedgerHandlers({ ledgerService }),
+    ...createBookHandlers({ bookService }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
     ...createMfaRequirementHandlers({ mfaRequirement }),

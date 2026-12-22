@@ -21,6 +21,7 @@ const FILTER_KEYS = {
   SALES_MONTHLY: ['year', 'month', 'pinCodeId', 'customerType'],
   SALES_YEARLY: ['financialYear', 'pinCodeId', 'customerType'],
   LEDGER: ['accountId'],
+  BOOK: ['accountId'],
 };
 const LEDGER_EXPORT_MAX_ROWS = 10000;
 const LEDGER_WORDS = {
@@ -30,6 +31,8 @@ const LEDGER_WORDS = {
   PAYMENT_ONLINE: 'Online payment',
   ADJUSTMENT: 'Correction',
 };
+const BOOK_WORDS = { OPENING_BALANCE: 'Opening balance', ENTRY: 'Entry', COUNTER_CASH: 'Counter cash received' };
+const BOOK_KIND_WORDS = { CASH: 'Cash', BANK: 'Bank', EXPENSE: 'Expense', SUPPLIER: 'Supplier' };
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (path, message) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
@@ -38,7 +41,7 @@ const validation = (path, message) =>
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createExportService({ client, db, storage, dashboard, ledger, clock = () => new Date() }) {
+export function createExportService({ client, db, storage, dashboard, ledger, books, clock = () => new Date() }) {
   const jobs = db.collection(EXPORT_JOBS);
 
   const audit = (action, job, actor, { ip, requestId }, after = null) =>
@@ -164,8 +167,54 @@ export function createExportService({ client, db, storage, dashboard, ledger, cl
     );
   }
 
+  // One cash, bank, expense or supplier statement (PRD 14.3; D-0290): every entry, oldest first, with the running balance.
+  async function bookFile(job) {
+    const { account, rows } = await books.exportRows(job.filters.accountId, LEDGER_EXPORT_MAX_ROWS);
+    const stamp = iso(clock());
+    const who = job.requestedByName ?? 'Super Admin';
+    const bold = (v) => ({ v, bold: true });
+    const rupees = (paise) => ({ v: paise / 100 });
+    let balance = 0;
+    const lines = rows.slice(0, LEDGER_EXPORT_MAX_ROWS).map((e) => {
+      const amount = Number(e.amountPaise);
+      balance += e.side === 'DEBIT' ? amount : -amount;
+      return [
+        { v: indiaDay(e.txnAt) },
+        { v: BOOK_WORDS[e.entryType] ?? e.entryType },
+        { v: e.description ?? '' },
+        e.side === 'DEBIT' ? rupees(amount) : { v: '' },
+        e.side === 'CREDIT' ? rupees(amount) : { v: '' },
+        rupees(balance),
+      ];
+    });
+    return buildXlsx(
+      [
+        {
+          name: 'Statement',
+          widths: [14, 24, 40, 14, 14, 14],
+          rows: [
+            [bold(`CONFIDENTIAL - Kunal Poultry Farms - statement - exported by ${who} on ${stamp}`)],
+            [bold(BOOK_KIND_WORDS[account.kind] ?? account.kind), { v: account.name }],
+            [bold('Balance (INR)'), rupees(account.balancePaise)],
+            [{ v: 'A transaction statement, not a statutory book of account. Balance is debit less credit.' }],
+            ...(rows.length > LEDGER_EXPORT_MAX_ROWS ? [[bold(`Only the first ${LEDGER_EXPORT_MAX_ROWS} entries are in this file.`)]] : []),
+            [],
+            ['Date', 'Entry', 'Details', 'Debit', 'Credit', 'Balance'].map(bold),
+            ...lines,
+          ],
+        },
+      ],
+      {
+        title: 'Transaction statement',
+        header: 'CONFIDENTIAL - Kunal Poultry Farms',
+        footer: `Exported by ${who} on ${stamp}`,
+      },
+    );
+  }
+
   async function fileFor(job) {
     if (job.exportType === 'LEDGER') return ledgerFile(job);
+    if (job.exportType === 'BOOK') return bookFile(job);
     if (job.exportType !== 'AUDIT')
       return workbookFor(job, await dashboard.salesFigures({ kind: KIND[job.exportType], query: job.filters, scope: null }));
     const events = await readAuditEvents(db, { filter: auditQuery(job.filters, job.createdAt), limit: AUDIT_EXPORT_MAX_ROWS });
@@ -285,6 +334,7 @@ export function createExportService({ client, db, storage, dashboard, ledger, cl
       const filters = checkBody(body);
       // Reading the figures once now refuses bad periods, accounts and filters before a job is queued.
       if (body.exportType === 'LEDGER') await ledger.exportRows(filters.accountId, 1);
+      else if (body.exportType === 'BOOK') await books.exportRows(filters.accountId, 1);
       else await dashboard.salesFigures({ kind: KIND[body.exportType], query: filters, scope: null });
       return queue({ actor, exportType: body.exportType, filters, idem, scope: 'post_admin_exports', status: 202, baseUrl, ip, requestId });
     },

@@ -14,6 +14,7 @@ import { SETTINGS_SPECS } from './settings.js';
 import { NOTIFICATION_SPECS } from './notifications.js';
 import { EXPORT_SPECS } from './exports.js';
 import { LEDGER_SPECS } from './ledgers.js';
+import { BOOK_SPECS } from './books.js';
 import { COUPON_SPECS } from './coupons.js';
 import { devicesSpec } from './devices.js';
 import { favouritesSpec } from './favourites.js';
@@ -37,6 +38,7 @@ export const COLLECTION_SPECS = Object.freeze([
   userRestrictionsSpec,
   ...AUTH_SPECS,
   ...LEDGER_SPECS,
+  ...BOOK_SPECS,
   fileAssetsSpec,
   geoNodesSpec,
   marketingPinAssignmentsSpec,

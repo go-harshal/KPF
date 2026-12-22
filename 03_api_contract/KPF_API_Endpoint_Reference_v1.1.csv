@@ -277,3 +277,7 @@ GET,/admin/catalogue/categories/{id}/history,get_admin_catalogue_categories_id_h
 POST,/admin/catalogue/categories/{id}/restore,post_admin_catalogue_categories_id_restore,Catalogue administration,Bring back an earlier version of a category,CatalogueRestoreRequest,CategoryResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/tickets/{id}/reopen,post_tickets_id_reopen,Support,Reopen your resolved ticket,TicketReopenRequest,TicketResourceEnvelope,Bearer token,
 POST,/admin/cash-collections/{id}/withdraw,post_admin_cash_collections_id_withdraw,Cash collection administration,Withdraw a cash entry the customer has not answered,ReasonRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/books,get_admin_books,Ledgers,"The business's cash, bank, expense and supplier statements",,BookAccountResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/books,post_admin_books,Ledgers,"Add a bank, expense or supplier statement",BookAccountRequest,BookAccountResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/books/{id}/statement,get_admin_books_id_statement,Ledgers,Entries of one statement,,BookStatementResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/books/{id}/entries,post_admin_books_id_entries,Ledgers,Add an entry to a statement,BookEntryRequest,BookAccountResourceEnvelope,Admin session cookie,SUPER_ADMIN

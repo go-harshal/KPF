@@ -611,6 +611,17 @@ export const OPERATIONS = Object.freeze({
     level: 'configure',
     stepUp: 'critical',
   },
+  get_admin_books: { m: 'GET', p: '/admin/books', kind: 'management', fn: 'books', level: 'read' },
+  post_admin_books: { m: 'POST', p: '/admin/books', kind: 'management', fn: 'books', level: 'configure', stepUp: true },
+  get_admin_books_id_statement: { m: 'GET', p: '/admin/books/{id}/statement', kind: 'management', fn: 'books', level: 'read' },
+  post_admin_books_id_entries: {
+    m: 'POST',
+    p: '/admin/books/{id}/entries',
+    kind: 'management',
+    fn: 'books',
+    level: 'configure',
+    stepUp: 'critical',
+  },
   get_invoices_id: { m: 'GET', p: '/invoices/{id}', kind: 'customer', principals: ['customer'], gate: 'active', owned: true },
   get_invoices_id_download: {
     m: 'GET',

@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-64 collections.
+66 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -899,6 +899,42 @@ Indexes:
 
 - `uniq_customer_address`: customerUserId, addressId — unique
 - `by_time`: createdAt (newest first), _id (newest first)
+
+### bookAccounts
+
+The business's cash, bank, expense and supplier statements.
+
+| Field | Type | Required |
+|---|---|---|
+| kind | `CASH`, `BANK`, `EXPENSE`, `SUPPLIER` | yes |
+| name | string | yes |
+| nameKey | string | yes |
+| createdBy | null or object |  |
+| createdAt | date | yes |
+
+Indexes:
+
+- `uniq_kind_name`: kind, nameKey — unique
+
+### bookEntries
+
+Entries on those statements. Only added, never changed.
+
+| Field | Type | Required |
+|---|---|---|
+| accountId | objectId | yes |
+| entryType | `OPENING_BALANCE`, `ENTRY` | yes |
+| side | `DEBIT`, `CREDIT` | yes |
+| amountPaise | int or long or double | yes |
+| txnAt | date | yes |
+| description | string | yes |
+| createdBy | object | yes |
+| createdAt | date | yes |
+
+Indexes:
+
+- `by_account_time`: accountId, txnAt (newest first), _id (newest first)
+- `uniq_opening`: accountId — unique; only rows that have the value
 
 ### ledgerEntries
 

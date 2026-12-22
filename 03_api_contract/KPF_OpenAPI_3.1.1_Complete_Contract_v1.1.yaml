@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.81
+  version: 1.1.0-draft.82
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.81:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.82:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -10283,7 +10283,7 @@ paths:
         - Exports
       operationId: post_admin_exports
       summary: Queue a permitted XLSX export
-      description: "Super Admin only; needs a recent second check. Queues an Excel export and answers 202 with the job. Built types: SALES_MONTHLY (filters year and month, optional pinCodeId and customerType) and SALES_YEARLY (financialYear, optional pinCodeId and customerType); any other type is 422 EXPORT_TYPE_NOT_AVAILABLE. Every file carries a confidential banner, a printed header and footer, and the name of the person who asked. At most 5 unfinished exports per person (409 EXPORT_LIMIT_REACHED). Requires Idempotency-Key."
+      description: "Super Admin only; needs a recent second check. Queues an Excel export and answers 202 with the job. Built types: SALES_MONTHLY (filters year and month, optional pinCodeId and customerType) and SALES_YEARLY (financialYear, optional pinCodeId and customerType); any other type is 422 EXPORT_TYPE_NOT_AVAILABLE. Every file carries a confidential banner, a printed header and footer, and the name of the person who asked. At most 5 unfinished exports per person (409 EXPORT_LIMIT_REACHED). Requires Idempotency-Key. BOOK (filters accountId): one cash, bank, expense or supplier statement."
       responses:
         "202":
           description: Accepted for asynchronous processing or secure handoff creation.
@@ -20451,6 +20451,236 @@ paths:
         SUPER_ADMIN: ALL
       x-required-roles:
         - SUPER_ADMIN
+  /admin/books:
+    get:
+      tags:
+        - Ledgers
+      operationId: get_admin_books
+      summary: The business's cash, bank, expense and supplier statements
+      description: Super Admin only. All statements in one page, each with its balance. The cash statement is made on first use.
+      responses:
+        "200":
+          description: Filtered, permission-scoped page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAccountResourcePageEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - *a2
+        - *a3
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: books:list
+      x-authz-kind: management
+      x-authz-function: books
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-record-scope: global
+    post:
+      tags:
+        - Ledgers
+      operationId: post_admin_books
+      summary: Add a bank, expense or supplier statement
+      description: Super Admin only, with a recent second check. 409 STATEMENT_EXISTS for the same kind and name. Requires Idempotency-Key.
+      responses:
+        "201":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAccountResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - &a35
+          $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookAccountRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: books:create
+      x-idempotency-required: true
+      x-audit-event:
+        name: books.create
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: standard
+      x-authz-function: books
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-record-scope: global
+  /admin/books/{id}/statement:
+    get:
+      tags:
+        - Ledgers
+      operationId: get_admin_books_id_statement
+      summary: Entries of one statement
+      description: The latest entries, oldest first. The cash statement includes counter cash from the customer statements, as money in.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookStatementResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: books:view
+      x-authz-kind: management
+      x-authz-function: books
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-record-scope: global
+  /admin/books/{id}/entries:
+    post:
+      tags:
+        - Ledgers
+      operationId: post_admin_books_id_entries
+      summary: Add an entry to a statement
+      description: "Super Admin only, with a recent critical second check. Entries cannot be changed or removed. One opening balance per statement (409 OPENING_BALANCE_EXISTS). Cash and bank: debit is money in. Expense: debit is money spent. Supplier: credit is money owed to them. Requires Idempotency-Key."
+      responses:
+        "201":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookAccountResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - *a35
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookEntryRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: books:add_entry
+      x-idempotency-required: true
+      x-audit-event:
+        name: books.add_entry
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: books
+      x-authz-level: configure
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-record-scope: global
 components:
   securitySchemes:
     bearerAuth:
@@ -21447,7 +21677,7 @@ components:
           type: array
           items:
             type: string
-        category: &a35
+        category: &a36
           type: string
           enum:
             - ADJUSTMENT
@@ -21829,6 +22059,7 @@ components:
             - SALES_MONTHLY
             - SALES_YEARLY
             - LEDGER
+            - BOOK
             - AUDIT
             - USERS
             - PRODUCTS
@@ -22498,16 +22729,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a43
+        challengeId: &a46
           type: string
-        methods: &a44
+        methods: &a47
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a45
+        expiresAt: &a48
           type: string
           format: date-time
       additionalProperties: false
@@ -23806,7 +24037,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a37
+        dateRange: &a38
           type: object
           required:
             - range
@@ -25752,7 +25983,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a35
+        category: *a36
       additionalProperties: false
     UnitResource:
       type: object
@@ -27213,7 +27444,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a36
+        routes: &a37
           type: array
           items:
             type: object
@@ -27247,7 +27478,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a36
+        routes: *a37
         expectedVersion:
           type: integer
           minimum: 0
@@ -28160,7 +28391,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a37
+        dateRange: *a38
         basis:
           type: string
           const: ORDER_DATE
@@ -28253,20 +28484,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a38
+        opened: &a39
           type: integer
           minimum: 0
-        resolved: *a38
-        openNow: *a38
-        escalatedNow: *a38
-        reopenedNow: *a38
-        awaitingFirstResponse: *a38
-        averageFirstResponseHours: &a39
+        resolved: *a39
+        openNow: *a39
+        escalatedNow: *a39
+        reopenedNow: *a39
+        awaitingFirstResponse: *a39
+        averageFirstResponseHours: &a40
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a39
+        averageResolutionHours: *a40
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -28286,7 +28517,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a38
+              count: *a39
         breakdown:
           type: array
           items:
@@ -28314,9 +28545,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a38
-              openNow: *a38
-              resolved: *a38
+              opened: *a39
+              openNow: *a39
+              resolved: *a39
       required:
         - from
         - to
@@ -28373,10 +28604,10 @@ components:
         - area
         - access
       properties:
-        area: &a40
+        area: &a41
           type: string
           maxLength: 40
-        access: &a41
+        access: &a42
           type: string
           enum:
             - VIEW_ONLY
@@ -28409,8 +28640,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a40
-              access: *a41
+              area: *a41
+              access: *a42
               setByRole:
                 type: string
                 enum:
@@ -28545,7 +28776,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a42
+        updatedAt: &a43
           type: string
           format: date-time
         updatedBy:
@@ -28570,7 +28801,7 @@ components:
           type: array
           items:
             type: string
-        at: *a42
+        at: *a43
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -28593,7 +28824,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a42
+        publishedAt: *a43
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -28679,6 +28910,183 @@ components:
         - CASH_AWAITING_CONFIRMATION
         - CAPTURED_REFUND_REQUIRED
       description: "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid."
+    BookAccountResource:
+      type: object
+      required:
+        - id
+        - kind
+        - name
+        - balancePaise
+        - currency
+        - createdAt
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum:
+            - CASH
+            - BANK
+            - EXPENSE
+            - SUPPLIER
+        name:
+          type: string
+        balancePaise:
+          type: integer
+          description: Debits less credits.
+        currency:
+          type: string
+          const: INR
+        createdAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    BookAccountRequest:
+      type: object
+      required:
+        - kind
+        - name
+      properties:
+        kind:
+          type: string
+          enum:
+            - BANK
+            - EXPENSE
+            - SUPPLIER
+          description: The cash statement exists already.
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+      additionalProperties: false
+    BookEntryRequest:
+      type: object
+      required:
+        - entryType
+        - side
+        - amountPaise
+        - effectiveDate
+        - note
+      properties:
+        entryType:
+          type: string
+          enum:
+            - OPENING_BALANCE
+            - ENTRY
+        side: &a44
+          type: string
+          enum:
+            - DEBIT
+            - CREDIT
+        amountPaise:
+          type: integer
+          minimum: 0
+        effectiveDate:
+          type: string
+          format: date
+        note:
+          type: string
+          minLength: 3
+          maxLength: 500
+      additionalProperties: false
+    BookEntryResource:
+      type: object
+      required:
+        - id
+        - entryType
+        - side
+        - amountPaise
+        - postedAt
+      properties:
+        id:
+          type: string
+        entryType:
+          type: string
+          enum:
+            - OPENING_BALANCE
+            - ENTRY
+            - COUNTER_CASH
+        side: *a44
+        amountPaise: &a45
+          type: integer
+        currency:
+          type: string
+          const: INR
+        description:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        createdBy:
+          $ref: "#/components/schemas/ActorResource"
+      additionalProperties: false
+    BookStatementResource:
+      type: object
+      required:
+        - account
+        - entries
+        - openingBalancePaise
+        - closingBalancePaise
+      properties:
+        account:
+          $ref: "#/components/schemas/BookAccountResource"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookEntryResource"
+        openingBalancePaise: *a45
+        debitTotalPaise: *a45
+        creditTotalPaise: *a45
+        closingBalancePaise: *a45
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        nextCursor:
+          type: string
+          description: Present when older entries exist.
+      additionalProperties: false
+    BookAccountResourcePageEnvelope:
+      type: object
+      required:
+        - items
+        - requestId
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookAccountResource"
+        nextCursor:
+          type:
+            - string
+            - "null"
+        requestId:
+          type: string
+      additionalProperties: false
+    BookAccountResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/BookAccountResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    BookStatementResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/BookStatementResource"
+        requestId:
+          type: string
+      additionalProperties: false
     PublicAcknowledgement:
       type: object
       required:
@@ -28710,9 +29118,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a43
-        methods: *a44
-        expiresAt: *a45
+        challengeId: *a46
+        methods: *a47
+        expiresAt: *a48
         provisioning:
           type: object
           required:
@@ -28736,9 +29144,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a43
-        methods: *a44
-        expiresAt: *a45
+        challengeId: *a46
+        methods: *a47
+        expiresAt: *a48
         recoveryCodes:
           type: array
           minItems: 10
