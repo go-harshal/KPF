@@ -596,3 +596,18 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - Nothing is deleted by the app. A request is sent to the business, which checks who is asking and records the outcome. The deletion screen says records required by law are kept for the required period; the periods are not stated because none are approved.
 - The Hindi text is a draft and has not been reviewed by the owner.
 
+## D-0234 — Web to API inside one server may use plain http (2026-12-22)
+
+In production the web server calls the API over https. Inside one server's private container network there is no certificate to use, so
+plain http is accepted only when `KPF_API_ORIGIN_PRIVATE_HTTP=true` **and** the API host is a single word (a container name such as `api`,
+which cannot be a public address). Anything else is still refused.
+
+## D-0235 — First deployment on one server (proposed, 2026-12-22)
+
+- **Proposal:** one Linux server in Mumbai running API, worker, web and an HTTPS proxy with Docker Compose; database a managed MongoDB
+  replica set. One domain: `/api/v1` to the API, everything else to the web app.
+- **Differs from the Blueprint**, which recommends ECS Fargate behind a load balancer and WAF with secrets in Secrets Manager. The single
+  server has no WAF, no automatic failover and keeps secrets in a file readable by the server's administrator.
+- **Why:** it can be set up by one person before 2027-01-05. The same container images run on ECS later.
+- **Owner approval:** not yet asked. Nothing has been deployed.
+

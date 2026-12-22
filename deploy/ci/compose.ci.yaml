@@ -1,0 +1,15 @@
+# CI only: the production stack plus a throwaway TLS MongoDB. No real data, no real secrets, no public certificate.
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--tlsMode', 'requireTLS', '--tlsCertificateKeyFile', '/certs/mongo.pem', '--tlsCAFile', '/certs/ca.pem', '--tlsAllowConnectionsWithoutCertificates']
+    volumes:
+      - ./certs:/certs:ro
+  migrate:
+    volumes: &certs
+      - assets:/data/assets
+      - ./certs:/certs:ro
+  api:
+    volumes: *certs
+  worker:
+    volumes: *certs

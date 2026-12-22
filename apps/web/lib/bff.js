@@ -22,7 +22,11 @@ const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'i
 const RETURN_RESPONSE_HEADERS = ['content-type', 'etag', 'retry-after', 'content-disposition', 'x-request-id', 'content-language'];
 const TOKEN_KEYS = new Set(['accessToken', 'refreshToken', 'sessionToken']);
 
-export function parseApiOrigin(value, { production = false } = {}) {
+// In production the API must be reached over https. The one exception has to be asked for (KPF_API_ORIGIN_PRIVATE_HTTP=true): plain http
+// to a single-word host name, which only resolves inside a private container network, never on the internet (D-0234).
+const PRIVATE_NAME = /^(?!localhost$)[a-z][a-z0-9-]{0,62}$/;
+
+export function parseApiOrigin(value, { production = false, privateHttp = false } = {}) {
   if (!value) return null;
   let u;
   try {
@@ -31,7 +35,7 @@ export function parseApiOrigin(value, { production = false } = {}) {
     return null;
   }
   if (!['http:', 'https:'].includes(u.protocol) || u.pathname !== '/' || u.search || u.hash || u.username || u.password) return null;
-  if (production && u.protocol !== 'https:') return null;
+  if (production && u.protocol !== 'https:' && !(privateHttp && PRIVATE_NAME.test(u.hostname))) return null;
   return u.origin;
 }
 

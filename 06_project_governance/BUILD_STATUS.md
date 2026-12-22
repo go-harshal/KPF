@@ -677,4 +677,6 @@ Empty cart control (D-0231). App tests 230 pass, lint clean. CI run 50977453566 
 
 Public customer web pages and fixed e-mail links (D-0232). Local tests pass, web build ok. CI run 51000675913 passed.
 
-"Privacy and my data" page in the customer app, with account deletion request (D-0233). Local mobile tests pass. CI result pending.
+"Privacy and my data" page in the customer app, with account deletion request (D-0233). Local mobile tests pass. CI run 51001331529 passed.
+
+Deployment package in `deploy/` (images, compose, HTTPS proxy, settings template, runbook). Not run on a real server. CI result pending.

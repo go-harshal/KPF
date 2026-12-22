@@ -1,0 +1,12 @@
+.git
+.github
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+apps/mobile
+evidence
+deploy/.env
+data/geography/reports
+*.keystore
+*.jks

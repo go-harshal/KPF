@@ -1,0 +1,77 @@
+# Deployment runbook (single server)
+
+One Linux server runs the API, the background worker, the web app and an HTTPS proxy with Docker Compose. The database is a managed MongoDB
+replica set outside the server. The Blueprint's target is AWS ECS; the same images can move there later (D-0235).
+
+## What you need before the first start
+
+| Item | Notes |
+|---|---|
+| Server | Ubuntu LTS in Mumbai (ap-south-1), 2 vCPU. 4 GB RAM without the file scanner, 8 GB with it. Disk 40 GB or more. |
+| Domain | An A record pointing to the server's public address. |
+| Open ports | 80 and 443 only, plus SSH from your own address. |
+| MongoDB | Managed replica set (for example MongoDB Atlas, Mumbai) with backups switched on. Allow only the server's address. |
+| E-mail | An SMTP account and a sender address on your domain, with SPF and DKIM set up as the provider describes. |
+| Software | Docker Engine with the Compose plugin, and git. |
+
+## First start
+
+    git clone https://github.com/go-harshal/KPF.git kpf && cd kpf/deploy
+    cp env.production.example .env
+    openssl rand -base64 48        # paste into SESSION_HMAC_SECRET
+    openssl rand -base64 32        # paste into MFA_SECRET_ENCRYPTION_KEY
+    nano .env                      # fill every REQUIRED line
+    chmod 600 .env
+    docker compose up -d --build
+    docker compose ps              # api and web must say "healthy"
+    curl https://YOUR-DOMAIN/api/v1/health
+
+Keep a copy of `.env` in a password manager. If `MFA_SECRET_ENCRYPTION_KEY` is lost, every management account must set up its
+authenticator again.
+
+## Create the Super Admin (once)
+
+    docker compose exec api node apps/api/scripts/create-bootstrap-claim.js --email you@your-domain --name "Your Name"
+
+The setup token is printed once and expires in one hour. Open `https://YOUR-DOMAIN/setup`, enter it, set the password and add the
+authenticator app.
+
+## Load the served places
+
+Registration refuses every address until the location list is loaded. Prepare the CSV as `docs/GEOGRAPHY_IMPORT.md` describes, then:
+
+    docker compose cp served-places.csv api:/tmp/served-places.csv
+    docker compose exec api node apps/api/scripts/import-geography.js --file /tmp/served-places.csv --operator "Your Name"
+    # read the report, then run the same line again with --yes at the end
+
+## Publish Terms and Privacy Notice
+
+In the web app open Content, fill in the final text and publish. The app and `https://YOUR-DOMAIN/legal/privacy` show the published
+version. Google Play asks for that address and for `https://YOUR-DOMAIN/legal/account-deletion`.
+
+## Update to a newer version
+
+    cd kpf && git pull && cd deploy
+    docker compose up -d --build
+    docker compose ps
+
+## Roll back
+
+    cd kpf && git checkout <the previous commit> && cd deploy && docker compose up -d --build
+
+A newer version may have added fields or indexes to the database; older code ignores extra fields. Take a database snapshot before every update.
+
+## Backups
+
+- Database: the managed service's backups. Test a restore before launch.
+- Uploaded files (product pictures, attachments, exports) are in the Docker volume `kpf_assets`. Copy it off the server daily:
+
+      docker run --rm -v kpf_assets:/data:ro -v "$PWD":/out debian:bookworm-slim tar czf /out/assets-$(date +%F).tar.gz -C /data .
+
+## When something is wrong
+
+- `docker compose ps` shows what is down. `docker compose logs --tail 100 api` (or `web`, `worker`, `proxy`) shows why.
+- "Invalid environment" lists the settings to fix in `.env`; then `docker compose up -d`.
+- No e-mail arrives: check `docker compose logs worker` for "smtp server check failed", then the provider's own log.
+- No certificate: the domain must point to this server and ports 80 and 443 must be open. See `docker compose logs proxy`.
+- A lost authenticator: `docs/MFA_RECOVERY_RUNBOOK.md`.

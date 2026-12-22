@@ -1,0 +1,106 @@
+# Single-server deployment. The database is not here: it is a managed MongoDB replica set (MONGODB_URI in .env).
+# Run from this folder:  docker compose up -d --build      See RUNBOOK.md.
+name: kpf
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-api: &api
+  image: kpf-api:local
+  build:
+    context: ..
+    dockerfile: deploy/api.Dockerfile
+  env_file: [.env]
+  environment: &api-env
+    NODE_ENV: production
+    PORT: '3000'
+    ASSET_STORAGE_DIR: /data/assets
+    TRUST_PROXY_HOPS: '1'
+    API_PUBLIC_URL: https://${KPF_DOMAIN:?set KPF_DOMAIN in deploy/.env}
+    PUBLIC_WEB_BASE_URL: https://${KPF_DOMAIN}
+    CLAMD_HOST: clamav
+  volumes:
+    - assets:/data/assets
+  logging: *logging
+
+services:
+  # Creates and updates the database collections and indexes, then exits. Safe to run every time.
+  migrate:
+    <<: *api
+    command: ['node', 'apps/api/scripts/ensure-collections.js']
+    restart: 'no'
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *api
+    command: ['node', 'apps/api/src/worker/run.js']
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: kpf-web:local
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      NODE_ENV: production
+      KPF_API_ORIGIN: http://api:3000
+      KPF_API_ORIGIN_PRIVATE_HTTP: 'true'
+      KPF_CONTACT_EMAIL: ${KPF_CONTACT_EMAIL:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  proxy:
+    image: caddy:2
+    ports: ['80:80', '443:443']
+    environment:
+      KPF_DOMAIN: ${KPF_DOMAIN}
+      KPF_TLS_DIRECTIVE: ${KPF_TLS_DIRECTIVE:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    logging: *logging
+
+  # Malware scan of uploaded files. Starts only when .env says COMPOSE_PROFILES=scanner (with UPLOAD_SCANNER=clamd).
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [scanner]
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    logging: *logging
+
+volumes:
+  assets:
+  caddy_data:
+  caddy_config:
+  clamav_db:

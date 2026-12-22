@@ -1,0 +1,16 @@
+# One public address. /api/v1 goes to the API (the phone app and the payment provider call it); everything else to the web app.
+# Caddy obtains and renews the certificate by itself once the domain points at this server and ports 80 and 443 are open.
+{$KPF_DOMAIN} {
+	{$KPF_TLS_DIRECTIVE}
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 30MB
+	}
+	handle /api/v1/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

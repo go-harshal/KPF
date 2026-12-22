@@ -62,3 +62,9 @@ jobs:
       - name: MongoDB logs on failure
         if: failure()
         run: docker logs kpf-mongo 2>&1 | tail -60
+  deploy:
+    # The production images are built and the whole stack is started once, against a throwaway database.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: deploy/ci/smoke.sh

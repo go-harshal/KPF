@@ -43,6 +43,14 @@ test('parseApiOrigin accepts only a bare origin, and https in production', () =>
   assert.equal(parseApiOrigin('http://x', { production: true }), null);
 });
 
+test('P1-569 in production plain http is accepted only when asked for, and only for a one-word private host name', () => {
+  const opts = { production: true, privateHttp: true };
+  assert.equal(parseApiOrigin('http://api:3000', opts), 'http://api:3000');
+  for (const bad of ['http://api.example.org', 'http://10.0.0.5:3000', 'http://localhost:3000', 'http://[::1]:3000'])
+    assert.equal(parseApiOrigin(bad, opts), null, bad);
+  assert.equal(parseApiOrigin('http://api:3000', { production: true }), null);
+});
+
 test('cookies: HttpOnly Secure Strict for the session, readable for the CSRF value, both cleared on sign-out', () => {
   const [a, c] = sessionCookies({ accessToken: 'T', csrfToken: 'C', maxAgeSeconds: 100 });
   assert.match(a, new RegExp(`^${ADMIN_COOKIE}=T; HttpOnly; Path=/; Secure; SameSite=Strict; Max-Age=100$`));
