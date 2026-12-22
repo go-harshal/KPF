@@ -680,6 +680,27 @@ def assisted(browser, page, watch, state):
     watch.take()
     print('own draft cannot be approved: ok')
     state['assistedPending'] = True
+    customer_import(page, watch, state)
+
+def customer_import(page, watch, state):
+    """PRD 19.1: a list of customers becomes drafts that each customer finishes (D-0318)."""
+    page.goto(f'{WEB}/portal/data'); settle(page)
+    page.get_by_label('What the file holds').select_option('CUSTOMERS')
+    text = ('full_name,mobile,email,business_name,customer_types,address_line1,pin_code\r\n'
+            'Sample Listed,9876500055,listed@kpf.test,Listed Stores,SHOP_OWNER,9 Market Road,455001\r\n')
+    page.set_input_files('main input[type=file]', files=[{'name': 'customers.csv', 'mimeType': 'text/csv', 'buffer': text.encode()}])
+    button(page, 'Upload and check the file')
+    page.wait_for_selector('text=1 rows read: 1 can be posted')
+    expect_clean(page, watch, 'customer import checked')
+    page.get_by_label(re.compile('^I have the right to use these details')).check()
+    button(page, 'Post 1 rows')
+    step_up(page, state)
+    page.wait_for_selector('text=The drafts were created.')
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'customer import')
+    page.goto(f'{WEB}/portal/onboarding/assisted'); settle(page)
+    page.wait_for_selector('text=Sample Listed')
+    expect_clean(page, watch, 'the imported draft is listed')
 
 def approve_order(page, watch, state):
     page.goto(f'{WEB}/portal/orders'); settle(page)

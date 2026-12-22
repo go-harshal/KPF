@@ -93,6 +93,9 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 
 ## Customers
 
+- A list of existing customers can be brought in from a file: **Imports and exports → Customers (as drafts)**. Nobody gets an
+  account from the file: send each draft's link from **Assisted sign-up**, within 30 days (columns in `docs/IMPORT_TEMPLATES.md`).
+
 - **Customers** lists them. Open one to change details, allowed types or pricing class (Super Admin), or to **Suspend account**,
   **Deactivate account** or **Reactivate account**. A reason is asked for and recorded.
 - A Super Admin can fill in a registration for a customer; another person (General Manager) must approve it.

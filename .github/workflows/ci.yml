@@ -123,7 +123,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm ci --prefix apps/mobile
-      - run: ./gradlew assembleRelease --no-daemon
+      # Tried twice: the build downloads its plugins, and the plugin site sometimes does not answer. A real build error fails both times.
+      - run: ./gradlew assembleRelease --no-daemon || { sleep 30; ./gradlew assembleRelease --no-daemon; }
         working-directory: apps/mobile/android
   e2e:
     # The whole system on a throwaway database: first set-up, catalogue, price, stock, sign-up, approval and an order, driving the

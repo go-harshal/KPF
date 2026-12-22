@@ -20,6 +20,7 @@ import {
   publishScheduled,
   purgeAbandonedDrafts,
   purgeAbandonedUploads,
+  purgeUnpostedCustomerImports,
   purgeUnverifiedRegistrations,
   sendQueuedEmails,
   sweepCouponExpiry,
@@ -110,6 +111,7 @@ const timers = [
   every(60 * 60 * 1000, 'coupon-expiry', () => sweepCouponExpiry({ db, notifier })),
   every(60 * 60 * 1000, 'purge', () => purgeUnverifiedRegistrations({ db, days: env.unverifiedRegistrationPurgeDays })),
   every(60 * 60 * 1000, 'drafts', () => purgeAbandonedDrafts({ db, days: env.draftPurgeDays })),
+  every(60 * 60 * 1000, 'customer-import-files', () => purgeUnpostedCustomerImports({ db, storage, days: env.draftPurgeDays })),
   every(60 * 60 * 1000, 'uploads', () => purgeAbandonedUploads({ db, storage, hours: uploadPolicy.ABANDONED_UPLOAD_HOURS })),
 ];
 log('info', { message: 'worker started', purgeDays: env.unverifiedRegistrationPurgeDays, draftPurgeDays: env.draftPurgeDays });

@@ -18,6 +18,7 @@ import { createConformanceMiddleware } from '../src/http/response-conformance.js
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
 import { createFileStorage } from '../src/uploads/storage.js';
+import { purgeUnpostedCustomerImports } from '../src/worker/jobs.js';
 
 const URI = process.env.MONGODB_URI;
 if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
@@ -204,11 +205,10 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal((await call('GET', '/admin/imports', { token: SA() })).status, 200);
   });
 
-  test('the other import types are not built, a wrong type or a file that is not yours is refused', async () => {
+  test('a wrong type or a file that is not yours is refused', async () => {
     const f = await file('sku,quantity\nEGG-TRAY,1\n');
-    const types = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'CUSTOMERS', fileAssetId: f }, headers: idem() });
+    const types = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'STAFF', fileAssetId: f }, headers: idem() });
     assert.equal(types.status, 422);
-    assert.equal(types.json.code, 'IMPORT_TYPE_NOT_AVAILABLE');
     assert.equal((await create(f, SA(), { dryRun: false })).status, 422);
     assert.equal((await create('not-an-id')).status, 422);
     assert.equal((await create(String(new ObjectId()))).status, 404);
@@ -650,5 +650,143 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     const many = (await make(`supplier,amount,balance_type,as_of_date\n${'X,1,OWED,2026-01-31\n'.repeat(150)}`)).json.data;
     const all = (await validate(many.id, { mapping: { ...mapping, note: undefined } })).json.data;
     assert.deepEqual([all.rejectedRows, all.errors.length], [150, 150]);
+  });
+
+  // One served place with PIN code 455001, and a switched-off one with 455002.
+  async function area() {
+    const nodes = ctx.db.collection('geoNodes');
+    const add = async (type, parentId, code, active = true) =>
+      (
+        await nodes.insertOne({
+          type,
+          parentId,
+          code,
+          nameEn: `Sample ${type}`,
+          nameHi: 'नमूना',
+          active,
+          sortOrder: 0,
+          version: 1,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+      ).insertedId;
+    const state = await add('STATE', null, 'ST1');
+    const district = await add('DISTRICT', state, 'DI1');
+    const taluka = await add('TALUKA', district, 'TA1');
+    const served = await add('VILLAGE_CITY', taluka, 'VI1');
+    const closed = await add('VILLAGE_CITY', taluka, 'VI2', false);
+    const pin = await add('PIN_CODE', served, '455001');
+    await add('PIN_CODE', closed, '455002');
+    return { pin };
+  }
+
+  test('customers become drafts: a dry run writes nothing, each passing row is one draft, and the file is not kept (D-0318)', async () => {
+    const { pin } = await area();
+    const head = 'full_name,mobile,email,business_name,customer_types,address_line1,pin_code';
+    const row = (over = {}) => {
+      const r = {
+        fullName: 'Sample Trader',
+        mobile: '9876500001',
+        email: 'trader@example.test',
+        businessName: 'Sample Traders',
+        types: 'trader;shop owner',
+        address: '12 Sample Road',
+        pin: '455001',
+        ...over,
+      };
+      return [r.fullName, r.mobile, r.email, r.businessName, r.types, r.address, r.pin].join(',');
+    };
+    const other = (n) => ({ mobile: `98765001${n}`, email: `row${n}@example.test` });
+    const staffEmail = (await ctx.db.collection('users').findOne({ _id: new ObjectId(staff.GENERAL_MANAGER.id) })).email;
+    const csv = [
+      head,
+      row(), // line 2
+      row({ ...other('10'), types: 'CUSTOMER' }), // 3
+      row({ ...other('11'), mobile: '12345' }), // 4
+      row({ ...other('12'), types: 'WHOLESALER' }), // 5
+      row({ ...other('13'), pin: '455002' }), // 6: switched off
+      row({ ...other('14'), pin: '999999' }), // 7
+      row({ ...other('15'), email: 'TRADER@example.test' }), // 8
+      row({ ...other('16'), email: staffEmail }), // 9
+      row({ ...other('17'), address: 'x' }), // 10
+      row({ ...other('19'), businessName: '' }), // 11
+    ].join('\r\n');
+    const mapping = {
+      fullName: 'full_name',
+      mobile: 'mobile',
+      email: 'email',
+      businessName: 'business_name',
+      customerTypes: 'customer_types',
+      addressLine1: 'address_line1',
+      pinCode: 'pin_code',
+    };
+    const assetId = await file(csv);
+    const { storageKey } = await ctx.db.collection('fileAssets').findOne({ _id: new ObjectId(assetId) });
+    const created = await call('POST', '/admin/imports', {
+      token: SA(),
+      body: { importType: 'CUSTOMERS', fileAssetId: assetId },
+      headers: idem(),
+    });
+    assert.equal(created.status, 202, JSON.stringify(created.json));
+    const id = created.json.data.id;
+    const drafts = () => ctx.db.collection('users').countDocuments({ principalType: 'CUSTOMER', accountStatus: 'DRAFT' });
+    const before = await drafts();
+    const v = (await validate(id, { mapping })).json.data;
+    assert.equal(v.status, 'VALIDATED', JSON.stringify(v));
+    assert.deepEqual([v.rowCount, v.validRows, v.rejectedRows], [10, 2, 8]);
+    assert.deepEqual(Object.fromEntries(v.errors.map((e) => [e.line, `${e.field}:${e.code}`])), {
+      4: 'mobile:MOBILE_NOT_VALID',
+      5: 'customerTypes:CUSTOMER_TYPES_NOT_VALID',
+      6: 'pinCode:PIN_CODE_NOT_FOUND_OR_INACTIVE',
+      7: 'pinCode:PIN_CODE_NOT_FOUND_OR_INACTIVE',
+      8: 'email:DUPLICATE_IN_FILE',
+      9: 'email:ACCOUNT_EXISTS',
+      10: 'addressLine1:TEXT_TOO_SHORT',
+      11: 'businessName:FIELD_REQUIRED',
+    });
+    assert.equal(await drafts(), before, 'a dry run makes no draft');
+
+    const done = await commit(id, { validationToken: v.validationToken, confirmed: true });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.deepEqual([done.json.data.committedRows, done.json.data.rejectedRows], [2, 8]);
+    assert.equal(await drafts(), before + 2);
+    const user = await ctx.db.collection('users').findOne({ emailKey: 'trader@example.test' });
+    assert.equal(user.passwordHash, null, 'no password: the customer sets it');
+    assert.equal(await ctx.db.collection('consentRecords').countDocuments({ userId: user._id }), 0, 'no consent is assumed');
+    const profile = await ctx.db.collection('customerProfiles').findOne({ userId: user._id });
+    assert.equal(profile.approval.status, 'DRAFT');
+    assert.deepEqual(profile.requestedCustomerTypes, ['TRADER', 'SHOP_OWNER']);
+    assert.equal(String(profile.primaryPinCodeId), String(pin));
+    const listed = await call('GET', '/admin/onboarding/drafts', { token: SA() });
+    assert.ok(
+      listed.json.items.some((d) => d.id === String(user._id)),
+      'the draft is on the assisted sign-up list',
+    );
+
+    const job = await ctx.db.collection('importJobs').findOne({ _id: new ObjectId(id) });
+    assert.deepEqual(job.rows, [], 'the personal details are not kept with the job');
+    await assert.rejects(storage.read('assets', storageKey, { maxBytes: 100000 }), 'nor is the file');
+    const again = await commit(id, { validationToken: v.validationToken, confirmed: true });
+    assert.equal(again.status, 200);
+    assert.equal(await drafts(), before + 2, 'posting again makes nothing');
+  });
+
+  test('a customer file that is never posted is emptied after the draft period (D-0318)', async () => {
+    const assetId = await file('full_name\nSample Person\n');
+    const { storageKey } = await ctx.db.collection('fileAssets').findOne({ _id: new ObjectId(assetId) });
+    const created = await call('POST', '/admin/imports', {
+      token: SA(),
+      body: { importType: 'CUSTOMERS', fileAssetId: assetId },
+      headers: idem(),
+    });
+    const id = created.json.data.id;
+    const day = 24 * 60 * 60 * 1000;
+    assert.equal((await purgeUnpostedCustomerImports({ db: ctx.db, storage, days: 30 })).purged, 0, 'a new file is left alone');
+    const later = () => new Date(Date.now() + 31 * day);
+    assert.equal((await purgeUnpostedCustomerImports({ db: ctx.db, storage, days: 30, clock: later })).purged, 1);
+    await assert.rejects(storage.read('assets', storageKey, { maxBytes: 100 }));
+    const job = await ctx.db.collection('importJobs').findOne({ _id: new ObjectId(id) });
+    assert.equal(job.status, 'FAILED');
+    assert.equal((await purgeUnpostedCustomerImports({ db: ctx.db, storage, days: 30, clock: later })).purged, 0);
   });
 });

@@ -233,7 +233,8 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
       };
     },
 
-    async create({ body, actor, assignedPins = [], ip, requestId }) {
+    // `within(session)` lets the customer import record the row in the same transaction that makes the draft (D-0318).
+    async create({ body, actor, assignedPins = [], ip, requestId, within }) {
       const data = check(body, actor, assignedPins);
       const placeCopies = await geography.resolveServiceableAddress(body.address);
       if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
@@ -277,6 +278,7 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
             at,
           });
           await insertCustomerRecords(db, session, docs);
+          if (within) await within(session);
           await appendAuditEvent(
             db,
             auditEvent('onboarding.draft.create', actor, userDoc._id, null, auditView(docs.profile, userDoc, docs.address), {

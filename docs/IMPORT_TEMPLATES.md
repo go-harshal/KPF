@@ -79,6 +79,29 @@ An entered balance cannot be edited or removed; put a mistake right with a corre
 An entered balance cannot be edited or removed; put a mistake right with a correction on the Ledgers page. A name is matched
 without regard to capital letters, so check spellings: "Feed Mill" and "Feed Mills" become two suppliers.
 
+## Customers (creates drafts, not accounts)
+
+Each row becomes a draft on **Assisted sign-up**. Make the link for each draft and send it to the customer; they check the
+details, confirm their e-mail, set a password and accept the terms themselves. Then you approve them as usual.
+
+A draft nobody finishes is removed after the draft period (`DRAFT_PURGE_DAYS`, 30), counted from the day it was made, so import
+only as many as you can follow up. The file and the rows read from it are deleted once posted, or after the same period.
+
+| Column | Needed | What to write |
+|---|---|---|
+| full_name | yes | The person's name, 2 to 120 characters |
+| mobile | yes | 10-digit Indian mobile number; must not be in use |
+| email | yes | Their own e-mail address; must not be in use. The sign-up link check is sent there |
+| business_name | yes | 2 to 150 characters |
+| customer_types | yes | TRADER, RESTAURANT, SHOP_OWNER, CUSTOMER, separated by `;` |
+| address_line1 | yes | 3 to 200 characters. Write the customer's own village here |
+| address_line2, landmark | no | |
+| pin_code | yes | A PIN code in your area list. It decides the village or city, taluka, district and state |
+| alternate_mobile | no | 10-digit mobile number |
+| gstin | no | |
+
+Only add people who have agreed that you may hold their details; ask your lawyer if unsure.
+
 ## Not built
 
-Imports of customers and users; rollback of a batch.
+Import of staff users (add them on the Staff page; each gets their own activation link); rollback of a batch.

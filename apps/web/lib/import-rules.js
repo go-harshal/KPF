@@ -54,12 +54,33 @@ const SUPPLIER_FIELDS = Object.freeze(
     ['note', false],
   ].map(([id, required]) => Object.freeze({ id, required })),
 );
+const CUSTOMER_FIELDS = Object.freeze(
+  [
+    ['fullName', true],
+    ['mobile', true],
+    ['email', true],
+    ['businessName', true],
+    ['customerTypes', true],
+    ['addressLine1', true],
+    ['addressLine2', false],
+    ['landmark', false],
+    ['pinCode', true],
+    ['alternateMobile', false],
+    ['gstin', false],
+  ].map(([id, required]) => Object.freeze({ id, required })),
+);
 // The templates have the headings only. No sample rows: nothing here may be taken for real stock or a real price.
 export const TEMPLATE_HEADINGS = Object.freeze(['sku', 'variant_code', 'quantity']);
 export const TEMPLATE_CSV = `${TEMPLATE_HEADINGS.join(',')}\r\n`;
 export const TEMPLATE_FILE_NAME = 'opening-stock-template.csv';
 export const IMPORT_KINDS = Object.freeze({
   OPENING_STOCK: { fields: IMPORT_FIELDS, template: TEMPLATE_CSV, fileName: TEMPLATE_FILE_NAME },
+  CUSTOMERS: {
+    fields: CUSTOMER_FIELDS,
+    template:
+      'full_name,mobile,email,business_name,customer_types,address_line1,address_line2,landmark,pin_code,alternate_mobile,gstin\r\n',
+    fileName: 'customer-template.csv',
+  },
   PRICES: {
     fields: PRICE_FIELDS,
     template: 'sku,variant_code,customer_type,pin_code,pricing_class,price,min_quantity,max_quantity,effective_from\r\n',
@@ -110,6 +131,14 @@ const GUESS = {
   balanceType: ['balance_type', 'type'],
   asOfDate: ['as_of_date', 'date'],
   note: ['note', 'remarks'],
+  fullName: ['full_name', 'full name', 'customer_name'],
+  mobile: ['mobile', 'mobile_number', 'phone'],
+  businessName: ['business_name', 'business name', 'shop_name'],
+  addressLine1: ['address_line1', 'address_line_1'],
+  addressLine2: ['address_line2', 'address_line_2'],
+  landmark: ['landmark'],
+  alternateMobile: ['alternate_mobile'],
+  gstin: ['gstin'],
   descriptionEn: ['description_en'],
   descriptionHi: ['description_hi'],
 };

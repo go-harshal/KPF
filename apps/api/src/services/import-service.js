@@ -3,6 +3,8 @@
 // OPENING_STOCK (D-0186), PRICES (D-0254), PRODUCTS (D-0263) and LEDGER_OPENING (customer opening balances, D-0286) and SUPPLIER_OPENING (D-0298) are built. Rows are posted through the inventory, price rule or
 // product service, one at a time. Stock and prices have an idempotency key made from the job and the file line; a product's SKU is
 // recorded on the job in the same transaction that creates it. So a retry or a second commit never posts a row twice.
+// CUSTOMERS (D-0318) makes onboarding drafts: nobody is signed up until they finish the draft themselves. The rows of a customer
+// file are personal details, so they and the file are removed once posted (and by the worker if never posted).
 // Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
 // adjustment, a posted price by ending its rule, a statement opening balance with a correction).
 import { ObjectId } from 'mongodb';
@@ -12,6 +14,7 @@ import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idemp
 import { IMPORT_JOBS, IMPORT_TYPES, IMPORT_TYPES_BUILT } from '../db/imports.js';
 import { CATEGORIES, PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { GEO_NODES } from '../db/geo.js';
+import { checkCustomerRow, CUSTOMER_FIELDS, CUSTOMER_REQUIRED_FIELDS, readCustomerRow } from '../imports/customer-import-rules.js';
 import { constantTimeEqual, randomToken, sha256Hex } from '../security/tokens.js';
 import { StorageError } from '../uploads/storage.js';
 import { checkProductRow, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS, readProductRow } from '../imports/product-import-rules.js';
@@ -43,6 +46,8 @@ export function createImportService({
   productService,
   ledger,
   books,
+  drafts,
+  geography,
   clock = () => new Date(),
 }) {
   const jobs = db.collection(IMPORT_JOBS);
@@ -329,6 +334,70 @@ export function createImportService({
     return valid;
   }
 
+  // The place a PIN code stands for: the master holds each PIN code once (D-0103), under one village or city. null when not served.
+  async function placeOfPin(code) {
+    const nodes = db.collection(GEO_NODES);
+    const chain = [await nodes.findOne({ type: 'PIN_CODE', code })];
+    while (chain[0]?.parentId) chain.unshift(await nodes.findOne({ _id: chain[0].parentId }));
+    if (chain.length !== 5 || chain.includes(null)) return null;
+    const [stateId, districtId, talukaId, villageCityId, pinCodeId] = chain.map((n) => String(n._id));
+    const ids = { stateId, districtId, talukaId, villageCityId, pinCodeId };
+    // a switched-off place anywhere in the chain means the area is not served
+    return (await geography.resolveServiceableAddress(ids)) === null ? null : ids;
+  }
+
+  async function checkCustomers(records, reject) {
+    const passed = [];
+    for (const r of records) {
+      const res = checkCustomerRow(r);
+      if (res.ok) passed.push({ line: r.line, pinCode: r.pinCode, ...res.value });
+      else reject(r.line, res.field, res.code);
+    }
+    const places = new Map();
+    for (const code of new Set(passed.map((r) => r.pinCode))) places.set(code, await placeOfPin(code));
+    const accounts = await db
+      .collection('users')
+      .find(
+        { $or: [{ emailKey: { $in: passed.map((r) => r.emailKey) } }, { mobileKey: { $in: passed.map((r) => r.mobileKey) } }] },
+        { projection: { emailKey: 1, mobileKey: 1 } },
+      )
+      .toArray();
+    const emails = new Set(accounts.map((u) => u.emailKey));
+    const mobiles = new Set(accounts.map((u) => u.mobileKey));
+    const seenEmails = new Set();
+    const seenMobiles = new Set();
+    const valid = [];
+    for (const r of passed) {
+      const refuse = (field, code) => reject(r.line, field, code);
+      const place = places.get(r.pinCode);
+      if (emails.has(r.emailKey)) refuse('email', 'ACCOUNT_EXISTS');
+      else if (mobiles.has(r.mobileKey)) refuse('mobile', 'ACCOUNT_EXISTS');
+      else if (seenEmails.has(r.emailKey)) refuse('email', 'DUPLICATE_IN_FILE');
+      else if (seenMobiles.has(r.mobileKey)) refuse('mobile', 'DUPLICATE_IN_FILE');
+      else if (!place) refuse('pinCode', 'PIN_CODE_NOT_FOUND_OR_INACTIVE');
+      else {
+        seenEmails.add(r.emailKey);
+        seenMobiles.add(r.mobileKey);
+        valid.push({
+          line: r.line,
+          body: {
+            customerData: r.customerData,
+            requestedCustomerTypes: r.requestedCustomerTypes,
+            address: { ...r.address, ...place },
+            marketingPinCodeId: place.pinCodeId,
+          },
+        });
+      }
+    }
+    return valid;
+  }
+
+  // The personal details of a customer file are not kept once the drafts exist.
+  async function forgetFile(job) {
+    const asset = await assets.findOne({ _id: job.fileAssetId });
+    if (asset?.storageKey) await storage.remove('assets', asset.storageKey);
+  }
+
   async function postLedgerRow(r, { job, key, reason, actor, ip, requestId }) {
     const address = await db
       .collection(CUSTOMER_ADDRESSES)
@@ -502,11 +571,13 @@ export function createImportService({
         const isProducts = claimed.importType === 'PRODUCTS';
         const isLedger = claimed.importType === 'LEDGER_OPENING';
         const isSupplier = claimed.importType === 'SUPPLIER_OPENING';
+        const isCustomers = claimed.importType === 'CUSTOMERS';
         let mapped;
         if (isPrices) mapped = checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS);
         else if (isProducts) mapped = checkMapping(body.mapping, head.cells, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS);
         else if (isLedger) mapped = checkMapping(body.mapping, head.cells, LEDGER_FIELDS, LEDGER_REQUIRED_FIELDS);
         else if (isSupplier) mapped = checkMapping(body.mapping, head.cells, SUPPLIER_FIELDS, SUPPLIER_REQUIRED_FIELDS);
+        else if (isCustomers) mapped = checkMapping(body.mapping, head.cells, CUSTOMER_FIELDS, CUSTOMER_REQUIRED_FIELDS);
         else mapped = checkMapping(body.mapping, head.cells);
         if (!mapped.ok) {
           await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
@@ -523,6 +594,7 @@ export function createImportService({
         else if (isProducts) read = readProductRow;
         else if (isLedger) read = readLedgerRow;
         else if (isSupplier) read = readSupplierRow;
+        else if (isCustomers) read = readCustomerRow;
         const rowTexts = body_.map((r) => ({ line: r.line, ...read(r.cells, mapped.columns) }));
         let valid = [];
         if (isPrices) {
@@ -536,6 +608,9 @@ export function createImportService({
           errors.sort((x, y) => x.line - y.line);
         } else if (isSupplier) {
           valid = await checkSuppliers(rowTexts, reject);
+          errors.sort((x, y) => x.line - y.line);
+        } else if (isCustomers) {
+          valid = await checkCustomers(rowTexts, reject);
           errors.sort((x, y) => x.line - y.line);
         } else {
           const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
@@ -630,6 +705,7 @@ export function createImportService({
         PRODUCTS: 'Product import',
         LEDGER_OPENING: 'Opening balance import',
         SUPPLIER_OPENING: 'Supplier opening balance import',
+        CUSTOMERS: 'Customer import',
       };
       const label = names[job.importType] ?? 'Opening stock import';
       const reason = body.reason?.trim() ?? `${label} ${job._id}`;
@@ -656,7 +732,16 @@ export function createImportService({
                 ip,
                 requestId,
               });
-            else if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
+            else if (claimed.importType === 'CUSTOMERS') {
+              if (!posted.has(String(r.line)))
+                await drafts.create({
+                  body: r.body,
+                  actor,
+                  ip,
+                  requestId,
+                  within: (session) => jobs.updateOne({ _id: job._id }, { $push: { postedSkus: String(r.line) } }, { session }),
+                });
+            } else if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
             else if (isProducts) {
               if (!posted.has(r.sku))
                 await productService.create({
@@ -689,7 +774,7 @@ export function createImportService({
             // a blocked publish carries its reason; the code alone would not say what to fix
             const code = err.meta?.errors?.[0]?.message;
             if (errors.length < MAX_ERRORS) {
-              const fields = { LEDGER_OPENING: 'email', SUPPLIER_OPENING: 'supplier', PRICES: 'price' };
+              const fields = { LEDGER_OPENING: 'email', SUPPLIER_OPENING: 'supplier', PRICES: 'price', CUSTOMERS: 'email' };
               const field = fields[claimed.importType] ?? 'sku';
               errors.push({ line: r.line, field, code: (isPrices || isProducts) && code ? code : err.code });
             }
@@ -706,6 +791,7 @@ export function createImportService({
               completedAt: clock(),
               lockUntil: null,
               tokenHash: null,
+              ...(claimed.importType === 'CUSTOMERS' ? { rows: [] } : {}),
               updatedAt: clock(),
             },
             $inc: { version: 1 },
@@ -721,6 +807,7 @@ export function createImportService({
           { status: 'COMMITTED', committedRows: committed, rejectedRows: rejected },
           reason,
         );
+        if (claimed.importType === 'CUSTOMERS') await forgetFile(claimed);
         return { status: 200, data: toResource(done) };
       } catch (err) {
         // Rows already posted stay posted; a later commit replays them harmlessly and posts the rest.

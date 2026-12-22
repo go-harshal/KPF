@@ -225,6 +225,8 @@ export function buildApp({
     productService,
     clock,
     ledger: ledgerService,
+    drafts,
+    geography: geography ?? geographyService,
   });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });

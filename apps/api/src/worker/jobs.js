@@ -125,6 +125,33 @@ export async function purgeAbandonedDrafts({ db, days, clock = () => new Date(),
   return { purged };
 }
 
+// A customer import file, and the rows read from it, hold personal details. One that was never posted is emptied after the same
+// time as an unfinished draft (D-0108, D-0318). A posted one is emptied when it is posted.
+export async function purgeUnpostedCustomerImports({ db, storage, days, clock = () => new Date(), batchSize = 50 }) {
+  const jobs = db.collection('importJobs');
+  const now = clock();
+  const found = await jobs
+    .find(
+      { importType: 'CUSTOMERS', status: { $ne: 'COMMITTED' }, fileRemovedAt: null, createdAt: { $lt: new Date(now - days * DAY) } },
+      { limit: batchSize },
+    )
+    .toArray();
+  let purged = 0;
+  for (const job of found) {
+    // claimed first, so a file being checked or posted right now is left alone and nothing can post it afterwards
+    const claimed = await jobs.updateOne(
+      { _id: job._id, status: job.status, $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }] },
+      { $set: { status: 'FAILED', rows: [], tokenHash: null, lockUntil: null, updatedAt: now } },
+    );
+    if (claimed.matchedCount === 0) continue;
+    const asset = await db.collection('fileAssets').findOne({ _id: job.fileAssetId });
+    if (asset?.storageKey) await storage.remove('assets', asset.storageKey);
+    await jobs.updateOne({ _id: job._id }, { $set: { fileRemovedAt: now } });
+    purged += 1;
+  }
+  return { purged };
+}
+
 // Sends queued email one message at a time. At-least-once: a crash after the provider accepted a message but before the row is
 // marked SENT sends it again after the lock expires. A message that keeps failing is parked as FAILED (nothing is retried forever).
 // Neither the address nor the text is ever logged.

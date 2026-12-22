@@ -1365,3 +1365,13 @@ place at a time, lowest level first.
 **Limit, for counsel.** A customer's email is not copied into the log: the log can never be edited or erased, so an email put there could never be removed (PRD 7.6, 19.4). Customer entries show the account id and name. Say if PRD 19.2 must include it.
 
 **Not covered.** Entries written before this change stay without these two values. No device fingerprint is collected.
+
+## D-0318 — Customers are imported as drafts (2026-12-23)
+
+**Found.** PRD 19.1 asks for a customer import with a template and a field dictionary. It was left out because an imported account would exist without the person's own e-mail check, password or consent.
+
+**Decision (mine).** A customer file makes assisted sign-up drafts (PRD 7.3). Each customer finishes their own draft through the one-time link, and staff approve as usual. No password, consent or approval is made by the import. The PIN code decides the village or city, because the area list holds each PIN code once (D-0103). The file and its rows are deleted once posted, or after the draft period if never posted.
+
+**For the owner.** A draft lasts 30 days from the import (your rule, D-0108), so import in batches you can follow up. Links are sent one at a time from Assisted sign-up, and the customer's e-mail check needs the sender account before launch. Import only people who agreed that you may hold their details.
+
+**Not covered.** Staff users are not imported (they are few, and each needs an activation link). No batch rollback: an unfinished draft simply expires.
