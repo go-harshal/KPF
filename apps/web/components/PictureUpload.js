@@ -10,9 +10,18 @@ import { PICTURE_DEFAULT_MAX_BYTES, uploadPicture, uploadProblemKey } from '../l
 
 /**
  * `assetId`: the picture now in use, or ''. `onUploaded(assetId)` is called once the server has accepted a new one.
- * `purpose` is the contract's upload purpose (AD_BANNER). `id` ties the label to the file box.
+ * `purpose` is the contract's upload purpose (AD_BANNER). `id` ties the label to the file box. `maxBytes` is what the hint says.
  */
-export default function PictureUpload({ lang, id = 'picture', purpose = 'AD_BANNER', assetId, onUploaded, title = '', invalid = false }) {
+export default function PictureUpload({
+  lang,
+  id = 'picture',
+  purpose = 'AD_BANNER',
+  assetId,
+  onUploaded,
+  title = '',
+  invalid = false,
+  maxBytes = PICTURE_DEFAULT_MAX_BYTES,
+}) {
   const t = messages[lang];
   const [state, setState] = useState({ phase: 'idle', name: '', problem: '' }); // idle | sending | done | failed
   const input = useRef(null);
@@ -38,7 +47,7 @@ export default function PictureUpload({ lang, id = 'picture', purpose = 'AD_BANN
     <div className="field">
       <label htmlFor={id}>{t.up_label}</label>
       <p id={`${id}-hint`} className="hint">
-        {fill(t.up_hint, { mb: PICTURE_DEFAULT_MAX_BYTES / (1024 * 1024) })}
+        {fill(t.up_hint, { mb: maxBytes / (1024 * 1024) })}
       </p>
       <input
         ref={input}

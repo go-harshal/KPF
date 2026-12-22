@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 11, customer 56, management 189, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
+Operations by kind: public 24, self 11, customer 56, management 189, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
 
 ## 2. Policy table
 
@@ -121,7 +121,7 @@ Functions with no row for a role deny that role. `auditLog` has no General Manag
 
 Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; cashBankReference.create/write/decide/override only for SA; managementMfaReset.create/write/decide/override only for SA; managementMfaRequirement.create/write/decide/override only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
 
-Upload purposes (management): PRODUCT_IMAGE -> needs create on catalogue; AD_BANNER -> needs create on advertisements; PROFILE_IMAGE -> needs create on endUsers or onboardingDrafts or managementAccounts; TICKET_ATTACHMENT -> needs create on tickets; IMPORT_FILE -> needs create on imports; INVOICE -> needs create on invoices.
+Upload purposes (management): PRODUCT_IMAGE -> needs create on catalogue; AD_BANNER -> needs create on advertisements; BRAND_LOGO -> needs create on settings; PROFILE_IMAGE -> needs create on endUsers or onboardingDrafts or managementAccounts; TICKET_ATTACHMENT -> needs create on tickets; IMPORT_FILE -> needs create on imports; INVOICE -> needs create on invoices.
 
 Customer account status access: DRAFT: none; PENDING_EMAIL_VERIFICATION: none; PENDING_APPROVAL: profile+session+rights; ACTIVE: profile+session+rights+active; REJECTED: profile+session+rights; SUSPENDED: session+rights; DEACTIVATED: none.
 
@@ -480,6 +480,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | patch_admin_ads_id | management | advertisements.write | SA GM |  |
 | post_admin_ads_id_publish | management | advertisements.write | SA GM |  |
 | get_contact | public |  | public |  |
+| get_brand_logo | public |  | public |  |
 | get_cms_key | public |  | public |  |
 | post_admin_cms_key_draft | management | cms.write | SA GM |  |
 | post_admin_cms_key_publish | management | cms.write | SA GM |  |

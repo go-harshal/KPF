@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import SideMenu from '../../components/SideMenu.js';
+import BrandLogo from '../../components/BrandLogo.js';
 import InboxBell from '../../components/InboxBell.js';
 import Preferences from '../../components/Preferences.js';
 import SignOutButton from '../../components/SignOutButton.js';
@@ -25,6 +26,7 @@ export default async function PortalLayout({ children }) {
   return (
     <div className="shell" lang={lang}>
       <header className="shell__bar">
+        <BrandLogo />
         <strong className="shell__brand">{t.appName}</strong>
         <InboxBell lang={lang} />
         <Preferences lang={lang} signedIn />

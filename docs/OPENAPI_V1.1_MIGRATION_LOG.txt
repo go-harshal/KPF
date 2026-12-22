@@ -88,7 +88,8 @@ N75 draft.84: the profile photograph is returned to its owner and must be a chec
 N76 draft.85: bundle and free-item coupons; coupons carry requiredProductIds and freeQuantity (D-0295)
 N77 draft.86: ProductResource, ProductMutationRequest and CartLineResource carry orderable (D-0297)
 N78 draft.87: import type SUPPLIER_OPENING, supplier historical opening balances (D-0298)
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 189 management, 56 customer, 11 self, 23 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 90 operations; x-self-approval-policy:false on 16 operations
+N79 draft.88: GET /brand/logo (public), the BRAND_LOGO setting and upload purpose (D-0300)
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 189 management, 56 customer, 11 self, 24 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 90 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
@@ -106,7 +107,7 @@ N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is de
 N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)
 N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
-added operations: 97
+added operations: 98
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -204,3 +205,4 @@ get_admin_books_id_statement
 post_admin_books_id_entries
 get_customers_me_statement
 get_admin_customers_id_statement
+get_brand_logo

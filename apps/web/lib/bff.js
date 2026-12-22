@@ -431,6 +431,35 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       }
     },
 
+    // The business logo (PRD 17.2; D-0300). Public: no cookie goes to the API and none comes back.
+    async logo(request) {
+      if (!apiOrigin) return notConfigured();
+      try {
+        const res = await upstream('/api/v1/brand/logo', { method: 'GET', request });
+        const type = res.headers.get('content-type') ?? '';
+        if (res.status !== 200 || !/^image\/(png|jpeg|webp)$/.test(type))
+          return problemResponse(404, 'NOT_FOUND', 'Not found', 'There is no logo.');
+        return new Response(await res.arrayBuffer(), {
+          status: 200,
+          headers: { 'content-type': type, 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' },
+        });
+      } catch {
+        return unreachable();
+      }
+    },
+
+    // For the portal's own server pages: the id of the logo in use, or null. Never throws: a page shows without one.
+    async logoId() {
+      if (!apiOrigin) return null;
+      try {
+        const res = await upstream('/api/v1/contact', { method: 'GET', headers: { accept: 'application/json' } });
+        const id = res.status === 200 ? (await res.json())?.data?.logo?.id : null;
+        return typeof id === 'string' && /^[a-f0-9]{24}$/.test(id) ? id : null;
+      } catch {
+        return null;
+      }
+    },
+
     // For the portal's own server pages: who is signed in? Returns { status, user } and never throws.
     async me(token) {
       if (!apiOrigin || !token) return { status: 401, user: null };

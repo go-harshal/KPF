@@ -145,8 +145,13 @@ export function createApiClient({
     };
   };
 
+  /** An image source for a picture open to anyone (the business logo), or null while no server is configured. */
+  const publicSource = path =>
+    isUsableBaseUrl(baseUrl) ? { uri: `${baseUrl.replace(/\/+$/, '')}${path}` } : null;
+
   return Object.freeze({
     assetSource,
+    publicSource,
     get: (path, options) => request('GET', path, options),
     post: (path, body, options) => request('POST', path, { ...options, body }),
     patch: (path, body, options) =>

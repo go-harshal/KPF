@@ -1,18 +1,22 @@
 // Business settings (D-0149; PRD 6.2, 6.6 and the settings table). Only the keys defined below can be saved; any other key is 404.
 // Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
+import { ObjectId } from 'mongodb';
 import { ApiError, workingTime } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { FILE_ASSETS } from '../db/assets.js';
 import { LOCATION_CODE } from '../db/inventory.js';
 import { SETTINGS } from '../db/settings.js';
 import { TICKET_PRIORITIES } from '../db/tickets.js';
 import { parseIfMatch } from '../db/version.js';
 import { MASK_FIELDS } from './masking.js';
 import { kpisFor } from '../reports/kpis.js';
+import { StorageError } from '../uploads/storage.js';
 
 export const LOW_STOCK_MAX = 1_000_000;
 export const CONTACT_READ_POLICY = Object.freeze({
   get_contact: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
+  get_brand_logo: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
 });
 const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -40,8 +44,23 @@ function cleanLine(m, { required }) {
   if (!line.en && (required || line.hi)) throw 'MESSAGE_NOT_VALID';
   return line;
 }
-// A value check returns the cleaned value or throws a message code.
+const usableLogo = (db, assetId) =>
+  db.collection(FILE_ASSETS).findOne({ _id: new ObjectId(assetId), purpose: 'BRAND_LOGO', status: 'AVAILABLE' });
+// A value check returns the cleaned value or throws a message code. `exists` then checks what the value points at.
 const KEYS = Object.freeze({
+  // PRD 17.2 (D-0300): the logo the website and the app show. { assetId: null } takes it away.
+  BRAND_LOGO: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'assetId') throw 'FIELDS_NOT_ALLOWED';
+      const { assetId } = value;
+      if (assetId !== null && !(typeof assetId === 'string' && /^[a-f0-9]{24}$/.test(assetId))) throw 'LOGO_NOT_VALID';
+      return { assetId };
+    },
+    async exists({ assetId }, db) {
+      if (assetId !== null && !(await usableLogo(db, assetId))) throw 'LOGO_NOT_VALID';
+    },
+  }),
   LOW_STOCK_THRESHOLD: Object.freeze({
     roles: MANAGERS,
     clean(value) {
@@ -217,7 +236,7 @@ const toResource = (row) => ({
   ...(row.updatedBy ? { updatedBy: { id: String(row.updatedBy.id), displayName: row.updatedBy.fullName, role: row.updatedBy.role } } : {}),
 });
 
-export function createSettingsService({ db, clock = () => new Date() }) {
+export function createSettingsService({ storage, db, clock = () => new Date() }) {
   const rows = db.collection(SETTINGS);
   const allowed = (key, role) => Object.hasOwn(KEYS, key) && KEYS[key].roles.includes(role);
   return Object.freeze({
@@ -257,15 +276,29 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       const row = await rows.findOne({ key: 'AM_MASKING' });
       return row?.value.fields ?? [];
     },
+    /** The logo itself: { type, buffer, checksum } or null. */
+    async logo() {
+      const assetId = (await rows.findOne({ key: 'BRAND_LOGO' }))?.value.assetId;
+      const asset = assetId ? await usableLogo(db, assetId) : null;
+      if (!asset?.storageKey || !storage) return null;
+      try {
+        const buffer = await storage.read('assets', asset.storageKey, { maxBytes: Number(asset.bytes) });
+        return { type: asset.detectedType, buffer, checksum: asset.checksumSha256 };
+      } catch (err) {
+        if (err instanceof StorageError) return null;
+        throw err;
+      }
+    },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const [wa, hours, closures, kinds, place] = await Promise.all([
+      const [wa, hours, closures, kinds, place, mark] = await Promise.all([
         rows.findOne({ key: 'WHATSAPP_CONTACT' }),
         rows.findOne({ key: 'PICKUP_HOURS' }),
         rows.findOne({ key: 'FARM_CLOSURES' }),
         rows.findOne({ key: 'TICKET_CATEGORIES' }),
         // The farm's address is shown only after the Super Admin has confirmed it.
         db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
+        rows.findOne({ key: 'BRAND_LOGO' }),
       ]);
       const { opens, closes } = hours?.value ?? DEFAULT_PICKUP_HOURS;
       const today = indiaDay(clock());
@@ -279,7 +312,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
         ...(closedOn.length > 0 && note?.en ? { notice: { en: note.en, ...(note.hi ? { hi: note.hi } : {}) } } : {}),
       };
       // Absent until saved: the apps then offer their built-in list.
-      const extra = kinds ? { ticketCategories: kinds.value.categories.map((c) => ({ en: c.en, ...(c.hi ? { hi: c.hi } : {}) })) } : {};
+      const extra = {
+        ...(kinds ? { ticketCategories: kinds.value.categories.map((c) => ({ en: c.en, ...(c.hi ? { hi: c.hi } : {}) })) } : {}),
+        // absent without a logo: the apps then show their own mark
+        ...(mark?.value.assetId ? { logo: { id: mark.value.assetId } } : {}),
+      };
       if (!wa) return { whatsapp: null, pickup, ...extra };
       const { number, message } = wa.value;
       return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } }, pickup, ...extra };
@@ -303,6 +340,7 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       let value;
       try {
         value = KEYS[key].clean(body.value);
+        await KEYS[key].exists?.(value, db);
       } catch (code) {
         if (typeof code !== 'string') throw code;
         throw validation('value', code);

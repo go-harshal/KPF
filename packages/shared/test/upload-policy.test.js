@@ -5,6 +5,7 @@ import { uploadPolicy as u } from '../src/index.js';
 test('every purpose in the contract has a rule, a default cap under the ceiling, and only types that have an extension list', () => {
   assert.deepEqual([...u.UPLOAD_PURPOSES].sort(), [
     'AD_BANNER',
+    'BRAND_LOGO',
     'IMPORT_FILE',
     'INVOICE',
     'PRODUCT_IMAGE',

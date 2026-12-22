@@ -1200,3 +1200,15 @@ added. It is made in the browser from the file just checked, so no new server ro
 
 **Not covered.** The reject file of an earlier job cannot be made again once the page is left: the server keeps the line numbers
 and reasons, not the rows. No batch rollback.
+
+## D-0300 — The Super Admin sets the logo from the portal (2026-12-22)
+
+**Requirement.** PRD 17.2: Super Admin manages the logo (and the colour palette) from the portal; the app icon needs an app update.
+
+**Decision (mine).** A setting, BRAND_LOGO, holding an uploaded picture (PNG, JPEG or WebP, at most 1 MB, re-encoded like every
+picture). `GET /brand/logo` is public, since the sign-in pages show it; `GET /contact` answers its id. The website shows it on the
+sign-in, public and portal pages; the app shows it where the "KPF" letters were, and keeps the letters when there is no logo or it
+cannot be fetched. Only the Super Admin chooses it. A General Manager can upload a file of this kind but cannot make it the logo.
+
+**Not covered.** The colour palette is still fixed in the build: a palette chosen in the portal would need contrast rules for light
+and dark mode, and no brand colours have been approved. The launcher icon is part of the app build.

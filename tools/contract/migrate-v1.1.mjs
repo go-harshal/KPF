@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.87';
+d.info.version = '1.1.0-draft.88';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4197,6 +4197,53 @@ note('N77 draft.86: ProductResource, ProductMutationRequest and CartLineResource
   );
 }
 note('N78 draft.87: import type SUPPLIER_OPENING, supplier historical opening balances (D-0298)');
+// ---------------------------------------------------------------- draft.88: the business logo, set from the portal (PRD 17.2; D-0300)
+{
+  const image = { schema: { type: 'string', format: 'binary' } };
+  d.paths['/brand/logo'] = {
+    get: {
+      tags: d.paths['/contact'].get.tags,
+      operationId: 'get_brand_logo',
+      summary: 'Read the business logo',
+      description:
+        'Public. The picture itself (JPEG, PNG or WebP) that the Super Admin chose as the logo (setting BRAND_LOGO), or 404 when none is set. GET /contact answers logo.id, which callers add as ?v= so that a new logo is fetched at once. Limit: 600 requests per minute per address.',
+      parameters: [],
+      responses: {
+        200: {
+          description: 'The logo.',
+          headers: {
+            ETag: { description: 'The SHA-256 of the stored file, quoted.', schema: { type: 'string' } },
+            'Cache-Control': { schema: { type: 'string' } },
+          },
+          content: { 'image/jpeg': image, 'image/png': image, 'image/webp': image },
+        },
+        400: { $ref: '#/components/responses/BadRequest' },
+        404: { $ref: '#/components/responses/NotFound' },
+        429: { $ref: '#/components/responses/RateLimited' },
+        500: { $ref: '#/components/responses/InternalError' },
+        503: { $ref: '#/components/responses/ServiceUnavailable' },
+      },
+      security: d.paths['/contact'].get.security,
+      'x-permission-action': 'public:brandLogo:read',
+      'x-record-scope': 'public',
+    },
+  };
+  added.push('get_brand_logo');
+  S.AppContactResource.properties.logo = {
+    type: 'object',
+    properties: { id: { type: 'string', pattern: '^[a-f0-9]{24}$' } },
+    required: ['id'],
+    additionalProperties: false,
+  };
+  for (const path of ['/assets/upload-intents', '/admin/assets/upload-intents']) {
+    const body = d.paths[path].post.requestBody.content['application/json'].schema;
+    const target = body.$ref ? S[body.$ref.split('/').pop()] : body;
+    if (!target.properties.purpose.enum.includes('BRAND_LOGO')) target.properties.purpose.enum.splice(2, 0, 'BRAND_LOGO');
+  }
+  d.paths['/admin/settings/{key}'].patch.description +=
+    ' BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2).';
+}
+note('N79 draft.88: GET /brand/logo (public), the BRAND_LOGO setting and upload purpose (D-0300)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4643,7 +4690,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.87:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.88:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

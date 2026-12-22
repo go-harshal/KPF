@@ -182,7 +182,7 @@ export function buildApp({
   const baseCouponService = createCouponService({ client, db, clock });
   const adService = createAdService({ client, db, clock });
   const cmsService = createCmsService({ client, db, clock });
-  const settingsService = createSettingsService({ db, clock });
+  const settingsService = createSettingsService({ db, storage, clock });
   const dashboardService = createDashboardService({ db, clock, settings: settingsService });
   // What this person does not see of customers' personal details (D-0259).
   const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);

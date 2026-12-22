@@ -337,6 +337,7 @@ export const POLICY = Object.freeze({
 export const UPLOAD_PURPOSE_FUNCTIONS = Object.freeze({
   PRODUCT_IMAGE: ['catalogue'],
   AD_BANNER: ['advertisements'],
+  BRAND_LOGO: ['settings'], // General Manager may send the file; only the Super Admin can make it the logo
   PROFILE_IMAGE: ['endUsers', 'onboardingDrafts', 'managementAccounts'],
   TICKET_ATTACHMENT: ['tickets'],
   IMPORT_FILE: ['imports'],

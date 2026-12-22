@@ -432,3 +432,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.87
 
 - Import type `SUPPLIER_OPENING`: historical opening balances of suppliers (D-0298).
+
+## draft.88
+
+- `GET /brand/logo` (public), `logo` on `GET /contact`, the `BRAND_LOGO` setting and upload purpose (D-0300).

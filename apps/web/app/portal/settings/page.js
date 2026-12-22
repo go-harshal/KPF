@@ -3,6 +3,7 @@ import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
 import ConsolidatedSetting from '../../../components/ConsolidatedSetting.js';
 import CounterCashSetting from '../../../components/CounterCashSetting.js';
+import LogoSetting from '../../../components/LogoSetting.js';
 import KpiVisibilitySetting from '../../../components/KpiVisibilitySetting.js';
 import MaskingSetting from '../../../components/MaskingSetting.js';
 import PickupHoursSetting from '../../../components/PickupHoursSetting.js';
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <TargetsSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TicketPolicySetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <CounterCashSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <LogoSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ConsolidatedSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <MaskingSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <KpiVisibilitySetting lang={lang} />}

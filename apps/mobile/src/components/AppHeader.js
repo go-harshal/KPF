@@ -10,6 +10,7 @@ import { activeAddresses, addressChange, canChangeAddress, cartCount, countText,
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
+import BusinessMark from './BusinessMark.js';
 import LanguageSwitch from './LanguageSwitch.js';
 import WhatsAppButton from './WhatsAppButton.js';
 
@@ -98,9 +99,7 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOp
       <View testID="app-header" style={[styles.wrap, { paddingHorizontal: layout.mobileMargin }]}>
         <View style={styles.top}>
           <View style={styles.left}>
-            <View style={[styles.mark, { backgroundColor: colors.primary, borderRadius: layout.radius }]} importantForAccessibility="no-hide-descendants">
-              <AppText style={{ color: colors.onPrimary, fontWeight: '800' }}>KPF</AppText>
-            </View>
+            <BusinessMark size={40} />
             <AppText style={styles.name} accessibilityRole="header" numberOfLines={2}>
               {t('appName')}
             </AppText>
@@ -218,7 +217,6 @@ const styles = StyleSheet.create({
   wrap: { paddingTop: 8, paddingBottom: 8, gap: 4 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   left: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mark: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontWeight: '700', fontSize: 13, lineHeight: 17 },
   cart: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, paddingHorizontal: 10 },
   badge: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },

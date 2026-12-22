@@ -1,5 +1,6 @@
 // Settings (services/settings-service.js). The engine has decided the caller may use the settings function; the service decides which
 // keys that role may see or change.
+import { ApiError } from '@kpf/shared';
 import { etagFor } from '../db/version.js';
 
 export function createSettingsHandlers({ settings }) {
@@ -9,6 +10,27 @@ export function createSettingsHandlers({ settings }) {
     get_contact: {
       rateLimit: (_req, { ip }) => ({ ip }),
       handle: async () => ({ status: 200, data: await settings.publicContact(), headers: { 'Cache-Control': 'public, max-age=60' } }),
+    },
+    // The picture itself, open to anyone: it is the business's own logo (D-0300). The id in ?v= only defeats old copies.
+    get_brand_logo: {
+      rateLimit: (_req, { ip }) => ({ ip }),
+      handle: async ({ res }) => {
+        const found = await settings.logo();
+        if (!found) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'There is no logo.');
+        res
+          .status(200)
+          .set({
+            'Content-Type': found.type,
+            'Content-Length': String(found.buffer.length),
+            'Cache-Control': 'public, max-age=300',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'",
+            // the website and the app are other origins than the API
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+            ETag: `"${found.checksum}"`,
+          })
+          .end(found.buffer);
+      },
     },
     get_admin_settings: {
       handle: async ({ principal }) => ({ status: 200, page: await settings.list({ role: principal.role }) }),

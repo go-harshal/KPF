@@ -728,3 +728,12 @@ select {
 .prewrap {
   white-space: pre-wrap;
 }
+
+/* the business logo, when one is set (D-0300): kept small, never stretched */
+.brand-logo {
+  max-height: 2.75rem;
+  max-width: 10rem;
+  width: auto;
+  height: auto;
+  vertical-align: middle;
+}

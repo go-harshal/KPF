@@ -31,6 +31,13 @@ export function loadContact(api, now = Date.now()) {
   });
 }
 
+/** The id of the business logo set in the portal, or null. */
+export function loadLogo(api, now = Date.now()) {
+  return loadInfo(api, now).then(info =>
+    /^[a-f0-9]{24}$/.test(info?.logo?.id ?? '') ? info.logo.id : null,
+  );
+}
+
 /** Where and when orders are collected: { hours: { opens, closes }, place? } or null. */
 export function loadPickup(api, now = Date.now()) {
   return loadInfo(api, now).then(info => {

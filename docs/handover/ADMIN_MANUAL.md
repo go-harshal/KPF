@@ -140,6 +140,7 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 | Support policy | automatic escalation, reopening time limits, working hours. Nothing happens until saved |
 | What Assistant Managers cannot see | hides chosen details from that role |
 | Dashboard figures by role | which figures each role may see |
+| Logo | the picture beside the business name on the website and in the app (PNG, JPEG or WebP, up to 1 MB). The app icon on the phone is separate and needs a new app build |
 
 ## Reports, records, files
 

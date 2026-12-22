@@ -31,6 +31,7 @@ const rule = (types, defaultMaxBytes) => Object.freeze({ types: Object.freeze(ty
 export const UPLOAD_PURPOSE_RULES = Object.freeze({
   PRODUCT_IMAGE: rule(IMAGE_TYPES, 5 * MIB),
   AD_BANNER: rule(IMAGE_TYPES, 5 * MIB),
+  BRAND_LOGO: rule(IMAGE_TYPES, 1 * MIB), // the business logo shown by the website and the app (PRD 17.2; D-0300)
   PROFILE_IMAGE: rule(IMAGE_TYPES, 5 * MIB),
   TICKET_ATTACHMENT: rule([...IMAGE_TYPES, 'application/pdf'], 10 * MIB),
   IMPORT_FILE: rule(['text/csv'], 10 * MIB),

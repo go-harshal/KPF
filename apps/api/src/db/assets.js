@@ -48,7 +48,7 @@ export const fileAssetsSpec = Object.freeze({
       properties: {
         ownerId: bson('objectId'),
         ownerType: { enum: ['CUSTOMER', 'MANAGEMENT'] },
-        purpose: { enum: ['PRODUCT_IMAGE', 'AD_BANNER', 'PROFILE_IMAGE', 'TICKET_ATTACHMENT', 'IMPORT_FILE', 'INVOICE'] },
+        purpose: { enum: ['PRODUCT_IMAGE', 'AD_BANNER', 'BRAND_LOGO', 'PROFILE_IMAGE', 'TICKET_ATTACHMENT', 'IMPORT_FILE', 'INVOICE'] },
         displayName: bson('string', { minLength: 1, maxLength: 100 }),
         declaredType: bson('string', { maxLength: 100 }),
         declaredSize: bson('int'),
