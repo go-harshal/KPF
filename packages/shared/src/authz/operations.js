@@ -593,6 +593,8 @@ export const OPERATIONS = Object.freeze({
     gate: 'active',
     owned: true,
   },
+  get_customers_me_statement: { m: 'GET', p: '/customers/me/statement', kind: 'customer', principals: ['customer'], gate: 'active' },
+  get_admin_customers_id_statement: { m: 'GET', p: '/admin/customers/{id}/statement', kind: 'management', fn: 'ledgers', level: 'read' },
   get_admin_ledgers: { m: 'GET', p: '/admin/ledgers', kind: 'management', fn: 'ledgers', level: 'read' },
   get_admin_ledgers_id_statement: { m: 'GET', p: '/admin/ledgers/{id}/statement', kind: 'management', fn: 'ledgers', level: 'read' },
   post_admin_ledgers_id_opening_balance: {

@@ -796,3 +796,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0291 (2026-12-22).** Seven more dashboard figures (PRD 16.2). The full end-to-end journey passed on the D-0290 code. CI result pending.
 
 **D-0292 (2026-12-22).** Customers can edit their additional information in the app. TRACEABILITY.csv rewritten from evidence: see its status column for what is built, partial, not built or blocked. CI result pending.
+
+**D-0293 (2026-12-22).** Optional view of all a customer's addresses together (PRD 14.3), switched by the Super Admin; contract draft.83 (284 operations). CI result pending.

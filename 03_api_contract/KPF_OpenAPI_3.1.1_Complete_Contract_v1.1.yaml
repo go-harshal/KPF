@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.82
+  version: 1.1.0-draft.83
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.82:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.83:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -12363,7 +12363,7 @@ paths:
         - Settings
       operationId: patch_admin_settings_key
       summary: Update configurable settings
-      description: "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true."
+      description: "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -20681,6 +20681,113 @@ paths:
       x-authz-scope:
         SUPER_ADMIN: ALL
       x-record-scope: global
+  /customers/me/statement:
+    get:
+      tags:
+        - Ledgers
+      operationId: get_customers_me_statement
+      summary: All my addresses together
+      description: One list of the entries of every address, with the balance of all of them. 404 while the Super Admin has not switched the view on (setting CONSOLIDATED_STATEMENT). Separate statements stay as they are.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsolidatedStatementResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a8
+      parameters:
+        - &a36
+          name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - &a37
+          name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      x-permission-action: self:ledgers:view
+      x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+  /admin/customers/{id}/statement:
+    get:
+      tags:
+        - Ledgers
+      operationId: get_admin_customers_id_statement
+      summary: All of one customer's addresses together
+      description: As the customer view, for staff. Marketing sees only its own customers. 404 while the Super Admin has not switched the view on (setting CONSOLIDATED_STATEMENT). Separate statements stay as they are.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsolidatedStatementResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - *a36
+        - *a37
+      x-permission-action: ledgers:view
+      x-authz-kind: management
+      x-authz-function: ledgers
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+        - MARKETING
+      x-record-scope: role-policy
 components:
   securitySchemes:
     bearerAuth:
@@ -21677,7 +21784,7 @@ components:
           type: array
           items:
             type: string
-        category: &a36
+        category: &a38
           type: string
           enum:
             - ADJUSTMENT
@@ -22729,16 +22836,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a46
+        challengeId: &a56
           type: string
-        methods: &a47
+        methods: &a57
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a48
+        expiresAt: &a58
           type: string
           format: date-time
       additionalProperties: false
@@ -23871,25 +23978,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries:
+        entries: &a48
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise:
+        openingBalancePaise: &a49
           type: integer
-        debitTotalPaise:
+        debitTotalPaise: &a50
           type: integer
-        creditTotalPaise:
+        creditTotalPaise: &a51
           type: integer
-        closingBalancePaise:
+        closingBalancePaise: &a52
           type: integer
-        from:
+        from: &a53
           type: string
           format: date
-        to:
+        to: &a54
           type: string
           format: date
-        nextCursor:
+        nextCursor: &a55
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24037,7 +24144,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a38
+        dateRange: &a40
           type: object
           required:
             - range
@@ -25983,7 +26090,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a36
+        category: *a38
       additionalProperties: false
     UnitResource:
       type: object
@@ -27444,7 +27551,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a37
+        routes: &a39
           type: array
           items:
             type: object
@@ -27478,7 +27585,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a37
+        routes: *a39
         expectedVersion:
           type: integer
           minimum: 0
@@ -28391,7 +28498,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a38
+        dateRange: *a40
         basis:
           type: string
           const: ORDER_DATE
@@ -28484,20 +28591,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a39
+        opened: &a41
           type: integer
           minimum: 0
-        resolved: *a39
-        openNow: *a39
-        escalatedNow: *a39
-        reopenedNow: *a39
-        awaitingFirstResponse: *a39
-        averageFirstResponseHours: &a40
+        resolved: *a41
+        openNow: *a41
+        escalatedNow: *a41
+        reopenedNow: *a41
+        awaitingFirstResponse: *a41
+        averageFirstResponseHours: &a42
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a40
+        averageResolutionHours: *a42
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -28517,7 +28624,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a39
+              count: *a41
         breakdown:
           type: array
           items:
@@ -28545,9 +28652,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a39
-              openNow: *a39
-              resolved: *a39
+              opened: *a41
+              openNow: *a41
+              resolved: *a41
       required:
         - from
         - to
@@ -28604,10 +28711,10 @@ components:
         - area
         - access
       properties:
-        area: &a41
+        area: &a43
           type: string
           maxLength: 40
-        access: &a42
+        access: &a44
           type: string
           enum:
             - VIEW_ONLY
@@ -28640,8 +28747,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a41
-              access: *a42
+              area: *a43
+              access: *a44
               setByRole:
                 type: string
                 enum:
@@ -28776,7 +28883,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a43
+        updatedAt: &a45
           type: string
           format: date-time
         updatedBy:
@@ -28801,7 +28908,7 @@ components:
           type: array
           items:
             type: string
-        at: *a43
+        at: *a45
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -28824,7 +28931,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a43
+        publishedAt: *a45
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -28973,7 +29080,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a44
+        side: &a46
           type: string
           enum:
             - DEBIT
@@ -29006,8 +29113,8 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a44
-        amountPaise: &a45
+        side: *a46
+        amountPaise: &a47
           type: integer
         currency:
           type: string
@@ -29034,10 +29141,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a45
-        debitTotalPaise: *a45
-        creditTotalPaise: *a45
-        closingBalancePaise: *a45
+        openingBalancePaise: *a47
+        debitTotalPaise: *a47
+        creditTotalPaise: *a47
+        closingBalancePaise: *a47
         from:
           type: string
           format: date
@@ -29087,6 +29194,38 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    ConsolidatedStatementResource:
+      type: object
+      required:
+        - entries
+        - openingBalancePaise
+        - closingBalancePaise
+        - accounts
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerAccountResource"
+        entries: *a48
+        openingBalancePaise: *a49
+        debitTotalPaise: *a50
+        creditTotalPaise: *a51
+        closingBalancePaise: *a52
+        from: *a53
+        to: *a54
+        nextCursor: *a55
+      additionalProperties: false
+    ConsolidatedStatementResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/ConsolidatedStatementResource"
+        requestId:
+          type: string
+      additionalProperties: false
     PublicAcknowledgement:
       type: object
       required:
@@ -29118,9 +29257,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a46
-        methods: *a47
-        expiresAt: *a48
+        challengeId: *a56
+        methods: *a57
+        expiresAt: *a58
         provisioning:
           type: object
           required:
@@ -29144,9 +29283,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a46
-        methods: *a47
-        expiresAt: *a48
+        challengeId: *a56
+        methods: *a57
+        expiresAt: *a58
         recoveryCodes:
           type: array
           minItems: 10

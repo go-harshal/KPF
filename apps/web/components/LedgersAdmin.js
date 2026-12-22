@@ -13,6 +13,10 @@ import useStepUp from './use-step-up.js';
 
 const IST_DAY = (iso) => new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 10);
 const EMPTY = { amount: '', side: 'DEBIT', date: '', reason: '' };
+const addressOf = (whole, id) => {
+  const a = whole.accounts.find((x) => x.id === id);
+  return a ? [a.addressLabel, a.pinCode].filter(Boolean).join(', ') : '';
+};
 
 export default function LedgersAdmin({ lang, canConfigure = false, canExport = false }) {
   const t = messages[lang];
@@ -23,6 +27,7 @@ export default function LedgersAdmin({ lang, canConfigure = false, canExport = f
   const [next, setNext] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | failed
   const [open, setOpen] = useState(null); // the statement on screen
+  const [whole, setWhole] = useState(null); // all of one customer's addresses together
   const [form, setForm] = useState(null); // { kind: 'opening' | 'adjust', ...typed }
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -56,8 +61,18 @@ export default function LedgersAdmin({ lang, canConfigure = false, canExport = f
   }, [note]);
 
   const statementPath = (id, cursor) => `/admin/ledgers/${encodeURIComponent(id)}/statement${query({ limit: 50, cursor })}`;
+  const wholePath = (id, cursor) => `/admin/customers/${encodeURIComponent(id)}/statement${query({ limit: 50, cursor })}`;
+  async function showWhole(id, cursor) {
+    setNote('');
+    const res = await apiGet(wholePath(id, cursor));
+    if (!res.ok) return setNote(res.status === 404 ? 'wholeOff' : ledgerFailure(res));
+    setOpen(null);
+    setForm(null);
+    return setWhole((prev) => (cursor && prev ? { ...withOlder(prev, res.data), customerId: id } : { ...res.data, customerId: id }));
+  }
   async function show(id) {
     setNote('');
+    setWhole(null);
     setForm(null);
     const res = await apiGet(statementPath(id));
     if (!res.ok) return setNote(ledgerFailure(res));
@@ -143,6 +158,7 @@ export default function LedgersAdmin({ lang, canConfigure = false, canExport = f
               setRows([]);
               setNext(null);
               setOpen(null);
+              setWhole(null);
               setForm(null);
               setCustomerId(e.target.value);
             }}
@@ -202,10 +218,60 @@ export default function LedgersAdmin({ lang, canConfigure = false, canExport = f
           </table>
         </div>
       )}
+      {customerId && rows.length > 1 && (
+        <button type="button" className="button--secondary" onClick={() => showWhole(customerId)}>
+          {t.led_whole}
+        </button>
+      )}
       {next && (
         <button type="button" onClick={() => load(next)}>
           {t.users_more}
         </button>
+      )}
+
+      {whole && (
+        <section className="panel" aria-labelledby="led-all-h">
+          <h2 id="led-all-h">{[whole.accounts[0]?.customerName, t.led_whole].filter(Boolean).join(' - ')}</h2>
+          <p className="table-note">
+            {t.led_balance}: {balanceText(t, whole.closingBalancePaise, lang)}
+          </p>
+          {whole.nextCursor && (
+            <button type="button" className="button--secondary" onClick={() => showWhole(whole.customerId, whole.nextCursor)}>
+              {t.led_older}
+            </button>
+          )}
+          {whole.entries.length === 0 ? (
+            <p>{t.led_noEntries}</p>
+          ) : (
+            <div className="table-wrap" tabIndex={0} role="region" aria-label={t.led_entries}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t.led_date}</th>
+                    <th scope="col">{t.led_address}</th>
+                    <th scope="col">{t.led_entry}</th>
+                    <th scope="col">{t.led_debit}</th>
+                    <th scope="col">{t.led_credit}</th>
+                    <th scope="col">{t.led_after}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {withBalance(whole).map((e) => (
+                    <tr key={e.id}>
+                      <td>{formatDay(IST_DAY(e.postedAt), lang)}</td>
+                      <td>{addressOf(whole, e.ledgerAccountId)}</td>
+                      <th scope="row">{t[`led_type_${e.entryType}`] ?? e.entryType}</th>
+                      <td>{e.side === 'DEBIT' ? formatPaise(e.amountPaise, lang) : ''}</td>
+                      <td>{e.side === 'CREDIT' ? formatPaise(e.amountPaise, lang) : ''}</td>
+                      <td>{balanceText(t, e.balancePaise, lang)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="table-note">{t.led_wholeNote}</p>
+        </section>
       )}
 
       {open && (

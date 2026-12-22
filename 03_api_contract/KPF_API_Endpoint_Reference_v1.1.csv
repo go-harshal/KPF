@@ -281,3 +281,5 @@ GET,/admin/books,get_admin_books,Ledgers,"The business's cash, bank, expense and
 POST,/admin/books,post_admin_books,Ledgers,"Add a bank, expense or supplier statement",BookAccountRequest,BookAccountResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/books/{id}/statement,get_admin_books_id_statement,Ledgers,Entries of one statement,,BookStatementResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/books/{id}/entries,post_admin_books_id_entries,Ledgers,Add an entry to a statement,BookEntryRequest,BookAccountResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/customers/me/statement,get_customers_me_statement,Ledgers,All my addresses together,,ConsolidatedStatementResourceEnvelope,Bearer token,
+GET,/admin/customers/{id}/statement,get_admin_customers_id_statement,Ledgers,All of one customer's addresses together,,ConsolidatedStatementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"

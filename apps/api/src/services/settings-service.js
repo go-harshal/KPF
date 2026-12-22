@@ -63,6 +63,13 @@ const KEYS = Object.freeze({
     },
   }),
   // PRD 13.3 (D-0281): whether the Super Admin records cash taken at the counter. Off until switched on.
+  CONSOLIDATED_STATEMENT: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'enabled' || typeof value.enabled !== 'boolean') throw 'FIELDS_NOT_ALLOWED';
+      return { enabled: value.enabled };
+    },
+  }),
   COUNTER_CASH: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
     clean(value) {
@@ -237,6 +244,10 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       return { ...row.value, closedDays: closures?.value.dates ?? [] };
     },
     /** Whether counter cash may be recorded; no until the Super Admin says so. */
+    async consolidatedStatementEnabled() {
+      const row = await rows.findOne({ key: 'CONSOLIDATED_STATEMENT' });
+      return row?.value.enabled === true;
+    },
     async counterCashEnabled() {
       const row = await rows.findOne({ key: 'COUNTER_CASH' });
       return row?.value.enabled === true;

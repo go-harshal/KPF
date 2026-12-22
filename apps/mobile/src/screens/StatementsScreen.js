@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { balanceText, indiaDay, loadStatement, loadStatements, newestFirst } from '../account/statements.js';
+import { balanceText, indiaDay, loadStatement, loadStatements, loadWholeStatement, newestFirst, WHOLE } from '../account/statements.js';
 import { useAuth } from '../app/AuthProvider.js';
 import { cartFailure } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
@@ -15,7 +15,8 @@ import { useTheme } from '../theme/useTheme.js';
 
 /**
  * M22 (statement part). One statement for each delivery address: what is due or held in advance, and the entries, newest first.
- * With more than one address the customer picks which. Read only; it is not an invoice, and the page says so.
+ * With more than one address the customer picks which, or all together when the farm has switched that on. Read only; it is not an
+ * invoice, and the page says so.
  */
 export default function StatementsScreen({ navigation }) {
   const { t } = usePreferences();
@@ -23,6 +24,7 @@ export default function StatementsScreen({ navigation }) {
   const { colors, layout } = useTheme();
   const [accounts, setAccounts] = useState(null);
   const [chosen, setChosen] = useState(null);
+  const [whole, setWhole] = useState(null); // the balance of all addresses together, or null while that view is off
   const [entries, setEntries] = useState(null);
   const [next, setNext] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -35,7 +37,7 @@ export default function StatementsScreen({ navigation }) {
       setFailure(null);
       setChosen(id);
       if (!cursor) setEntries(null);
-      const res = await loadStatement(api, id, cursor);
+      const res = id === WHOLE ? await loadWholeStatement(api, cursor) : await loadStatement(api, id, cursor);
       if (mine !== generation.current) return;
       if (!res.ok) return failed(res);
       const shown = newestFirst(res.data.entries);
@@ -53,6 +55,10 @@ export default function StatementsScreen({ navigation }) {
     const list = items.filter(a => a.status === 'ACTIVE' || a.balancePaise !== 0);
     setAccounts(list);
     if (list.length) show(list[0].id);
+    if (list.length > 1) {
+      const all = await loadWholeStatement(api);
+      setWhole(all.ok ? all.data.closingBalancePaise : null);
+    } else setWhole(null);
   }, [api, show]);
   useFocusEffect(
     useCallback(() => {
@@ -60,8 +66,13 @@ export default function StatementsScreen({ navigation }) {
     }, [load]),
   );
 
-  const account = accounts?.find(a => a.id === chosen);
   const nameOf = a => [a.addressLabel, a.pinCode].filter(Boolean).join(' · ');
+  const picks = [...(accounts ?? []), ...(whole === null ? [] : [{ id: WHOLE, addressLabel: t('st_all'), balancePaise: whole }])];
+  const account = picks.find(a => a.id === chosen);
+  const addressOfEntry = e => {
+    const a = chosen === WHOLE ? accounts?.find(x => x.id === e.ledgerAccountId) : null;
+    return a ? nameOf(a) : null;
+  };
   const card = [styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }];
   return (
     <Screen>
@@ -84,7 +95,7 @@ export default function StatementsScreen({ navigation }) {
       ) : null}
       {accounts && accounts.length === 0 ? <AppText testID="statements-none">{t('st_none')}</AppText> : null}
       {(accounts?.length ?? 0) > 1
-        ? accounts.map(a => (
+        ? picks.map(a => (
             <Pressable
               key={a.id}
               testID={`statement-pick-${a.id}`}
@@ -118,7 +129,7 @@ export default function StatementsScreen({ navigation }) {
       {(entries ?? []).map(e => {
         const what = t(`st_type_${e.entryType}`);
         const amount = `${e.side === 'DEBIT' ? t('st_debit') : t('st_credit')} ${formatPaise(e.amountPaise)}`;
-        const parts = [indiaDay(e.postedAt), e.description].filter(Boolean).join(' · ');
+        const parts = [indiaDay(e.postedAt), addressOfEntry(e), e.description].filter(Boolean).join(' · ');
         return (
           <View key={e.id} testID={`entry-${e.id}`} accessible accessibilityLabel={`${what}. ${amount}. ${parts}`} style={card}>
             <AppText style={styles.bold}>{what}</AppText>

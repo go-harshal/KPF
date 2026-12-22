@@ -81,7 +81,8 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 - Super Admin only: enter the **opening balance** once per statement, and make a **correction** (with a reason) when something is wrong.
   Both ask for your authenticator code. Nothing can be edited or removed.
 - Super Admin only: **Download Excel** gives one statement with a running balance.
-- Cash, bank, expense and supplier statements are not in the application.
+- **All addresses of this customer** shows one customer's addresses in a single list with one balance. The Super Admin first
+  switches it on under **Settings → Statements together**; customers then get the same view in the app. It changes no entries.
 - Have your accountant check the statements before you rely on them. They are not tax invoices or statutory books.
 
 ## Customers

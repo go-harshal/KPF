@@ -1250,6 +1250,41 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         const actions = (await ctx.db.collection('auditEvents').find({ targetId: account.id }).toArray()).map((a) => a.action).sort();
         assert.deepEqual(actions, ['LEDGER_ADJUSTMENT_ADDED', 'LEDGER_OPENING_BALANCE_ADDED']);
       });
+
+      test('all addresses together: only while the Super Admin has switched it on; nothing is merged (D-0293)', async () => {
+        const mineAll = (token, query = '') => call('GET', `/customers/me/statement${query}`, { token });
+        const staffAll = (token, id = other.id) => call('GET', `/admin/customers/${id}/statement`, { token });
+        assert.equal((await mineAll(other.token)).status, 404, 'off until switched on');
+        assert.equal((await staffAll(T())).status, 404);
+        const set = (token, value, headers) => call('PATCH', '/admin/settings/CONSOLIDATED_STATEMENT', { token, headers, body: { value } });
+        assert.equal((await set(as('GENERAL_MANAGER'), { enabled: true })).status, 404);
+        assert.equal((await set(T(), { enabled: 'yes' })).status, 422);
+        const on = await set(T(), { enabled: true });
+        assert.equal(on.status, 200, JSON.stringify(on.json));
+
+        const separate = (await call('GET', '/customers/me/ledgers', { token: other.token })).json.items;
+        const all = await mineAll(other.token);
+        assert.equal(all.status, 200, JSON.stringify(all.json));
+        assert.deepEqual(all.json.data.accounts.map((a) => a.id).sort(), separate.map((a) => a.id).sort());
+        assert.equal(
+          all.json.data.closingBalancePaise,
+          separate.reduce((n, a) => n + a.balancePaise, 0),
+        );
+        assert.equal(all.json.data.accounts[0].customerName, undefined);
+        assert.ok(all.json.data.entries.every((e) => e.ledgerAccountId && e.createdBy === undefined));
+        const latest = (await mineAll(other.token, '?limit=1')).json.data;
+        assert.deepEqual([latest.entries.length, latest.closingBalancePaise], [1, all.json.data.closingBalancePaise]);
+        assert.ok(latest.nextCursor);
+
+        const staff = await staffAll(as('GENERAL_MANAGER'));
+        assert.equal(staff.status, 200, JSON.stringify(staff.json));
+        assert.ok(staff.json.data.accounts[0].customerName);
+        assert.ok([403, 404].includes((await staffAll(as('MARKETING'))).status), "not this Marketing member's customer");
+        assert.equal((await staffAll(T(), String(new ObjectId()))).status, 404);
+        assert.equal((await staffAll(cust.token)).status, 403);
+        assert.equal((await set(T(), { enabled: false }, hdr(on))).status, 200);
+        assert.equal((await mineAll(other.token)).status, 404);
+      });
     });
   });
 });

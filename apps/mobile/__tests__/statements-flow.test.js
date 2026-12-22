@@ -71,3 +71,34 @@ test('with two addresses the customer picks one; a removed address with nothing 
   await press(renderer, 'statement-older');
   expect(server.calls.filter(c => c.key === 'GET /customers/me/ledgers/L2/statement')).toHaveLength(2);
 });
+
+test('all addresses together is offered only when the server gives it, and each line names its address (D-0293)', async () => {
+  const one = account('L1', { balancePaise: 6000 });
+  const two = account('L2', { balancePaise: -2500 });
+  const routes = {
+    'GET /customers/me/ledgers': page([one, two]),
+    'GET /customers/me/ledgers/L1/statement': statement(one, [entry('e1')]),
+  };
+  const off = await open(routes);
+  expect(byTestId(off.renderer, 'statement-pick-all')).toHaveLength(0);
+
+  await AsyncStorage.clear();
+  const { renderer } = await open({
+    ...routes,
+    'GET /customers/me/statement': {
+      data: {
+        accounts: [one, two],
+        entries: [entry('e1'), entry('e2', { ledgerAccountId: 'L2', entryType: 'PAYMENT_CASH', side: 'CREDIT', amountPaise: 2500 })],
+        openingBalancePaise: 0,
+        closingBalancePaise: 3500,
+        nextCursor: null,
+      },
+    },
+  });
+  await press(renderer, 'statement-pick-all');
+  const text = textOf(renderer);
+  expect(text).toContain('All addresses together');
+  expect(text).toContain('₹35.00 due');
+  expect(text).toContain('Shop L1 · 455001');
+  expect(text).toContain('Shop L2 · 455001');
+});

@@ -1136,3 +1136,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** The field on the personal page can now be written, changed and emptied; this replaces the read-only note of D-0225. The label is now "Additional information" (new Hindi words unreviewed). The tracking sheet was rewritten: each operation row says whether a successful response was checked against the contract in a test run (operations without a handler are those waiting for payments, invoices, refunds or cash approval, plus two left out on purpose), and each PRD section row has an honest status.
 
 **Not covered.** The optional profile photograph has no screen.
+
+## D-0293 — Statements of all addresses together (2026-12-22)
+
+**Requirement.** PRD 14.3: a separate statement per delivery address, plus an optional consolidated customer view if the Super Admin enables it.
+
+**Decision (mine).** A setting, off by default, that only the Super Admin changes. While on, a customer (and staff who may read the ledgers, for one customer) sees every address's entries in one list with one balance. It is worked out when read; nothing is stored or merged, and while off the route answers 404. A removed address is included, so money still due or held is not left out.
+
+**Not covered.** No Excel download of the combined view (each statement still downloads by itself). The new Hindi words are unreviewed.

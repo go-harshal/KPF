@@ -31,6 +31,17 @@ export function createLedgerHandlers({ ledgerService }) {
       },
       handle: ({ req, user }) => ledgerService.statementMine({ user, id: req.params.id, query: req.query }),
     },
+    get_customers_me_statement: {
+      handle: ({ req, user }) => ledgerService.combinedMine({ user, query: req.query }),
+    },
+    get_admin_customers_id_statement: {
+      load: async (req) => {
+        const found = await ledgerService.customerScopeRecord(req.params.id);
+        if (!found) throw notFound();
+        return found;
+      },
+      handle: ({ req }) => ledgerService.combinedOf({ id: req.params.id, query: req.query }),
+    },
     get_admin_ledgers: {
       handle: async ({ req, decision }) => ({
         status: 200,

@@ -188,7 +188,12 @@ export function buildApp({
   const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
-  const ledgerService = createLedgerService({ client, db, clock });
+  const ledgerService = createLedgerService({
+    client,
+    db,
+    clock,
+    consolidated: () => settingsService.consolidatedStatementEnabled(),
+  });
   const bookService = createBookService({ client, db, clock });
   const exportService = createExportService({
     client,

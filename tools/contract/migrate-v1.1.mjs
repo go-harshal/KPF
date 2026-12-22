@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.82';
+d.info.version = '1.1.0-draft.83';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4100,6 +4100,52 @@ note('N72 draft.81: dashboard figures may be whole percentages (PERCENT) (D-0289
   d.paths['/admin/exports'].post.description += ' BOOK (filters accountId): one cash, bank, expense or supplier statement.';
 }
 note("N73 draft.82: the business's cash, bank, expense and supplier statements (D-0290)");
+// ---------------------------------------------------------------- draft.83: all of a customer's addresses together (PRD 14.3; D-0293)
+{
+  const base = S.LedgerStatementResource;
+  const properties = { accounts: { type: 'array', items: ref('LedgerAccountResource') }, ...base.properties };
+  delete properties.account;
+  S.ConsolidatedStatementResource = {
+    ...base,
+    required: [...(base.required ?? []).filter((k) => k !== 'account'), 'accounts'],
+    properties,
+  };
+  envelope('ConsolidatedStatementResource');
+  const q = [
+    { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 } },
+    { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+  ];
+  const off =
+    ' 404 while the Super Admin has not switched the view on (setting CONSOLIDATED_STATEMENT). Separate statements stay as they are.';
+  add({
+    method: 'get',
+    path: '/customers/me/statement',
+    id: 'get_customers_me_statement',
+    sec: 'cust',
+    tag: 'Ledgers',
+    summary: 'All my addresses together',
+    desc: 'One list of the entries of every address, with the balance of all of them.' + off,
+    res: 'ConsolidatedStatementResource',
+    q,
+  });
+  add({
+    method: 'get',
+    path: '/admin/customers/{id}/statement',
+    id: 'get_admin_customers_id_statement',
+    sec: 'admin',
+    tag: 'Ledgers',
+    summary: "All of one customer's addresses together",
+    desc: 'As the customer view, for staff. Marketing sees only its own customers.' + off,
+    res: 'ConsolidatedStatementResource',
+    params: ['id'],
+    q,
+  });
+  d.paths['/admin/settings/{key}'].patch.description += ' CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only).';
+  d.paths['/customers/me/statement'].get['x-permission-action'] = 'self:ledgers:view';
+  d.paths['/customers/me/statement'].get['x-record-scope'] = 'customer-owned';
+  d.paths['/admin/customers/{id}/statement'].get['x-permission-action'] = 'ledgers:view';
+}
+note("N74 draft.83: a customer's statements viewed together, switched by the Super Admin (D-0293)");
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4546,7 +4592,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.82:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.83:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

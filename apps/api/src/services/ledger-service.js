@@ -26,7 +26,7 @@ const MAX_AMOUNT_PAISE = 10_000_000_000; // 10 crore rupees: larger is a typing 
 const signed = (e) => (e.side === 'DEBIT' ? Number(e.amountPaise) : -Number(e.amountPaise));
 const SUM_SIGNED = { $sum: { $cond: [{ $eq: ['$side', 'DEBIT'] }, '$amountPaise', { $multiply: ['$amountPaise', -1] }] } };
 
-export function createLedgerService({ client, db, clock = () => new Date() }) {
+export function createLedgerService({ client, db, clock = () => new Date(), consolidated = async () => false }) {
   const accounts = db.collection(LEDGER_ACCOUNTS);
   const entries = db.collection(LEDGER_ENTRIES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
@@ -110,10 +110,10 @@ export function createLedgerService({ client, db, clock = () => new Date() }) {
     return rows.map((r) => r.userId);
   }
 
-  // The latest entries, oldest of them first. `nextCursor` asks for the older ones.
-  async function statement(account, query, { staff }) {
+  // The latest entries of the given accounts, oldest of them first. `nextCursor` asks for the older ones.
+  async function period(accountIds, query, { staff }) {
     const limit = parseLimit(query.limit);
-    const f = { accountId: account._id };
+    const f = { accountId: { $in: accountIds } };
     if (query.cursor !== undefined) {
       const c = decodeCursor(query.cursor);
       f.$or = [{ txnAt: { $lt: c.t } }, { txnAt: c.t, _id: { $lt: c.i } }];
@@ -131,7 +131,7 @@ export function createLedgerService({ client, db, clock = () => new Date() }) {
         .aggregate([
           {
             $match: {
-              accountId: account._id,
+              accountId: { $in: accountIds },
               $or: [{ txnAt: { $lt: oldest.txnAt } }, { txnAt: oldest.txnAt, _id: { $lt: oldest._id } }],
             },
           },
@@ -142,9 +142,7 @@ export function createLedgerService({ client, db, clock = () => new Date() }) {
     }
     const chronological = [...shown].reverse();
     const total = (side) => chronological.filter((e) => e.side === side).reduce((n, e) => n + Number(e.amountPaise), 0);
-    const [resource] = await toResources([account], { staff });
     return {
-      account: resource,
       entries: chronological.map((e) => ({
         id: String(e._id),
         ledgerAccountId: String(e.accountId),
@@ -167,6 +165,30 @@ export function createLedgerService({ client, db, clock = () => new Date() }) {
         ? { from: indiaDay(chronological[0].txnAt), to: indiaDay(chronological[chronological.length - 1].txnAt) }
         : {}),
       ...(rows.length > limit ? { nextCursor: encodeCursor({ createdAt: oldest.txnAt, _id: oldest._id }) } : {}),
+    };
+  }
+
+  async function statement(account, query, { staff }) {
+    const [resource] = await toResources([account], { staff });
+    return { account: resource, ...(await period([account._id], query, { staff })) };
+  }
+
+  // All of one customer's addresses together (PRD 14.3), only while the Super Admin has switched the view on. It reads the same
+  // entries as the separate statements; nothing is merged or copied.
+  async function combined(customerUserId, query, { staff }) {
+    if (!(await consolidated())) throw notFound();
+    await ensureAccounts(customerUserId);
+    const rows = await accounts.find({ customerUserId }).sort({ createdAt: 1, _id: 1 }).limit(200).toArray();
+    return {
+      status: 200,
+      data: {
+        accounts: await toResources(rows, { staff }),
+        ...(await period(
+          rows.map((a) => a._id),
+          query,
+          { staff },
+        )),
+      },
     };
   }
 
@@ -273,6 +295,28 @@ export function createLedgerService({ client, db, clock = () => new Date() }) {
       const account = await accountById(id);
       if (String(account.customerUserId) !== String(user._id)) throw notFound();
       return { status: 200, data: await statement(account, query, { staff: false }) };
+    },
+
+    async combinedMine({ user, query }) {
+      return combined(user._id, query, { staff: false });
+    },
+
+    // What the engine needs to judge a Marketing caller who asks for a customer by the customer's id.
+    async customerScopeRecord(id) {
+      const _id = oidOf(id);
+      const p = _id ? await profiles.findOne({ userId: _id }, { projection: { createdByMarketingUserId: 1, primaryPinCodeId: 1 } }) : null;
+      if (!p) return null;
+      return {
+        scopeRecord: {
+          onboardedBy: p.createdByMarketingUserId ? String(p.createdByMarketingUserId) : '',
+          pins: p.primaryPinCodeId ? [String(p.primaryPinCodeId)] : [],
+        },
+        resource: { id: String(_id) },
+      };
+    },
+
+    async combinedOf({ id, query }) {
+      return combined(oidOf(id), query, { staff: true });
     },
 
     async list({ query, scope = null }) {

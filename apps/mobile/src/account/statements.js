@@ -6,6 +6,12 @@ export const loadStatements = api => api.get('/customers/me/ledgers', { auth: 'r
 export const loadStatement = (api, id, cursor) =>
   api.get(`/customers/me/ledgers/${encodeURIComponent(id)}/statement`, { auth: 'required', query: { limit: 25, cursor: cursor || undefined } });
 
+/** All addresses together (PRD 14.3). The server answers 404 while the farm has not switched it on. */
+export const loadWholeStatement = (api, cursor) =>
+  api.get('/customers/me/statement', { auth: 'required', query: { limit: 25, cursor: cursor || undefined } });
+/** The id the screen uses for the combined card; never sent to the server. */
+export const WHOLE = 'all';
+
 export function balanceText(t, paise) {
   if (!Number.isInteger(paise)) return '—';
   if (paise === 0) return t('st_nil');
