@@ -763,4 +763,4 @@ P1-710,PRD-20.3,browsers,Pages that need no sign-in opened in WebKit and Firefox
 P1-711,PRD-21.2,security,"Sign-up names another customer’s photograph, and a deletion of a record that names one",passed in GitHub Actions run 51146292864,integration,PASS,apps/api/test/onboarding.integration.test.js
 P1-712,PRD-21.2,security,Staff draft names a photograph the staff member did not upload,passed in GitHub Actions run 51146292864,integration,PASS,apps/api/test/drafts.integration.test.js
 P1-713,PRD-8.3,onboarding,Approve a registration whose address is no longer served,passed in GitHub Actions run 51147223755,integration,PASS,apps/api/test/onboarding.integration.test.js
-P1-714,PRD-8.1,geography,"Remove a wrongly entered place: in use, active, wrong role, unused",awaiting the CI run,integration,NOT RUN,apps/api/test/geography.integration.test.js
+P1-714,PRD-8.1,geography,"Remove a wrongly entered place: in use, active, wrong role, unused",passed in GitHub Actions run 51149329283,integration,PASS,apps/api/test/geography.integration.test.js

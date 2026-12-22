@@ -148,6 +148,7 @@ jobs:
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
           docker exec -e P="$password" kpf-mongo mongosh --quiet --eval 'db.getSiblingDB("admin").createUser({user:"ci",pwd:process.env.P,roles:["root"]})'
+          # secretlint-disable-next-line -- the password was generated two lines up, for this throwaway server and this run only
           echo "MONGODB_URI=mongodb://ci:$password@127.0.0.1:27017/?replicaSet=rs0&directConnection=true&authSource=admin" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm ci --prefix apps/mobile
