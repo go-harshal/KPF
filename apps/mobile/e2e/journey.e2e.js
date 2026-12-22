@@ -289,6 +289,17 @@ const stages = {
     await ReactTestRenderer.act(async () => renderer.unmount());
   },
 
+  // The statement of the delivery address shows the money received and the sale, with nothing left due (D-0285).
+  async statement() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-catalogue');
+    await press(renderer, 'catalogue-account');
+    await press(renderer, 'account-statements');
+    await until(renderer, 'the statement', () => ['Cash received', 'Sale', 'Nothing due'].every(w => textOf(renderer).includes(w)));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
   async track() {
     const renderer = await start();
     await signIn(renderer);

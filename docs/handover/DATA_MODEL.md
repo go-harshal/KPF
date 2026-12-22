@@ -1436,7 +1436,7 @@ CSV imports, their check result and state.
 
 | Field | Type | Required |
 |---|---|---|
-| importType | `CUSTOMERS`, `PRODUCTS`, `PRICES`, `OPENING_STOCK` | yes |
+| importType | `CUSTOMERS`, `PRODUCTS`, `PRICES`, `OPENING_STOCK`, `LEDGER_OPENING` | yes |
 | fileAssetId | objectId | yes |
 | createdBy | objectId | yes |
 | status | `UPLOADED`, `VALIDATING`, `VALIDATED`, `COMMITTED`, `FAILED` | yes |

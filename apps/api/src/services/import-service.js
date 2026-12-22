@@ -1,10 +1,10 @@
 // Data imports (D-0186; PRD 19.1). Super Admin only. Three steps: create a job for an uploaded file, validate it (a dry run that
 // writes nothing), commit it (posts the valid rows, needs a recent second check and the token the validation returned).
-// OPENING_STOCK (D-0186), PRICES (D-0254) and PRODUCTS (D-0263) are built. Rows are posted through the inventory, price rule or
+// OPENING_STOCK (D-0186), PRICES (D-0254), PRODUCTS (D-0263) and LEDGER_OPENING (customer opening balances, D-0286) are built. Rows are posted through the inventory, price rule or
 // product service, one at a time. Stock and prices have an idempotency key made from the job and the file line; a product's SKU is
 // recorded on the job in the same transaction that creates it. So a retry or a second commit never posts a row twice.
 // Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
-// adjustment, a posted price by ending its rule).
+// adjustment, a posted price by ending its rule, a statement opening balance with a correction).
 import { ObjectId } from 'mongodb';
 import { ApiError, geographyRules, productRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -16,6 +16,10 @@ import { constantTimeEqual, randomToken, sha256Hex } from '../security/tokens.js
 import { StorageError } from '../uploads/storage.js';
 import { checkProductRow, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS, readProductRow } from '../imports/product-import-rules.js';
 import { checkMapping, checkRow, OPENING_STOCK_MAX_ROWS, readRow } from '../imports/opening-stock-rules.js';
+import { CUSTOMER_ADDRESSES } from '../db/customers.js';
+import { LEDGER_ACCOUNTS, LEDGER_ENTRIES } from '../db/ledgers.js';
+import { checkLedgerRow, LEDGER_FIELDS, LEDGER_REQUIRED_FIELDS, readLedgerRow } from '../imports/ledger-import-rules.js';
+import { ledgerAccountOf } from './ledger-posting.js';
 import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, readPriceRow } from '../imports/price-import-rules.js';
 import { parseLimit } from './session-service.js';
 
@@ -29,7 +33,7 @@ const validation = (errors) =>
 const oidOf = (v) => (typeof v === 'string' && /^[a-f0-9]{24}$/.test(v) ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createImportService({ client, db, storage, inventory, priceRules, productService, clock = () => new Date() }) {
+export function createImportService({ client, db, storage, inventory, priceRules, productService, ledger, clock = () => new Date() }) {
   const jobs = db.collection(IMPORT_JOBS);
   const assets = db.collection('fileAssets');
   const products = db.collection(PRODUCTS);
@@ -218,6 +222,98 @@ export function createImportService({ client, db, storage, inventory, priceRules
     return valid;
   }
 
+  // Each row of a statement file is the opening balance of one delivery address. A dry run creates no statement.
+  async function checkLedgers(records, reject) {
+    const now = clock();
+    const passed = [];
+    for (const r of records) {
+      const res = checkLedgerRow(r, now);
+      if (res.ok) passed.push({ ...r, ...res.value });
+      else reject(r.line, res.field, res.code);
+    }
+    const users = await db
+      .collection('users')
+      .find({ principalType: 'CUSTOMER', emailKey: { $in: [...new Set(passed.map((r) => r.email))] } }, { projection: { emailKey: 1 } })
+      .toArray();
+    const byEmail = new Map(users.map((u) => [u.emailKey, u]));
+    const addresses = await db
+      .collection(CUSTOMER_ADDRESSES)
+      .find({ customerUserId: { $in: users.map((u) => u._id) }, isActive: true })
+      .toArray();
+    const seen = new Set();
+    const valid = [];
+    for (const r of passed) {
+      const refuse = (field, code) => reject(r.line, field, code);
+      const user = byEmail.get(r.email);
+      if (!user) {
+        refuse('email', 'CUSTOMER_NOT_FOUND');
+        continue;
+      }
+      const wanted = r.addressLabel.toLowerCase();
+      const matches = addresses.filter(
+        (a) =>
+          String(a.customerUserId) === String(user._id) &&
+          a.pinCode === r.pinCode &&
+          (wanted === '' || (a.label ?? '').toLowerCase() === wanted),
+      );
+      if (matches.length !== 1) {
+        refuse(matches.length ? 'addressLabel' : 'pinCode', matches.length ? 'ADDRESS_LABEL_NEEDED' : 'ADDRESS_NOT_FOUND');
+        continue;
+      }
+      const address = matches[0];
+      if (seen.has(String(address._id))) {
+        refuse('email', 'DUPLICATE_IN_FILE');
+        continue;
+      }
+      seen.add(String(address._id));
+      const account = await db.collection(LEDGER_ACCOUNTS).findOne({ customerUserId: user._id, addressId: address._id });
+      if (account && (await db.collection(LEDGER_ENTRIES).findOne({ sourceType: 'OPENING', sourceId: String(account._id) }))) {
+        refuse('email', 'OPENING_BALANCE_EXISTS');
+        continue;
+      }
+      valid.push({
+        line: r.line,
+        customerUserId: String(user._id),
+        addressId: String(address._id),
+        amountPaise: r.paise,
+        side: r.side,
+        effectiveDate: r.asOfDate,
+        note: r.note,
+      });
+    }
+    return valid;
+  }
+
+  async function postLedgerRow(r, { job, key, reason, actor, ip, requestId }) {
+    const address = await db
+      .collection(CUSTOMER_ADDRESSES)
+      .findOne({ _id: new ObjectId(r.addressId), customerUserId: new ObjectId(r.customerUserId), isActive: true });
+    // removed since the file was checked
+    if (!address) throw conflict('ADDRESS_NOT_FOUND', 'The delivery address is no longer there.');
+    const account = await ledgerAccountOf(db, {
+      customerUserId: address.customerUserId,
+      addressId: address._id,
+      pinCodeId: address.pinCodeId ?? null,
+      pinCode: address.pinCode ?? null,
+      at: clock(),
+    });
+    const id = String(account._id);
+    await ledger.openingBalance({
+      actor,
+      id,
+      body: {
+        accountId: id,
+        amountPaise: r.amountPaise,
+        side: r.side,
+        effectiveDate: r.effectiveDate,
+        reason: r.note || `${reason} (line ${r.line}, job ${job._id})`.slice(0, 500),
+      },
+      idempotencyKey: key,
+      ip,
+      requestId,
+    });
+  }
+
   return Object.freeze({
     async list({ query }) {
       const limit = parseLimit(query.limit);
@@ -359,9 +455,11 @@ export function createImportService({ client, db, storage, inventory, priceRules
         if (body_.length > OPENING_STOCK_MAX_ROWS) return failFile('TOO_MANY_ROWS');
         const isPrices = claimed.importType === 'PRICES';
         const isProducts = claimed.importType === 'PRODUCTS';
+        const isLedger = claimed.importType === 'LEDGER_OPENING';
         let mapped;
         if (isPrices) mapped = checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS);
         else if (isProducts) mapped = checkMapping(body.mapping, head.cells, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS);
+        else if (isLedger) mapped = checkMapping(body.mapping, head.cells, LEDGER_FIELDS, LEDGER_REQUIRED_FIELDS);
         else mapped = checkMapping(body.mapping, head.cells);
         if (!mapped.ok) {
           await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
@@ -376,6 +474,7 @@ export function createImportService({ client, db, storage, inventory, priceRules
         let read = readRow;
         if (isPrices) read = readPriceRow;
         else if (isProducts) read = readProductRow;
+        else if (isLedger) read = readLedgerRow;
         const rowTexts = body_.map((r) => ({ line: r.line, ...read(r.cells, mapped.columns) }));
         let valid = [];
         if (isPrices) {
@@ -383,6 +482,9 @@ export function createImportService({ client, db, storage, inventory, priceRules
           errors.sort((x, y) => x.line - y.line);
         } else if (isProducts) {
           valid = await checkProducts(rowTexts, reject);
+          errors.sort((x, y) => x.line - y.line);
+        } else if (isLedger) {
+          valid = await checkLedgers(rowTexts, reject);
           errors.sort((x, y) => x.line - y.line);
         } else {
           const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
@@ -472,7 +574,8 @@ export function createImportService({ client, db, storage, inventory, priceRules
         { returnDocument: 'after' },
       );
       if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
-      const label = { PRICES: 'Price import', PRODUCTS: 'Product import' }[job.importType] ?? 'Opening stock import';
+      const names = { PRICES: 'Price import', PRODUCTS: 'Product import', LEDGER_OPENING: 'Opening balance import' };
+      const label = names[job.importType] ?? 'Opening stock import';
       const reason = body.reason?.trim() ?? `${label} ${job._id}`;
       const errors = [...(job.errors ?? [])];
       let committed = 0;
@@ -484,7 +587,8 @@ export function createImportService({ client, db, storage, inventory, priceRules
         for (const r of claimed.rows) {
           const key = `imp-${job._id}-${r.line}`;
           try {
-            if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
+            if (claimed.importType === 'LEDGER_OPENING') await postLedgerRow(r, { job, key, reason, actor, ip, requestId });
+            else if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
             else if (isProducts) {
               if (!posted.has(r.sku))
                 await productService.create({
@@ -516,8 +620,10 @@ export function createImportService({ client, db, storage, inventory, priceRules
             rejected += r.count ?? 1;
             // a blocked publish carries its reason; the code alone would not say what to fix
             const code = err.meta?.errors?.[0]?.message;
-            if (errors.length < MAX_ERRORS)
-              errors.push({ line: r.line, field: isPrices ? 'price' : 'sku', code: (isPrices || isProducts) && code ? code : err.code });
+            if (errors.length < MAX_ERRORS) {
+              const field = claimed.importType === 'LEDGER_OPENING' ? 'email' : isPrices ? 'price' : 'sku';
+              errors.push({ line: r.line, field, code: (isPrices || isProducts) && code ? code : err.code });
+            }
           }
         }
         const done = await jobs.findOneAndUpdate(

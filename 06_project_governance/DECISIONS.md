@@ -1080,3 +1080,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Must be checked.** The business accountant has to verify the posting rule and the debit/credit treatment (PRD 14.2). The statement is not a tax invoice and not the statutory books.
 
 **Not covered.** Cash, bank, Razorpay-clearing, expense and supplier statements; the consolidated customer view; bulk import of opening balances; a statement download in the customer app (PRD 14.3 gives financial exports to Super Admin only); evidence attachments on corrections; entries for orders paid before this change (there is no live data).
+
+## D-0286 — Opening balances of customers can be imported (2026-12-22)
+
+**Requirement.** PRD 19.1 (import customer ledgers, with a template, a dry run and Super Admin confirmation).
+
+**Decision (mine).** A fourth import type, LEDGER_OPENING. A row names the customer by e-mail and the delivery address by PIN code, with the address name when two share a PIN code. The balance type is written as DUE or ADVANCE, not debit or credit. The dry run creates no statement. Each address takes one opening balance, whether typed or imported; a repeated file is refused row by row. A wrong balance is put right with a correction.
+
+**Not covered.** Importing past transactions, supplier balances, customers or users; rollback of a batch (a correction is the compensating entry, PRD 19.1 step 8).

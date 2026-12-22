@@ -780,3 +780,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0284 (2026-12-22).** Offers can be aimed at districts. Full local check: 764 passed, 0 failed. CI result pending.
 
 **D-0285 (2026-12-22).** Customer statements per delivery address (PRD 14) in the API, web portal (with Super Admin Excel export) and customer app; contract draft.78. Not built: cash, bank, expense and supplier statements, consolidated view, opening-balance import. The posting rule needs the accountant's check. CI result pending.
+
+**D-0286 (2026-12-22).** Customer opening balances can be imported (PRD 19.1); contract draft.79. The end-to-end journey, with new statement steps, passed on the D-0285 code. CI result pending.

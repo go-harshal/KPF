@@ -64,6 +64,8 @@ portal counter-cash
 app cash-confirm
 portal cash-ready
 app collect
+app statement
+portal statements
 portal tour
 portal offers
 app support

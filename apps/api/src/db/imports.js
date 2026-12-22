@@ -1,10 +1,11 @@
-// Import jobs (D-0186; PRD 19.1). A job reads one uploaded CSV file. Opening stock, prices and products can be imported.
+// Import jobs (D-0186; PRD 19.1). A job reads one uploaded CSV file. Opening stock, prices, products and customer opening balances
+// (D-0286) can be imported.
 const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 
 export const IMPORT_JOBS = 'importJobs';
-export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK']);
-export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK', 'PRODUCTS']);
+export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK', 'LEDGER_OPENING']);
+export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK', 'PRODUCTS', 'LEDGER_OPENING']);
 export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'FAILED']);
 
 export const importJobsSpec = Object.freeze({

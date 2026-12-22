@@ -504,4 +504,100 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.notEqual(page2.json.items[0].id, page1.json.items[0].id);
     assert.equal((await call('GET', '/admin/imports/zzz', { token: SA() })).status, 404);
   });
+
+  test('customer opening balances: a dry run writes nothing, posting enters each address once (D-0286)', async () => {
+    const at = new Date();
+    const { insertedId: userId } = await ctx.db.collection('users').insertOne({
+      principalType: 'CUSTOMER',
+      email: 'Old.Buyer@example.test',
+      emailKey: 'old.buyer@example.test',
+      accountStatus: 'ACTIVE',
+      failedLoginCount: 0,
+      authVersion: 1,
+      createdAt: at,
+      updatedAt: at,
+    });
+    const address = async (label, pinCode) =>
+      ctx.db.collection('customerAddresses').insertOne({
+        customerUserId: userId,
+        label,
+        contactName: 'Old Buyer',
+        addressLine1: '1 Test Road',
+        stateId: new ObjectId(),
+        districtId: new ObjectId(),
+        talukaId: new ObjectId(),
+        villageCityId: new ObjectId(),
+        pinCodeId: new ObjectId(),
+        pinCode,
+        isDefault: false,
+        isActive: true,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      });
+    await address('Shop', '455001');
+    await address('Godown', '455001');
+    await address('Home', '452001');
+    const who = 'old.buyer@example.test';
+    const f = await file(
+      [
+        'email,pin,label,amount,type,date,note',
+        `OLD.BUYER@example.test,452001,,1500.50,due,2026-01-31,From the old book`,
+        `${who},455001,Shop,200,ADVANCE,2026-01-31,`,
+        `${who},455001,,10,DUE,2026-01-31,`,
+        `${who},452001,,10,DUE,2026-01-31,`,
+        `nobody@example.test,452001,,10,DUE,2026-01-31,`,
+        `${who},400001,,10,DUE,2026-01-31,`,
+        `${who},452001,,"1,500",DUE,2026-01-31,`,
+        `${who},452001,,10,OWES,2026-01-31,`,
+        `${who},452001,,10,DUE,2026-02-30,`,
+        `${who},452001,,10,DUE,2999-01-01,`,
+      ].join('\r\n'),
+    );
+    const mapping = {
+      email: 'email',
+      pinCode: 'pin',
+      addressLabel: 'label',
+      amount: 'amount',
+      balanceType: 'type',
+      asOfDate: 'date',
+      note: 'note',
+    };
+    const make = (fileAssetId) =>
+      call('POST', '/admin/imports', { token: SA(), body: { importType: 'LEDGER_OPENING', fileAssetId }, headers: idem() });
+    const created = await make(f);
+    assert.equal(created.status, 202, JSON.stringify(created.json));
+    const id = created.json.data.id;
+    const v = (await validate(id, { mapping })).json.data;
+    assert.equal(v.status, 'VALIDATED', JSON.stringify(v));
+    assert.deepEqual([v.rowCount, v.validRows, v.rejectedRows], [10, 2, 8]);
+    assert.deepEqual(Object.fromEntries(v.errors.map((e) => [e.line, e.code])), {
+      4: 'ADDRESS_LABEL_NEEDED',
+      5: 'DUPLICATE_IN_FILE',
+      6: 'CUSTOMER_NOT_FOUND',
+      7: 'ADDRESS_NOT_FOUND',
+      8: 'AMOUNT_NOT_VALID',
+      9: 'BALANCE_TYPE_NOT_VALID',
+      10: 'DATE_NOT_VALID',
+      11: 'DATE_IN_THE_FUTURE',
+    });
+    assert.equal(await ctx.db.collection('ledgerAccounts').countDocuments({}), 0, 'a dry run creates no statement');
+    const done = await commit(id, { validationToken: v.validationToken, confirmed: true });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.deepEqual([done.json.data.committedRows, done.json.data.rejectedRows], [2, 8]);
+    const entries = await ctx.db.collection('ledgerEntries').find({ customerUserId: userId }).sort({ amountPaise: 1 }).toArray();
+    assert.deepEqual(
+      entries.map((e) => [e.entryType, e.side, Number(e.amountPaise), e.txnAt.toISOString()]),
+      [
+        ['OPENING_BALANCE', 'CREDIT', 20000, '2026-01-30T18:30:00.000Z'],
+        ['OPENING_BALANCE', 'DEBIT', 150050, '2026-01-30T18:30:00.000Z'],
+      ],
+    );
+    assert.equal(entries[1].description, 'From the old book');
+    // the same rows in another file are refused: an address has one opening balance
+    const again = (await make(await file(`email,pin,amount,type,date\n${who},452001,9,DUE,2026-01-31\n`))).json.data;
+    const second = (await validate(again.id, { mapping: { ...mapping, addressLabel: undefined, note: undefined } })).json.data;
+    assert.equal(second.errors[0].code, 'OPENING_BALANCE_EXISTS');
+    assert.equal((await audit('LEDGER_OPENING_BALANCE_ADDED')).length, 2);
+  });
 });

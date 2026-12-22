@@ -50,6 +50,20 @@ The product must already have a GST rate. An existing published price for the sa
 
 The farm location must be marked validated first (Inventory page).
 
+## Customer opening balances (once per delivery address)
+
+| Column | Needed | What to write |
+|---|---|---|
+| email | yes | E-mail of a registered customer |
+| pin_code | yes | PIN code of one of their delivery addresses |
+| address_label | when two share a PIN code | The address name the customer gave |
+| amount | yes | Rupees, such as 1500 or 1500.50; no commas or minus sign |
+| balance_type | yes | DUE (the customer owes) or ADVANCE (you hold their money) |
+| as_of_date | yes | YYYY-MM-DD, not in the future |
+| note | no | 5 to 500 characters |
+
+An entered balance cannot be edited or removed; put a mistake right with a correction on the Ledgers page.
+
 ## Not built
 
-Imports of customers, users, customer ledgers and supplier opening balances; XLSX files.
+Imports of customers, users and supplier opening balances; rollback of a batch.

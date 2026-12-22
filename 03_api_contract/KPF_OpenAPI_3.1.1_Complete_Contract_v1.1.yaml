@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.78
+  version: 1.1.0-draft.79
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.78:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.79:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -14753,7 +14753,7 @@ paths:
         - Data import
       operationId: post_admin_imports
       summary: Post  admin imports
-      description: "Creates an import job for an uploaded file. The file must be an AVAILABLE upload with purpose IMPORT_FILE made by the same person and not used by another job. Only OPENING_STOCK can be imported today; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE. Nothing is read or written yet: validate next."
+      description: "Creates an import job for an uploaded file. The file must be an AVAILABLE upload with purpose IMPORT_FILE made by the same person and not used by another job. OPENING_STOCK, PRICES, PRODUCTS and LEDGER_OPENING (customer opening balances) can be imported; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE. Nothing is read or written yet: validate next."
       responses:
         "202":
           description: Accepted for asynchronous processing or secure handoff creation.
@@ -22130,6 +22130,7 @@ components:
             - PRODUCTS
             - PRICES
             - OPENING_STOCK
+            - LEDGER_OPENING
         fileAssetId:
           type: string
         dryRun:
@@ -24202,6 +24203,7 @@ components:
             - PRODUCTS
             - PRICES
             - OPENING_STOCK
+            - LEDGER_OPENING
           description: What the file holds.
         fileAssetId:
           type: string

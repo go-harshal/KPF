@@ -691,6 +691,20 @@ def cash_ready(page, watch, state):
     watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
     expect_clean(page, watch, 'order ready and bank number')
 
+def statements(page, watch, state):
+    """The customer's statement in the portal shows the sale and the cash, and downloads as an Excel file (D-0285)."""
+    page.goto(f'{WEB}/portal/ledgers'); settle(page)
+    button(page, 'Open statement')
+    page.wait_for_selector('main >> text=Cash received', timeout=15000)
+    assert 'Sale' in page.locator('main').inner_text()
+    with page.expect_download(timeout=90000) as got:
+        page.get_by_role('button', name='Download as Excel').click()
+        page.wait_for_timeout(4000)
+        step_up(page, state)  # asks only when the last code is too old
+    assert got.value.suggested_filename.endswith('.xlsx'), got.value.suggested_filename
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
+    expect_clean(page, watch, 'customer statement')
+
 def wait_for_price(state):
     """The price rule made by `money` starts a little in the future; an order can be priced only after that."""
     time.sleep(max(0, state.get('priceStarts', 0) + 2 - time.time()))
@@ -939,6 +953,8 @@ def main(step):
                 counter_cash(page, watch, state)
             if step == 'cash-ready':
                 cash_ready(page, watch, state)
+            if step == 'statements':
+                statements(page, watch, state)
             if step == 'live':
                 go_live(page, watch)
             if step == 'money':

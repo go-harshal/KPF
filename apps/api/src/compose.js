@@ -185,6 +185,7 @@ export function buildApp({
     priceRules: priceRuleService,
     productService,
     clock,
+    ledger: ledgerService,
   });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });

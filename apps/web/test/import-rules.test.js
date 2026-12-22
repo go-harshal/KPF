@@ -11,6 +11,7 @@ import {
   IMPORT_KINDS,
   TEMPLATE_CSV,
 } from '../lib/import-rules.js';
+import { messages } from '../lib/i18n.js';
 
 test('the template is headings only, with no sample rows', () => {
   assert.equal(TEMPLATE_CSV, 'sku,variant_code,quantity\r\n');
@@ -82,4 +83,25 @@ test('a price file has its own columns, template and required fields', () => {
   assert.equal(Object.keys(guess).length, fields.length);
   assert.deepEqual(buildValidateRequest(guess, fields).body.mapping, guess);
   assert.deepEqual(buildValidateRequest({ sku: 'sku' }, fields).problems, ['customerType_REQUIRED', 'pinCode_REQUIRED', 'price_REQUIRED']);
+});
+
+test('the opening balance file has its own columns, template and required fields (D-0286)', () => {
+  const { fields, template } = IMPORT_KINDS.LEDGER_OPENING;
+  const headings = headingsOf(template);
+  assert.equal(headings.length, fields.length);
+  const guess = guessMapping(headings, fields);
+  assert.equal(Object.keys(guess).length, fields.length);
+  assert.deepEqual(buildValidateRequest(guess, fields).body.mapping, guess);
+  assert.deepEqual(buildValidateRequest({}, fields).problems, [
+    'email_REQUIRED',
+    'pinCode_REQUIRED',
+    'amount_REQUIRED',
+    'balanceType_REQUIRED',
+    'asOfDate_REQUIRED',
+  ]);
+  for (const lang of ['en', 'hi']) {
+    for (const f of fields) assert.ok(messages[lang][`im_field_${f.id}`], f.id);
+    for (const key of ['im_kind_LEDGER_OPENING', 'im_intro_ledger_opening', 'im_confirm_ledger_opening', 'im_msg_posted_ledger_opening'])
+      assert.ok(messages[lang][key], key);
+  }
 });
