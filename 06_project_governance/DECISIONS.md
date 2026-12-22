@@ -718,5 +718,5 @@ PRD 7.2: users can see and terminate their active sessions. The customer app had
 
 - Page `/portal/sessions`, linked in the header, on the existing `/me/sessions` operations. The session in use has no button.
 - The portal now sends a short browser name at sign-in. Sessions made before this show as "Unnamed device".
-- There is no "sign out everywhere" button for staff. Hindi wording is an unreviewed draft. Not yet tried in a browser.
+- There is no "sign out everywhere" button for staff. Hindi wording is an unreviewed draft. Checked in a real browser by the `account` end-to-end step (local run).
 

@@ -279,6 +279,23 @@ def approve_customer(page, watch, state):
     expect_clean(page, watch, 'customer approval')
     page.screenshot(path='/tmp/e2e-approval.png', full_page=True)
 
+def account(page, watch, state):
+    """PRD 7.5 and 7.2: the Super Admin changes an approved customer's types; staff see where they are signed in."""
+    page.goto(f'{WEB}/portal/customers'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, 'Change allowed types and pricing class')
+    form = page.locator('form[aria-labelledby=custd-class-h]')
+    form.get_by_role('checkbox', name='Shop Owner').check()
+    form.locator('textarea').fill('Also runs a shop')
+    page.wait_for_selector('form[aria-labelledby=custd-class-h] button[type=submit]:not([disabled])')
+    form.locator('button[type=submit]').click(); settle(page)
+    step_up(page, state)
+    page.wait_for_selector('text=The types and pricing class were saved.')
+    expect_clean(page, watch, 'customer types change')
+    page.get_by_role('link', name='Signed-in devices').click()
+    page.wait_for_selector('text=This device'); settle(page)
+    expect_clean(page, watch, 'signed-in devices')
+
 def assisted(browser, page, watch, state):
     """PRD 7.3: staff write a draft, the customer opens the one-time link on their own phone, confirms the email and submits; staff approve."""
     since = len(mails())
@@ -534,6 +551,8 @@ def main(step):
                 approve_customer(page, watch, state)
             if step == 'assisted':
                 assisted(browser, page, watch, state)
+            if step == 'account':
+                account(page, watch, state)
             if step == 'approve-order':
                 approve_order(page, watch, state)
             if step == 'live':

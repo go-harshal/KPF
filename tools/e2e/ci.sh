@@ -70,4 +70,5 @@ portal assisted
 portal staff gm
 portal staff am
 portal staff mk
+portal account
 echo "End-to-end journey passed."
