@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen, query } from '../lib/api-client.js';
-import { annotateVersions, contentProblems, MAX_TEXT, scheduleIso, scheduleProblem, versionOf } from '../lib/content-rules.js';
+import { annotateVersions, contentProblems, MAX_TEXT, previewText, scheduleIso, scheduleProblem, versionOf } from '../lib/content-rules.js';
 import { messages } from '../lib/i18n.js';
 
 const PAGE = 50;
@@ -25,6 +25,7 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [when, setWhen] = useState({ mode: 'now', at: '', reason: '' });
   const [restoring, setRestoring] = useState(null); // { id, number } of the version being restored
   const [restoreReason, setRestoreReason] = useState('');
@@ -240,6 +241,25 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
               </div>
             ))}
             <p className="table-note">{t.cms_hi_help}</p>
+            <div className="actions">
+              <button type="button" aria-expanded={preview} aria-controls="cms-preview" onClick={() => setPreview((v) => !v)}>
+                {preview ? t.cms_preview_hide : t.cms_preview}
+              </button>
+            </div>
+            <div id="cms-preview" hidden={!preview}>
+              <p className="table-note">{t.cms_preview_help}</p>
+              {[
+                ['en', t.cms_preview_en],
+                ['hi', t.cms_preview_hi],
+              ].map(([field, label]) => (
+                <section key={field} aria-label={label}>
+                  <h3>{label}</h3>
+                  <div className="pre-text" lang={field}>
+                    {previewText(form, field) || t.cms_preview_empty}
+                  </div>
+                </section>
+              ))}
+            </div>
             {canWrite && (
               <div className="actions">
                 <button type="submit" disabled={busy || !dirty} aria-disabled={busy || !dirty}>

@@ -75,3 +75,11 @@ test('a scheduled time typed in the box is Indian time, in the future and within
   assert.equal(scheduleProblem('2028-01-01T00:00', now), 'MUST_BE_IN_THE_NEXT_YEAR');
   assert.equal(scheduleProblem('nonsense', now), 'DATE_NOT_VALID');
 });
+
+import { previewText } from '../lib/content-rules.js';
+
+test('the preview shows each language as a reader sees it, falling back when one is empty', () => {
+  assert.equal(previewText({ en: ' Hello ', hi: 'नमस्ते' }, 'hi'), 'नमस्ते');
+  assert.equal(previewText({ en: 'Hello', hi: '  ' }, 'hi'), 'Hello');
+  assert.equal(previewText({ en: '', hi: '' }, 'en'), '');
+});

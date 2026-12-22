@@ -248,6 +248,8 @@ def content(page, watch):
         boxes = page.locator('main textarea')
         boxes.nth(0).fill(f'END-TO-END TEST TEXT for {key}. Not real.')
         boxes.nth(1).fill(f'परीक्षण पाठ ({key}). वास्तविक नहीं।')
+        page.get_by_role('button', name='Preview', exact=True).click()
+        assert f'END-TO-END TEST TEXT for {key}' in page.locator('#cms-preview').inner_text(), 'preview'
         button(page, re.compile('^Save'))
         button(page, re.compile('^Publish'))
         page.locator('main form button[type=submit]').last.click(); settle(page)

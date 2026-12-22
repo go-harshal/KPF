@@ -756,3 +756,9 @@ logged here (refusals are in the security log). The event is written after the r
 cannot be written the read fails. Sensitive-data access elsewhere (PRD 19.1, for example opening a customer record) is
 still NOT logged in the audit trail.
 
+## D-0251 — Preview before publishing page content (2026-12-22)
+
+PRD 9.4 and 18 name Draft, Preview, Publish. The content editor now has a Preview showing the current boxes, saved or not,
+in each language as a reader sees it (an empty language shows the other). It shows the text as the pages show it (plain text
+with line breaks); it is not a picture of the phone screen. Products, categories and advertisements have no preview.
+

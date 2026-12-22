@@ -67,3 +67,6 @@ export function scheduleProblem(local, now = new Date()) {
   const ms = new Date(iso).getTime() - now.getTime();
   return ms <= 0 || ms > YEAR_MS ? 'MUST_BE_IN_THE_NEXT_YEAR' : null;
 }
+
+/** What a reader of one language sees: that text, or the other one when it is empty (the same rule as the public pages). */
+export const previewText = (form, lang) => String(form?.[lang] ?? '').trim() || String(form?.[lang === 'hi' ? 'en' : 'hi'] ?? '').trim();
