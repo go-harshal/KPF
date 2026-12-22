@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import SideMenu from '../../components/SideMenu.js';
 import InboxBell from '../../components/InboxBell.js';
@@ -31,6 +32,7 @@ export default async function PortalLayout({ children }) {
           {user.fullName || user.email}{' '}
           <span className="status status--info">{t[`role_${user.managementRole}`] ?? user.managementRole}</span>
         </span>
+        <Link href="/portal/sessions">{t.sess_link}</Link>
         <SignOutButton lang={lang} />
       </header>
       <aside className="shell__side">

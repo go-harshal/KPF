@@ -712,3 +712,11 @@ PRD 7.5: "Super Admin manages the account's allowed types". Until now types and 
 - Proposal for the owner: General Manager cannot do this, although the General Manager may set both at approval. Say if the General
   Manager should also be able to.
 
+## D-0246 — Signed-in devices for staff (2026-12-22)
+
+PRD 7.2: users can see and terminate their active sessions. The customer app had it; the management portal did not.
+
+- Page `/portal/sessions`, linked in the header, on the existing `/me/sessions` operations. The session in use has no button.
+- The portal now sends a short browser name at sign-in. Sessions made before this show as "Unnamed device".
+- There is no "sign out everywhere" button for staff. Hindi wording is an unreviewed draft. Not yet tried in a browser.
+

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { browserName } from '../lib/browser-name.js';
 import { errorKey, messages } from '../lib/i18n.js';
 
 async function post(path, body) {
@@ -63,7 +64,11 @@ export default function SignInForm({ lang }) {
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setError('');
-    const res = await post('/bff/auth/login', { email: String(form.get('email')).trim(), password: String(form.get('password')) });
+    const res = await post('/bff/auth/login', {
+      email: String(form.get('email')).trim(),
+      password: String(form.get('password')),
+      deviceName: browserName(navigator.userAgent),
+    });
     setBusy(false);
     if (res.status === 200) done(res.data?.data);
     else fail(res);
