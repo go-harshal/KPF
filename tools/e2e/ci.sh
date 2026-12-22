@@ -73,4 +73,5 @@ portal staff gm
 portal staff am
 portal staff mk
 portal account
+portal public-pages
 echo "End-to-end journey passed."

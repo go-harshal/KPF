@@ -11,6 +11,10 @@ the one-time link and that the person who filled it in cannot approve (the Gener
 Manager, an Assistant Manager and a Marketing user: invitation, activation link, sign-in (two-step where required), every page in that
 role's menu, and a forgotten-password reset.
 
+Every portal page the journey checks, and the pages open without signing in, are also tested for accessibility with axe-core (WCAG 2.2
+A and AA rules, in light and dark). A failing rule fails the run; `A11Y_SOFT=1` lists them all instead. Such tools find only part of the
+problems: keyboard and screen-reader checks by a person are still needed.
+
 The order stops at "payment pending": cash collection and invoices are not built yet.
 
 ## Run it

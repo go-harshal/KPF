@@ -95,11 +95,31 @@ def tour(page, watch, lang='en'):
         heading = page.query_selector('main h1, h1')
         SHOTS.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
-        problems = watch.take()
+        problems = watch.take() + a11y(page, href)
         print(f'{href:34} {heading.inner_text() if heading else "(no heading)"}')
         for p in problems + [f'alert: {a}' for a in alerts]:
             print('    !', p)
             found.append(f'{href}: {p}')
+    return found
+
+AXE = ROOT / 'node_modules' / 'axe-core' / 'axe.min.js'
+
+def a11y(page, label):
+    """WCAG 2.2 AA checks on the page as it is shown, in light and dark (PRD 23.1, D-0273). One line per rule that fails."""
+    found = []
+    for scheme in ('light', 'dark'):
+        page.emulate_media(color_scheme=scheme)
+        if page.evaluate('() => typeof window.axe') == 'undefined':
+            page.evaluate(AXE.read_text())  # run through the browser's debugger, which the page's content policy does not block
+        found += [f'{label} ({scheme}): {v}' for v in page.evaluate("""() => window.axe.run(document, {
+            runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}, resultTypes: ['violations'],
+        }).then(r => r.violations.map(v => `${v.id} x${v.nodes.length} (${v.help}): ` +
+            v.nodes.slice(0, 3).map(n => `${n.target.join(' ')} ${n.html.slice(0, 100)}`).join(' ; ')))""")]
+    page.emulate_media(color_scheme='light')
+    if os.environ.get('A11Y_SOFT'):  # list everything that fails without stopping, when fixing many at once
+        for f in found:
+            print('    a11y', f)
+        return []
     return found
 
 def settle(page):
@@ -113,6 +133,7 @@ def button(page, name):
 def expect_clean(page, watch, label):
     alerts = [a.inner_text().strip() for a in page.query_selector_all('[role=alert]:not(#__next-route-announcer__)')]
     problems = [p for p in watch.take() if 'Failed to load resource' not in p] + [f'alert: {a}' for a in alerts if a]
+    problems += a11y(page, label)
     print(f'{label}: {"ok" if not problems else problems}')
     if problems:
         page.screenshot(path='/tmp/e2e-fail.png', full_page=True)
@@ -698,6 +719,25 @@ def open_mail_link(browser, watch_label, path, fill):
     print(page.locator('main, body').first.inner_text()[:200].replace('\n', ' | '))
     context.close()
 
+PUBLIC_PAGES = ('/login', '/forgot-password', '/setup', '/activate', '/reset-password', '/account/reset-password',
+                '/account/verify-email', '/handoff', '/legal/privacy', '/legal/account-deletion', '/legal/contact', '/no-such-page')
+
+def public_pages(browser):
+    """Pages a person can open without signing in, on a phone-sized screen: accessibility and no page errors."""
+    context = browser.new_context(viewport={'width': 390, 'height': 844})
+    page = context.new_page(); watch = Watch(page)
+    found = []
+    for path in PUBLIC_PAGES:
+        watch.take()
+        page.goto(f'{WEB}{path}'); settle(page)
+        found += [p for p in watch.take() if 'page error' in p] + a11y(page, path)
+    context.close()
+    for p in found:
+        print('    !', p)
+    print(f'public pages: {"ok" if not found else f"{len(found)} problems"}')
+    if found:
+        raise SystemExit('public pages have problems')
+
 def main(step):
     if step == 'wait-offer':
         time.sleep(max(0, json.loads(STATE.read_text()).get('offerStarts', 0) + 62 - time.time()))
@@ -745,6 +785,8 @@ def main(step):
                 open_mail_link(browser, 'customer password reset page', '/account/reset-password', fill)
             if step == 'override-rejected':
                 override_rejected(page, watch, state)
+            if step == 'public-pages':
+                public_pages(browser)
             if step == 'content':
                 content(page, watch)
             if step == 'approve-customer':

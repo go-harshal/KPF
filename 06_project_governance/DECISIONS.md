@@ -941,3 +941,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Found and fixed.** The yearly sales report took 3.5 s with 20,000 orders because it looked up the product of every order line in the database. The categories are now read once. The figures are unchanged (the report tests pass); the report's 95th percentile fell to 1.3 s.
 
 **Result.** Targets met on the development machine (details in `docs/PERFORMANCE_TEST.md`). Not a measurement of the real server.
+
+## D-0273 — Automated accessibility checks on the web pages (2026-12-22)
+
+**Gap.** PRD 23.1 requires accessibility checks; management web targets WCAG 2.2 AA. Nothing checked it.
+
+**Decision (mine).** The browser journey now runs axe-core on the pages it visits, in light and dark, and fails on any WCAG A or AA rule. First run: no failures. The checker was shown to fail on a deliberately broken page.
+
+**Not done.** Automated rules find only part of the problems. No person has checked keyboard use or a screen reader. Dialogs and error states are checked only where the journey happens to show them.

@@ -760,3 +760,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0271 (2026-12-22).** A content security policy on every portal and public page (PRD 21.1), and the home address now goes to the portal instead of the old placeholder page. A real build was checked and the whole browser journey passed under the policy; 735 tests and 0 failures locally. CI result pending.
 
 **D-0272 (2026-12-22).** A load test for 100 concurrent users (PRD 22, 23.1): `npm run loadtest`, described in `docs/PERFORMANCE_TEST.md` and in the deployment guide. With 20,500 orders on the development machine no request failed and every target was met, after one fix that made the yearly sales report faster. It has to be run again on the real server.
+
+**D-0273 (2026-12-22).** Automated accessibility checks (PRD 23.1) on the portal and signed-out web pages in light and dark, part of the browser journey. The first run found no failures. Keyboard and screen-reader checks by a person are still open. CI result pending.
