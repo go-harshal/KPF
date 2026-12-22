@@ -1246,3 +1246,11 @@ new account would then remove it.
 
 **Not covered.** Whether such a record already exists is not scanned for: nothing is deployed yet, so there is no live data.
 
+## D-0304 — No approval into an area that is no longer served (2026-12-23)
+
+**Requirement.** PRD 8.2 and 8.3; SEC-064.
+
+**Decision (mine).** Approving or override-approving a registration is refused (`409 AREA_NOT_SERVED`) when none of the customer's
+active addresses is in a served place. The registration stays as it was and can be rejected, or approved once the area is on again.
+
+**Not covered.** A customer already waiting when an area is switched off stays in the queue; they are not told.

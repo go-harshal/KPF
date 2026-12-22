@@ -84,7 +84,7 @@ export default function OnboardingDetail({ lang, id, canDecide = false, canOverr
           key.current = null;
           setAction(null);
         } else if (res.status === 412) setResult('stale');
-        else if (res.status === 409) setResult('notAllowed');
+        else if (res.status === 409) setResult(res.code === 'AREA_NOT_SERVED' ? 'areaNotServed' : 'notAllowed');
         else if (res.status === 403) setResult(res.code === 'STEP_UP_CANCELLED' ? 'cancelled' : 'denied');
         else if (res.status === 422) setResult('invalid');
         else setResult('failed'); // the same key is kept, so pressing confirm again cannot decide twice

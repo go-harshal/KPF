@@ -129,7 +129,18 @@ export function buildApp({
   const outbox = createOutbox({ db, clock });
   // Nothing is served until a Super Admin (or the import tool) adds places: the master starts empty. The pending-orders guard is
   // the stand-in named in services/geography-service.js (SEC-059) until the orders module exists.
-  const baseOnboarding = createOnboardingService({ client, db, clock, outbox, log });
+  const baseOnboarding = createOnboardingService({
+    client,
+    db,
+    clock,
+    outbox,
+    log,
+    // the geography service is made just below; it is only asked when a decision is taken
+    isServed: async (a) =>
+      (await (geography ?? geographyService).resolveServiceableAddress(
+        Object.fromEntries(['stateId', 'districtId', 'talukaId', 'villageCityId', 'pinCodeId'].map((k) => [k, String(a[k])])),
+      )) !== null,
+  });
   const customerStatus = createCustomerStatusService({ client, db, clock, outbox, log, onboarding: baseOnboarding });
   // Deactivating a Taluka or PIN code is refused while orders there are pending and switches off the customers who live only there.
   const geographyService = createGeographyService({

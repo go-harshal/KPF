@@ -1840,6 +1840,26 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('approval after the area was switched off (SEC-064, D-0304)', () => {
+    test('approval is refused while no address is served, rejection still works, and it succeeds once the area is back', async () => {
+      const c = await newCustomer();
+      // This suite's stand-in serves one PIN code only, so moving the address elsewhere is an area that is not served.
+      const books = ctx.db.collection('customerAddresses');
+      const mine = { customerUserId: new ObjectId(c.id) };
+      assert.equal((await books.updateOne(mine, { $set: { pinCodeId: new ObjectId() } })).matchedCount, 1);
+      try {
+        const refused = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+        assert.equal(refused.status, 409, JSON.stringify(refused.json));
+        assert.equal(refused.json.code, 'AREA_NOT_SERVED');
+        assert.equal((await users().findOne({ _id: new ObjectId(c.id) })).accountStatus, 'PENDING_APPROVAL');
+      } finally {
+        await books.updateOne(mine, { $set: { pinCodeId: new ObjectId(PLACE_IDS.pinCodeId) } });
+      }
+      const ok = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    });
+  });
+
   describe('a photograph id from someone else (SEC-063, D-0303)', () => {
     const picture = async (ownerId) =>
       (

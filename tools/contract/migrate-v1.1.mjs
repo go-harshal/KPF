@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.90';
+d.info.version = '1.1.0-draft.91';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4278,6 +4278,12 @@ S.CustomerRegistrationRequest.properties.profileImageAssetId.description =
   'Always refused (422 ASSET_NOT_USABLE): a person who is not signed in has no uploaded file. The photograph is added from the profile screen after approval.';
 note('N81 draft.90: a profile photograph id is accepted only from whoever uploaded it; never at registration (SEC-063; D-0303)');
 
+// N82 draft.91 (D-0304): no approval into an area that is no longer served
+for (const p of ['/admin/onboarding/{id}/approve', '/admin/onboarding/{id}/override-approve'])
+  d.paths[p].post.description +=
+    ' 409 AREA_NOT_SERVED: no active address of the customer is in a served area (SEC-064); the registration can still be rejected.';
+note('N82 draft.91: approval is refused when no address of the customer is in a served area (D-0304)');
+
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4724,7 +4730,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.90:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.91:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

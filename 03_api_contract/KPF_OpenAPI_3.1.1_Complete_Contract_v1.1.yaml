@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.90
+  version: 1.1.0-draft.91
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.90:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.91:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -2387,7 +2387,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_approve
       summary: Activate account and approved type list
-      description: "Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved."
+      description: "Activate account and approved type list. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. 409 AREA_NOT_SERVED: no active address of the customer is in a served area (SEC-064); the registration can still be rejected. General Manager or Super Admin, state PENDING_APPROVAL only. The version is carried by expectedVersion in the body (there is no If-Match header on this operation, as for reject and override-approve). approvedCustomerTypes must be a non-empty, duplicate-free subset of requestedCustomerTypes. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: TYPES_NOT_VALID, TYPE_NOT_REQUESTED, REMARKS_NOT_VALID. The customer is told by email that the account was approved."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -2569,7 +2569,7 @@ paths:
         - Onboarding
       operationId: post_admin_onboarding_id_override_approve
       summary: Super Admin override of rejection
-      description: "Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21)."
+      description: "Super Admin override of rejection. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. 409 AREA_NOT_SERVED: no active address of the customer is in a served area (SEC-064); the registration can still be rejected. Super Admin only, state REJECTED only: approves the registration as submitted, with exactly the requested customer types. The reason (5 to 1000 characters) is kept in the approval history. Refusals: 404 NOT_FOUND (no such registration, for a General Manager or Super Admin), 412 VERSION_MISMATCH (expectedVersion is not the current version), 409 ONBOARDING_STATE_INVALID (the registration is not in the state this decision needs), 422 with a fixed code: REASON_REQUIRED. There is still no operation to correct a rejected profile and resubmit it (D-0104, OPEN-21)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.

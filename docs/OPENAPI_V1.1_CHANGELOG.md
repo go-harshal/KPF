@@ -445,3 +445,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 
 - A profile photograph id is accepted only from whoever uploaded it. `POST /auth/customer/register` refuses one (`422 ASSET_NOT_USABLE`);
   staff drafts and hand-off changes refuse a new id that is not their own picture (SEC-063, D-0303).
+
+## draft.91
+
+- Approve and override-approve answer `409 AREA_NOT_SERVED` when no active address of the customer is in a served area (D-0304).

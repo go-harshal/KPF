@@ -762,3 +762,4 @@ P1-709,PRD-16.3,Dashboard,"A change is said in words, in percent or points (D-03
 P1-710,PRD-20.3,browsers,Pages that need no sign-in opened in WebKit and Firefox,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
 P1-711,PRD-21.2,security,"Sign-up names another customer’s photograph, and a deletion of a record that names one",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
 P1-712,PRD-21.2,security,Staff draft names a photograph the staff member did not upload,awaiting the CI run,integration,NOT RUN,apps/api/test/drafts.integration.test.js
+P1-713,PRD-8.3,onboarding,Approve a registration whose address is no longer served,awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js

@@ -6,11 +6,8 @@
 // audit event commit together or not at all. The customer is told by email after the commit (best effort: the decision stands
 // either way). Idempotency-Key is required by the contract for all three decisions and is honoured through the shared store.
 //
-// WHAT IS NOT HERE: a route for a rejected customer to be corrected and resubmitted. The PRD (7.4) says rejected users see the
-// reason and "the available re-submission route" and that "corrections to a rejected profile are performed by Super Admin", but
-// the contract has no operation that lets anyone correct the mandatory fields or resubmit, and `PATCH /admin/customers/{id}` cannot
-// change business name, email, mobile or address. Until the owner decides that route (D-0104, OPEN-21) the only way forward from
-// REJECTED is the Super Admin override, which approves the profile as submitted.
+// A rejected sign-up is corrected by the Super Admin (services/customer-correction-service.js, D-0269) and then approved with the
+// override here.
 import { ObjectId } from 'mongodb';
 import { ApiError, onboardingRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -126,7 +123,7 @@ export function toOnboardingResource({ profile, user, addresses = [], marketingO
   };
 }
 
-export function createOnboardingService({ client, db, clock = () => new Date(), outbox, log = () => {} }) {
+export function createOnboardingService({ client, db, clock = () => new Date(), outbox, log = () => {}, isServed }) {
   const users = db.collection('users');
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
@@ -362,6 +359,21 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
             remarks: body.remarks,
           });
           if (!plan.ok) throw new ApiError(plan.status, plan.code, plan.status === 409 ? 'Conflict' : 'Validation failed', plan.detail);
+
+          // The area may have been switched off since the sign-up: approving would open an account nobody can order from
+          // (PRD 8.2, 8.3; SEC-064, D-0304). One served address is enough.
+          if (plan.to === 'ACTIVE' && isServed) {
+            const rows = await addresses.find({ customerUserId: userId, isActive: true }, { session }).toArray();
+            let served = false;
+            for (const a of rows) if (!served) served = await isServed(a);
+            if (!served)
+              throw new ApiError(
+                409,
+                'AREA_NOT_SERVED',
+                'Conflict',
+                'No address of this customer is in an area that is served now. Switch the area back on, or reject the registration.',
+              );
+          }
 
           let classId = null;
           if (body.pricingClassId !== undefined) {

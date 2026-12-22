@@ -292,6 +292,7 @@ export const messages = {
     onbd_msg_invalid: 'The details were not accepted. Check the text and the customer types, then try again.',
     onbd_msg_stale: 'This registration changed while you were looking at it. Reload the page and check it again.',
     onbd_msg_notAllowed: 'This registration can no longer be decided. Reload the page to see its current status.',
+    onbd_msg_areaNotServed: 'No address of this customer is in an area served now. Switch the area back on, or reject the registration.',
     onbd_msg_denied:
       'You cannot decide this registration. If you filled it in yourself, another Super Admin or General Manager must decide it. Otherwise your role does not allow it.',
     onbd_msg_failed: 'The decision could not be sent. Press the button again to retry; it will not be applied twice.',
@@ -3437,6 +3438,7 @@ export const messages = {
     onbd_msg_invalid: 'विवरण स्वीकार नहीं हुआ। पाठ और ग्राहक प्रकार जाँचकर फिर कोशिश करें।',
     onbd_msg_stale: 'देखते समय यह पंजीकरण बदल गया। पेज फिर से खोलकर जाँचें।',
     onbd_msg_notAllowed: 'इस पंजीकरण पर अब निर्णय नहीं हो सकता। वर्तमान स्थिति देखने के लिए पेज फिर से खोलें।',
+    onbd_msg_areaNotServed: 'इस ग्राहक का कोई पता अभी सेवा वाले क्षेत्र में नहीं है। क्षेत्र फिर चालू करें, या पंजीकरण अस्वीकार करें।',
     onbd_msg_denied:
       'आप इस पंजीकरण पर निर्णय नहीं ले सकते। अगर आपने इसे खुद भरा है, तो किसी दूसरे सुपर एडमिन या जनरल मैनेजर को निर्णय लेना होगा। अन्यथा आपकी भूमिका को इसकी अनुमति नहीं है।',
     onbd_msg_failed: 'निर्णय भेजा नहीं जा सका। फिर कोशिश के लिए बटन दबाएँ; यह दो बार लागू नहीं होगा।',

@@ -818,3 +818,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: The browser journey also opens the sign-in-free pages in WebKit and Firefox (D-0302). CI result pending.
 
 2026-12-23: A photograph id is accepted only from whoever uploaded it, and account deletion cannot remove another customer's picture (D-0303, SEC-063, contract draft.90). CI result pending.
+
+2026-12-23: A registration cannot be approved into an area that is no longer served (D-0304, SEC-064, contract draft.91). CI result pending.
