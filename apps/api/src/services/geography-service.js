@@ -9,12 +9,9 @@
 //  - Admin list, create and update (Super Admin writes, see the authorisation policy). Level, code and parent never change.
 //  - The import tool: `previewImport` makes a plan, `applyImport` writes it in batches.
 //
-// WHAT THIS DOES NOT DO (and the master starts EMPTY: the owner has supplied no PIN coverage)
-//  - PRD 8.3 also wants a deactivation to switch off customers, Marketing assignments, products, carts and so on, and wants a Taluka
-//    or PIN code with pending orders to be protected. None of those modules exist yet. The protection is the `areaGuard` below, which
-//    is a stub that says "no pending orders" until the orders module supplies the real one (SEC-059). It is applied to EVERY level, not
-//    only Taluka and PIN code: the PRD names only those two, but a district or village deactivation stops new orders in exactly the same
-//    way, so leaving it unguarded would defeat the rule (D-0103 asks the owner to confirm).
+// Deactivation is refused while orders are pending in the area (services/area-guard.js) and, for a Taluka or PIN code, switches off
+// the customers who live only there (services/area-cascade.js). The guard is applied to EVERY level, not only Taluka and PIN code:
+// the PRD names only those two, but a district or village deactivation stops new orders in exactly the same way (D-0103).
 import { ObjectId } from 'mongodb';
 import { ApiError, geographyRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -233,6 +230,30 @@ export function createGeographyService({
       if (parents.length === 0) return [];
     }
     return parents.map(String);
+  }
+
+  // Every stored reference to a place. A new collection that names one must be added here, or removal could orphan it.
+  async function usesOf(node, session) {
+    const id = node._id;
+    const text = String(id);
+    const found = [];
+    const has = async (label, collection, filter) => {
+      if (found.includes(label)) return;
+      if ((await db.collection(collection).countDocuments(filter, { session, limit: 1 })) > 0) found.push(label);
+    };
+    await has('PLACES_BELOW', GEO_NODES, { parentId: id });
+    await has('CUSTOMERS', 'customerAddresses', { $or: ID_KEYS.map((k) => ({ [k]: id })) });
+    await has('CUSTOMERS', 'customerProfiles', { primaryPinCodeId: id });
+    // a sign-up that has not confirmed its e-mail yet keeps the ids as text
+    await has('CUSTOMERS', 'users', { $or: ID_KEYS.map((k) => ({ [`pendingRegistration.address.${k}`]: { $in: [id, text] } })) });
+    for (const name of ['orders', 'tickets', 'ledgerAccounts', 'cashCollectionRequests']) await has('RECORDS', name, { pinCodeId: id });
+    await has('PRICES', 'priceRules', { pinCodeId: id });
+    await has('PRICES', 'priceClassDefaults', { pinCodeId: id });
+    await has('PRODUCTS', 'products', { 'serviceability.pinCodeIds': id });
+    await has('MARKETING', 'marketingPinAssignments', { pinCodeIds: id });
+    await has('ADS', 'advertisements', { 'targeting.pinCodeIds': id });
+    await has('COUPONS', 'coupons', { $or: [{ 'targeting.pinCodeIds': id }, { 'targeting.districtIds': id }] });
+    return found;
   }
 
   const service = {
@@ -531,6 +552,55 @@ export function createGeographyService({
         }
       }
       return result;
+    },
+
+    // Takes out a place that was entered by mistake (D-0305): a place never moves or changes its code, so a PIN code loaded under
+    // the wrong village could otherwise never be put right. Only a place that is switched off and that nothing has ever used can go;
+    // anything an address, order or price once named stays, so an accepted address still names the same place.
+    async remove({ id, body, actor, ip, requestId }) {
+      const oid = idOf(id);
+      if (!oid) throw notFound();
+      const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 5 || reason.length > 500) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      if (body.confirmed !== true) throw validation([{ path: 'confirmed', message: 'MUST_BE_TRUE' }]);
+      await runInTransaction(client, async (session) => {
+        const current = await nodes.findOne({ _id: oid }, { session });
+        if (!current) throw notFound();
+        if (current.version !== body.expectedVersion)
+          throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
+        if (current.active)
+          throw new ApiError(409, 'GEO_PLACE_STILL_ACTIVE', 'Switch it off first', 'Switch the place off before removing it.');
+        const used = await usesOf(current, session);
+        if (used.length > 0)
+          throw new ApiError(
+            409,
+            'GEO_PLACE_IN_USE',
+            'Place is in use',
+            'This place has been used and cannot be removed. It can stay switched off.',
+            { meta: { errors: used.map((u) => ({ path: 'uses', message: u })) } },
+          );
+        const gone = await nodes.deleteOne({ _id: oid, version: current.version }, { session });
+        if (gone.deletedCount !== 1)
+          throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
+        await appendAuditEvent(
+          db,
+          {
+            actorUserId: String(actor.id),
+            actorRole: actor.role,
+            actorName: actor.fullName,
+            action: 'nodes.remove',
+            module: 'geography',
+            targetType: 'geoNode',
+            targetId: String(oid),
+            before: auditView(current),
+            after: null,
+            ip: ip ?? null,
+            requestId,
+            reason,
+          },
+          { session, clock },
+        );
+      });
     },
 
     // Registration: the five places named by the address must exist, form one chain, and all be active. Answers null when they do

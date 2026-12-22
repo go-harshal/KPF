@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.91';
+d.info.version = '1.1.0-draft.92';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4284,6 +4284,38 @@ for (const p of ['/admin/onboarding/{id}/approve', '/admin/onboarding/{id}/overr
     ' 409 AREA_NOT_SERVED: no active address of the customer is in a served area (SEC-064); the registration can still be rejected.';
 note('N82 draft.91: approval is refused when no address of the customer is in a served area (D-0304)');
 
+// ---------------------------------------------------------------- draft.92: a place entered by mistake can be removed (D-0305)
+{
+  const op = structuredClone(d.paths['/admin/customers/{id}/delete'].post);
+  op.operationId = 'post_admin_geo_nodes_id_remove';
+  op.summary = 'Remove a place that was never used';
+  op.description =
+    'Removes a State, District, Taluka, Village/City or PIN code entered by mistake, so it can be added again under the right parent. ' +
+    'The place must be switched off (409 GEO_PLACE_STILL_ACTIVE) and nothing may ever have used it: no place below it, customer, order, ' +
+    'price, product, assignment, advertisement or coupon (409 GEO_PLACE_IN_USE, the uses are listed). Super Admin only.';
+  op.tags = d.paths['/admin/geo/nodes'].post.tags;
+  op['x-permission-action'] = 'areaPin:delete';
+  op['x-record-scope'] = 'ALL';
+  op['x-audit-event'] = { ...op['x-audit-event'], name: 'nodes.remove' };
+  delete op.responses['200'];
+  op.responses = { 204: { description: 'Removed.' }, ...op.responses };
+  op.responses['412'] = { ...op.responses['412'], description: 'The record changed since it was read (expectedVersion).' };
+  S.GeoNodeRemoveRequest = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['expectedVersion', 'reason', 'confirmed'],
+    properties: {
+      expectedVersion: { type: 'integer', minimum: 1 },
+      reason: { type: 'string', minLength: 5, maxLength: 500 },
+      confirmed: { type: 'boolean', const: true },
+    },
+  };
+  op.requestBody = { required: true, content: { 'application/json': { schema: ref('GeoNodeRemoveRequest') } } };
+  d.paths['/admin/geo/nodes/{id}/remove'] = { post: op };
+  added.push('post_admin_geo_nodes_id_remove');
+}
+note('N83 draft.92: new operation post_admin_geo_nodes_id_remove (D-0305)');
+
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4730,7 +4762,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.91:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.92:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

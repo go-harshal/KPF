@@ -99,6 +99,13 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 - Deleting is possible only for an account with no orders, tickets, complaints or payments. See "When someone asks to delete their
   account" in the runbook.
 
+## Areas and PIN codes
+
+A place never moves and its code never changes. If you entered one in the wrong position (a village under the wrong taluka, say),
+open it for **Edit**, set it to Inactive, then use **Remove** and give a reason. Remove the lowest level first (PIN code before
+village). This works only while nothing has used the place: no customer, order, price or product. Check an imported list before
+you start taking sign-ups.
+
 ## Catalogue
 
 - **Products**: create with SKU, category, unit, names, GST rate, tax code (HSN), PIN codes and customer types, then add pictures and

@@ -284,6 +284,55 @@ describe('location master on a real replica set', { skip: URI ? false : 'MONGODB
     });
   });
 
+  describe('removing a place entered by mistake (D-0305)', () => {
+    const remove = (who, node, over = {}) =>
+      call('POST', `/admin/geo/nodes/${node.id}/remove`, {
+        token: who.token,
+        body: { expectedVersion: node.version, reason: 'typed under the wrong parent', confirmed: true, ...over },
+      });
+    const off = async (node) => {
+      const r = await patch(sa, node, node.version, { status: 'INACTIVE' });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      return r.json.data;
+    };
+
+    test('only a switched-off place that nothing uses goes, only for the Super Admin, and its code can then be used again', async () => {
+      const c = await chain(sa, 'RM1', '990001');
+      const other = await chain(sa, 'RM2', '990002');
+      const active = await remove(sa, c.pin);
+      assert.equal(active.status, 409, JSON.stringify(active.json));
+      assert.equal(active.json.code, 'GEO_PLACE_STILL_ACTIVE');
+
+      const village = await off(c.village);
+      const full = await remove(sa, village);
+      assert.equal(full.status, 409, JSON.stringify(full.json));
+      assert.equal(full.json.code, 'GEO_PLACE_IN_USE');
+      assert.match(JSON.stringify(full.json), /PLACES_BELOW/);
+
+      const pin = await off(c.pin);
+      const product = new ObjectId();
+      await ctx.db
+        .collection('products')
+        .insertOne({ _id: product, serviceability: { pinCodeIds: [new ObjectId(pin.id)] } }, { bypassDocumentValidation: true });
+      const used = await remove(sa, pin);
+      assert.equal(used.status, 409, JSON.stringify(used.json));
+      assert.match(JSON.stringify(used.json), /PRODUCTS/);
+      await ctx.db.collection('products').deleteOne({ _id: product });
+
+      assert.equal((await remove(gm, pin)).status, 403);
+      assert.equal((await remove(sa, pin, { expectedVersion: pin.version + 1 })).status, 412);
+      assert.equal((await remove(sa, pin, { reason: 'no' })).status, 422);
+      const gone = await remove(sa, pin);
+      assert.equal(gone.status, 204, JSON.stringify(gone.json));
+      assert.equal(await nodes().countDocuments({ _id: new ObjectId(pin.id) }), 0);
+      assert.equal((await remove(sa, pin)).status, 404);
+      const event = await ctx.db.collection('auditEvents').findOne({ action: 'nodes.remove', targetId: pin.id });
+      assert.equal(event.before.code, '990001');
+      assert.equal(event.reason, 'typed under the wrong parent');
+      await created(sa, 'PIN_CODE', '990001', other.village.id);
+    });
+  });
+
   describe('create', () => {
     test('a full chain is created; each answer carries the version and an ETag; the public pickers show it without the version', async () => {
       const r = await create(sa, 'STATE', 'SCH1', null, { sortOrder: 4 });

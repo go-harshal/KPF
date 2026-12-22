@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.91
+  version: 1.1.0-draft.92
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.91:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.92:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -3387,7 +3387,7 @@ paths:
         GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
     post:
-      tags:
+      tags: &a40
         - Geography administration
       operationId: post_admin_geo_nodes
       summary: Create geo node
@@ -20848,6 +20848,88 @@ paths:
         - management
         - customer
         - handoff
+  /admin/geo/nodes/{id}/remove:
+    post:
+      tags: *a40
+      operationId: post_admin_geo_nodes_id_remove
+      summary: Remove a place that was never used
+      description: "Removes a State, District, Taluka, Village/City or PIN code entered by mistake, so it can be added again under the right parent. The place must be switched off (409 GEO_PLACE_STILL_ACTIVE) and nothing may ever have used it: no place below it, customer, order, price, product, assignment, advertisement or coupon (409 GEO_PLACE_IN_USE, the uses are listed). Super Admin only."
+      responses:
+        "204":
+          description: Removed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "412":
+          description: The record changed since it was read (expectedVersion).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GeoNodeRemoveRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
+      x-permission-action: areaPin:delete
+      x-record-scope: global
+      x-audit-event:
+        name: nodes.remove
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: areaPin
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
 components:
   securitySchemes:
     bearerAuth:
@@ -21848,7 +21930,7 @@ components:
           type: array
           items:
             type: string
-        category: &a41
+        category: &a42
           type: string
           enum:
             - ADJUSTMENT
@@ -22545,7 +22627,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a40
+          enum: &a41
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -22913,16 +22995,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a59
+        challengeId: &a60
           type: string
-        methods: &a60
+        methods: &a61
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a61
+        expiresAt: &a62
           type: string
           format: date-time
       additionalProperties: false
@@ -24063,25 +24145,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a51
+        entries: &a52
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a52
+        openingBalancePaise: &a53
           type: integer
-        debitTotalPaise: &a53
+        debitTotalPaise: &a54
           type: integer
-        creditTotalPaise: &a54
+        creditTotalPaise: &a55
           type: integer
-        closingBalancePaise: &a55
+        closingBalancePaise: &a56
           type: integer
-        from: &a56
+        from: &a57
           type: string
           format: date
-        to: &a57
+        to: &a58
           type: string
           format: date
-        nextCursor: &a58
+        nextCursor: &a59
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24229,7 +24311,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a43
+        dateRange: &a44
           type: object
           required:
             - range
@@ -24660,7 +24742,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a40
+          enum: *a41
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26200,7 +26282,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a41
+        category: *a42
       additionalProperties: false
     UnitResource:
       type: object
@@ -27661,7 +27743,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a42
+        routes: &a43
           type: array
           items:
             type: object
@@ -27695,7 +27777,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a42
+        routes: *a43
         expectedVersion:
           type: integer
           minimum: 0
@@ -28617,7 +28699,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a43
+        dateRange: *a44
         basis:
           type: string
           const: ORDER_DATE
@@ -28710,20 +28792,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a44
+        opened: &a45
           type: integer
           minimum: 0
-        resolved: *a44
-        openNow: *a44
-        escalatedNow: *a44
-        reopenedNow: *a44
-        awaitingFirstResponse: *a44
-        averageFirstResponseHours: &a45
+        resolved: *a45
+        openNow: *a45
+        escalatedNow: *a45
+        reopenedNow: *a45
+        awaitingFirstResponse: *a45
+        averageFirstResponseHours: &a46
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a45
+        averageResolutionHours: *a46
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -28743,7 +28825,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a44
+              count: *a45
         breakdown:
           type: array
           items:
@@ -28771,9 +28853,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a44
-              openNow: *a44
-              resolved: *a44
+              opened: *a45
+              openNow: *a45
+              resolved: *a45
       required:
         - from
         - to
@@ -28830,10 +28912,10 @@ components:
         - area
         - access
       properties:
-        area: &a46
+        area: &a47
           type: string
           maxLength: 40
-        access: &a47
+        access: &a48
           type: string
           enum:
             - VIEW_ONLY
@@ -28866,8 +28948,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a46
-              access: *a47
+              area: *a47
+              access: *a48
               setByRole:
                 type: string
                 enum:
@@ -29002,7 +29084,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a48
+        updatedAt: &a49
           type: string
           format: date-time
         updatedBy:
@@ -29027,7 +29109,7 @@ components:
           type: array
           items:
             type: string
-        at: *a48
+        at: *a49
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29050,7 +29132,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a48
+        publishedAt: *a49
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29199,7 +29281,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a49
+        side: &a50
           type: string
           enum:
             - DEBIT
@@ -29232,8 +29314,8 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a49
-        amountPaise: &a50
+        side: *a50
+        amountPaise: &a51
           type: integer
         currency:
           type: string
@@ -29260,10 +29342,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a50
-        debitTotalPaise: *a50
-        creditTotalPaise: *a50
-        closingBalancePaise: *a50
+        openingBalancePaise: *a51
+        debitTotalPaise: *a51
+        creditTotalPaise: *a51
+        closingBalancePaise: *a51
         from:
           type: string
           format: date
@@ -29325,14 +29407,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a51
-        openingBalancePaise: *a52
-        debitTotalPaise: *a53
-        creditTotalPaise: *a54
-        closingBalancePaise: *a55
-        from: *a56
-        to: *a57
-        nextCursor: *a58
+        entries: *a52
+        openingBalancePaise: *a53
+        debitTotalPaise: *a54
+        creditTotalPaise: *a55
+        closingBalancePaise: *a56
+        from: *a57
+        to: *a58
+        nextCursor: *a59
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -29345,6 +29427,24 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    GeoNodeRemoveRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - reason
+        - confirmed
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        confirmed:
+          type: boolean
+          const: true
     PublicAcknowledgement:
       type: object
       required:
@@ -29376,9 +29476,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a59
-        methods: *a60
-        expiresAt: *a61
+        challengeId: *a60
+        methods: *a61
+        expiresAt: *a62
         provisioning:
           type: object
           required:
@@ -29402,9 +29502,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a59
-        methods: *a60
-        expiresAt: *a61
+        challengeId: *a60
+        methods: *a61
+        expiresAt: *a62
         recoveryCodes:
           type: array
           minItems: 10

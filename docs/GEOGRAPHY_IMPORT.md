@@ -55,7 +55,7 @@ The order of the lines does not matter: parents are created before children. A p
 
 - **Creates** places that are not stored yet, with the status from the file.
 - **Corrects** the English name, the Hindi name and the sort order of places that are already stored.
-- **Never moves** a place (a line that names a different parent for a stored place is refused, `MOVE_NOT_ALLOWED`), **never changes a code**, and **never switches a stored place on or off**. When the status in the file differs from the stored status it is only reported. Use the admin interface for that, because switching a place off has to check for pending orders (PRD 8.3).
+- **Never moves** a place (a line that names a different parent for a stored place is refused, `MOVE_NOT_ALLOWED`), **never changes a code**, and **never switches a stored place on or off**. When the status in the file differs from the stored status it is only reported. Use the admin interface for that, because switching a place off has to check for pending orders (PRD 8.3). To correct a place loaded in the wrong position, switch it off in the admin interface and **Remove** it (possible only while nothing has used it), then import again.
 - Running the same file again changes nothing.
 - A line that repeats a level and code that appears elsewhere in the file refuses **every** copy (`DUPLICATE_IN_FILE`); the tool cannot know which one you meant.
 - A line under a refused line is refused too (`PARENT_REJECTED`).

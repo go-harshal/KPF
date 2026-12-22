@@ -2,7 +2,7 @@
 // Areas and PIN codes (screen A06): the location master, browsed one level at a time (State, District, Taluka, Village or city, PIN
 // code). Everyone who may read the master sees the list; Super Admin alone gets Add and Edit (the API checks too). A place never
 // moves and never changes its code: Edit changes the names, the status and the order only. The master starts empty (D-0103): the
-// owner supplies the places, and nothing here fills one in. Turning a place off hides what is below it; the API keeps the stored
+// owner supplies the places, and nothing here fills one in. A switched-off place that nothing has used can be removed (D-0305). Turning a place off hides what is below it; the API keeps the stored
 // status of those places, and turning it on again brings them back.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, query } from '../lib/api-client.js';
@@ -30,6 +30,7 @@ const REASONS = new Set([
   'ALSO_DEACTIVATE_NOT_APPLICABLE',
   'ALSO_DEACTIVATE_NOT_VALID',
 ]);
+const USES = new Set(['PLACES_BELOW', 'CUSTOMERS', 'RECORDS', 'PRICES', 'PRODUCTS', 'MARKETING', 'ADS', 'COUPONS']);
 const blank = { code: '', nameEn: '', nameHi: '', sortOrder: '', status: 'ACTIVE' };
 
 export default function GeographyBrowser({ lang, canWrite = false }) {
@@ -49,6 +50,9 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
   const [backIds, setBackIds] = useState([]); // customers ticked to be reactivated when the place is switched back on (D-0214)
   const [backReason, setBackReason] = useState('');
   const [alsoIds, setAlsoIds] = useState([]); // kept customers the Super Admin ticked to be deactivated with the place (D-0213)
+  const [removing, setRemoving] = useState(null); // the place about to be removed (D-0305)
+  const [removeReason, setRemoveReason] = useState('');
+  const removePanel = useRef(null);
   const latest = useRef(0);
   const heading = useRef(null);
   const panel = useRef(null);
@@ -86,12 +90,16 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
   useEffect(() => {
     if (result) note.current?.focus();
   }, [result]);
+  useEffect(() => {
+    if (removing) removePanel.current?.focus();
+  }, [removing]);
 
   const reset = () => {
     setState('loading');
     setRows([]);
     setNext(null);
     setForm(null);
+    setRemoving(null);
     setResult('');
     setProblems([]);
   };
@@ -106,7 +114,44 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setBusyMore(false);
   }
 
+  function openRemove(node) {
+    setForm(null);
+    setProblems([]);
+    setResult('');
+    setRemoveReason('');
+    setRemoving(node);
+  }
+  async function remove(e) {
+    e.preventDefault();
+    if (removeReason.trim().length < 5) return setResult('removeReason');
+    setBusy(true);
+    setProblems([]);
+    const send = () =>
+      apiSend('POST', `/admin/geo/nodes/${encodeURIComponent(removing.id)}/remove`, {
+        expectedVersion: removing.version,
+        reason: removeReason.trim(),
+        confirmed: true,
+      });
+    await guard(send, async (res) => {
+      if (res.ok) {
+        await load(null);
+        setRemoving(null);
+        setResult('removed');
+      } else if (res.status === 409 && res.code === 'GEO_PLACE_IN_USE') {
+        setProblems((res.errors ?? []).map((x) => x.message).filter((m) => USES.has(m)));
+        setResult('inUse');
+      } else if (res.status === 409 && res.code === 'GEO_PLACE_STILL_ACTIVE') setResult('stillOn');
+      else if (res.code === 'STEP_UP_CANCELLED') setResult('removeCancelled');
+      else if (res.status === 412) setResult('stale');
+      else if (res.status === 403) setResult('denied');
+      else if (res.status === 404) setResult('gone');
+      else setResult('failed');
+      setBusy(false);
+    });
+  }
+
   function openCreate() {
+    setRemoving(null);
     setFields(blank);
     setProblems([]);
     setResult('');
@@ -116,6 +161,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     setForm({ kind: 'create' });
   }
   function openEdit(node) {
+    setRemoving(null);
     setFields({
       code: node.code,
       nameEn: node.name?.en ?? '',
@@ -187,7 +233,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
     else await finish(await send());
   }
 
-  const good = result === 'saved' || result === 'created' || result === 'savedBack';
+  const good = result === 'saved' || result === 'created' || result === 'savedBack' || result === 'removed';
   const canOpenPlace = (n) => LEVELS.indexOf(n.level) < LEVELS.length - 1;
 
   return (
@@ -322,6 +368,26 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
           </div>
         </form>
       )}
+      {removing && (
+        <form className="panel" onSubmit={remove} noValidate>
+          <h2 ref={removePanel} tabIndex={-1}>
+            {t.geo_removeTitle}: {placeName(removing)} ({removing.code})
+          </h2>
+          <p>{t.geo_removeHelp}</p>
+          <label>
+            {t.geo_removeReason}
+            <textarea value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} rows={2} maxLength={500} />
+          </label>
+          <div className="actions">
+            <button type="submit" disabled={busy} aria-disabled={busy}>
+              {t.geo_removeConfirm}
+            </button>
+            <button type="button" className="button--secondary" onClick={() => setRemoving(null)} disabled={busy}>
+              {t.od_cancel}
+            </button>
+          </div>
+        </form>
+      )}
       {stepUpPanel}
       <p role={result && !good ? 'alert' : 'status'} ref={note} tabIndex={-1} className={result && !good ? 'form-error' : 'table-note'}>
         {result && t[`geo_msg_${result}`]}
@@ -370,6 +436,16 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
                           aria-label={`${t.geo_edit}: ${placeName(n)}`}
                         >
                           {t.geo_edit}
+                        </button>
+                      )}
+                      {canWrite && n.status === 'INACTIVE' && (
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          onClick={() => openRemove(n)}
+                          aria-label={`${t.geo_remove}: ${placeName(n)}`}
+                        >
+                          {t.geo_remove}
                         </button>
                       )}
                     </div>

@@ -449,3 +449,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.91
 
 - Approve and override-approve answer `409 AREA_NOT_SERVED` when no active address of the customer is in a served area (D-0304).
+
+## draft.92
+
+- `POST /admin/geo/nodes/{id}/remove`: take out a switched-off place that nothing has ever used (D-0305).

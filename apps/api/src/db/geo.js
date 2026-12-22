@@ -1,6 +1,7 @@
 // geoNodes: the location master (PRD 8.1): State, District, Taluka, Village/City and PIN code, one document per place, each
-// pointing at its parent. Every level has its own Active/Inactive flag. A place is never deleted (it can only be deactivated), and
-// its level, code and parent never change after it is created, so an address that was valid once always still names the same place.
+// pointing at its parent. Every level has its own Active/Inactive flag. Its level, code and parent never change after it is
+// created, and a place that anything has ever used is never deleted (it can only be deactivated), so an address that was valid once
+// always still names the same place. A switched-off place nothing has used can be removed, to correct a wrong entry (D-0305).
 //
 // THIS COLLECTION STARTS EMPTY. The owner has supplied no list of PIN codes the farm serves, so nothing is seeded (PRD 20.5:
 // no placeholder PIN coverage). Places are added by a Super Admin through the API or by the import tool (apps/api/scripts).

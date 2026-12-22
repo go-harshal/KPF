@@ -55,7 +55,7 @@ export const POLICY = Object.freeze({
     GENERAL_MANAGER: [g(['decide'], 'ALL', PRD, '6.6 row 3; 6.3')],
   },
   areaPin: {
-    SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 area/PIN row; 8')],
+    SUPER_ADMIN: [g(['read', 'create', 'write', 'delete'], 'ALL', PRD, '6.6 area/PIN row; 8; removal of an unused place (D-0305)')],
     GENERAL_MANAGER: [
       g(
         ['read'],

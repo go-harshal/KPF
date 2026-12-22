@@ -23,6 +23,12 @@ export function createGeographyHandlers({ geography }) {
     post_admin_geo_nodes: {
       handle: async ({ req, user, ip }) => one(await geography.create({ body: req.body, actor: actorOf(user), ip, requestId: req.id })),
     },
+    post_admin_geo_nodes_id_remove: {
+      handle: async ({ req, user, ip }) => {
+        await geography.remove({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id });
+        return { status: 204 };
+      },
+    },
     get_admin_geo_nodes_id_deactivation_preview: {
       handle: async ({ req }) => ({ status: 200, data: await geography.deactivationPreview({ id: req.params.id }) }),
     },

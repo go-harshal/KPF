@@ -251,6 +251,15 @@ export const OPERATIONS = Object.freeze({
   get_admin_geo_nodes: { m: 'GET', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'read' },
   post_admin_geo_nodes: { m: 'POST', p: '/admin/geo/nodes', kind: 'management', fn: 'areaPin', level: 'create' },
   patch_admin_geo_nodes_id: { m: 'PATCH', p: '/admin/geo/nodes/{id}', kind: 'management', fn: 'areaPin', level: 'write' },
+  // Removing a place entered by mistake and never used (D-0305).
+  post_admin_geo_nodes_id_remove: {
+    m: 'POST',
+    p: '/admin/geo/nodes/{id}/remove',
+    kind: 'management',
+    fn: 'areaPin',
+    level: 'delete',
+    stepUp: 'critical',
+  },
   // Switching a Taluka or PIN code back on and bringing back its customers (D-0214). Names customers and changes accounts, so Super Admin
   // only (areaPin write) and a recent second step, like reactivating one customer.
   get_admin_geo_nodes_id_reactivation_preview: {

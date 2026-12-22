@@ -1254,3 +1254,16 @@ new account would then remove it.
 active addresses is in a served place. The registration stays as it was and can be rejected, or approved once the area is on again.
 
 **Not covered.** A customer already waiting when an area is switched off stays in the queue; they are not told.
+
+## D-0305 — A place entered by mistake can be removed (2026-12-23)
+
+**Requirement.** PRD 8.1 (location master); SEC-062.
+
+**Decision (mine).** D-0103 kept every place for ever and asked for an owner decision if a wrong entry should be correctable. The
+owner has since asked me to take smaller decisions. A place still never moves or changes its code, but the Super Admin can remove
+one that is switched off and that nothing has ever used (no place below it, customer, sign-up, order, ticket, statement, cash
+record, price, product, Marketing assignment, advertisement or coupon), with a reason. The audit log keeps what was removed. It can
+then be added again in the right position.
+
+**Not covered.** A used place cannot be corrected: add the right one under a new code, or restore from a backup. Removal is one
+place at a time, lowest level first.
