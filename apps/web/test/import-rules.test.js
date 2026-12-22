@@ -8,6 +8,7 @@ import {
   guessMapping,
   headingsOf,
   importFailure,
+  IMPORT_KINDS,
   TEMPLATE_CSV,
 } from '../lib/import-rules.js';
 
@@ -71,4 +72,14 @@ test('a refused file or upload is explained in words about a CSV file, not a pic
   assert.equal(fileProblemKey({ status: 0 }), 'im_msg_network');
   assert.equal(fileProblemKey({ status: 403 }), 'im_msg_denied');
   assert.equal(fileProblemKey({ status: 500 }), 'im_msg_uploadfailed');
+});
+
+test('a price file has its own columns, template and required fields', () => {
+  const { fields, template } = IMPORT_KINDS.PRICES;
+  const headings = headingsOf(template);
+  assert.equal(headings.length, fields.length);
+  const guess = guessMapping(headings, fields);
+  assert.equal(Object.keys(guess).length, fields.length);
+  assert.deepEqual(buildValidateRequest(guess, fields).body.mapping, guess);
+  assert.deepEqual(buildValidateRequest({ sku: 'sku' }, fields).problems, ['customerType_REQUIRED', 'pinCode_REQUIRED', 'price_REQUIRED']);
 });

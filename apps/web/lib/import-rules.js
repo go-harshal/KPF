@@ -1,19 +1,45 @@
-// Data centre, imports (A24, D-0186): the pure parts. Only opening stock can be imported; the server decides every row.
+// Data centre, imports (A24, D-0186, D-0254): the pure parts. Opening stock and prices can be imported; the server decides every row.
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 export const IMPORT_FIELDS = Object.freeze([
   { id: 'sku', required: true },
   { id: 'variantCode', required: false },
   { id: 'quantity', required: true },
 ]);
-// The template has the headings only. No sample rows: nothing here may be taken for real stock.
+const PRICE_FIELDS = Object.freeze([
+  { id: 'sku', required: true },
+  { id: 'variantCode', required: false },
+  { id: 'customerType', required: true },
+  { id: 'pinCode', required: true },
+  { id: 'pricingClass', required: false },
+  { id: 'price', required: true },
+  { id: 'minQuantity', required: false },
+  { id: 'maxQuantity', required: false },
+  { id: 'effectiveFrom', required: false },
+]);
+// The templates have the headings only. No sample rows: nothing here may be taken for real stock or a real price.
 export const TEMPLATE_HEADINGS = Object.freeze(['sku', 'variant_code', 'quantity']);
 export const TEMPLATE_CSV = `${TEMPLATE_HEADINGS.join(',')}\r\n`;
 export const TEMPLATE_FILE_NAME = 'opening-stock-template.csv';
+export const IMPORT_KINDS = Object.freeze({
+  OPENING_STOCK: { fields: IMPORT_FIELDS, template: TEMPLATE_CSV, fileName: TEMPLATE_FILE_NAME },
+  PRICES: {
+    fields: PRICE_FIELDS,
+    template: 'sku,variant_code,customer_type,pin_code,pricing_class,price,min_quantity,max_quantity,effective_from\r\n',
+    fileName: 'price-template.csv',
+  },
+});
 
 const GUESS = {
   sku: ['sku', 'product_code', 'product', 'code'],
   variantCode: ['variant_code', 'variantcode', 'variant'],
   quantity: ['quantity', 'qty'],
+  customerType: ['customer_type', 'customertype', 'customer type'],
+  pinCode: ['pin_code', 'pincode', 'pin code', 'pin'],
+  pricingClass: ['pricing_class', 'pricingclass', 'class'],
+  price: ['price', 'price_rupees', 'rate'],
+  minQuantity: ['min_quantity', 'min_qty'],
+  maxQuantity: ['max_quantity', 'max_qty'],
+  effectiveFrom: ['effective_from', 'start_date', 'from'],
 };
 
 /** Quick check of the chosen file. The type the browser reports for .csv is unreliable, so only the ending and the size are checked. */
@@ -52,10 +78,10 @@ export function headingsOf(text) {
 }
 
 /** A first guess for each field from the file headings: { sku: 'SKU', quantity: 'Qty' }. Fields with no match are left out. */
-export function guessMapping(headings) {
+export function guessMapping(headings, fields = IMPORT_FIELDS) {
   const lower = headings.map((h) => h.toLowerCase());
   const mapping = {};
-  for (const f of IMPORT_FIELDS) {
+  for (const f of fields) {
     const at = lower.findIndex((h) => GUESS[f.id].includes(h));
     if (at >= 0 && !Object.values(mapping).includes(headings[at])) mapping[f.id] = headings[at];
   }
@@ -63,11 +89,11 @@ export function guessMapping(headings) {
 }
 
 /** The request body for validate from the chosen columns. Returns { body } or { problems: [code] }. */
-export function buildValidateRequest(choice) {
+export function buildValidateRequest(choice, fields = IMPORT_FIELDS) {
   const problems = [];
   const mapping = {};
   const used = new Set();
-  for (const f of IMPORT_FIELDS) {
+  for (const f of fields) {
     const heading = choice?.[f.id] ?? '';
     if (heading === '') {
       if (f.required) problems.push(`${f.id}_REQUIRED`);

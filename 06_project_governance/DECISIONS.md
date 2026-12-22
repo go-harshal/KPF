@@ -780,3 +780,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Alternatives.** Prefix-only search (indexable, but staff often know only the last digits or a middle word); a text index (whole words only).
 
+## D-0254 — Price import from a CSV file (2026-12-22)
+
+**Decision (mine; PRD 19.1, 10.1).** The Super Admin can import prices. One row is one flat price in rupees; rows with a minimum quantity for the same product, variant, customer type, PIN code and class are the quantity slabs of one rule. The check writes nothing and reports each refused line; posting needs the confirmation, a fresh authenticator code and the check token, and then **publishes** each rule (the confirmation says customers will be charged these prices). A blank or same-day start means a minute after posting; a later day starts at midnight India time. Each rule is created and published in one transaction, once per job line. 500 rows per file. No contract change (the import types already allowed `PRICES`).
+
+**Limits.** A price that already covers the time is refused, not replaced: end the old rule first. So this serves the first loading and new combinations better than a mass price change. Customer and product imports are still not built.
+
+**Alternative.** Post drafts and publish them one by one (safer against a wrong file, but unworkable for a full price table).
+

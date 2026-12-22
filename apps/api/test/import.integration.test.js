@@ -206,7 +206,7 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
 
   test('the other import types are not built, a wrong type or a file that is not yours is refused', async () => {
     const f = await file('sku,quantity\nEGG-TRAY,1\n');
-    const types = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRICES', fileAssetId: f }, headers: idem() });
+    const types = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'CUSTOMERS', fileAssetId: f }, headers: idem() });
     assert.equal(types.status, 422);
     assert.equal(types.json.code, 'IMPORT_TYPE_NOT_AVAILABLE');
     assert.equal((await create(f, SA(), { dryRun: false })).status, 422);
@@ -322,6 +322,95 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal(done.json.data.rejectedRows, 1);
     assert.equal((await balances('EGG-TRAY'))[0].onHandQuantity, '40', 'the earlier opening balance was not touched');
     assert.equal((await balances('FEED-BAG'))[0].onHandQuantity, '7');
+  });
+
+  test('a price file is checked rule by rule, then published once: flat prices and quantity slabs (D-0254)', async () => {
+    const at = new Date();
+    const { insertedId: pin } = await ctx.db.collection('geoNodes').insertOne({
+      type: 'PIN_CODE',
+      code: '990001',
+      parentId: new ObjectId(),
+      nameEn: 'Test PIN',
+      nameHi: 'हिंदी',
+      active: true,
+      sortOrder: 0,
+      version: 1,
+      createdAt: at,
+      updatedAt: at,
+    });
+    await ctx.db
+      .collection('products')
+      .updateMany(
+        { sku: { $in: ['EGG-TRAY', 'CHICKEN'] } },
+        { $set: { serviceability: { pinCodeIds: [pin], customerTypes: ['TRADER', 'CUSTOMER'] }, gstRateBps: 500 } },
+      );
+    const head = 'sku,variant_code,customer_type,pin_code,price,min_quantity,max_quantity,effective_from';
+    const f = await file(
+      [
+        head,
+        'EGG-TRAY,,Customer,990001,182.50,,,', // 2: a flat price
+        'CHICKEN,WHOLE,trader,990001,210,5,,', // 3: the open slab, written first
+        'CHICKEN,WHOLE,trader,990001,220,1,5,', // 4: the first slab
+        'EGG-TRAY,,TRADER,990001,170,,,', // 5 and 6: the same key twice
+        'EGG-TRAY,,TRADER,990001,171,,,',
+        'EGG-TRAY,,RESTAURANT,990001,170,,,', // 7: not served
+        'FEED-BAG,,CUSTOMER,990001,10,,,', // 8: product serves no PIN code
+        'CHICKEN,,CUSTOMER,999999,10,,,', // 9: unknown PIN code
+        'CHICKEN,,CUSTOMER,990001,"1,200",,,', // 10: a comma is not guessed at
+        'CHICKEN,,CUSTOMER,990001,10,,,2001-01-01', // 11: a past day
+      ].join('\n'),
+    );
+    const map = {
+      mapping: {
+        sku: 'sku',
+        variantCode: 'variant_code',
+        customerType: 'customer_type',
+        pinCode: 'pin_code',
+        price: 'price',
+        minQuantity: 'min_quantity',
+        maxQuantity: 'max_quantity',
+        effectiveFrom: 'effective_from',
+      },
+    };
+    const made = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRICES', fileAssetId: f }, headers: idem() });
+    assert.equal(made.status, 202, JSON.stringify(made.json));
+    const job = made.json.data;
+    assert.equal((await validate(job.id, { mapping: { sku: 'sku', price: 'price' } })).status, 422, 'required columns');
+    const v = (await validate(job.id, map)).json.data;
+    assert.equal(v.status, 'VALIDATED', JSON.stringify(v));
+    assert.deepEqual([v.rowCount, v.validRows, v.rejectedRows], [10, 3, 7]);
+    assert.deepEqual(Object.fromEntries(v.errors.map((e) => [e.line, e.code])), {
+      5: 'DUPLICATE_IN_FILE',
+      6: 'DUPLICATE_IN_FILE',
+      7: 'PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE',
+      8: 'PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE',
+      9: 'PIN_CODE_NOT_FOUND_OR_INACTIVE',
+      10: 'PRICE_NOT_VALID',
+      11: 'EFFECTIVE_FROM_IN_PAST',
+    });
+    const rules = () => ctx.db.collection('priceRules').find({}).sort({ customerType: 1 }).toArray();
+    assert.equal((await rules()).length, 0, 'validation wrote no price');
+    const body = { validationToken: v.validationToken, confirmed: true };
+    const done = await commit(job.id, body);
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.deepEqual([done.json.data.committedRows, done.json.data.rejectedRows], [3, 7]);
+    const stored = await rules();
+    assert.deepEqual(
+      stored.map((r) => [r.customerType, r.state, r.unitPricePaise, r.quantitySlabs.map((x) => x.unitPricePaise)]),
+      [
+        ['CUSTOMER', 'PUBLISHED', 18250, []],
+        ['TRADER', 'PUBLISHED', null, [22000, 21000]],
+      ],
+    );
+    assert.equal((await audit('pricing.rule.publish')).length, 2);
+    assert.equal((await commit(job.id, body)).json.data.committedRows, 3, 'a retry answers the same');
+    assert.equal((await rules()).length, 2);
+    // a second file for a time that already has a price is refused at the check
+    const again = await file(`${head}\nEGG-TRAY,,CUSTOMER,990001,190,,,\n`);
+    const next = (
+      await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRICES', fileAssetId: again }, headers: idem() })
+    ).json.data;
+    assert.equal((await validate(next.id, map)).json.data.errors[0].code, 'PRICE_WINDOW_OVERLAP');
   });
 
   test('the job list shows the newest first and pages', async () => {

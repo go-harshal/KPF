@@ -722,3 +722,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0252 (2026-12-22).** The app shows where and when an order is collected; the Super Admin sets the hours. Contract draft.61. CI result pending.
 
 **D-0253 (2026-12-22).** Staff can search customers (name, business, e-mail, mobile) and orders (number). Contract draft.62. CI result pending.
+
+**D-0254 (2026-12-22).** Prices can be imported from a CSV file (check, confirm, publish). CI result pending.

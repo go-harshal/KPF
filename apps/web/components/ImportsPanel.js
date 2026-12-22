@@ -1,7 +1,7 @@
 'use client';
-// Data centre, imports (A24, D-0186): bring in opening stock from a CSV file. Choose the file, say which column is which, check it
-// (nothing is written), then post the rows that passed after a fresh authenticator check. Only opening stock is built. The token the
-// check returns is kept in memory only, for this one step. Super Admin only.
+// Data centre, imports (A24, D-0186, D-0254): bring in opening stock or prices from a CSV file. Choose what the file holds and the
+// file, say which column is which, check it (nothing is written), then post the rows that passed after a fresh authenticator check.
+// The token the check returns is kept in memory only, for this one step. Super Admin only.
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import {
@@ -11,10 +11,8 @@ import {
   fileProblemKey,
   guessMapping,
   headingsOf,
-  IMPORT_FIELDS,
+  IMPORT_KINDS,
   importFailure,
-  TEMPLATE_CSV,
-  TEMPLATE_FILE_NAME,
 } from '../lib/import-rules.js';
 import { messages } from '../lib/i18n.js';
 import { uploadPicture } from '../lib/upload.js';
@@ -23,11 +21,11 @@ import useStepUp from './use-step-up.js';
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-function saveTemplate() {
-  const url = URL.createObjectURL(new Blob([TEMPLATE_CSV], { type: 'text/csv' }));
+function saveTemplate({ template, fileName }) {
+  const url = URL.createObjectURL(new Blob([template], { type: 'text/csv' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = TEMPLATE_FILE_NAME;
+  a.download = fileName;
   document.body.append(a);
   a.click();
   a.remove();
@@ -37,6 +35,7 @@ function saveTemplate() {
 export default function ImportsPanel({ lang }) {
   const t = messages[lang];
   const { guard, panel: stepUp } = useStepUp(lang);
+  const [kind, setKind] = useState('OPENING_STOCK');
   const [file, setFile] = useState(null);
   const [headings, setHeadings] = useState([]);
   const [choice, setChoice] = useState({});
@@ -84,13 +83,13 @@ export default function ImportsPanel({ lang }) {
     if (head.length === 0) return say('danger', 'im_msg_noheadings');
     setFile(f);
     setHeadings(head);
-    setChoice(guessMapping(head));
+    setChoice(guessMapping(head, IMPORT_KINDS[kind].fields));
   }
 
   async function upload(e) {
     e.preventDefault();
     if (!file) return;
-    const request = buildValidateRequest(choice);
+    const request = buildValidateRequest(choice, IMPORT_KINDS[kind].fields);
     if (request.problems) return setProblems(request.problems);
     setProblems([]);
     say('', '');
@@ -106,7 +105,7 @@ export default function ImportsPanel({ lang }) {
       const made = await apiSend(
         'POST',
         '/admin/imports',
-        { importType: 'OPENING_STOCK', fileAssetId: sent.assetId, dryRun: true },
+        { importType: kind, fileAssetId: sent.assetId, dryRun: true },
         { idempotencyKey: createKey.current.key },
       );
       if (!made.ok) {
@@ -147,7 +146,7 @@ export default function ImportsPanel({ lang }) {
         if (!res.ok) return say('danger', `im_msg_${importFailure(res.status, res.code)}`);
         setJob(res.data);
         setConfirmed(false);
-        say('ok', 'im_msg_posted');
+        say('ok', kind === 'PRICES' ? 'im_msg_posted_prices' : 'im_msg_posted');
         loadRecent();
       },
     );
@@ -165,13 +164,31 @@ export default function ImportsPanel({ lang }) {
   }
 
   const done = job?.status === 'COMMITTED';
+  const prices = kind === 'PRICES';
   const errors = job?.errors ?? [];
   return (
     <section aria-labelledby="im-h" className="panel">
       <h2 id="im-h">{t.im_title}</h2>
-      <p>{t.im_intro}</p>
+      <label>
+        {t.im_kind}
+        <select
+          value={kind}
+          onChange={(e) => {
+            again();
+            setKind(e.target.value);
+          }}
+          disabled={busy}
+        >
+          {Object.keys(IMPORT_KINDS).map((k) => (
+            <option key={k} value={k}>
+              {t[`im_kind_${k}`]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>{prices ? t.im_intro_prices : t.im_intro}</p>
       <p>
-        <button type="button" className="button--quiet" onClick={saveTemplate}>
+        <button type="button" className="button--quiet" onClick={() => saveTemplate(IMPORT_KINDS[kind])}>
           {t.im_template}
         </button>
       </p>
@@ -179,12 +196,12 @@ export default function ImportsPanel({ lang }) {
         <form onSubmit={upload} noValidate aria-labelledby="im-h">
           <label>
             {t.im_file}
-            <input type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} />
+            <input key={kind} type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} />
           </label>
           {file && (
             <>
               <h3>{t.im_columns}</h3>
-              {IMPORT_FIELDS.map((f) => (
+              {IMPORT_KINDS[kind].fields.map((f) => (
                 <label key={f.id}>
                   {t[`im_field_${f.id}`]}
                   {f.required ? '' : ` (${t.im_optional})`}
@@ -202,7 +219,13 @@ export default function ImportsPanel({ lang }) {
                 <div role="alert">
                   <ul className="reasons">
                     {problems.map((p) => (
-                      <li key={p}>{t[`im_problem_${p}`] ?? p}</li>
+                      <li key={p}>
+                        {t[`im_problem_${p}`] ??
+                          t[p.endsWith('_REUSED') ? 'im_problem_reused' : 'im_problem_required'].replace(
+                            '{field}',
+                            t[`im_field_${p.slice(0, p.lastIndexOf('_'))}`],
+                          )}
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -258,7 +281,7 @@ export default function ImportsPanel({ lang }) {
           )}
           {job.status === 'VALIDATED' && (
             <>
-              <p className="table-note">{t.im_rejected_note}</p>
+              <p className="table-note">{prices ? t.im_rejected_note_prices : t.im_rejected_note}</p>
               <label className="check">
                 <input
                   type="checkbox"
@@ -266,7 +289,7 @@ export default function ImportsPanel({ lang }) {
                   onChange={(e) => setConfirmed(e.target.checked)}
                   disabled={busy || job.validRows < 1}
                 />
-                {t.im_confirm.replace('{n}', String(job.validRows ?? 0))}
+                {(prices ? t.im_confirm_prices : t.im_confirm).replace('{n}', String(job.validRows ?? 0))}
               </label>
               <div className="actions">
                 <button
@@ -295,6 +318,7 @@ export default function ImportsPanel({ lang }) {
             <thead>
               <tr>
                 <th scope="col">{t.im_started}</th>
+                <th scope="col">{t.im_kind}</th>
                 <th scope="col">{t.ord_status}</th>
                 <th scope="col">{t.im_rows}</th>
                 <th scope="col">{t.im_postedcol}</th>
@@ -304,6 +328,7 @@ export default function ImportsPanel({ lang }) {
               {recent.map((j) => (
                 <tr key={j.id}>
                   <th scope="row">{formatWhen(j.createdAt, lang)}</th>
+                  <td>{t[`im_kind_${j.importType}`] ?? j.importType}</td>
                   <td>{t[`im_status_${j.status}`] ?? j.status}</td>
                   <td>{j.rowCount ?? '-'}</td>
                   <td>{j.committedRows ?? '-'}</td>

@@ -8,6 +8,7 @@
 import { ObjectId } from 'mongodb';
 import { ApiError, catalogueRules, priceRuleRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { executeIdempotent, requestHash } from '../db/idempotency.js';
 import { PRICE_CLASS_DEFAULTS, PRICE_HISTORY, PRICE_RULES, PRICING_CLASSES, PRODUCTS } from '../db/catalogue.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
@@ -172,6 +173,73 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
     return others.filter((o) => rules.windowsOverlap(rule.effectiveFrom, rule.effectiveTo, o.effectiveFrom, o.effectiveTo));
   }
 
+  async function draftRule(v, actor, { ip, requestId }, session) {
+    const product = await linksOf(v, session);
+    await lockProduct(product._id, session);
+    const at = clock();
+    const doc = {
+      ...fieldsOf(v, product),
+      state: 'DRAFT',
+      publishedAt: null,
+      publishedBy: null,
+      version: 1,
+      createdBy: actor.id,
+      createdAt: at,
+      updatedAt: at,
+    };
+    doc._id = (await priceRules.insertOne(doc, { session })).insertedId;
+    await record('CREATE', null, doc, actor, null, { requestId }, session);
+    await audit('pricing.rule.create', doc, null, actor, null, { ip, requestId }, session);
+    return doc;
+  }
+
+  async function publishRule(stored, expected, reason, actor, { ip, requestId }, session) {
+    const now = clock();
+    if (stored.state !== 'DRAFT') throw conflict('STATUS_NOT_ALLOWED', `A ${stored.state} rule cannot be published.`);
+    await lockProduct(stored.productId, session);
+    const problems = [];
+    const product = await products.findOne({ _id: stored.productId }, { session });
+    if (!product || product.status === 'ARCHIVED') problems.push('PRODUCT_NOT_AVAILABLE');
+    else {
+      if (!product.serviceability.pinCodeIds.some((p) => String(p) === String(stored.pinCodeId)))
+        problems.push('PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE');
+      if (!product.serviceability.customerTypes.includes(stored.customerType)) problems.push('PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE');
+      if (stored.unitCode !== product.unitCode) problems.push('UNIT_DIFFERS_FROM_PRODUCT');
+      if (product.gstRateBps === null || product.gstRateBps === undefined) problems.push('GST_RATE_MISSING');
+      if (stored.variantId && !product.variants.some((x) => String(x._id) === String(stored.variantId) && x.isActive))
+        problems.push('VARIANT_NOT_ACTIVE');
+    }
+    if (stored.pricingClassId) {
+      const cls = await classes.findOne({ _id: stored.pricingClassId }, { session, projection: { status: 1 } });
+      if (!cls || cls.status !== 'ACTIVE') problems.push('PRICING_CLASS_NOT_ACTIVE');
+    }
+    if (stored.effectiveFrom < now) problems.push('EFFECTIVE_FROM_IN_PAST');
+    if (stored.effectiveTo && stored.effectiveTo <= now) problems.push('ALREADY_ENDED');
+    if (problems.length > 0)
+      throw conflict(
+        'PUBLISH_BLOCKED',
+        'This price rule cannot be published yet.',
+        problems.map((m) => ({ path: 'rule', message: m })),
+      );
+    const clash = await overlapping(stored, session);
+    if (clash.length > 0)
+      throw conflict(
+        'PRICE_WINDOW_OVERLAP',
+        'Another published rule already covers part of this time.',
+        clash.map((o) => ({ path: 'rule', message: String(o._id) })),
+      );
+    const updated = await updateVersioned(
+      priceRules,
+      { _id: stored._id },
+      expected,
+      { $set: { state: 'PUBLISHED', publishedAt: now, publishedBy: actor.id, gstRateBps: product.gstRateBps } },
+      { session, now: clock },
+    );
+    await record('PUBLISH', stored, updated, actor, reason, { requestId }, session);
+    await audit('pricing.rule.publish', updated, stored, actor, reason, { ip, requestId }, session);
+    return updated;
+  }
+
   return Object.freeze({
     // GET /admin/pricing/class-defaults
     async listDefaults({ query = {} }) {
@@ -325,23 +393,8 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
     async create({ body, actor, ip, requestId }) {
       const v = checked(rules.checkPriceRule(body));
       return runInTransaction(client, async (session) => {
-        const product = await linksOf(v, session);
-        await lockProduct(product._id, session);
-        const at = clock();
-        const doc = {
-          ...fieldsOf(v, product),
-          state: 'DRAFT',
-          publishedAt: null,
-          publishedBy: null,
-          version: 1,
-          createdBy: actor.id,
-          createdAt: at,
-          updatedAt: at,
-        };
-        doc._id = (await priceRules.insertOne(doc, { session })).insertedId;
-        await record('CREATE', null, doc, actor, null, { requestId }, session);
-        await audit('pricing.rule.create', doc, null, actor, null, { ip, requestId }, session);
-        return { status: 200, data: toPriceRuleResource(doc, at), version: 1 };
+        const doc = await draftRule(v, actor, { ip, requestId }, session);
+        return { status: 200, data: toPriceRuleResource(doc, doc.createdAt), version: 1 };
       });
     },
 
@@ -383,52 +436,42 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       sameVersion(body, expected);
       return runInTransaction(client, async (session) => {
         const stored = await one(id, session);
-        const now = clock();
-        if (stored.state !== 'DRAFT') throw conflict('STATUS_NOT_ALLOWED', `A ${stored.state} rule cannot be published.`);
-        await lockProduct(stored.productId, session);
-        const problems = [];
-        const product = await products.findOne({ _id: stored.productId }, { session });
-        if (!product || product.status === 'ARCHIVED') problems.push('PRODUCT_NOT_AVAILABLE');
-        else {
-          if (!product.serviceability.pinCodeIds.some((p) => String(p) === String(stored.pinCodeId)))
-            problems.push('PRODUCT_DOES_NOT_SERVE_THIS_PIN_CODE');
-          if (!product.serviceability.customerTypes.includes(stored.customerType))
-            problems.push('PRODUCT_DOES_NOT_SERVE_THIS_CUSTOMER_TYPE');
-          if (stored.unitCode !== product.unitCode) problems.push('UNIT_DIFFERS_FROM_PRODUCT');
-          if (product.gstRateBps === null || product.gstRateBps === undefined) problems.push('GST_RATE_MISSING');
-          if (stored.variantId && !product.variants.some((x) => String(x._id) === String(stored.variantId) && x.isActive))
-            problems.push('VARIANT_NOT_ACTIVE');
-        }
-        if (stored.pricingClassId) {
-          const cls = await classes.findOne({ _id: stored.pricingClassId }, { session, projection: { status: 1 } });
-          if (!cls || cls.status !== 'ACTIVE') problems.push('PRICING_CLASS_NOT_ACTIVE');
-        }
-        if (stored.effectiveFrom < now) problems.push('EFFECTIVE_FROM_IN_PAST');
-        if (stored.effectiveTo && stored.effectiveTo <= now) problems.push('ALREADY_ENDED');
-        if (problems.length > 0)
-          throw conflict(
-            'PUBLISH_BLOCKED',
-            'This price rule cannot be published yet.',
-            problems.map((m) => ({ path: 'rule', message: m })),
-          );
-        const clash = await overlapping(stored, session);
-        if (clash.length > 0)
-          throw conflict(
-            'PRICE_WINDOW_OVERLAP',
-            'Another published rule already covers part of this time.',
-            clash.map((o) => ({ path: 'rule', message: String(o._id) })),
-          );
-        const updated = await updateVersioned(
-          priceRules,
-          { _id: stored._id },
-          expected,
-          { $set: { state: 'PUBLISHED', publishedAt: now, publishedBy: actor.id, gstRateBps: product.gstRateBps } },
-          { session, now: clock },
-        );
-        await record('PUBLISH', stored, updated, actor, body.reason, { requestId }, session);
-        await audit('pricing.rule.publish', updated, stored, actor, body.reason, { ip, requestId }, session);
-        return { status: 200, data: toPriceRuleResource(updated, now), version: updated.version };
+        const updated = await publishRule(stored, expected, body.reason, actor, { ip, requestId }, session);
+        return { status: 200, data: toPriceRuleResource(updated, updated.publishedAt), version: updated.version };
       });
+    },
+
+    // The price import (D-0254): what would stop this rule from being published, as a code, or null. Writes nothing.
+    async importProblem(body) {
+      const c = rules.checkPriceRule(body);
+      if (!c.ok) return c.reason;
+      let product;
+      try {
+        product = await linksOf(c.value);
+      } catch (err) {
+        if (err instanceof ApiError) return err.meta?.errors?.[0]?.message ?? err.code;
+        throw err;
+      }
+      if (product.gstRateBps === null || product.gstRateBps === undefined) return 'GST_RATE_MISSING';
+      const clash = await overlapping({ ...fieldsOf(c.value, product), _id: new ObjectId() });
+      return clash.length > 0 ? 'PRICE_WINDOW_OVERLAP' : null;
+    },
+
+    // Creates and publishes one imported rule in ONE transaction, once per key: a retry never makes a second rule. With no start
+    // date the price starts a minute after it is posted (a published rule may not start in the past).
+    async importPublished({ spec, reason, key, actor, ip, requestId }) {
+      return executeIdempotent(
+        { client, db },
+        { scope: `price_import:${actor.id}`, key, requestHash: requestHash({ operationId: 'price_import', body: spec }) },
+        async (session) => {
+          const effectiveFrom = spec.effectiveFrom ?? new Date(clock().getTime() + 60_000).toISOString();
+          const v = checked(rules.checkPriceRule({ ...spec, effectiveFrom }));
+          const draft = await draftRule(v, actor, { ip, requestId }, session);
+          const done = await publishRule(draft, draft.version, reason, actor, { ip, requestId }, session);
+          return { status: 200, body: { ruleId: String(done._id) } };
+        },
+        { clock },
+      );
     },
   });
 }

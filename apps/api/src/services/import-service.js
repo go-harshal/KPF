@@ -1,17 +1,20 @@
 // Data imports (D-0186; PRD 19.1). Super Admin only. Three steps: create a job for an uploaded file, validate it (a dry run that
 // writes nothing), commit it (posts the valid rows, needs a recent second check and the token the validation returned).
-// Only OPENING_STOCK is built. Rows are posted through the inventory service, one at a time, each with its own idempotency key
-// made from the job and the file line, so a retry or a second commit never posts a row twice. Not built: rollback of a batch
-// (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock adjustment instead).
+// OPENING_STOCK (D-0186) and PRICES (D-0254) are built. Rows are posted through the inventory or price rule service, one at a time,
+// each with its own idempotency key made from the job and the file line, so a retry or a second commit never posts a row twice.
+// Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
+// adjustment, a posted price by ending its rule).
 import { ObjectId } from 'mongodb';
 import { ApiError, geographyRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { IMPORT_JOBS, IMPORT_TYPES, IMPORT_TYPES_BUILT } from '../db/imports.js';
-import { PRODUCTS, UNITS } from '../db/catalogue.js';
+import { PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
+import { GEO_NODES } from '../db/geo.js';
 import { constantTimeEqual, randomToken, sha256Hex } from '../security/tokens.js';
 import { StorageError } from '../uploads/storage.js';
 import { checkMapping, checkRow, OPENING_STOCK_MAX_ROWS, readRow } from '../imports/opening-stock-rules.js';
+import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, readPriceRow } from '../imports/price-import-rules.js';
 import { parseLimit } from './session-service.js';
 
 const MAX_ERRORS = 100;
@@ -24,7 +27,7 @@ const validation = (errors) =>
 const oidOf = (v) => (typeof v === 'string' && /^[a-f0-9]{24}$/.test(v) ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createImportService({ client, db, storage, inventory, clock = () => new Date() }) {
+export function createImportService({ client, db, storage, inventory, priceRules, clock = () => new Date() }) {
   const jobs = db.collection(IMPORT_JOBS);
   const assets = db.collection('fileAssets');
   const products = db.collection(PRODUCTS);
@@ -70,6 +73,93 @@ export function createImportService({ client, db, storage, inventory, clock = ()
     const job = _id ? await jobs.findOne({ _id }) : null;
     if (!job) throw notFound();
     return job;
+  }
+
+  // Each row of a price file is one price, or one quantity slab of a price. Rows of one rule pass or fail together.
+  async function checkPrices(records, reject) {
+    const now = clock();
+    const passed = [];
+    for (const r of records) {
+      const res = checkPriceRow(r, now);
+      if (res.ok) passed.push({ ...r, ...res.value });
+      else reject(r.line, res.field, res.code);
+    }
+    const inSet = (list) => ({ $in: [...new Set(list.filter(Boolean))] });
+    const found = await products.find({ sku: inSet(passed.map((r) => r.sku)) }).toArray();
+    const bySku = new Map(found.map((p) => [p.sku, p]));
+    const pins = await db
+      .collection(GEO_NODES)
+      .find({ type: 'PIN_CODE', active: true, code: inSet(passed.map((r) => r.pinCode)) })
+      .toArray();
+    const byPin = new Map(pins.map((n) => [n.code, n]));
+    const classRows = await db
+      .collection(PRICING_CLASSES)
+      .find({ code: inSet(passed.map((r) => r.pricingClass)) })
+      .toArray();
+    const byClass = new Map(classRows.map((c) => [c.code, c]));
+    const valid = [];
+    for (const { rows, problem } of groupPriceRows(passed)) {
+      const head = rows[0];
+      const refuse = (field, code) => {
+        for (const r of rows) reject(r.line, field, code);
+      };
+      if (problem) {
+        refuse(problem.field, problem.code);
+        continue;
+      }
+      const product = bySku.get(head.sku);
+      if (!product) {
+        refuse('sku', 'PRODUCT_NOT_FOUND');
+        continue;
+      }
+      let variantId = null;
+      if (head.variantCode !== '') {
+        const v = product.variants.find((x) => x.code === head.variantCode && x.isActive);
+        if (!v) {
+          refuse('variantCode', product.variants.length ? 'VARIANT_NOT_FOUND_OR_INACTIVE' : 'PRODUCT_HAS_NO_VARIANTS');
+          continue;
+        }
+        variantId = String(v._id);
+      }
+      const pin = byPin.get(head.pinCode);
+      if (!pin) {
+        refuse('pinCode', 'PIN_CODE_NOT_FOUND_OR_INACTIVE');
+        continue;
+      }
+      const cls = head.pricingClass === '' ? null : byClass.get(head.pricingClass);
+      if (cls === undefined) {
+        refuse('pricingClass', 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE');
+        continue;
+      }
+      const spec = {
+        productId: String(product._id),
+        ...(variantId ? { variantId } : {}),
+        customerType: head.customerType,
+        pinCodeId: String(pin._id),
+        ...(cls ? { pricingClassId: String(cls._id) } : {}),
+        unitCode: product.unitCode,
+        ...(head.minQuantity === ''
+          ? { unitPricePaise: head.paise }
+          : {
+              quantitySlabs: rows.map((r) => ({
+                minimumQuantity: r.minQuantity,
+                ...(r.maxQuantity === '' ? {} : { maximumQuantity: r.maxQuantity }),
+                unitPricePaise: r.paise,
+              })),
+            }),
+        ...(head.effectiveFrom ? { effectiveFrom: head.effectiveFrom } : {}),
+      };
+      const code = await priceRules.importProblem({
+        ...spec,
+        effectiveFrom: spec.effectiveFrom ?? new Date(now.getTime() + 60_000).toISOString(),
+      });
+      if (code) {
+        refuse('price', code);
+        continue;
+      }
+      valid.push({ line: head.line, count: rows.length, spec });
+    }
+    return valid;
   }
 
   return Object.freeze({
@@ -211,56 +301,66 @@ export function createImportService({ client, db, storage, inventory, clock = ()
         const [head, ...body_] = records;
         if (body_.length === 0) return failFile('NO_ROWS');
         if (body_.length > OPENING_STOCK_MAX_ROWS) return failFile('TOO_MANY_ROWS');
-        const mapped = checkMapping(body.mapping, head.cells);
+        const isPrices = claimed.importType === 'PRICES';
+        const mapped = isPrices
+          ? checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS)
+          : checkMapping(body.mapping, head.cells);
         if (!mapped.ok) {
           await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
           throw validation(mapped.errors);
         }
-        const rowTexts = body_.map((r) => ({ line: r.line, ...readRow(r.cells, mapped.columns) }));
-        const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
-        const found = await products.find({ sku: { $in: skus } }).toArray();
-        const bySku = new Map(found.map((p) => [p.sku, p]));
-        const unitCodes = [...new Set(found.map((p) => p.unitCode))];
-        const precisionOf = new Map((await units.find({ code: { $in: unitCodes } }).toArray()).map((u) => [u.code, u.precision ?? 0]));
-        const posted = await movements
-          .find(
-            { movementType: 'OPENING_BALANCE', productId: { $in: found.map((p) => p._id) } },
-            { projection: { productId: 1, variantId: 1 } },
-          )
-          .toArray();
-        const postedKeys = new Set(posted.map((m) => `${m.productId}|${m.variantId ?? ''}`));
-        const seen = new Set();
-        const valid = [];
         const errors = [];
         let rejected = 0;
         const reject = (line, field, code) => {
           rejected += 1;
           if (errors.length < MAX_ERRORS) errors.push({ line, field, code });
         };
-        for (const r of rowTexts) {
-          const product = bySku.get(r.sku) ?? null;
-          const res = checkRow(r, product, product ? (precisionOf.get(product.unitCode) ?? 0) : 0);
-          if (!res.ok) {
-            reject(r.line, res.field, res.code);
-            continue;
+        const read = isPrices ? readPriceRow : readRow;
+        const rowTexts = body_.map((r) => ({ line: r.line, ...read(r.cells, mapped.columns) }));
+        let valid = [];
+        if (isPrices) {
+          valid = await checkPrices(rowTexts, reject);
+          errors.sort((x, y) => x.line - y.line);
+        } else {
+          const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
+          const found = await products.find({ sku: { $in: skus } }).toArray();
+          const bySku = new Map(found.map((p) => [p.sku, p]));
+          const unitCodes = [...new Set(found.map((p) => p.unitCode))];
+          const precisionOf = new Map((await units.find({ code: { $in: unitCodes } }).toArray()).map((u) => [u.code, u.precision ?? 0]));
+          const posted = await movements
+            .find(
+              { movementType: 'OPENING_BALANCE', productId: { $in: found.map((p) => p._id) } },
+              { projection: { productId: 1, variantId: 1 } },
+            )
+            .toArray();
+          const postedKeys = new Set(posted.map((m) => `${m.productId}|${m.variantId ?? ''}`));
+          const seen = new Set();
+          for (const r of rowTexts) {
+            const product = bySku.get(r.sku) ?? null;
+            const res = checkRow(r, product, product ? (precisionOf.get(product.unitCode) ?? 0) : 0);
+            if (!res.ok) {
+              reject(r.line, res.field, res.code);
+              continue;
+            }
+            const key = `${res.value.productId}|${res.value.variantId ?? ''}`;
+            if (seen.has(key)) {
+              reject(r.line, 'sku', 'DUPLICATE_IN_FILE');
+              continue;
+            }
+            seen.add(key);
+            if (postedKeys.has(key)) {
+              reject(r.line, 'sku', 'OPENING_BALANCE_ALREADY_POSTED');
+              continue;
+            }
+            valid.push({ line: r.line, ...res.value });
           }
-          const key = `${res.value.productId}|${res.value.variantId ?? ''}`;
-          if (seen.has(key)) {
-            reject(r.line, 'sku', 'DUPLICATE_IN_FILE');
-            continue;
-          }
-          seen.add(key);
-          if (postedKeys.has(key)) {
-            reject(r.line, 'sku', 'OPENING_BALANCE_ALREADY_POSTED');
-            continue;
-          }
-          valid.push({ line: r.line, ...res.value });
         }
+        const validRows = isPrices ? valid.reduce((n, r) => n + r.count, 0) : valid.length;
         const token = randomToken();
         const done = await finish({
           status: 'VALIDATED',
           rowCount: rowTexts.length,
-          validRows: valid.length,
+          validRows,
           rejectedRows: rejected,
           errors,
           rows: valid,
@@ -270,7 +370,7 @@ export function createImportService({ client, db, storage, inventory, clock = ()
         await audit('IMPORT_VALIDATED', done, actor, { ip, requestId }, null, {
           status: 'VALIDATED',
           rowCount: rowTexts.length,
-          validRows: valid.length,
+          validRows,
           rejectedRows: rejected,
         });
         return { status: 200, data: toResource(done, { withToken: token }) };
@@ -309,33 +409,41 @@ export function createImportService({ client, db, storage, inventory, clock = ()
         { returnDocument: 'after' },
       );
       if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
-      const reason = body.reason?.trim() ?? `Opening stock import ${job._id}`;
+      const label = job.importType === 'PRICES' ? 'Price import' : 'Opening stock import';
+      const reason = body.reason?.trim() ?? `${label} ${job._id}`;
       const errors = [...(job.errors ?? [])];
       let committed = 0;
       let rejected = job.rejectedRows ?? 0;
       try {
+        const isPrices = claimed.importType === 'PRICES';
         for (const r of claimed.rows) {
+          const key = `imp-${job._id}-${r.line}`;
           try {
-            await inventory.openingBalance({
-              body: {
-                productId: r.productId,
-                ...(r.variantId ? { variantId: r.variantId } : {}),
-                unitCode: r.unitCode,
-                quantity: r.quantity,
-                source: 'OPENING_BALANCE',
-                reason: reason.length >= 3 ? reason : `Opening stock import ${job._id}`,
-                reference: `IMPORT:${job._id}:${r.line}`,
-              },
-              actor,
-              idempotencyKey: `imp-${job._id}-${r.line}`,
-              ip,
-              requestId,
-            });
-            committed += 1;
+            if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
+            else
+              await inventory.openingBalance({
+                body: {
+                  productId: r.productId,
+                  ...(r.variantId ? { variantId: r.variantId } : {}),
+                  unitCode: r.unitCode,
+                  quantity: r.quantity,
+                  source: 'OPENING_BALANCE',
+                  reason,
+                  reference: `IMPORT:${job._id}:${r.line}`,
+                },
+                actor,
+                idempotencyKey: key,
+                ip,
+                requestId,
+              });
+            committed += r.count ?? 1;
           } catch (err) {
             if (!(err instanceof ApiError) || err.code === 'LOCATION_NOT_VALIDATED') throw err;
-            rejected += 1;
-            if (errors.length < MAX_ERRORS) errors.push({ line: r.line, field: 'sku', code: err.code });
+            rejected += r.count ?? 1;
+            // a blocked publish carries its reason; the code alone would not say what to fix
+            const code = err.meta?.errors?.[0]?.message;
+            if (errors.length < MAX_ERRORS)
+              errors.push({ line: r.line, field: isPrices ? 'price' : 'sku', code: isPrices && code ? code : err.code });
           }
         }
         const done = await jobs.findOneAndUpdate(

@@ -8,7 +8,7 @@ const REQUIRED_FIELDS = Object.freeze(['sku', 'quantity']);
 export const TEMPLATE_COLUMNS = Object.freeze(['sku', 'variant_code', 'quantity']);
 
 /** The mapping is { field: "file column heading" }. Returns { ok, columns: { field: columnIndex } } or { ok:false, errors:[{path,message}] }. */
-export function checkMapping(mapping, header) {
+export function checkMapping(mapping, header, fields = FIELDS, required = REQUIRED_FIELDS) {
   const errors = [];
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping))
     return { ok: false, errors: [{ path: 'mapping', message: 'MUST_BE_AN_OBJECT' }] };
@@ -16,7 +16,7 @@ export function checkMapping(mapping, header) {
   const columns = {};
   const used = new Set();
   for (const [field, heading] of Object.entries(mapping)) {
-    if (!FIELDS.includes(field)) {
+    if (!fields.includes(field)) {
       errors.push({ path: `mapping.${field}`, message: 'FIELD_NOT_KNOWN' });
       continue;
     }
@@ -32,7 +32,7 @@ export function checkMapping(mapping, header) {
       columns[field] = at;
     }
   }
-  for (const f of REQUIRED_FIELDS) if (!(f in mapping)) errors.push({ path: `mapping.${f}`, message: 'FIELD_REQUIRED' });
+  for (const f of required) if (!(f in mapping)) errors.push({ path: `mapping.${f}`, message: 'FIELD_REQUIRED' });
   return errors.length ? { ok: false, errors } : { ok: true, columns };
 }
 
