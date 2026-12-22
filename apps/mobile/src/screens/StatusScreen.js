@@ -73,6 +73,7 @@ export default function StatusScreen({ navigation }) {
         <View style={styles.actions}>
           {status === 'ACTIVE' ? <Button label={t('cat_open')} onPress={() => navigation.navigate('Catalogue')} testID="status-open-catalogue" /> : null}
           {status !== 'ACTIVE' ? <Button kind="secondary" label={t('pwc_title')} onPress={() => navigation.navigate('ChangePassword')} testID="status-change-password" /> : null}
+          <Button kind="secondary" label={t('prv_title')} onPress={() => navigation.navigate('Privacy')} testID="status-privacy" />
           <Button kind="secondary" label={t('refreshStatus')} onPress={refresh} busy={busy} testID="status-refresh" />
           <Button kind="text" label={t('signOut')} onPress={logout} testID="status-sign-out" />
         </View>

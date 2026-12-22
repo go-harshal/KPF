@@ -610,8 +610,11 @@ P1-557,D-0229,Customer app,"Order again shows a refusal in words and the button 
 P1-558,D-0230,Customer app,"Orders filter asks the server for one status, says so when none match, and All shows everything",passed in GitHub Actions run 50851398795,unit,PASS,apps/mobile/__tests__/orders-list.test.js
 P1-559,D-0231,Customer app,"Empty cart asks first and removes every line and code in one save",passed in GitHub Actions run 50977453566,unit,PASS,apps/mobile/__tests__/cart-flow.test.js
 P1-560,D-0231,Customer app,"Emptying works when the cart address is gone; a change elsewhere is reloaded and explained",passed in GitHub Actions run 50977453566,unit,PASS,apps/mobile/__tests__/cart-flow.test.js
-P1-561,D-0232,Web public pages,"Token is read only from after #, password checked, failures named",awaiting the CI run,unit,NOT RUN,apps/web/test/public-rules.test.js
-P1-562,D-0232,Web public pages,"Only changed details are sent and the accepted document versions go with the sign-up",awaiting the CI run,unit,NOT RUN,apps/web/test/public-rules.test.js
-P1-563,D-0232,Web public pages,"Sign-up session is kept in an HttpOnly cookie and never reaches the page",awaiting the CI run,unit,NOT RUN,apps/web/test/bff-public.test.js
-P1-564,D-0232,Web public pages,"Sign-up calls carry the session as bearer and its end does not sign staff out",awaiting the CI run,unit,NOT RUN,apps/web/test/bff-public.test.js
-P1-565,D-0232,Web public pages,"Requests from another site are refused",awaiting the CI run,unit,NOT RUN,apps/web/test/bff-public.test.js
+P1-561,D-0232,Web public pages,"Token is read only from after #, password checked, failures named",passed in GitHub Actions run 51000675913,unit,PASS,apps/web/test/public-rules.test.js
+P1-562,D-0232,Web public pages,"Only changed details are sent and the accepted document versions go with the sign-up",passed in GitHub Actions run 51000675913,unit,PASS,apps/web/test/public-rules.test.js
+P1-563,D-0232,Web public pages,"Sign-up session is kept in an HttpOnly cookie and never reaches the page",passed in GitHub Actions run 51000675913,unit,PASS,apps/web/test/bff-public.test.js
+P1-564,D-0232,Web public pages,"Sign-up calls carry the session as bearer and its end does not sign staff out",passed in GitHub Actions run 51000675913,unit,PASS,apps/web/test/bff-public.test.js
+P1-565,D-0232,Web public pages,"Requests from another site are refused",passed in GitHub Actions run 51000675913,unit,PASS,apps/web/test/bff-public.test.js
+P1-566,D-0233,privacy requests in app,"A customer who is not yet approved asks for the account to be deleted from the status screen; it asks first; one request with a key; it is listed",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/privacy-flow.test.js
+P1-567,D-0233,privacy requests in app,"A failed send keeps the form; an already open request of the same kind is explained",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/privacy-flow.test.js
+P1-568,D-0233,privacy requests in app,"An approved customer reaches the page from Account; results and reasons of earlier requests show; a failed list can be retried",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/privacy-flow.test.js

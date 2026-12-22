@@ -588,3 +588,11 @@ Owner answers: (1) show a suspended or deactivated customer a popup; (2) hold op
 - Now: customer links are /account/verify-email#token=, /account/reset-password#token=, /handoff#token=, /handoff/verify-email#token=. The token is after "#" so a browser never sends it to a server or a log (before it was in the query string). The app's paste box accepts the new form. Links already sent in the old form stop working (nothing is deployed yet).
 - New public pages: confirm e-mail (button press, so a mail scanner cannot use the link up), choose a new password, finish a staff-assisted sign-up (the session is an HttpOnly cookie; name, mobile, e-mail and business name can be corrected; the address cannot), published Terms and Privacy Notice (/legal/terms, /legal/privacy), and how to delete an account (/legal/account-deletion, contact address from KPF_CONTACT_EMAIL).
 - The hand-off e-mail confirmation only works in the browser the sign-up was opened in (the session belongs to it); the page says so. Hindi wording is unreviewed. Not tried in a real browser.
+
+## D-0233 — "Privacy and my data" in the customer app (2026-12-22)
+
+- The app has a page for three requests: delete my account (ERASURE), get a copy of my data (ACCESS), correct my data (CORRECTION). It lists the customer's own requests with status, outcome and reason.
+- Every signed-in customer reaches it, whatever the approval state: from Account, and from the status screen.
+- Nothing is deleted by the app. A request is sent to the business, which checks who is asking and records the outcome. The deletion screen says records required by law are kept for the required period; the periods are not stated because none are approved.
+- The Hindi text is a draft and has not been reviewed by the owner.
+

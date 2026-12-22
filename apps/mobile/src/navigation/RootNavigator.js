@@ -26,6 +26,7 @@ import TicketScreen from '../screens/TicketScreen.js';
 import OffersScreen from '../screens/OffersScreen.js';
 import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
 import OrderScreen from '../screens/OrderScreen.js';
+import PrivacyScreen from '../screens/PrivacyScreen.js';
 import OrdersScreen from '../screens/OrdersScreen.js';
 import ProductScreen from '../screens/ProductScreen.js';
 import PersonalScreen from '../screens/PersonalScreen.js';
@@ -118,6 +119,8 @@ export default function RootNavigator() {
         {group === 'signedIn' ? <Stack.Screen name="Status" component={StatusScreen} /> : null}
         {/* after Status, so it is never the first screen; a waiting, rejected or suspended customer reaches it from the status screen (D-0212) */}
         {group === 'signedIn' ? <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} /> : null}
+        {/* every signed-in customer, whatever the approval state, can ask about their own data (PRD 19) */}
+        {group === 'signedIn' ? <Stack.Screen name="Privacy" component={PrivacyScreen} /> : null}
       </Stack.Navigator>
     </NavigationContainer>
       </TabBarContext.Provider>

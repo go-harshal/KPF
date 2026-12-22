@@ -92,6 +92,7 @@ export default function AccountScreen({ navigation }) {
           {row('account-password', t('pwc_title'), t('pwc_sub'), () => navigation.navigate('ChangePassword'))}
           {row('account-devices', t('acc_devices'), t('acc_devicesSub'), () => navigation.navigate('Devices'))}
           {row('account-privacy', t('privacyNotice'), null, () => navigation.navigate('Document', { key: 'privacy' }))}
+          {row('account-mydata', t('prv_title'), t('prv_sub'), () => navigation.navigate('Privacy'))}
           {row('account-terms', t('termsAndConditions'), null, () => navigation.navigate('Document', { key: 'terms' }))}
         </>
       ) : null}

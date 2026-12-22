@@ -675,4 +675,6 @@ Orders list status filter (D-0230). App tests 228 pass, lint clean. CI run 50851
 
 Empty cart control (D-0231). App tests 230 pass, lint clean. CI run 50977453566 passed.
 
-Public customer web pages and fixed e-mail links (D-0232). Local tests pass, web build ok. CI result pending.
+Public customer web pages and fixed e-mail links (D-0232). Local tests pass, web build ok. CI run 51000675913 passed.
+
+"Privacy and my data" page in the customer app, with account deletion request (D-0233). Local mobile tests pass. CI result pending.

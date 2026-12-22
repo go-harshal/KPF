@@ -23,6 +23,7 @@ const BELONGS_TO = Object.freeze({
   Addresses: 'Account',
   AddressForm: 'Account',
   Devices: 'Account',
+  Privacy: 'Account',
   Notifications: 'Home',
   Support: 'Account',
   SupportForm: 'Account',
