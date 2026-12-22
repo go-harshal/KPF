@@ -12,6 +12,7 @@ import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idemp
 import { ORDERS } from '../db/orders.js';
 import { CASH_AWAITING, PAYMENT_EVENTS, PAYMENTS } from '../db/payments.js';
 import { runInTransaction } from '../db/transaction.js';
+import { postReceipt } from './ledger-posting.js';
 import { settlePaidOrder } from './paid-order.js';
 import { verifyWebhookSignature } from './razorpay-gateway.js';
 
@@ -295,9 +296,12 @@ export function createPaymentService({ client, db, clock = () => new Date(), gat
           },
           { session },
         );
-      await settlePaidOrder({ db, inventory, session, order: o, at, requestId, note: 'payment captured' });
+      const receipt = { method: 'ONLINE', id: payment._id, amountPaise: Number(payment.amountPaise) };
+      await settlePaidOrder({ db, inventory, session, order: o, at, requestId, note: 'payment captured', receipt });
     } else if (o) {
       await orders.updateOne({ _id: o._id }, { $set: { paymentStatus: 'CAPTURED_REFUND_REQUIRED', updatedAt: at } }, { session });
+      // The money arrived although there is nothing to sell for it: it shows on the statement until it is returned.
+      await postReceipt(db, session, o, { method: 'ONLINE', receiptId: payment._id, amountPaise: Number(payment.amountPaise), at });
     }
     return record('APPLIED', session);
   }

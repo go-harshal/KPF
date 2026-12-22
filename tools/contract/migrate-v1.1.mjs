@@ -3933,6 +3933,23 @@ note(
   note('N68 draft.78: coupon targeting carries districtIds (D-0284)');
 }
 
+// ---------------------------------------------------------------- draft.78: customer statements (PRD 14; D-0285)
+{
+  Object.assign(S.LedgerAccountResource.properties, {
+    addressLabel: { type: 'string', description: 'The name the customer gave the delivery address.' },
+    customerName: { type: 'string', description: 'Staff responses only.' },
+  });
+  S.LedgerStatementResource.properties.nextCursor = { type: 'string', description: 'Present when older entries exist.' };
+  d.paths['/customers/me/ledgers/{id}/statement'].get.parameters.push(
+    { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 } },
+    { name: 'cursor', in: 'query', required: false, schema: { type: 'string' } },
+  );
+  d.paths['/admin/ledgers/{id}/opening-balance'].post.description +=
+    ' Once per account (409 OPENING_BALANCE_EXISTS); later corrections are adjustments. balancePaise is what the customer owes: debits less credits.';
+  d.paths['/admin/ledger-adjustments'].post.description += ' Super Admin only. evidenceAssetIds is not supported yet.';
+  note('N69 draft.78: statements built: account names on staff lists, older entries by cursor, one opening balance per account (D-0285)');
+}
+
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +

@@ -1070,3 +1070,13 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** A coupon may list districts as well as PIN codes. The two lists are one "area" choice: being in any listed PIN code or district qualifies. Area, customer type, named customer and new-customer rules are still combined with "and" (D-0122). The district is taken from the customer's own delivery address.
 
 **Not covered.** District targeting for banner advertisements.
+
+## D-0285 — Customer statements, one for each delivery address (2026-12-22)
+
+**Requirement.** PRD 14: a separate statement for each customer delivery address; Super Admin manages opening balances, posting rules and adjustments; financial exports are Excel, Super Admin only and audit-logged. Statements had not been built before this, and had not been listed as missing.
+
+**Decision (mine).** Posting rule: money is entered as a credit when it is received (counter cash confirmed, or an online payment captured); the sale is entered as a debit only when stock leaves. So money for an order that stock cannot fill shows as an advance until the order is resumed. An order can post each entry once only. Entries are never changed or removed; a mistake is put right by a Super Admin correction with a reason. An opening balance is entered once for each statement and may not be dated in the future. Opening balance and correction ask for a fresh authenticator code. Staff read by their scope; Marketing sees only its own customers. A customer sees only their own statements. A customer with statement entries cannot be deleted outright.
+
+**Must be checked.** The business accountant has to verify the posting rule and the debit/credit treatment (PRD 14.2). The statement is not a tax invoice and not the statutory books.
+
+**Not covered.** Cash, bank, Razorpay-clearing, expense and supplier statements; the consolidated customer view; bulk import of opening balances; a statement download in the customer app (PRD 14.3 gives financial exports to Super Admin only); evidence attachments on corrections; entries for orders paid before this change (there is no live data).

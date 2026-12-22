@@ -17,6 +17,7 @@ import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 import { contains, searchText } from './search-text.js';
+import { postSale } from './ledger-posting.js';
 
 export const QUOTE_TTL_MS = 15 * 60 * 1000;
 const QUOTE_KEEP_MS = 24 * 60 * 60 * 1000;
@@ -998,6 +999,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
               requestId: requestId ?? null,
               postedAt: at,
             });
+            await postSale(db, session, o, { at });
             await exceptionsCol.updateMany(
               { orderId: o._id, status: 'OPEN' },
               { $set: { status: 'RESOLVED', resolution: 'ADJUST_AND_FULFIL', resolvedAt: at, updatedAt: at }, $inc: { version: 1 } },

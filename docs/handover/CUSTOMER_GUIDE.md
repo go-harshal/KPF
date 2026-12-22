@@ -28,6 +28,7 @@ app and answer the question it asks: did you pay this amount? Your order goes ah
 ## Your account
 
 - **Personal details**, **Addresses** (up to 10), **Language**, **Devices** (sign out a lost phone), change password.
+- **Statements** shows, for each delivery address, what is due or held in advance and your transactions. It is not a tax invoice.
 - **Favourites** keeps products you want to find again.
 - You can ask for your data or for your account to be deleted from the privacy screen. Some records must be kept by law.
 - Forgot the password: use "Forgot password" on the sign-in screen and open the link in your e-mail.

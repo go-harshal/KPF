@@ -406,3 +406,4 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - Setting `COUNTER_CASH { enabled }`.
 
 - draft.78 (N67): coupons carry `categoryIds` (request and response); an offer can cover whole product categories.
+- draft.78 (N69): statements carry the address label and customer name; the customer statement takes `limit` and `cursor` and returns `nextCursor`.

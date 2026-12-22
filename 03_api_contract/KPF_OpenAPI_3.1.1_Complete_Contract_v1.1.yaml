@@ -9391,6 +9391,18 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
       x-permission-action: self:statement:list
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -9572,7 +9584,7 @@ paths:
         - Ledgers
       operationId: post_admin_ledgers_id_opening_balance
       summary: Add approved opening balance
-      description: Add approved opening balance. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: "Add approved opening balance. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Once per account (409 OPENING_BALANCE_EXISTS); later corrections are adjustments. balancePaise is what the customer owes: debits less credits."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -9661,7 +9673,7 @@ paths:
         - Administration
       operationId: post_admin_ledger_adjustments
       summary: Create correction/adjustment
-      description: Create correction/adjustment. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Create correction/adjustment. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. evidenceAssetIds is not supported yet.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -23563,6 +23575,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        addressLabel:
+          type: string
+          description: The name the customer gave the delivery address.
+        customerName:
+          type: string
+          description: Staff responses only.
       additionalProperties: false
     LedgerEntryResource:
       type: object
@@ -23630,6 +23648,9 @@ components:
         to:
           type: string
           format: date
+        nextCursor:
+          type: string
+          description: Present when older entries exist.
       additionalProperties: false
     InvoiceResource:
       type: object

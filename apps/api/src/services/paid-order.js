@@ -6,6 +6,7 @@ import { COUPON_REDEMPTIONS } from '../db/coupons.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { ORDERS } from '../db/orders.js';
 import { STOCK_EXCEPTIONS } from '../db/payments.js';
+import { postReceipt, postSale } from './ledger-posting.js';
 
 const L = (n) => Long.fromBigInt(BigInt(n));
 const big = (v) => (typeof v === 'bigint' ? v : BigInt(Long.isLong(v) ? v.toString() : v));
@@ -32,12 +33,14 @@ async function shortageOf(db, session, order) {
   return out;
 }
 
-export async function settlePaidOrder({ db, inventory, session, order, at, requestId, note }) {
+export async function settlePaidOrder({ db, inventory, session, order, at, requestId, note, receipt }) {
   const orders = db.collection(ORDERS);
   // Paid: the coupon uses this order was holding are now final (PRD 15.2: not given back after payment).
   await db
     .collection(COUPON_REDEMPTIONS)
     .updateMany({ orderId: order._id, status: 'HELD' }, { $set: { status: 'CONSUMED', updatedAt: at } }, { session });
+  // The statement of this delivery address (PRD 14): the money now, the sale only when the stock leaves.
+  await postReceipt(db, session, order, { method: receipt.method, receiptId: receipt.id, amountPaise: receipt.amountPaise, at });
   const short = await shortageOf(db, session, order);
   const status = short.length ? 'STOCK_EXCEPTION' : 'PROCESSING';
   if (!short.length)
@@ -48,6 +51,7 @@ export async function settlePaidOrder({ db, inventory, session, order, at, reque
       requestId: requestId ?? null,
       postedAt: at,
     });
+  if (!short.length) await postSale(db, session, order, { at });
   await orders.updateOne(
     { _id: order._id, version: order.version },
     {

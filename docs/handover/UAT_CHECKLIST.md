@@ -31,5 +31,6 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 22 | Use the app with TalkBack and larger text | every control is announced and reachable | |
 | 23 | Take a backup and restore it into a new database | data and pictures are back | |
 | 24 | Run the load test (`docs/PERFORMANCE_TEST.md`) | within its stated limits | |
+| 25 | Record and confirm counter cash, then open the statement in the app, the portal and the Excel file | the money and the sale show once, on that address only; all three agree |
 
 Sign-off: name, role, date. Outstanding failures and who accepted them:

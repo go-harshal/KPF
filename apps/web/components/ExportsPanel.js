@@ -19,21 +19,10 @@ import {
 } from '../lib/export-rules.js';
 import { messages } from '../lib/i18n.js';
 import useStepUp from './use-step-up.js';
+import { fetchExportFile, saveBlob } from '../lib/export-download.js';
 
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
-
-async function fetchFile(id) {
-  let res;
-  try {
-    res = await fetch(`/bff/api/admin/exports/${encodeURIComponent(id)}/download`, { credentials: 'same-origin' });
-  } catch {
-    return { ok: false, status: 0, code: 'NETWORK' };
-  }
-  if (res.ok) return { ok: true, status: 200, blob: await res.blob() };
-  const body = await res.json().catch(() => null);
-  return { ok: false, status: res.status, code: body?.code ?? null };
-}
 
 export default function ExportsPanel({ lang }) {
   const t = messages[lang];
@@ -98,17 +87,10 @@ export default function ExportsPanel({ lang }) {
   function download(job) {
     setMessage('');
     guard(
-      () => fetchFile(job.id),
+      () => fetchExportFile(job.id),
       (res) => {
         if (!res.ok) return setMessage(exportFailure(res.status, res.code));
-        const url = URL.createObjectURL(res.blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = exportFileName(job);
-        document.body.append(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        saveBlob(res.blob, exportFileName(job));
         setMessage('saved');
       },
     );

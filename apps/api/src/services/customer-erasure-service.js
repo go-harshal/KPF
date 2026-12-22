@@ -24,9 +24,19 @@ export const BLOCKING_RECORDS = Object.freeze([
   ['grievances', 'GRIEVANCES'],
   ['payments', 'PAYMENTS'],
   ['couponRedemptions', 'COUPON_USE'],
+  ['ledgerEntries', 'LEDGER'],
 ]);
 // Removed outright. Those keyed by customerUserId, then those keyed by userId.
-const BY_CUSTOMER = [CUSTOMER_ADDRESSES, 'carts', 'orderQuotes', 'favourites', 'devices', 'notifications', 'couponAssignments'];
+const BY_CUSTOMER = [
+  CUSTOMER_ADDRESSES,
+  'carts',
+  'orderQuotes',
+  'favourites',
+  'devices',
+  'notifications',
+  'couponAssignments',
+  'ledgerAccounts',
+];
 const BY_USER = [CUSTOMER_PROFILES, 'authSessions', 'activationClaims', 'emailVerificationTokens', 'passwordResetTokens'];
 
 export function createCustomerErasureService({ client, db, storage, clock = () => new Date(), log = () => {} }) {

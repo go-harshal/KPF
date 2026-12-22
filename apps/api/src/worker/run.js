@@ -9,6 +9,7 @@ import { createCaptureTransport } from '../email/outbox.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
 import { createExportService } from '../services/export-service.js';
+import { createLedgerService } from '../services/ledger-service.js';
 import { createInAppNotifier } from '../notifications/in-app-notifier.js';
 import { createSettingsService } from '../services/settings-service.js';
 import { createDashboardService } from '../services/dashboard-service.js';
@@ -59,6 +60,7 @@ const exportService = createExportService({
   db,
   storage,
   dashboard: createDashboardService({ db }),
+  ledger: createLedgerService({ client: null, db }),
 });
 
 const notifier = createInAppNotifier({ db, log });

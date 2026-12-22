@@ -89,6 +89,7 @@ export default function AccountScreen({ navigation }) {
             <AppText style={styles.rowTitle}>{t('acc_language')}</AppText>
             <LanguageSwitch />
           </View>
+          {row('account-statements', t('st_title'), t('st_sub'), () => navigation.navigate('Statements'))}
           {row('account-password', t('pwc_title'), t('pwc_sub'), () => navigation.navigate('ChangePassword'))}
           {row('account-devices', t('acc_devices'), t('acc_devicesSub'), () => navigation.navigate('Devices'))}
           {row('account-privacy', t('privacyNotice'), null, () => navigation.navigate('Document', { key: 'privacy' }))}

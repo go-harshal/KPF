@@ -196,6 +196,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
             at,
             requestId,
             note: 'cash received and confirmed',
+            receipt: { method: 'CASH', id: entry._id, amountPaise: Number(entry.amountPaise) },
           });
         } else {
           await orders.updateOne(

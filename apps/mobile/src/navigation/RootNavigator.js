@@ -17,6 +17,7 @@ import LoginScreen from '../screens/LoginScreen.js';
 import HomeScreen from '../screens/HomeScreen.js';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen.js';
 import DevicesScreen from '../screens/DevicesScreen.js';
+import StatementsScreen from '../screens/StatementsScreen.js';
 import FavouritesScreen from '../screens/FavouritesScreen.js';
 import GrievanceScreen from '../screens/GrievanceScreen.js';
 import NotificationsScreen from '../screens/NotificationsScreen.js';
@@ -99,6 +100,7 @@ export default function RootNavigator() {
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Favourites" component={FavouritesScreen} />
             <Stack.Screen name="Devices" component={DevicesScreen} />
+            <Stack.Screen name="Statements" component={StatementsScreen} />
             <Stack.Screen name="Support" component={SupportScreen} />
             <Stack.Screen name="SupportForm" component={SupportFormScreen} />
             <Stack.Screen name="Ticket" component={TicketScreen} />

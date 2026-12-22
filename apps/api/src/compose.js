@@ -63,7 +63,9 @@ import { CONTACT_READ_POLICY, createSettingsService } from './services/settings-
 import { maskBody } from './services/masking.js';
 import { createSettingsHandlers } from './handlers/settings-handlers.js';
 import { createCashHandlers } from './handlers/cash-handlers.js';
+import { createLedgerHandlers } from './handlers/ledger-handlers.js';
 import { createCashService } from './services/cash-service.js';
+import { createLedgerService } from './services/ledger-service.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
@@ -173,7 +175,8 @@ export function buildApp({
   const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
-  const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
+  const ledgerService = createLedgerService({ client, db, clock });
+  const exportService = createExportService({ client, db, storage, dashboard: dashboardService, ledger: ledgerService, clock });
   const importService = createImportService({
     client,
     db,
@@ -228,6 +231,7 @@ export function buildApp({
     ...createPublicHandlers({ accounts }),
     ...createBankNumberHandlers({ bankNumbers }),
     ...createCashHandlers({ cashService }),
+    ...createLedgerHandlers({ ledgerService }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
     ...createMfaRequirementHandlers({ mfaRequirement }),

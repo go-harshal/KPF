@@ -9,6 +9,7 @@ import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idemp
 import { AUDIT_EXPORT_MAX_DAYS, AUDIT_EXPORT_MAX_ROWS, EXPORT_JOBS, MAX_OPEN_EXPORTS } from '../db/exports.js';
 import { auditWorkbook } from '../reports/audit-sheet.js';
 import { buildXlsx } from '../reports/xlsx.js';
+import { indiaDay } from './ledger-service.js';
 import { StorageError } from '../uploads/storage.js';
 import { maskIp } from './audit-read-service.js';
 
@@ -19,6 +20,15 @@ const KIND = { SALES_MONTHLY: 'MONTHLY', SALES_YEARLY: 'YEARLY' };
 const FILTER_KEYS = {
   SALES_MONTHLY: ['year', 'month', 'pinCodeId', 'customerType'],
   SALES_YEARLY: ['financialYear', 'pinCodeId', 'customerType'],
+  LEDGER: ['accountId'],
+};
+const LEDGER_EXPORT_MAX_ROWS = 10000;
+const LEDGER_WORDS = {
+  OPENING_BALANCE: 'Opening balance',
+  SALE: 'Sale',
+  PAYMENT_CASH: 'Cash received',
+  PAYMENT_ONLINE: 'Online payment',
+  ADJUSTMENT: 'Correction',
 };
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (path, message) =>
@@ -28,7 +38,7 @@ const validation = (path, message) =>
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createExportService({ client, db, storage, dashboard, clock = () => new Date() }) {
+export function createExportService({ client, db, storage, dashboard, ledger, clock = () => new Date() }) {
   const jobs = db.collection(EXPORT_JOBS);
 
   const audit = (action, job, actor, { ip, requestId }, after = null) =>
@@ -71,7 +81,7 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
   }
 
   function checkBody(body) {
-    const f = checkShape(body, Object.keys(KIND));
+    const f = checkShape(body, Object.keys(FILTER_KEYS));
     const allowed = FILTER_KEYS[body.exportType];
     const filters = {};
     for (const [k, v] of Object.entries(f)) {
@@ -108,7 +118,54 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
     ...(filters.actorId ? { actorUserId: filters.actorId } : {}),
   });
 
+  // One account's statement (PRD 14.3; D-0285): every entry, oldest first, with the running balance.
+  async function ledgerFile(job) {
+    const { account, rows } = await ledger.exportRows(job.filters.accountId, LEDGER_EXPORT_MAX_ROWS);
+    const stamp = iso(clock());
+    const who = job.requestedByName ?? 'Super Admin';
+    const bold = (v) => ({ v, bold: true });
+    const rupees = (paise) => ({ v: paise / 100 });
+    let balance = 0;
+    const lines = rows.slice(0, LEDGER_EXPORT_MAX_ROWS).map((e) => {
+      const amount = Number(e.amountPaise);
+      balance += e.side === 'DEBIT' ? amount : -amount;
+      return [
+        { v: indiaDay(e.txnAt) },
+        { v: LEDGER_WORDS[e.entryType] ?? e.entryType },
+        { v: e.description ?? '' },
+        e.side === 'DEBIT' ? rupees(amount) : { v: '' },
+        e.side === 'CREDIT' ? rupees(amount) : { v: '' },
+        rupees(balance),
+      ];
+    });
+    return buildXlsx(
+      [
+        {
+          name: 'Statement',
+          widths: [14, 24, 40, 14, 14, 14],
+          rows: [
+            [bold(`CONFIDENTIAL - Kunal Poultry Farms - statement - exported by ${who} on ${stamp}`)],
+            [bold('Customer'), { v: account.customerName ?? '' }],
+            [bold('Address'), { v: [account.addressLabel, account.pinCode].filter(Boolean).join(', ') }],
+            [bold('Balance due (INR)'), rupees(account.balancePaise)],
+            [{ v: 'A transaction statement, not a tax invoice or a statutory book of account. A negative balance is an advance.' }],
+            ...(rows.length > LEDGER_EXPORT_MAX_ROWS ? [[bold(`Only the first ${LEDGER_EXPORT_MAX_ROWS} entries are in this file.`)]] : []),
+            [],
+            ['Date', 'Entry', 'Details', 'Debit', 'Credit', 'Balance'].map(bold),
+            ...lines,
+          ],
+        },
+      ],
+      {
+        title: 'Transaction statement',
+        header: 'CONFIDENTIAL - Kunal Poultry Farms',
+        footer: `Exported by ${who} on ${stamp}`,
+      },
+    );
+  }
+
   async function fileFor(job) {
+    if (job.exportType === 'LEDGER') return ledgerFile(job);
     if (job.exportType !== 'AUDIT')
       return workbookFor(job, await dashboard.salesFigures({ kind: KIND[job.exportType], query: job.filters, scope: null }));
     const events = await readAuditEvents(db, { filter: auditQuery(job.filters, job.createdAt), limit: AUDIT_EXPORT_MAX_ROWS });
@@ -226,8 +283,9 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
     async create({ actor, body, idempotencyKey, baseUrl, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       const filters = checkBody(body);
-      // Reading the figures once now refuses bad periods and filters before a job is queued.
-      await dashboard.salesFigures({ kind: KIND[body.exportType], query: filters, scope: null });
+      // Reading the figures once now refuses bad periods, accounts and filters before a job is queued.
+      if (body.exportType === 'LEDGER') await ledger.exportRows(filters.accountId, 1);
+      else await dashboard.salesFigures({ kind: KIND[body.exportType], query: filters, scope: null });
       return queue({ actor, exportType: body.exportType, filters, idem, scope: 'post_admin_exports', status: 202, baseUrl, ip, requestId });
     },
 

@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-62 collections.
+64 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -881,6 +881,49 @@ Indexes:
 - `by_newest`: createdAt (newest first), _id (newest first)
 - `by_order`: orderId
 - `reconciliation_created`: reconciliationStatus, createdAt
+
+### ledgerAccounts
+
+One statement for each customer delivery address.
+
+| Field | Type | Required |
+|---|---|---|
+| customerUserId | objectId | yes |
+| addressId | objectId | yes |
+| pinCodeId | objectId or null |  |
+| pinCode | string or null |  |
+| createdAt | date | yes |
+
+Indexes:
+
+- `uniq_customer_address`: customerUserId, addressId — unique
+- `by_time`: createdAt (newest first), _id (newest first)
+
+### ledgerEntries
+
+Append-only statement entries: opening balance, sale, money received and correction. The balance is worked out from them.
+
+| Field | Type | Required |
+|---|---|---|
+| accountId | objectId | yes |
+| customerUserId | objectId | yes |
+| entryType | `OPENING_BALANCE`, `SALE`, `PAYMENT_CASH`, `PAYMENT_ONLINE`, `ADJUSTMENT` | yes |
+| side | `DEBIT`, `CREDIT` | yes |
+| amountPaise | int or long or double | yes |
+| txnAt | date | yes |
+| sourceType | string | yes |
+| sourceId | string | yes |
+| referenceType | string or null |  |
+| referenceId | string or null |  |
+| description | string or null |  |
+| createdBy | null or object |  |
+| createdAt | date | yes |
+
+Indexes:
+
+- `by_account_time`: accountId, txnAt (newest first), _id (newest first)
+- `by_customer`: customerUserId
+- `uniq_source`: sourceType, sourceId, entryType — unique
 
 ### bankNumberReservations
 

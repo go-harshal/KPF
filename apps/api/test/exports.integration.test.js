@@ -12,6 +12,7 @@ import { appendAuditEvent } from '../src/db/audit.js';
 import { createFileStorage } from '../src/uploads/storage.js';
 import { createExportService } from '../src/services/export-service.js';
 import { createDashboardService } from '../src/services/dashboard-service.js';
+import { createLedgerService } from '../src/services/ledger-service.js';
 import { totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
@@ -201,7 +202,14 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     pinAcode = '888001';
   });
   const storage = createFileStorage({ rootDir: path.join(os.tmpdir(), 'kpf-assets-dev') });
-  const worker = () => createExportService({ client: ctx.client, db: ctx.db, storage, dashboard: createDashboardService({ db: ctx.db }) });
+  const worker = () =>
+    createExportService({
+      client: ctx.client,
+      db: ctx.db,
+      storage,
+      dashboard: createDashboardService({ db: ctx.db }),
+      ledger: createLedgerService({ client: null, db: ctx.db }),
+    });
   const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
   const jobs = () => ctx.db.collection('exportJobs');
   const ask = (role, body, headers = idem()) => call('POST', '/admin/exports', { token: role ? as(role) : undefined, body, headers });
@@ -240,7 +248,7 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('POST', '/admin/exports', { token: who.token, body: monthly(), headers: idem() })).status, 403);
     assert.equal((await call('POST', '/admin/exports', { token: T(), body: monthly() })).status, 400, 'a key is required');
-    for (const exportType of ['LEDGER', 'AUDIT', 'USERS', 'PRODUCTS', 'INVENTORY']) {
+    for (const exportType of ['AUDIT', 'USERS', 'PRODUCTS', 'INVENTORY']) {
       const r = await ask('SUPER_ADMIN', monthly({ exportType }));
       assert.equal(r.status, 422, exportType);
       assert.match(JSON.stringify(r.json), /EXPORT_TYPE_NOT_AVAILABLE/);
@@ -349,6 +357,33 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     assert.equal(sheet.includes('<f>'), false, 'text is never a formula');
     const logged = await ctx.db.collection('auditEvents').countDocuments({ action: 'EXPORT_REQUESTED', targetId: made.json.data.id });
     assert.equal(logged, 1);
+  });
+
+  test('a statement export holds one account, oldest first with the running balance; only the Super Admin can ask (D-0285)', async () => {
+    await jobs().deleteMany({});
+    const who = await customer({ types: ['TRADER'] });
+    const listed = await call('GET', `/admin/ledgers?customerId=${who.id}`, { token: T() });
+    const account = listed.json.items[0];
+    const body = { accountId: account.id, amountPaise: 250000, side: 'DEBIT', effectiveDate: '2026-04-01', reason: '=1+1 old cash book' };
+    const opened = await call('POST', `/admin/ledgers/${account.id}/opening-balance`, { token: T(), headers: idem(), body });
+    assert.equal(opened.status, 200, JSON.stringify(opened.json));
+    const request = (filters) => ({ exportType: 'LEDGER', filters });
+    assert.equal((await ask('GENERAL_MANAGER', request({ accountId: account.id }))).status, 403);
+    assert.equal((await ask('SUPER_ADMIN', request({ accountId: String(new ObjectId()) }))).status, 404);
+    assert.equal((await ask('SUPER_ADMIN', request({ accountId: account.id, year: 2026 }))).status, 422);
+    const made = await ask('SUPER_ADMIN', request({ accountId: account.id }));
+    assert.equal(made.status, 202, JSON.stringify(made.json));
+    assert.deepEqual(await worker().processQueued(), { built: 1, failed: 0 });
+    const file = await fetchFile(made.json.data.id, T());
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('content-disposition'), /filename="kpf-ledger-[0-9a-f]{6}\.xlsx"$/);
+    const sheet = strFromU8(unzipSync(new Uint8Array(file.bytes))['xl/worksheets/sheet1.xml']);
+    assert.match(sheet, /CONFIDENTIAL - Kunal Poultry Farms - statement - exported by Test SUPER_ADMIN/);
+    assert.match(sheet, /2026-04-01/);
+    assert.match(sheet, /Opening balance/);
+    assert.match(sheet, /<v>2500<\/v>/);
+    assert.match(sheet, /inlineStr"><is><t xml:space="preserve">=1\+1 old cash book/, 'text, never a formula');
+    assert.doesNotMatch(sheet, /<f>/);
   });
 
   test('a file is removed once its time is up: status EXPIRED, download is 410, and the stored file is gone', async () => {

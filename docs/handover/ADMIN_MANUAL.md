@@ -65,6 +65,17 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 - The customer gets an in-app notice only if you switched on and published the wording for "Cash request" and "Payment confirmed"
   under **Notifications**.
 
+## Customer statements
+
+**Ledgers** shows one statement for each customer delivery address: what is due, or held in advance.
+
+- Money received is entered when it is confirmed; the sale is entered when the stock leaves. Both are automatic.
+- Super Admin only: enter the **opening balance** once per statement, and make a **correction** (with a reason) when something is wrong.
+  Both ask for your authenticator code. Nothing can be edited or removed.
+- Super Admin only: **Download Excel** gives one statement with a running balance.
+- Cash, bank, expense and supplier statements are not in the application.
+- Have your accountant check the statements before you rely on them. They are not tax invoices or statutory books.
+
 ## Customers
 
 - **Customers** lists them. Open one to change details, allowed types or pricing class (Super Admin), or to **Suspend account**,

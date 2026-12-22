@@ -1122,5 +1122,134 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await call('GET', '/admin/cash-collections', { token: cust.token })).status, 403);
       assert.ok([400, 422].includes((await call('GET', '/admin/cash-collections?status=nonsense', { token: T() })).status));
     });
+
+    describe('statements (PRD 14; D-0285)', () => {
+      const mine = async (who = cust) => {
+        const list = await call('GET', '/customers/me/ledgers', { token: who.token });
+        assert.equal(list.status, 200, JSON.stringify(list.json));
+        return list.json.items.find((a) => a.addressId === who.addressId);
+      };
+      const statement = async (id, who = cust, query = '') => {
+        const r = await call('GET', `/customers/me/ledgers/${id}/statement${query}`, { token: who.token });
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+        return r.json.data;
+      };
+      const entriesFor = async (order) =>
+        (await ctx.db.collection('ledgerEntries').find({ referenceId: order.id }).toArray()).map((e) => e.entryType).sort();
+
+      test('a confirmed payment writes the money and the sale once, on the statement of that delivery address only', async () => {
+        const before = await mine();
+        const { order, entry } = await recorded();
+        assert.deepEqual(await entriesFor(order), [], 'nothing until the customer confirms');
+        const yes = idem();
+        assert.equal((await confirm(entry, true, cust, yes)).status, 200);
+        assert.equal((await confirm(entry, true, cust, yes)).status, 200);
+        assert.deepEqual(await entriesFor(order), ['PAYMENT_CASH', 'SALE']);
+        const after = await mine();
+        assert.equal(after.balancePaise, before.balancePaise);
+        assert.equal(after.customerName, undefined, 'the name is for staff screens');
+        const st = await statement(after.id);
+        const rows = st.entries.filter((e) => e.referenceId === order.id);
+        assert.deepEqual(rows.map((e) => [e.entryType, e.side, e.amountPaise, e.description]).sort(), [
+          ['PAYMENT_CASH', 'CREDIT', order.totalPaise, order.orderNumber],
+          ['SALE', 'DEBIT', order.totalPaise, order.orderNumber],
+        ]);
+        assert.equal(st.closingBalancePaise, after.balancePaise);
+        assert.equal(st.openingBalancePaise + st.debitTotalPaise - st.creditTotalPaise, st.closingBalancePaise);
+        assert.equal((await call('GET', `/customers/me/ledgers/${after.id}/statement`, { token: other.token })).status, 404);
+        assert.equal((await mine(other)).balancePaise, 0);
+      });
+
+      test('money for an order that stock cannot fill shows as an advance until the stock leaves', async () => {
+        const start = (await mine()).balancePaise;
+        const { order, entry } = await recorded();
+        await setStock(eggs, null, 'PCSO', 3);
+        assert.equal((await confirm(entry)).status, 200);
+        assert.deepEqual(await entriesFor(order), ['PAYMENT_CASH']);
+        assert.equal((await mine()).balancePaise, start - order.totalPaise);
+        await stockUp();
+        const o = await orderNow(order.id);
+        const resumed = await call('POST', `/admin/orders/${order.id}/processing`, {
+          token: T(),
+          headers: idem(),
+          body: { expectedVersion: o.version },
+        });
+        assert.equal(resumed.status, 200, JSON.stringify(resumed.json));
+        assert.deepEqual(await entriesFor(order), ['PAYMENT_CASH', 'SALE']);
+        assert.equal((await mine()).balancePaise, start);
+      });
+
+      test('only the Super Admin adds an opening balance, once, and corrections; staff read by their scope', async () => {
+        const account = await mine(other);
+        const open = (over = {}, token = T(), headers = idem()) =>
+          call('POST', `/admin/ledgers/${account.id}/opening-balance`, {
+            token,
+            headers,
+            body: {
+              accountId: account.id,
+              amountPaise: 150000,
+              side: 'DEBIT',
+              effectiveDate: day(-2).slice(0, 10),
+              reason: 'from the old cash book',
+              ...over,
+            },
+          });
+        for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+          assert.equal((await open({}, as(role))).status, 403, role);
+        assert.equal((await open({}, cust.token)).status, 403);
+        assert.equal((await open({ accountId: String(new ObjectId()) })).status, 422);
+        assert.equal((await open({ effectiveDate: day(3).slice(0, 10) })).status, 422);
+        assert.equal((await open({ effectiveDate: '2026-02-30' })).status, 422);
+        assert.equal((await open({ reason: 'x' })).status, 422);
+        const key = idem();
+        const done = await open({}, T(), key);
+        assert.equal(done.status, 200, JSON.stringify(done.json));
+        assert.equal(done.json.data.balancePaise, 150000);
+        assert.equal((await open({}, T(), key)).status, 200, 'a repeat of the same request');
+        assert.equal((await open()).json.code, 'OPENING_BALANCE_EXISTS');
+
+        const adjust = (over = {}, token = T(), headers = idem()) =>
+          call('POST', '/admin/ledger-adjustments', {
+            token,
+            headers,
+            body: { accountId: account.id, amountPaise: 50000, side: 'CREDIT', reason: 'discount agreed at the counter', ...over },
+          });
+        assert.equal((await adjust({}, as('GENERAL_MANAGER'))).status, 403);
+        assert.equal((await adjust({ amountPaise: 0 })).status, 422);
+        const k = idem();
+        const posted = await adjust({}, T(), k);
+        assert.equal(posted.status, 200, JSON.stringify(posted.json));
+        assert.equal(posted.json.data.status, 'POSTED');
+        assert.equal((await adjust({}, T(), k)).json.data.id, posted.json.data.id);
+
+        const admin = `/admin/ledgers/${account.id}/statement`;
+        const seen = await call('GET', admin, { token: as('GENERAL_MANAGER') });
+        assert.equal(seen.status, 200, JSON.stringify(seen.json));
+        assert.equal(seen.json.data.closingBalancePaise, 100000);
+        assert.deepEqual(
+          seen.json.data.entries.map((e) => e.entryType),
+          ['OPENING_BALANCE', 'ADJUSTMENT'],
+        );
+        assert.ok(seen.json.data.entries[1].createdBy.displayName);
+        assert.equal((await statement(account.id, other)).entries[1].createdBy, undefined);
+        // Older entries by cursor, with the balance carried forward.
+        const latest = (await call('GET', `${admin}?limit=1`, { token: T() })).json.data;
+        assert.deepEqual([latest.openingBalancePaise, latest.closingBalancePaise, latest.entries.length], [150000, 100000, 1]);
+        const older = (await call('GET', `${admin}?limit=1&cursor=${latest.nextCursor}`, { token: T() })).json.data;
+        assert.deepEqual([older.openingBalancePaise, older.closingBalancePaise], [0, 150000]);
+        assert.equal(older.nextCursor, undefined);
+
+        const byCustomer = await call('GET', `/admin/ledgers?customerId=${other.id}`, { token: as('ASSISTANT_MANAGER') });
+        assert.equal(byCustomer.status, 200, JSON.stringify(byCustomer.json));
+        assert.equal(byCustomer.json.items[0].balancePaise, 100000);
+        assert.ok(byCustomer.json.items[0].customerName);
+        const marketing = await call('GET', '/admin/ledgers', { token: as('MARKETING') });
+        assert.deepEqual(marketing.json.items, []);
+        assert.ok([403, 404].includes((await call('GET', admin, { token: as('MARKETING') })).status));
+        assert.equal((await call('GET', admin, { token: cust.token })).status, 403);
+        const actions = (await ctx.db.collection('auditEvents').find({ targetId: account.id }).toArray()).map((a) => a.action).sort();
+        assert.deepEqual(actions, ['LEDGER_ADJUSTMENT_ADDED', 'LEDGER_OPENING_BALANCE_ADDED']);
+      });
+    });
   });
 });

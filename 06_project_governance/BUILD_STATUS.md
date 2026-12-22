@@ -778,3 +778,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0283 (2026-12-22).** Offers can be aimed at product categories; contract draft.78. Customers are told in the app when a changed order total waits for them (D-0282). Full local check: 763 passed, 0 failed. CI result pending.
 
 **D-0284 (2026-12-22).** Offers can be aimed at districts. Full local check: 764 passed, 0 failed. CI result pending.
+
+**D-0285 (2026-12-22).** Customer statements per delivery address (PRD 14) in the API, web portal (with Super Admin Excel export) and customer app; contract draft.78. Not built: cash, bank, expense and supplier statements, consolidated view, opening-balance import. The posting rule needs the accountant's check. CI result pending.
