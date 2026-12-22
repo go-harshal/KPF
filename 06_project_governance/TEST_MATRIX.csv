@@ -756,11 +756,11 @@ P1-703,PRD-19.1,Data import,"Every refused row of a check is listed, not only th
 P1-704,PRD-17.2,CMS and branding,"The Super Admin chooses a logo, anyone can read it, only a finished logo upload is accepted, and it can be removed (D-0300)",passed in GitHub Actions run 51143682945,integration,PASS,apps/api/test/brand-logo.integration.test.js
 P1-705,PRD-17.2,CMS and branding,"The web server passes the logo on as a picture only, with no cookie either way (D-0300)",passed in GitHub Actions run 51143682945,unit,PASS,apps/web/test/bff-logo.test.js
 P1-706,PRD-17.2,Customer app,"The app shows the logo, and the letters when there is none or it fails (D-0300)",passed in GitHub Actions run 51143682945,unit,PASS,apps/mobile/__tests__/business-mark.test.js
-P1-707,PRD-16.3,Dashboard,The period before is the whole one when the chosen period is over and the same length of it while it runs (D-0301),awaiting the CI run,unit,NOT RUN,apps/api/test/report-periods.test.js
-P1-708,PRD-16.3,Dashboard,Each figure of the period has its earlier value and figures of this moment have none (D-0301),awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
-P1-709,PRD-16.3,Dashboard,"A change is said in words, in percent or points (D-0301)",awaiting the CI run,unit,NOT RUN,apps/web/test/dashboard-compare.test.js
-P1-710,PRD-20.3,browsers,Pages that need no sign-in opened in WebKit and Firefox,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
-P1-711,PRD-21.2,security,"Sign-up names another customer’s photograph, and a deletion of a record that names one",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
-P1-712,PRD-21.2,security,Staff draft names a photograph the staff member did not upload,awaiting the CI run,integration,NOT RUN,apps/api/test/drafts.integration.test.js
+P1-707,PRD-16.3,Dashboard,The period before is the whole one when the chosen period is over and the same length of it while it runs (D-0301),passed in GitHub Actions run 51144642442,unit,PASS,apps/api/test/report-periods.test.js
+P1-708,PRD-16.3,Dashboard,Each figure of the period has its earlier value and figures of this moment have none (D-0301),passed in GitHub Actions run 51144642442,integration,PASS,apps/api/test/dashboard.integration.test.js
+P1-709,PRD-16.3,Dashboard,"A change is said in words, in percent or points (D-0301)",passed in GitHub Actions run 51144642442,unit,PASS,apps/web/test/dashboard-compare.test.js
+P1-710,PRD-20.3,browsers,Pages that need no sign-in opened in WebKit and Firefox,passed in GitHub Actions run 51144851515,e2e,PASS,tools/e2e/run.py
+P1-711,PRD-21.2,security,"Sign-up names another customer’s photograph, and a deletion of a record that names one",passed in GitHub Actions run 51146292864,integration,PASS,apps/api/test/onboarding.integration.test.js
+P1-712,PRD-21.2,security,Staff draft names a photograph the staff member did not upload,passed in GitHub Actions run 51146292864,integration,PASS,apps/api/test/drafts.integration.test.js
 P1-713,PRD-8.3,onboarding,Approve a registration whose address is no longer served,awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
 P1-714,PRD-8.1,geography,"Remove a wrongly entered place: in use, active, wrong role, unused",awaiting the CI run,integration,NOT RUN,apps/api/test/geography.integration.test.js
