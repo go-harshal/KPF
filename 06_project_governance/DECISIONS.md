@@ -917,3 +917,15 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **This is not a security certification.** PRD 21.3 asks for a 9/10 score with evidence; no independent assessment has been done.
 
 **For you to decide before the store release.** The app runs on Android 7 and later (the React Native default). The PRD recommends Android 14 and later, which is safer but shuts out older phones. I have left it at Android 7.
+
+## D-0271 — Content security policy on the web pages, and the home page (2026-12-22)
+
+**Gap.** PRD 21.1 and the blueprint ask for a content security policy on the web. Only the server-side forwarding route had one; the pages people see had none. Separately, the home address of the portal still showed the first-week placeholder page ("Development scaffold"), which a visitor to the live site would have seen.
+
+**Decision (mine).** Every page now gets a policy with a new one-time value per request: scripts only with that value, styles only from our own files, pictures from our site or made in the browser, no plug-ins, no framing, forms only to our own site. Two inline styles became style classes. The home address now goes to the portal, which sends a signed-out visitor to sign-in. The page language follows the chosen language.
+
+**Cost.** Pages are built on each request instead of once. For a staff portal with little traffic this is acceptable.
+
+**Verified.** A production build served locally: every script on the pages carried the value and no inline style remained; the whole browser journey passed under the policy.
+
+**Not done.** Browsers other than Chrome were not tried. Violations are not reported back to a server.

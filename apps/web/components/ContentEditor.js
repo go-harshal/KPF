@@ -223,7 +223,7 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
                     onChange={edit(field)}
                     aria-describedby={`cms-${field}-count`}
                     aria-invalid={problemFor(field).length ? 'true' : undefined}
-                    style={{ maxWidth: '48rem' }}
+                    className="measure"
                   />
                 </label>
                 <p id={`cms-${field}-count`} className="table-note">

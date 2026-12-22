@@ -19,7 +19,7 @@ export default async function LegalPage({ params }) {
   return (
     <PublicShell>
       <h2 className="form-title">{t[TITLES[key]]}</h2>
-      {doc ? <div style={{ whiteSpace: 'pre-wrap' }}>{inLanguage(doc.content, lang)}</div> : <p>{t.pub_notPublished}</p>}
+      {doc ? <div className="prewrap">{inLanguage(doc.content, lang)}</div> : <p>{t.pub_notPublished}</p>}
     </PublicShell>
   );
 }
