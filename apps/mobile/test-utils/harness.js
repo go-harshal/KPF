@@ -3,6 +3,26 @@
 import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 import { createServices } from '../src/app/services.js';
+import { a11yProblems } from './a11y.js';
+
+// Every screen a test opens is checked for accessibility after each step; the test fails at its end if anything was found.
+const live = new Set();
+const found = new Set();
+export function checkScreens() {
+  for (const renderer of live) for (const problem of a11yProblems(renderer.toJSON())) found.add(problem);
+}
+beforeEach(() => {
+  live.clear();
+  found.clear();
+});
+afterEach(() => {
+  checkScreens();
+  const list = [...found];
+  found.clear();
+  live.clear();
+  if (process.env.A11Y_SOFT) list.forEach(x => process.stdout.write(`A11Y ${x}\n`));
+  else expect(list).toEqual([]);
+});
 
 export const BASE = 'https://api.example.test/api/v1';
 
@@ -51,6 +71,7 @@ export async function renderApp({ routes = {}, baseUrl = BASE, store = memorySto
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App services={services} />);
   });
+  live.add(renderer);
   await flush();
   // An approved customer lands on Home; most tests are about the catalogue and what follows, so they step in unless a test asks to stay.
   if (enterCatalogue) {
@@ -65,7 +86,12 @@ export async function renderApp({ routes = {}, baseUrl = BASE, store = memorySto
   return { renderer, server, store, services };
 }
 
-export const flush = () => ReactTestRenderer.act(async () => { await new Promise(r => setTimeout(r, 0)); });
+export const flush = async () => {
+  await ReactTestRenderer.act(async () => {
+    await new Promise(r => setTimeout(r, 0));
+  });
+  checkScreens();
+};
 
 export const byTestId = (renderer, id) => renderer.root.findAll(n => n.props.testID === id && typeof n.type === 'string');
 

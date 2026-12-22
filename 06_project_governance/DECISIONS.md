@@ -949,3 +949,13 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** The browser journey now runs axe-core on the pages it visits, in light and dark, and fails on any WCAG A or AA rule. First run: no failures. The checker was shown to fail on a deliberately broken page.
 
 **Not done.** Automated rules find only part of the problems. No person has checked keyboard use or a screen reader. Dialogs and error states are checked only where the journey happens to show them.
+
+## D-0274 — Accessibility checks on the customer app (2026-12-22)
+
+**Gap.** PRD 23.1 requires accessibility checks. The app had none.
+
+**Decision (mine).** The app tests now check every screen they open: each control has a name and a role and is at least 44 points tall (the design's touch size), each field has a name, each picture is either described or hidden from screen readers. A separate test shows the check finds each fault.
+
+**Found and fixed.** Product pictures in the list had no description and were not hidden. Described pictures (banner, product, attachments) were not reachable by screen readers; they are now.
+
+**Not done.** The heights are estimated from styles, not measured on a phone. Nobody has tried TalkBack or VoiceOver.

@@ -42,7 +42,7 @@ export default function AttachmentPicker({ files, onChange, onBusy, testID = 'at
     <View style={styles.box}>
       {files.map((f, i) => (
         <View key={f.id} style={styles.row} testID={`${testID}-file-${i}`}>
-          <Image source={{ uri: f.uri }} style={styles.thumb} accessibilityLabel={`${t('sup_photo')} ${i + 1}`} />
+          <Image source={{ uri: f.uri }} style={styles.thumb} accessible accessibilityLabel={`${t('sup_photo')} ${i + 1}`} />
           <Button
             kind="text"
             label={`${t('sup_removePhoto')} ${i + 1}`}

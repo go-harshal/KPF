@@ -77,7 +77,7 @@ export default function HomeScreen({ navigation }) {
       {ad ? (
         <View testID="home-banner" style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
           {ad.imageAssetId ? (
-            <Image testID="home-banner-image" source={api.assetSource(ad.imageAssetId)} accessibilityLabel={pickText(ad.title, language)} style={styles.image} resizeMode="cover" />
+            <Image testID="home-banner-image" source={api.assetSource(ad.imageAssetId)} accessible accessibilityLabel={pickText(ad.title, language)} style={styles.image} resizeMode="cover" />
           ) : null}
           <AppText variant="heading" style={styles.small}>
             {pickText(ad.title, language)}

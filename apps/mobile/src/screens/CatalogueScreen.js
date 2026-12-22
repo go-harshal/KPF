@@ -157,7 +157,7 @@ export default function CatalogueScreen({ navigation, route }) {
                   onPress={() => navigation.navigate('Product', { id: p.id, customerType })}
                   style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
                   {p.imageAssetIds?.length > 0 ? (
-                    <Image testID={`product-picture-${p.id}`} source={api.assetSource(p.imageAssetIds[0])} style={styles.picture} resizeMode="cover" />
+                    <Image testID={`product-picture-${p.id}`} source={api.assetSource(p.imageAssetIds[0])} style={styles.picture} resizeMode="cover" accessible={false} />
                   ) : null}
                   <AppText variant="heading" style={{ fontSize: 17 }}>{pickText(p.name, language)}</AppText>
                   <StockLabel availability={p.availability} testID={`stock-${p.id}`} />

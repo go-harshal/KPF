@@ -146,6 +146,7 @@ export default function ProductScreen({ navigation, route }) {
               key={assetId}
               testID={`product-picture-${i}`}
               source={api.assetSource(assetId)}
+              accessible
               accessibilityLabel={pickText(product.name, language)}
               style={styles.picture}
               resizeMode="contain"

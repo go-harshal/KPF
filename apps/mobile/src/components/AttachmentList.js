@@ -20,6 +20,7 @@ function Attachment({ id, number }) {
       testID={`attachment-${id}`}
       source={api.assetSource(id)}
       onError={() => setUnreadable(true)}
+      accessible
       accessibilityLabel={`${t('sup_photo')} ${number}`}
       style={styles.picture}
       resizeMode="contain"
