@@ -7,6 +7,7 @@ import Button from '../components/Button.js';
 import ChoiceGroup from '../components/ChoiceGroup.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
+import StockLabel from '../components/StockLabel.js';
 import { catalogueFailure, filterProducts, pickText, shoppingType } from '../catalogue/rules.js';
 import { reasonsOf } from '../api/client.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
@@ -152,13 +153,14 @@ export default function CatalogueScreen({ navigation, route }) {
                   key={p.id}
                   testID={`product-${p.id}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`${pickText(p.name, language)}. ${t('cat_viewDetails')}`}
+                  accessibilityLabel={[pickText(p.name, language), p.availability ? t(`cat_stock_${p.availability}`) : null, t('cat_viewDetails')].filter(Boolean).join('. ')}
                   onPress={() => navigation.navigate('Product', { id: p.id, customerType })}
                   style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
                   {p.imageAssetIds?.length > 0 ? (
                     <Image testID={`product-picture-${p.id}`} source={api.assetSource(p.imageAssetIds[0])} style={styles.picture} resizeMode="cover" />
                   ) : null}
                   <AppText variant="heading" style={{ fontSize: 17 }}>{pickText(p.name, language)}</AppText>
+                  <StockLabel availability={p.availability} testID={`stock-${p.id}`} />
                   {pickText(p.description, language) ? <AppText variant="small">{pickText(p.description, language)}</AppText> : null}
                   <AppText style={{ color: colors.primary, fontWeight: '600' }}>{t('cat_viewDetails')} ›</AppText>
                 </Pressable>

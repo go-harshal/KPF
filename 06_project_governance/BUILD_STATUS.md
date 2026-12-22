@@ -691,12 +691,16 @@ The journey now runs from an empty database up to an approved order and is a CI 
 built). CI run 51009024463 passed.
 
 **D-0240 (2026-12-22).** Third fault found end to end and fixed: a customer could not set a new password from the reset e-mail link in a
-browser. The journey now also covers coupon, advertisement, support ticket and customer password reset. CI result pending.
+browser. The journey now also covers coupon, advertisement, support ticket and customer password reset. CI run 51015715585 passed.
 
 
 **D-0241 (2026-12-22).** Staff screen for assisted sign-up added. Two more faults found end to end and fixed: the customer's final step of
-an assisted sign-up was always refused, and the refusal shown to a person approving their own draft did not say why. CI result pending.
+an assisted sign-up was always refused, and the refusal shown to a person approving their own draft did not say why. CI run 51018206791 passed.
 
-**D-0242 (2026-12-22).** Contact and complaints page added to the app and website; the text is written in the portal. CI result pending.
+**D-0242 (2026-12-22).** Contact and complaints page added to the app and website; the text is written in the portal. CI run 51019442343 passed.
 
 **D-0243 (2026-12-22).** WhatsApp button (PRD 17.4) built: Super Admin setting, public read, app button. Contract draft.58. CI result pending.
+
+**Deployment plan (2026-12-22).** `docs/DEPLOYMENT_PLAN_2027.md`: what works, what is missing, owner inputs and dates to 5 January.
+
+**D-0244 (2026-12-22).** Product availability label (PRD 9.3) built in the catalogue read and the app. CI result pending.

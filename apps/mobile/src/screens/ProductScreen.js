@@ -7,6 +7,7 @@ import Button from '../components/Button.js';
 import ChoiceGroup from '../components/ChoiceGroup.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
+import StockLabel from '../components/StockLabel.js';
 import TextField from '../components/TextField.js';
 import { reasonsOf } from '../api/client.js';
 import { addFavourite, favouriteFailure, isFavourite, removeFavourite } from '../favourites/api.js';
@@ -139,6 +140,7 @@ export default function ProductScreen({ navigation, route }) {
           <AppText variant="heading" testID="product-heading">
             {pickText(product.name, language)}
           </AppText>
+          <StockLabel availability={product.availability} testID="product-stock" />
           {(product.imageAssetIds ?? []).map((assetId, i) => (
             <Image
               key={assetId}

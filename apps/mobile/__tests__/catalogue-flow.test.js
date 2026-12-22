@@ -134,3 +134,15 @@ test('product pictures come from the server with the sign-in, on the list and on
   await press(renderer, 'product-p1');
   expect(byTestId(renderer, 'product-picture-1')[0].props.source.uri).toContain('b'.repeat(24));
 });
+
+test('the list and the product page say in words whether there is stock, and say nothing when the server did not', async () => {
+  const eggs = { ...EGGS, availability: 'AVAILABLE' };
+  const bird = { ...BIRD, availability: 'UNAVAILABLE' };
+  const routes = { ...base(['TRADER']), 'GET /catalogue/products': page([eggs, bird]), 'GET /catalogue/products/p2': { data: BIRD } };
+  const { renderer } = await renderApp({ store: memoryStore('REF-0'), routes });
+  expect(byTestId(renderer, 'stock-p1').length).toBeGreaterThan(0);
+  expect(textOf(renderer)).toContain('Available');
+  expect(textOf(renderer)).toContain('Unavailable');
+  await press(renderer, 'product-p2');
+  expect(byTestId(renderer, 'product-stock')).toHaveLength(0);
+});

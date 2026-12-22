@@ -2,7 +2,7 @@
 // Locally these SKIP when MONGODB_URI is unset. In CI (KPF_REQUIRE_DB=1) a missing database fails instead of skipping.
 import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { ObjectId } from 'mongodb';
+import { ObjectId, Long } from 'mongodb';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { totp } from '@kpf/shared';
@@ -321,6 +321,35 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       const got = await call('GET', '/cart', { token: cust.token });
       assert.equal(got.json.data.totalPaise, 68500);
       assert.equal(got.json.data.id, r.json.data.id);
+    });
+
+    test('the catalogue says Available or Unavailable per product, from stock on hand, and never a quantity', async () => {
+      const labels = async () => {
+        const r = await call('GET', '/catalogue/products', { token: cust.token });
+        assert.equal(r.status, 200, JSON.stringify(r.json));
+        return Object.fromEntries(r.json.items.map((p) => [p.id, p.availability]));
+      };
+      const balances = ctx.db.collection('inventoryBalances');
+      const row = (productId, variantId, unitCode, micro) => ({
+        locationCode: 'CENTRAL',
+        productId: new ObjectId(productId),
+        variantId: variantId ? new ObjectId(variantId) : null,
+        unitCode,
+        onHandMicro: Long.fromNumber(micro),
+        version: 1,
+        updatedAt: new Date(),
+      });
+      assert.deepEqual(await labels(), { [eggs]: 'UNAVAILABLE', [chicken]: 'UNAVAILABLE', [noPrice]: 'UNAVAILABLE' });
+      // Stock of an option that is not the product's own, and a balance of exactly zero.
+      await balances.insertMany([row(chicken, chickenVariant, 'KGO', 1), row(eggs, null, 'PCSO', 0)]);
+      try {
+        assert.deepEqual(await labels(), { [eggs]: 'UNAVAILABLE', [chicken]: 'AVAILABLE', [noPrice]: 'UNAVAILABLE' });
+        const one = await call('GET', `/catalogue/products/${chicken}`, { token: cust.token });
+        assert.equal(one.json.data.availability, 'AVAILABLE');
+        assert.equal(JSON.stringify(one.json).includes('onHand'), false);
+      } finally {
+        await balances.deleteMany({ productId: { $in: [new ObjectId(chicken), new ObjectId(eggs)] } });
+      }
     });
 
     test('refused: an item not served, the wrong unit, a missing variant, too many decimals, coupons, duplicates, another address', async () => {

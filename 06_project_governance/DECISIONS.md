@@ -687,3 +687,15 @@ PRD 17.4 (a WhatsApp click-to-chat button at the top of all app screens, number 
   it from WhatsApp's brand resources under their terms, then it can replace the text.
 - "All screens": screens that show neither the header nor the brand bar do not show the button.
 - Hindi text is not yet reviewed.
+
+## D-0244 — Product availability label (2026-12-22)
+
+PRD 9.3 asks the app to show Available or Unavailable and never a quantity. It had not been built (open item of D-0114).
+
+- The customer product list and product page now carry `availability` (already in the contract). A product with active options is
+  available when any of them has stock on hand above zero; otherwise its own balance counts. No balance means Unavailable.
+- It is information only. It does not block ordering: stock is deducted after payment (D-0116, D-0177).
+- Consequence to know before launch: until opening stock is posted, every product shows Unavailable.
+- Not built: a label per option. A product with one option in stock and one out shows Available.
+- Hindi wording is an unreviewed draft.
+

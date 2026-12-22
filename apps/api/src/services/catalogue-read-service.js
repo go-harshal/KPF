@@ -11,6 +11,7 @@ import { ObjectId } from 'mongodb';
 import { ApiError, orderRules, priceResolver as resolver } from '@kpf/shared';
 import { CATEGORIES, PRICE_CLASS_DEFAULTS, PRICE_RULES, PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
+import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 
@@ -66,6 +67,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
   const geo = db.collection('geoNodes');
+  const balances = db.collection(INVENTORY_BALANCES);
   const isCustomer = (user) => user.principalType === 'CUSTOMER';
 
   // Who is shopping, as which type, at which PIN code, and with which account class. Management: the preview values, nothing else.
@@ -193,6 +195,24 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
     return { sel, items };
   }
 
+  // PRD 9.3: customers see Available or Unavailable, never a quantity. A product with variants is available when any option that
+  // can still be bought has stock; otherwise its own balance counts. No balance recorded means no saleable stock.
+  async function withAvailability(rows) {
+    if (rows.length === 0) return [];
+    const stocked = await balances
+      .find(
+        { locationCode: LOCATION_CODE, productId: { $in: rows.map((p) => p._id) }, onHandMicro: { $gt: 0 } },
+        { projection: { _id: 0, productId: 1, variantId: 1 } },
+      )
+      .toArray();
+    const keys = new Set(stocked.map((b) => `${b.productId}:${b.variantId ?? ''}`));
+    return rows.map((p) => {
+      const active = p.variants.filter((v) => v.isActive);
+      const available = active.length > 0 ? active.some((v) => keys.has(`${p._id}:${v._id}`)) : keys.has(`${p._id}:`);
+      return { ...toCustomerProductResource(p), availability: available ? 'AVAILABLE' : 'UNAVAILABLE' };
+    });
+  }
+
   return Object.freeze({
     priceLines,
     async listCategories({ query = {} }) {
@@ -232,7 +252,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
         .toArray();
       const more = rows.length > limit;
       const shown = more ? rows.slice(0, limit) : rows;
-      return { items: shown.map(toCustomerProductResource), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
+      return { items: await withAvailability(shown), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
     },
 
     async getProduct({ user, id, query = {} }) {
@@ -240,7 +260,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
       const _id = oidOf(id);
       const p = _id ? await products.findOne({ ...(await visibleFilter(sel)), _id }) : null;
       if (!p) throw notFound();
-      return { status: 200, data: toCustomerProductResource(p) };
+      return { status: 200, data: (await withAvailability([p]))[0] };
     },
 
     async price({ user, id, query = {} }) {
