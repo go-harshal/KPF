@@ -680,3 +680,4 @@ P1-627,D-0261,Tickets,"The portal accepts pictures and PDF up to 10 MB for a tic
 P1-628,D-0261,Tickets,"The customer app hashes, uploads and attaches photos; a formal complaint offers none",passed in GitHub Actions run 51044020910,unit,PASS,apps/mobile/__tests__/attachments.test.js
 P1-629,D-0262,Reports,"Support ticket report: counts, ageing, first response and resolution times and the breakdown; Marketing refused; viewing audited",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-630,D-0263,Imports,"A product file is checked row by row and each passing row becomes one draft product, once, also when the commit is repeated",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
+P1-631,D-0264,Reports,"Dashboard: new and returning customer sales, coupons given, products available and stock movements",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js

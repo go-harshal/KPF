@@ -5,7 +5,9 @@ import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { DASHBOARD_PREFERENCES, MAX_SELECTED_KPIS } from '../db/dashboard.js';
-import { INVENTORY_BALANCES } from '../db/inventory.js';
+import { INVENTORY_BALANCES, INVENTORY_MOVEMENTS, LOCATION_CODE } from '../db/inventory.js';
+import { PRODUCTS } from '../db/catalogue.js';
+import { COUPON_ASSIGNMENTS } from '../db/coupons.js';
 import { ORDERS } from '../db/orders.js';
 import { PAYMENTS } from '../db/payments.js';
 import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
@@ -97,6 +99,28 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         .toArray(),
       orders.countDocuments({ ...counted, discountPaise: { $gt: 0 } }),
     ]);
+    // First-time customers: of those who ordered in the period, the ones with no counted order before it.
+    const buyers = await orders
+      .aggregate([{ $match: counted }, { $group: { _id: '$customerUserId', net: { $sum: '$totalPaise' } } }])
+      .toArray();
+    const before = new Set(
+      (
+        await orders
+          .aggregate([
+            {
+              $match: {
+                customerUserId: { $in: buyers.map((b) => b._id) },
+                createdAt: { $lt: range.from },
+                status: { $nin: NOT_SALES },
+              },
+            },
+            { $group: { _id: '$customerUserId' } },
+          ])
+          .toArray()
+      ).map((r) => String(r._id)),
+    );
+    const fresh = buyers.filter((b) => !before.has(String(b._id)));
+    const freshNet = fresh.reduce((a, b) => a + num(b.net), 0);
     const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
     const s = money(sales);
     return {
@@ -108,6 +132,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       orders_completed: by.COMPLETED ?? 0,
       repeat_customers: repeat[0]?.n ?? 0,
       orders_with_coupon: withCoupon,
+      first_time_customers: fresh.length,
+      new_customer_sales: freshNet,
+      returning_customer_sales: num(s.net) - freshNet,
       gross_order_value: num(s.gross),
       discount_given: num(s.discount),
       net_order_value: num(s.net),
@@ -139,7 +166,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       tickets.countDocuments({ createdAt: created }),
       tickets.countDocuments({ resolvedAt: created }),
     ]);
+    const assigned = await db.collection(COUPON_ASSIGNMENTS).countDocuments({ assignedAt: created });
     return {
+      coupons_assigned: assigned,
       new_registrations: registrations,
       pending_customer_approvals: pending,
       tickets_open: open,
@@ -152,6 +181,34 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       tickets_reopened: reopened,
       ticket_resolution_hours: resolution[0] ? Math.floor(resolution[0].ms / 3_600_000) : 0,
       oldest_open_ticket_days: oldest ? Math.floor((clock().getTime() - oldest.createdAt.getTime()) / 86_400_000) : 0,
+    };
+  }
+
+  // Available means what the customer app shows (PRD 9.3): stock on hand for the product, or for any option still on sale.
+  async function inventoryFigures(range) {
+    const movements = db.collection(INVENTORY_MOVEMENTS);
+    const posted = { $gte: range.from, $lt: range.to };
+    const [published, stocked, receipts, adjustments] = await Promise.all([
+      db
+        .collection(PRODUCTS)
+        .find({ status: 'PUBLISHED', visibility: 'VISIBLE' }, { projection: { variants: 1 } })
+        .toArray(),
+      balances
+        .find({ locationCode: LOCATION_CODE, onHandMicro: { $gt: 0 } }, { projection: { _id: 0, productId: 1, variantId: 1 } })
+        .toArray(),
+      movements.countDocuments({ movementType: 'RECEIPT', postedAt: posted }),
+      movements.countDocuments({ movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'] }, postedAt: posted }),
+    ]);
+    const keys = new Set(stocked.map((b) => `${b.productId}:${b.variantId ?? ''}`));
+    const available = published.filter((p) => {
+      const active = (p.variants ?? []).filter((v) => v.isActive);
+      return active.length > 0 ? active.some((v) => keys.has(`${p._id}:${v._id}`)) : keys.has(`${p._id}:`);
+    }).length;
+    return {
+      products_available: available,
+      products_unavailable: published.length - available,
+      stock_receipts: receipts,
+      stock_adjustments: adjustments,
     };
   }
 
@@ -183,6 +240,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       ...(role !== 'MARKETING' && widgets.some((k) => /^dashboard\.(customers|support)$/.test(k.permissionKey))
         ? await managerFigures(range)
         : {}),
+      ...(role !== 'MARKETING' && widgets.some((k) => k.permissionKey === 'dashboard.inventory') ? await inventoryFigures(range) : {}),
     };
     return {
       data: {

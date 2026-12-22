@@ -232,7 +232,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal(r.json.nextCursor, null);
       assert.ok(r.json.items.every((k) => k.roles.includes(role)));
     }
-    assert.deepEqual(counts, { SUPER_ADMIN: 24, GENERAL_MANAGER: 24, ASSISTANT_MANAGER: 24, MARKETING: 12 });
+    assert.deepEqual(counts, { SUPER_ADMIN: 32, GENERAL_MANAGER: 32, ASSISTANT_MANAGER: 32, MARKETING: 15 });
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
@@ -265,7 +265,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       repeat_customers: 0,
     };
     for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
-    assert.equal(r.json.data.widgets.length, 24);
+    assert.equal(r.json.data.widgets.length, 32);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
     assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
@@ -598,7 +598,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['orders_placed'],
     );
     assert.equal(read.headers.get('etag'), '"2"');
-    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 24, 'another user keeps the defaults');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 32, 'another user keeps the defaults');
     assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
   });
 
@@ -804,5 +804,48 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal((await call('GET', url, { token: as('MARKETING') })).status, 403);
     assert.equal((await call('GET', url)).status, 401);
     assert.equal(await ctx.db.collection('auditEvents').countDocuments({ targetType: 'ticketReport' }), 2);
+  });
+
+  test('new and returning customers, coupons given, availability and stock movements (PRD 16.2)', async () => {
+    const raw = (name, doc) => ctx.db.collection(name).insertOne(doc, { bypassDocumentValidation: true });
+    for (const c of ['orders', 'products', 'inventoryBalances', 'inventoryMovements', 'couponAssignments'])
+      await ctx.db.collection(c).deleteMany({});
+    const [regular, newcomer] = [new ObjectId(), new ObjectId()];
+    const now = new Date();
+    const long = new Date(now.getTime() - 90 * 86_400_000);
+    await seed({ customerUserId: regular, createdAt: long, totalPaise: 1000 });
+    await seed({ customerUserId: regular, createdAt: now, totalPaise: 4000 });
+    await seed({ customerUserId: newcomer, createdAt: now, totalPaise: 2500 });
+    // a cancelled order long ago does not make the newcomer a returning customer
+    await seed({ customerUserId: newcomer, createdAt: long, totalPaise: 9999, status: 'CANCELLED' });
+    const [a, b, variant] = [new ObjectId(), new ObjectId(), new ObjectId()];
+    await raw('products', { _id: a, sku: `A${a}`, slug: `a${a}`, status: 'PUBLISHED', visibility: 'VISIBLE', variants: [] });
+    await raw('products', {
+      _id: b,
+      sku: `B${b}`,
+      slug: `b${b}`,
+      status: 'PUBLISHED',
+      visibility: 'VISIBLE',
+      variants: [{ _id: variant, isActive: true }],
+    });
+    await raw('inventoryBalances', { locationCode: 'CENTRAL', productId: a, variantId: null, onHandMicro: 5 });
+    await raw('inventoryBalances', { locationCode: 'CENTRAL', productId: b, variantId: null, onHandMicro: 5 });
+    for (const movementType of ['RECEIPT', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE', 'SALE_ISSUE'])
+      await raw('inventoryMovements', { movementType, postedAt: now });
+    await raw('couponAssignments', { couponId: new ObjectId(), customerUserId: regular, status: 'REVOKED', assignedAt: now });
+    const r = await dash('GENERAL_MANAGER', '?range=TODAY');
+    assert.deepEqual(
+      [
+        'first_time_customers',
+        'new_customer_sales',
+        'returning_customer_sales',
+        'coupons_assigned',
+        'products_available',
+        'products_unavailable',
+        'stock_receipts',
+        'stock_adjustments',
+      ].map((id) => kpi(r, id)),
+      [1, 2500, 4000, 1, 1, 1, 1, 2],
+    );
   });
 });

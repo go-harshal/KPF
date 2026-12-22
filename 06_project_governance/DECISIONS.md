@@ -855,3 +855,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built.** Customer import (needs e-mail activation), user and ledger imports, XLSX (D-0102 item 2), batch rollback.
 
+## D-0264 — Eight more dashboard figures (2026-12-22)
+
+**Gap.** PRD 16.2 names inventory and marketing figures that had no card.
+
+**Decision (mine).** Added: first-time customers, sales to new and to returning customers (all roles; Marketing within its own scope); coupons given to customers, products available and unavailable, stock receipts and stock corrections (not Marketing). "First-time" means no earlier order that was not cancelled or rejected, anywhere (not only within a Marketing member's scope). Available is what the customer app shows, counted over published, visible products. Stock figures count postings, not quantities, because units differ. Wastage has no figure of its own: the system records it only as an adjustment. There are now 32 cards (Marketing 15).
+
+**Not built.** Figures that need payments, ledgers or invoices; approval and conversion rates; order frequency; units per order.
+
