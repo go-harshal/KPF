@@ -801,6 +801,31 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       assert.equal(oldRecovery.status, 401, 'old recovery codes are dead');
     });
 
+    const signInStep = async (m) => {
+      const login = await call('POST', '/auth/admin/login', { body: { email: m.email, password: GM_PASSWORD, deviceName: 'office pc' } });
+      assert.equal(login.json.data.resultType, 'MFA_CHALLENGE', JSON.stringify(login.json));
+      return login.json.data.challenge.challengeId;
+    };
+    const answer = (challengeId, code) => call('POST', '/auth/admin/mfa/challenge', { body: { challengeId, code } });
+
+    test('a recovery code signs in once and never again (GAP-10-01)', async () => {
+      const m = await makeManager('ASSISTANT_MANAGER');
+      const { recoveryCodes } = await enrolManager(m);
+      const first = await answer(await signInStep(m), recoveryCodes[3]);
+      assert.equal(first.status, 200, JSON.stringify(first.json));
+      assert.equal(first.json.data.resultType, 'AUTHENTICATED');
+      assert.equal((await answer(await signInStep(m), recoveryCodes[3])).status, 401, 'used');
+      assert.equal((await answer(await signInStep(m), recoveryCodes[4])).status, 200, 'the others still work');
+    });
+
+    test('five wrong codes end a sign-in attempt, even for the right code afterwards (GAP-10-01)', async () => {
+      const m = await makeManager('ASSISTANT_MANAGER');
+      const { recoveryCodes } = await enrolManager(m);
+      const challengeId = await signInStep(m);
+      for (let i = 0; i < 5; i += 1) assert.equal((await answer(challengeId, 'AAAAA-AAAAA')).status, 401);
+      assert.equal((await answer(challengeId, recoveryCodes[0])).status, 401);
+    });
+
     test('refusals: yourself, nothing to reset, not a manager, not Super Admin, no key, bad body, no session', async () => {
       const sa = await users().findOne({ managementRole: 'SUPER_ADMIN' });
       const self = await resetCall(String(sa._id), { reason: 'testing' });

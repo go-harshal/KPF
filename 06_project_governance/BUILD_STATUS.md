@@ -827,3 +827,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 
 2026-12-23: GAP-18-01 test added (apps/api/test/idempotency-coverage.test.js): every built operation that requires an Idempotency-Key hands it to its service. No gap found. CI result pending.
+
+2026-12-23: Old planned tests (GAP rows) checked against what exists; added role-matrix, recovery-code, wrong-code and Marketing hand-off cases. No defect found. CI result pending.

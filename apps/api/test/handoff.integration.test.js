@@ -329,6 +329,14 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
       ).status,
       403,
     );
+    // nor can the Marketing user who prepared the draft set the password, confirm the e-mail or agree on the customer's behalf (GAP-03-02)
+    for (const path of ['/handoff/submit', '/handoff/email/verify', '/handoff/redeem']) {
+      const r = await call('POST', path, {
+        token: staff.MARKETING.token,
+        body: { password: PASSWORD, consent: consent(), expectedVersion: d.version },
+      });
+      assert.ok([403, 422].includes(r.status), `${path}: ${r.status}`);
+    }
   });
 
   test('correct: the customer changes their own details; a stale version is refused; a new email address resets the confirmation', async () => {
