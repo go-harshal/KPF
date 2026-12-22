@@ -53,7 +53,7 @@ export function createApiClient({
   async function once(
     method,
     path,
-    { body, query, auth, idempotencyKey, ifMatch, headers: extra },
+    { body, query, auth, idempotencyKey, ifMatch, headers: extra, raw, timeoutMs: wait = timeoutMs },
   ) {
     if (!isUsableBaseUrl(baseUrl))
       return {
@@ -64,7 +64,7 @@ export function createApiClient({
         errors: [],
       };
     const headers = { accept: 'application/json', ...extra };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (body !== undefined && !raw) headers['content-type'] = 'application/json';
     if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
     if (ifMatch) headers['if-match'] = ifMatch;
     if (auth === 'required') {
@@ -74,7 +74,7 @@ export function createApiClient({
     const controller =
       typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller
-      ? setTimeout(() => controller.abort(), timeoutMs)
+      ? setTimeout(() => controller.abort(), wait)
       : null;
     let res;
     try {
@@ -83,7 +83,7 @@ export function createApiClient({
         {
           method,
           headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: body === undefined || raw ? body : JSON.stringify(body),
           signal: controller?.signal,
         },
       );
@@ -152,6 +152,9 @@ export function createApiClient({
     patch: (path, body, options) =>
       request('PATCH', path, { ...options, body }),
     put: (path, body, options) => request('PUT', path, { ...options, body }),
+    /** A file's bytes, sent as they are; the caller names the content type in `headers`. */
+    putBytes: (path, body, options) =>
+      request('PUT', path, { ...options, body, raw: true }),
     del: (path, options) => request('DELETE', path, options),
   });
 }

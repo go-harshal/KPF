@@ -944,3 +944,12 @@ test('bank transaction number for counter cash: Super Admin only, standard re-au
   ok(az.authorize(GM, 'get_admin_cash_collections'));
   ok(az.authorize(AM, 'get_admin_cash_collections'));
 });
+
+test('a ticket file is read with ticket permission, any other stored file with catalogue permission (D-0261)', () => {
+  for (const p of [SA, GM, AM, MK]) {
+    const d = az.authorize(p, 'get_assets_id_content', { resource: { purpose: 'TICKET_ATTACHMENT' } });
+    assert.equal(d.allow, true, p.role);
+  }
+  no(az.authorize(MK, 'get_assets_id_content', { resource: { purpose: 'PRODUCT_IMAGE' } }), 'NO_GRANT');
+  no(az.authorize(MK, 'get_assets_id_content'), 'NO_GRANT');
+});

@@ -391,4 +391,91 @@ describe('stored pictures on a real replica set', { skip: URI ? false : 'MONGODB
     await ctx.db.collection('users').updateOne({ _id: new ObjectId(who.id) }, { $set: { accountStatus: 'SUSPENDED' } });
     assert.equal((await read(pic.id, who.token)).status, 403);
   });
+
+  test('ticket files: only the writer can attach their own; the customer, staff and the Marketing opener read them; an internal ticket stays internal', async () => {
+    const owner = await customer({ types: ['TRADER'], address: false });
+    const other = await customer({ types: ['TRADER'], address: false });
+    const file = (ownerId, over = {}) => stored({ purpose: 'TICKET_ATTACHMENT', ownerId, ...over });
+    const mine = await file(owner.id);
+    const pdf = await file(owner.id, { type: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') });
+    const theirs = await file(other.id);
+    const notReady = await file(owner.id, { status: 'UPLOADED' });
+    const banner = await stored({ purpose: 'AD_BANNER', ownerId: owner.id });
+    const idem = () => ({ 'Idempotency-Key': `file-${rand(12)}` });
+    const open = (attachmentAssetIds) =>
+      call('POST', '/tickets', {
+        token: owner.token,
+        headers: idem(),
+        body: { title: 'Damaged goods', description: 'Please see the photo.', category: 'ORDER', priority: 'NORMAL', attachmentAssetIds },
+      });
+    for (const bad of [[theirs.id], [notReady.id], [banner.id], [mine.id, mine.id], ['nope']]) {
+      const r = await open(bad);
+      assert.equal(r.status, 422, JSON.stringify([bad, r.json]));
+    }
+    const made = await open([mine.id]);
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    assert.deepEqual(made.json.data.attachmentAssetIds, [mine.id]);
+    const url = `/tickets/${made.json.data.id}/messages`;
+    assert.equal((await call('POST', url, { token: owner.token, body: { message: 'x', attachmentAssetIds: [theirs.id] } })).status, 422);
+    const added = await call('POST', url, { token: owner.token, body: { message: 'the bill', attachmentAssetIds: [pdf.id] } });
+    assert.equal(added.status, 200, JSON.stringify(added.json));
+    const thread = await call('GET', `/tickets/${made.json.data.id}`, { token: owner.token });
+    assert.deepEqual(thread.json.data.messages.at(-1).attachmentAssetIds, [pdf.id]);
+
+    // a staff reply with a file the customer may then read
+    const answer = await file(staff.ASSISTANT_MANAGER.id);
+    const reply = await call('POST', `/admin/tickets/${made.json.data.id}/messages`, {
+      token: as('ASSISTANT_MANAGER'),
+      body: { message: 'see this', attachmentAssetIds: [answer.id] },
+    });
+    assert.equal(reply.status, 200, JSON.stringify(reply.json));
+    for (const [id, who] of [
+      [mine.id, owner.token],
+      [pdf.id, owner.token],
+      [answer.id, owner.token],
+      [mine.id, as('SUPER_ADMIN')],
+      [mine.id, as('GENERAL_MANAGER')],
+      [pdf.id, as('ASSISTANT_MANAGER')],
+    ])
+      assert.equal((await read(id, who)).status, 200);
+    assert.equal((await read(pdf.id, owner.token)).headers.get('content-disposition'), 'attachment; filename="attachment.pdf"');
+    assert.equal((await read(mine.id, other.token)).status, 404, 'another customer');
+    assert.equal((await read(mine.id, as('MARKETING'))).status, 404, 'Marketing did not open this ticket');
+
+    // Marketing opens a ticket with a file of its own and may read it back (PRD 6.6 "Create/view own tickets")
+    const picture = await file(staff.MARKETING.id);
+    const own = await call('POST', '/admin/tickets', {
+      token: as('MARKETING'),
+      headers: idem(),
+      body: {
+        title: 'Shop sign broken',
+        description: 'Seen on my visit.',
+        category: 'ORDER',
+        priority: 'NORMAL',
+        attachmentAssetIds: [picture.id],
+      },
+    });
+    assert.equal(own.status, 201, JSON.stringify(own.json));
+    assert.equal((await read(picture.id, as('MARKETING'))).status, 200);
+    assert.equal((await read(picture.id, as('SUPER_ADMIN'))).status, 200);
+    assert.equal((await read(picture.id, other.token)).status, 404);
+
+    // a file on an internal ticket about the same customer is not for the customer
+    const internal = await file(staff.GENERAL_MANAGER.id);
+    const staffTicket = await call('POST', '/admin/tickets', {
+      token: as('GENERAL_MANAGER'),
+      headers: idem(),
+      body: {
+        title: 'Internal note',
+        description: 'Kept among staff.',
+        category: 'ORDER',
+        priority: 'NORMAL',
+        customerId: owner.id,
+        attachmentAssetIds: [internal.id],
+      },
+    });
+    assert.equal(staffTicket.status, 201, JSON.stringify(staffTicket.json));
+    assert.equal((await read(internal.id, owner.token)).status, 404);
+    assert.equal((await read(internal.id, as('SUPER_ADMIN'))).status, 200);
+  });
 });

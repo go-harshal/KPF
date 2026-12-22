@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.66';
+d.info.version = '1.1.0-draft.67';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3870,6 +3870,27 @@ salesRow.properties.id = {
   description: 'Tells two rows with the same name apart. OTHERS is the sum of the rows past 500.',
 };
 note('N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)');
+// D-0261: files on support tickets (PRD 18.1, 18.2).
+const ticketRes = d.components.schemas.TicketResource;
+must(ticketRes?.properties, 'ticket resource missing');
+ticketRes.properties.attachmentAssetIds = {
+  type: 'array',
+  maxItems: 5,
+  items: { type: 'string' },
+  description: 'Files added when the ticket was opened.',
+};
+for (const name of ['TicketCreateRequest', 'TicketMessageRequest']) {
+  const list = d.components.schemas[name]?.properties?.attachmentAssetIds;
+  must(list, name + ' attachments missing');
+  list.maxItems = 5;
+  list.description = 'Ids of files the caller uploaded with purpose TICKET_ATTACHMENT and completed.';
+}
+const fileRead = d.paths['/assets/{id}/content']?.get;
+must(fileRead?.responses?.['200']?.content?.['image/jpeg'], 'file read operation missing');
+fileRead.responses['200'].content['application/pdf'] = fileRead.responses['200'].content['image/jpeg'];
+fileRead.description +=
+  ' A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download.';
+note('N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -3887,7 +3908,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.66:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.67:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

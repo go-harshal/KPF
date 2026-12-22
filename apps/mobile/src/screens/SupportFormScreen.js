@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import { newKey } from '../api/client.js';
 import AppText from '../components/AppText.js';
+import AttachmentPicker from '../components/AttachmentPicker.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import ChoiceGroup from '../components/ChoiceGroup.js';
@@ -35,6 +36,8 @@ export default function SupportFormScreen({ navigation, route }) {
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState([]); // photos already sent to the server, for a help request
+  const [sending, setSending] = useState(false);
   const attempt = useRef(null);
 
   useEffect(() => {
@@ -79,7 +82,9 @@ export default function SupportFormScreen({ navigation, route }) {
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     setFailure(null);
-    const body = requestBody({ title, description, category, orderId });
+    // A formal complaint takes no files (the server refuses them).
+    const attachmentAssetIds = kind === 'ticket' ? files.map(f => f.id) : [];
+    const body = requestBody({ title, description, category, orderId, attachmentAssetIds });
     const a = attempt.current ?? { kind, key: newKey() };
     attempt.current = a;
     const res = await (kind === 'ticket' ? createTicket(api, body, a.key) : createGrievance(api, body, a.key));
@@ -128,15 +133,19 @@ export default function SupportFormScreen({ navigation, route }) {
         maxLength={5000}
         error={errors.description}
       />
-      <AppText variant="small" tone="muted" style={styles.note}>
-        {t('sup_noAttachment')}
-      </AppText>
+      {kind === 'ticket' ? (
+        <AttachmentPicker files={files} onChange={edit(setFiles)} onBusy={setSending} testID="supportform-attach" />
+      ) : (
+        <AppText variant="small" tone="muted" style={styles.note}>
+          {t('sup_noAttachment')}
+        </AppText>
+      )}
       {failure ? (
         <Notice kind="danger" testID="supportform-failed">
           {t(failure)}
         </Notice>
       ) : null}
-      <Button label={t('sup_submit')} onPress={submit} busy={busy} testID="supportform-submit" />
+      <Button label={t('sup_submit')} onPress={submit} busy={busy} disabled={sending} testID="supportform-submit" />
     </Screen>
   );
 }

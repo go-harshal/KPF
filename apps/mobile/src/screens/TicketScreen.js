@@ -3,6 +3,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
+import AttachmentList from '../components/AttachmentList.js';
+import AttachmentPicker from '../components/AttachmentPicker.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
@@ -28,6 +30,8 @@ export default function TicketScreen({ route, navigation }) {
   const [failure, setFailure] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState([]); // photos to go with the reply
+  const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState(null);
   const generation = useRef(0);
 
@@ -50,7 +54,12 @@ export default function TicketScreen({ route, navigation }) {
     if (!message) return;
     setBusy(true);
     setProblem(null);
-    const res = await sendMessage(api, id, message);
+    const res = await sendMessage(
+      api,
+      id,
+      message,
+      files.map(f => f.id),
+    );
     setBusy(false);
     if (!res.ok) {
       setProblem(supportFailure(res.status, res.code, res.errors));
@@ -58,6 +67,7 @@ export default function TicketScreen({ route, navigation }) {
       return;
     }
     setText('');
+    setFiles([]);
     load();
   };
 
@@ -90,6 +100,7 @@ export default function TicketScreen({ route, navigation }) {
             {`${sk ? t(sk) : ticket.status} · ${whenText(ticket.createdAt)}`}
           </AppText>
           {ticket.description ? <AppText>{ticket.description}</AppText> : null}
+          <AttachmentList ids={ticket.attachmentAssetIds} />
           <AppText style={styles.section}>{t('sup_messages')}</AppText>
           {thread.messages.length === 0 ? <AppText testID="ticket-no-messages">{t('sup_noMessages')}</AppText> : null}
           {thread.messages.map(m => (
@@ -100,17 +111,19 @@ export default function TicketScreen({ route, navigation }) {
               style={[styles.message, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
               <AppText variant="small" tone="muted">{`${m.authorType === 'STAFF' ? t('sup_fromStaff') : t('sup_fromYou')} · ${whenText(m.createdAt)}`}</AppText>
               <AppText>{m.body}</AppText>
+              <AttachmentList ids={m.attachmentAssetIds} />
             </View>
           ))}
           {isOpenTicket(ticket.status) ? (
             <>
               <TextField testID="ticket-reply" label={t('sup_reply')} value={text} onChangeText={setText} multiline maxLength={5000} optional />
+              <AttachmentPicker files={files} onChange={setFiles} onBusy={setSending} testID="ticket-attach" />
               {problem ? (
                 <Notice kind="danger" testID="ticket-problem">
                   {t(problem)}
                 </Notice>
               ) : null}
-              <Button label={t('sup_send')} onPress={send} busy={busy} disabled={!text.trim()} testID="ticket-send" />
+              <Button label={t('sup_send')} onPress={send} busy={busy} disabled={!text.trim() || sending} testID="ticket-send" />
             </>
           ) : (
             <Notice kind="info" testID="ticket-resolved">

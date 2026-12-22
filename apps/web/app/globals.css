@@ -687,3 +687,12 @@ select {
 .kc-name {
   flex: 1 1 14rem;
 }
+
+.files {
+  list-style: none;
+  margin: var(--space-2, 8px) 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+}

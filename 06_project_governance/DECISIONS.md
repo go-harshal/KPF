@@ -831,3 +831,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built.** Invoiced and collected value (payments and invoices are waiting on the owner).
 
+## D-0261 — Files on support tickets (2026-12-22)
+
+**Gap.** PRD 18.1 and the approved design (M24) include attachments; the server refused them (D-0130, D-0157). This ends that design deviation for help requests.
+
+**Decision (mine).** A customer or staff member may put up to 5 files on a new ticket or a reply: JPEG, PNG, WebP or PDF, 10 MB each (the size and type limits are the unapproved proposals of D-0102; the count of 5 is mine). Only a file the writer uploaded for this purpose and that passed the checks can be attached. One file may sit on more than one of that writer's tickets. The file is read by: the customer, only on a ticket they opened; management with ticket read; Marketing, only on a ticket it opened. Everyone else gets 404. A PDF is always sent as a download. Resolve takes no files, and formal complaints (grievances) still take none. Contract 1.1.0-draft.67 (N56).
+
+**Limits.** The customer app adds photos only, from the phone's photo picker (new dependency `react-native-image-picker` 8.3.0, no storage permission); a PDF that staff attach shows there as "cannot be shown". The app computes the upload checksum with its own SHA-256, tested against Node's. Not tried on a real phone. Files on tickets are never deleted (no retention rule is decided). With `UPLOAD_SCANNER=none` files are not virus-scanned, and a PDF cannot be cleaned by re-encoding (D-0102 item 5).
+

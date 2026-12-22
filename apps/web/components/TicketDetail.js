@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen, query } from '../lib/api-client.js';
 import { assigneeRolesFor, canActOnTicket, canAssignTickets, escalationTargets } from '../lib/ticket-rules.js';
 import { messages } from '../lib/i18n.js';
+import TicketFilePicker, { TicketFileLinks } from './TicketFiles.js';
 
 // The 409 codes the contract names for these operations, and the message each one gets.
 const CONFLICTS = {
@@ -27,6 +28,8 @@ export default function TicketDetail({ lang, id, role }) {
   const [mode, setMode] = useState(null); // null | resolve | reopen | escalate | assign
   const [text, setText] = useState(''); // the text of the open form (resolution, reason)
   const [reply, setReply] = useState('');
+  const [files, setFiles] = useState([]); // uploaded, to go with the reply
+  const [sending, setSending] = useState(false);
   const [toLevel, setToLevel] = useState('');
   const [assignee, setAssignee] = useState('');
   const [people, setPeople] = useState(null); // null = not loaded; otherwise [{id, name}]
@@ -103,7 +106,12 @@ export default function TicketDetail({ lang, id, role }) {
   const send = (e) => {
     e.preventDefault();
     if (reply.trim().length < 1 || reply.length > 5000) return setResult('replyInvalid');
-    act('messages', { message: reply.trim() }, 'replied', { clear: () => setReply('') });
+    const body = { message: reply.trim(), ...(files.length > 0 ? { attachmentAssetIds: files.map((f) => f.id) } : {}) };
+    const clear = () => {
+      setReply('');
+      setFiles([]);
+    };
+    act('messages', body, 'replied', { clear });
   };
   const submit = (e) => {
     e.preventDefault();
@@ -186,6 +194,7 @@ export default function TicketDetail({ lang, id, role }) {
               <p className="message__body">{k.description}</p>
             </>
           )}
+          <TicketFileLinks lang={lang} ids={k.attachmentAssetIds} />
           <h2>{t.td_thread}</h2>
           {data.messages.length === 0 ? (
             <p>{t.td_noMessages}</p>
@@ -197,6 +206,7 @@ export default function TicketDetail({ lang, id, role }) {
                     <strong>{m.authorType === 'STAFF' ? t.td_staff : t.td_customer}</strong> · {formatWhen(m.createdAt, lang)}
                   </p>
                   <p className="message__body">{m.body}</p>
+                  <TicketFileLinks lang={lang} ids={m.attachmentAssetIds} />
                 </li>
               ))}
             </ol>
@@ -210,8 +220,9 @@ export default function TicketDetail({ lang, id, role }) {
                 <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={4} maxLength={5000} />
               </label>
               <p className="table-note">{t.tact_replyHelp}</p>
+              <TicketFilePicker lang={lang} files={files} onChange={setFiles} onBusy={setSending} />
               <div className="actions">
-                <button type="submit" disabled={busy} aria-disabled={busy}>
+                <button type="submit" disabled={busy || sending} aria-disabled={busy || sending}>
                   {t.tact_send}
                 </button>
               </div>

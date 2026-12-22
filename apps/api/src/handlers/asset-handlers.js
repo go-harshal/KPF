@@ -17,6 +17,8 @@ export function createAssetHandlers({ assetService, assetRead, config }) {
   return {
     // The picture itself, not JSON. Who may read it is decided in services/asset-read-service.js; a refusal is always 404.
     get_assets_id_content: {
+      // The authorisation step needs the file's purpose to know which permission applies (D-0261).
+      load: owned,
       rateLimit: byUser,
       handle: async ({ req, res, principal, user }) => {
         const found = await assetRead.read({ id: req.params.id, principal, user });
@@ -29,6 +31,7 @@ export function createAssetHandlers({ assetService, assetRead, config }) {
             'Cache-Control': 'private, max-age=3600',
             'X-Content-Type-Options': 'nosniff',
             'Content-Security-Policy': "default-src 'none'",
+            ...(found.type === 'application/pdf' ? { 'Content-Disposition': 'attachment; filename="attachment.pdf"' } : {}),
             ETag: `"${found.checksum}"`,
           })
           .end(found.buffer);

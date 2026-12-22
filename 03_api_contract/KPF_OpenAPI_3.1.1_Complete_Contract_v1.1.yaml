@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.66
+  version: 1.1.0-draft.67
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.66:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.67:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -16833,7 +16833,7 @@ paths:
       tags: *a10
       operationId: get_assets_id_content
       summary: Read a stored picture
-      description: "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff."
+      description: "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff. A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download."
       parameters:
         - *a11
       responses:
@@ -16854,6 +16854,7 @@ paths:
                 format: binary
             image/png: *a12
             image/webp: *a12
+            application/pdf: *a12
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -21079,6 +21080,8 @@ components:
           type: array
           items:
             type: string
+          maxItems: 5
+          description: Ids of files the caller uploaded with purpose TICKET_ATTACHMENT and completed.
       additionalProperties: false
     TicketMessageRequest:
       type: object
@@ -21093,6 +21096,8 @@ components:
           type: array
           items:
             type: string
+          maxItems: 5
+          description: Ids of files the caller uploaded with purpose TICKET_ATTACHMENT and completed.
       additionalProperties: false
     TicketAssignRequest:
       type: object
@@ -23021,6 +23026,12 @@ components:
         updatedAt:
           type: string
           format: date-time
+        attachmentAssetIds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+          description: Files added when the ticket was opened.
       additionalProperties: false
     NotificationResource:
       type: object

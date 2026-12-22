@@ -2,15 +2,20 @@
 // Who may read what, with 404 for everything else (a refused read never says whether the file exists):
 //  - the person who uploaded it (a customer or a management user), whatever its purpose;
 //  - management with catalogue read: product pictures and banners;
+//  - a ticket file: whoever may see the ticket that holds it (services/ticket-attachments.js);
 //  - a customer: a picture of a published product, or the banner that is theirs to see right now.
-// Only pictures that passed the upload checks (AVAILABLE) and are JPEG, PNG or WebP are served; other purposes (invoices, imports,
-// ticket files, profile pictures of others) are not served by this operation.
+// Only files that passed the upload checks (AVAILABLE) are served: JPEG, PNG or WebP, and a PDF when it is a ticket file. Ticket files
+// have their own rule (services/ticket-attachments.js). Invoices, imports and other people's profile pictures are not served.
 import { ObjectId } from 'mongodb';
 import { FILE_ASSETS } from '../db/assets.js';
 import { PRODUCTS } from '../db/catalogue.js';
 import { StorageError } from '../uploads/storage.js';
+import { mayReadAttachment } from './ticket-attachments.js';
 
 const SERVED_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp']);
+// A ticket file may also be a PDF; it is only ever sent to be saved, never shown inside a page.
+const servable = (asset) =>
+  SERVED_TYPES.includes(asset.detectedType) || (asset.purpose === 'TICKET_ATTACHMENT' && asset.detectedType === 'application/pdf');
 const PUBLIC_PURPOSES = Object.freeze(['PRODUCT_IMAGE', 'AD_BANNER']);
 const HEX24 = /^[a-f0-9]{24}$/;
 
@@ -20,6 +25,7 @@ export function createAssetReadService({ db, storage, adService }) {
 
   async function allowed({ asset, principal, user }) {
     if (String(asset.ownerId) === String(user._id)) return true;
+    if (asset.purpose === 'TICKET_ATTACHMENT') return mayReadAttachment(db, { assetId: asset._id, principal, user });
     if (!PUBLIC_PURPOSES.includes(asset.purpose)) return false;
     if (principal.kind === 'management') return true; // the engine has already required catalogue read
     if (asset.purpose === 'PRODUCT_IMAGE')
@@ -33,7 +39,7 @@ export function createAssetReadService({ db, storage, adService }) {
     async read({ id, principal, user }) {
       if (typeof id !== 'string' || !HEX24.test(id)) return null;
       const asset = await assets.findOne({ _id: new ObjectId(id) });
-      if (!asset || asset.status !== 'AVAILABLE' || !asset.storageKey || !SERVED_TYPES.includes(asset.detectedType)) return null;
+      if (!asset || asset.status !== 'AVAILABLE' || !asset.storageKey || !servable(asset)) return null;
       if (!(await allowed({ asset, principal, user }))) return null;
       try {
         const buffer = await storage.read('assets', asset.storageKey, { maxBytes: Number(asset.bytes) });

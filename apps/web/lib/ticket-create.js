@@ -16,6 +16,7 @@ export function ticketBody(form) {
       category: form.category,
       priority: form.priority,
       ...(form.customerId ? { customerId: form.customerId } : {}),
+      ...(form.attachmentAssetIds?.length ? { attachmentAssetIds: form.attachmentAssetIds } : {}),
     },
     problems,
   };

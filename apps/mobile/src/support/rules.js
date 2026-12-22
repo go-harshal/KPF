@@ -26,8 +26,15 @@ export function checkRequest({ title, description }) {
 }
 
 /** The body for a new ticket or grievance. Priority is not asked of a customer: every request goes in as NORMAL. */
-export function requestBody({ title, description, category, orderId }) {
-  return { title: title.trim(), description: description.trim(), category, priority: 'NORMAL', ...(orderId ? { orderId } : {}) };
+export function requestBody({ title, description, category, orderId, attachmentAssetIds }) {
+  return {
+    title: title.trim(),
+    description: description.trim(),
+    category,
+    priority: 'NORMAL',
+    ...(orderId ? { orderId } : {}),
+    ...(attachmentAssetIds?.length ? { attachmentAssetIds } : {}),
+  };
 }
 
 /** The full text key for a refused support call: a `sup_err_` key for the cases below, otherwise the shared `cart_err_` key. */

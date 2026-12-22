@@ -308,6 +308,12 @@ export const messages = {
     audd_request: 'Request number',
     audd_hashHelp:
       'The log stores the values from before and after. The portal shows only a fingerprint of each, so you can see that something changed without seeing the value.',
+    tkf_add: 'Add files (optional)',
+    tkf_help: 'Pictures (JPEG, PNG, WebP) or PDF, up to 10 MB each, at most 5.',
+    tkf_file: 'File {n}',
+    tkf_remove: 'Remove',
+    tkf_sending: 'Uploading…',
+    tkf_tooMany: 'At most 5 files.',
     tact_replyTitle: 'Reply to the customer',
     tact_replyLabel: 'Your reply',
     tact_replyHelp:
@@ -2905,6 +2911,12 @@ export const messages = {
     audd_device: 'डिवाइस फ़िंगरप्रिंट',
     audd_request: 'अनुरोध संख्या',
     audd_hashHelp: 'लॉग पहले और बाद के मान सहेजता है। पोर्टल केवल हर एक का फ़िंगरप्रिंट दिखाता है, ताकि आप मान देखे बिना जान सकें कि कुछ बदला।',
+    tkf_add: 'फ़ाइलें जोड़ें (वैकल्पिक)',
+    tkf_help: 'चित्र (JPEG, PNG, WebP) या PDF, हर एक 10 MB तक, अधिकतम 5।',
+    tkf_file: 'फ़ाइल {n}',
+    tkf_remove: 'हटाएँ',
+    tkf_sending: 'अपलोड हो रहा है…',
+    tkf_tooMany: 'अधिकतम 5 फ़ाइलें।',
     tact_replyTitle: 'ग्राहक को जवाब',
     tact_replyLabel: 'आपका जवाब',
     tact_replyHelp:

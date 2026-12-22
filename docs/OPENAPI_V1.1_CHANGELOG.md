@@ -350,3 +350,8 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - Sales report `breakdown` rows may have the dimensions PRODUCT, CATEGORY, CUSTOMER, DISTRICT, TALUKA, MARKETING_MEMBER and MANAGER, and an `id`.
 
+## draft.67 (D-0261: files on support tickets)
+
+- `TicketResource` may carry `attachmentAssetIds`; the two request lists are limited to 5.
+- `GET /assets/{id}/content` also serves ticket files to those who may read the ticket; a PDF is sent as a download.
+

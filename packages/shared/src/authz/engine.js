@@ -350,6 +350,14 @@ export function createAuthorizer({
       return wrap(own ?? allow({ scope: 'OWN_ACCOUNT' }));
     }
 
+    if (op.readByPurpose && ctx.resource?.purpose === 'TICKET_ATTACHMENT') {
+      // Capability only: which ticket holds the file, and whether this user may see it, is for services/ticket-attachments.js.
+      if (explicitlyDenied(mp, 'tickets', 'read')) return wrap(deny(DENY.EXPLICIT_DENY, 'Access to tickets.read has been withdrawn.'));
+      const gr = candidateGrants(mp, 'tickets', 'read')[0];
+      if (!gr) return wrap(deny(DENY.NO_GRANT, `Role ${mp.role} has no read access to tickets.`));
+      return wrap(allow({ fn: 'tickets', level: 'read', scope: 'CAPABILITY_ONLY', basis: gr.basis, src: gr.src, filter: null }));
+    }
+
     if (op.uploadOwner) {
       // Completing an upload: only the management user who started it, and only while its role may still upload that purpose.
       const own = ownership(mp, { owned: true }, ctx);

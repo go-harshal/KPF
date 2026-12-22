@@ -4,9 +4,10 @@ module.exports = {
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-screens|react-native-safe-area-context)/)',
   ],
-  // The two native-storage packages are replaced by in-memory versions: Jest has no phone to store on.
+  // The native packages are replaced by stand-ins: Jest has no phone to store on or take photos from.
   moduleNameMapper: {
     '^@react-native-async-storage/async-storage$': '<rootDir>/jest/async-storage.js',
     '^react-native-keychain$': '<rootDir>/jest/keychain.js',
+    '^react-native-image-picker$': '<rootDir>/jest/image-picker.js',
   },
 };

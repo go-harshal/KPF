@@ -82,6 +82,7 @@ N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing d
 N10 draft.17: the eight hand-off operations describe the single-use link (shown once, stored hashed), the 60-minute session, the uniform 410, the draft lock for staff (409 HANDOFF_ISSUED on PATCH /admin/onboarding/drafts/{id}), the email confirmation link (queued by redeem and by an email change; no resend operation), the submit rules and the proposed limits
 N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST)
 N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)
+N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 78
 post_handoff_redeem

@@ -7,6 +7,7 @@ import { apiGet, apiSend, newKey } from '../lib/api-client.js';
 import { loadAll } from '../lib/lookups.js';
 import { TICKET_CATEGORIES, TICKET_PRIORITY_CHOICES, ticketBody } from '../lib/ticket-create.js';
 import { messages } from '../lib/i18n.js';
+import TicketFilePicker from './TicketFiles.js';
 
 export default function NewTicket({ lang }) {
   const t = messages[lang];
@@ -16,6 +17,8 @@ export default function NewTicket({ lang }) {
   const [form, setForm] = useState({ title: '', description: '', category: TICKET_CATEGORIES[0], priority: 'NORMAL', customerId: '' });
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState('');
   const [categories, setCategories] = useState(TICKET_CATEGORIES);
   useEffect(() => {
@@ -55,7 +58,7 @@ export default function NewTicket({ lang }) {
 
   async function submit(e) {
     e.preventDefault();
-    const { body, problems: found } = ticketBody(form);
+    const { body, problems: found } = ticketBody({ ...form, attachmentAssetIds: files.map((f) => f.id) });
     setProblems(found);
     if (!body) return;
     setBusy(true);
@@ -118,6 +121,15 @@ export default function NewTicket({ lang }) {
           </select>
         </label>
         {truncated && <p className="table-note">{t.tkn_truncated}</p>}
+        <TicketFilePicker
+          lang={lang}
+          files={files}
+          onChange={(list) => {
+            key.current = null;
+            setFiles(list);
+          }}
+          onBusy={setSending}
+        />
         {problems.length > 0 && (
           <ul className="reasons" role="alert">
             {problems.map((p) => (
@@ -131,7 +143,7 @@ export default function NewTicket({ lang }) {
           </p>
         )}
         <div className="actions">
-          <button type="submit" disabled={busy} aria-disabled={busy}>
+          <button type="submit" disabled={busy || sending} aria-disabled={busy || sending}>
             {busy ? t.users_loading : t.tkn_create}
           </button>
         </div>

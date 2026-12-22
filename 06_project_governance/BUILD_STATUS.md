@@ -731,8 +731,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0257 (2026-12-22).** The Super Admin sets the support request categories. Contract draft.64. CI run 51036941460 passed.
 
-**D-0258 (2026-12-22).** Eight more dashboard cards (customers, coupons, tickets). CI result pending.
+**D-0258 (2026-12-22).** Eight more dashboard cards (customers, coupons, tickets). CI run 51037948890 passed.
 
-**D-0259 (2026-12-22).** Masking of personal details for Assistant Managers; settings response shape fixed. Contract draft.65. CI result pending.
+**D-0259 (2026-12-22).** Masking of personal details for Assistant Managers; settings response shape fixed. Contract draft.65. CI run 51039675645 passed.
 
 **D-0260 (2026-12-22).** Sales reports by product, category, customer, District, Taluka, Marketing member and manager. Contract draft.66. CI result pending.
+
+**D-0261 (2026-12-22).** Files on support tickets: portal view and upload, photos from the customer app. Contract draft.67. CI result pending.

@@ -11,6 +11,7 @@
 import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { claimAttachments } from './ticket-attachments.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { ORDERS } from '../db/orders.js';
@@ -30,6 +31,8 @@ const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
 const actorDoc = (a) => ({ id: String(a.id), role: a.role, fullName: a.fullName });
 
+const attached = (row) => (row.attachmentAssetIds?.length ? { attachmentAssetIds: row.attachmentAssetIds.map(String) } : {});
+
 function toTicketResource(t, { staff }) {
   return {
     id: String(t._id),
@@ -44,6 +47,7 @@ function toTicketResource(t, { staff }) {
     ...(staff ? { escalationLevel: t.escalationLevel } : {}),
     createdAt: iso(t.createdAt),
     updatedAt: iso(t.updatedAt),
+    ...attached(t),
   };
 }
 
@@ -121,12 +125,14 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
   }
   async function messagesOf(ticketId) {
     const rows = await messages.find({ ticketId }).sort({ createdAt: 1, _id: 1 }).limit(MAX_TICKET_MESSAGES).toArray();
-    return rows.map((m) => ({ id: String(m._id), authorType: m.authorType, body: m.body, createdAt: iso(m.createdAt) }));
+    return rows.map((m) => ({
+      id: String(m._id),
+      authorType: m.authorType,
+      body: m.body,
+      createdAt: iso(m.createdAt),
+      ...attached(m),
+    }));
   }
-  const checkText = (body) => {
-    if (Array.isArray(body.attachmentAssetIds) && body.attachmentAssetIds.length > 0)
-      throw validation([{ path: 'attachmentAssetIds', message: 'ATTACHMENTS_NOT_SUPPORTED_YET' }]);
-  };
   const categoryOf = (body) => {
     const category = typeof body.category === 'string' ? body.category.trim() : '';
     if (category.length < 1 || category.length > 60) throw validation([{ path: 'category', message: 'LENGTH_1_TO_60' }]);
@@ -171,7 +177,6 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
     async createByCustomer({ user, body, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
       for (const f of ['customerId', 'pinCodeId']) if (body[f] !== undefined) throw validation([{ path: f, message: 'NOT_FOR_CUSTOMERS' }]);
-      checkText(body);
       const category = categoryOf(body);
       let orderId = null;
       if (body.orderId !== undefined) {
@@ -193,6 +198,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
               'TOO_MANY_OPEN_TICKETS',
               `At most ${MAX_OPEN_CUSTOMER_TICKETS} tickets can be open at once. Wait for a reply first.`,
             );
+          const files = await claimAttachments(db, body.attachmentAssetIds, user._id, session);
           const at = clock();
           const doc = {
             title: body.title.trim(),
@@ -208,6 +214,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
             createdByType: 'CUSTOMER',
             createdById: String(user._id),
             messageCount: 0,
+            ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
             resolution: null,
             resolvedAt: null,
             version: 1,
@@ -235,7 +242,6 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
 
     async createByStaff({ actor, body, idempotencyKey, ip, requestId }) {
       const idem = parseIdempotencyKey(idempotencyKey);
-      checkText(body);
       const category = categoryOf(body);
       let customerUserId = null;
       if (body.customerId !== undefined) {
@@ -264,6 +270,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
         { client, db },
         { scope: `post_admin_tickets:${actor.id}`, key: idem, requestHash: requestHash({ operationId: 'post_admin_tickets', body }) },
         async (session) => {
+          const files = await claimAttachments(db, body.attachmentAssetIds, actor.id, session);
           const at = clock();
           const doc = {
             title: body.title.trim(),
@@ -279,6 +286,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
             createdByType: 'STAFF',
             createdById: String(actor.id),
             messageCount: 0,
+            ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
             resolution: null,
             resolvedAt: null,
             version: 1,
@@ -333,7 +341,6 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
     },
 
     async addMessage({ user, id, body, ip, requestId }) {
-      checkText(body);
       const _id = oidOf(id);
       if (!_id) throw notFound();
       const text = typeof body.message === 'string' ? body.message.trim() : '';
@@ -350,8 +357,16 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
           { session, returnDocument: 'after' },
         );
         if (!next) throw conflict('TICKET_THREAD_FULL', 'This ticket cannot take more messages. Start a new ticket.');
+        const files = await claimAttachments(db, body.attachmentAssetIds, user._id, session);
         await messages.insertOne(
-          { ticketId: _id, authorType: 'CUSTOMER', authorId: String(user._id), body: text, createdAt: at },
+          {
+            ticketId: _id,
+            authorType: 'CUSTOMER',
+            authorId: String(user._id),
+            body: text,
+            ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
+            createdAt: at,
+          },
           { session },
         );
         await audit(
@@ -425,7 +440,6 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
     },
 
     async reply({ id, body, actor, ip, requestId }) {
-      checkText(body);
       const _id = oidOf(id);
       if (!_id) throw notFound();
       const text = typeof body.message === 'string' ? body.message.trim() : '';
@@ -441,8 +455,16 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
           { session, returnDocument: 'after' },
         );
         if (!next) throw conflict('TICKET_THREAD_FULL', 'This ticket cannot take more messages.');
+        const files = await claimAttachments(db, body.attachmentAssetIds, actor.id, session);
         await messages.insertOne(
-          { ticketId: _id, authorType: 'STAFF', authorId: String(actor.id), body: text, createdAt: at },
+          {
+            ticketId: _id,
+            authorType: 'STAFF',
+            authorId: String(actor.id),
+            body: text,
+            ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
+            createdAt: at,
+          },
           { session },
         );
         await audit('TICKET_STAFF_REPLIED', t, light(t), light(next), actor, { ip, requestId }, session);

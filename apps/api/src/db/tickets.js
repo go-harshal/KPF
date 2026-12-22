@@ -10,6 +10,8 @@ export const OPEN_TICKET_STATUSES = Object.freeze(['NEW', 'ASSIGNED', 'ESCALATED
 export const TICKET_PRIORITIES = Object.freeze(['LOW', 'NORMAL', 'HIGH', 'URGENT']);
 export const MAX_TICKET_MESSAGES = 500;
 
+const attachments = () => bson('array', { maxItems: 5, items: bson('objectId') });
+
 const actor = () => ({
   bsonType: 'object',
   required: ['id', 'role', 'fullName'],
@@ -51,6 +53,7 @@ export const ticketsSpec = Object.freeze({
         messageCount: bson('int', { minimum: 0, maximum: MAX_TICKET_MESSAGES }),
         resolution: nullable('string', { maxLength: 1000 }),
         resolvedAt: nullable('date'),
+        attachmentAssetIds: attachments(),
         version: bson('int', { minimum: 1 }),
         createdAt: bson('date'),
         updatedAt: bson('date'),
@@ -63,6 +66,7 @@ export const ticketsSpec = Object.freeze({
     { key: { createdById: 1, createdAt: -1, _id: -1 }, options: { name: 'by_creator_newest' } },
     { key: { 'assignee.id': 1, status: 1 }, options: { name: 'by_assignee_status' } },
     { key: { status: 1, createdAt: -1 }, options: { name: 'by_status_newest' } },
+    { key: { attachmentAssetIds: 1 }, options: { name: 'by_attachment', sparse: true } },
   ],
 });
 
@@ -77,11 +81,15 @@ export const ticketMessagesSpec = Object.freeze({
         authorType: { enum: ['CUSTOMER', 'STAFF'] },
         authorId: bson('string'),
         body: bson('string', { minLength: 1, maxLength: 5000 }),
+        attachmentAssetIds: attachments(),
         createdAt: bson('date'),
       },
     },
   },
-  indexes: [{ key: { ticketId: 1, createdAt: 1, _id: 1 }, options: { name: 'by_ticket_time' } }],
+  indexes: [
+    { key: { ticketId: 1, createdAt: 1, _id: 1 }, options: { name: 'by_ticket_time' } },
+    { key: { attachmentAssetIds: 1 }, options: { name: 'by_attachment', sparse: true } },
+  ],
 });
 
 export const TICKET_SPECS = Object.freeze([ticketsSpec, ticketMessagesSpec]);
