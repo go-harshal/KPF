@@ -1224,3 +1224,25 @@ change is written in words. Figures of this moment (open tickets, stock availabl
 
 **Not covered.** Status counts (approved, completed and so on) are as the orders stand now, so a recent period has had less time to
 move on than the earlier one. No pie or bar charts.
+
+## D-0302 — Public pages opened in WebKit and Firefox too (2026-12-23)
+
+**Requirement.** PRD 20.3 (browser support).
+
+**Decision (mine).** The browser journey in CI also opens the pages that need no sign-in (e-mail confirmation, password reset,
+assisted sign-up, legal pages) in Playwright's WebKit and Firefox, with the same accessibility check.
+
+**Not covered.** The signed-in management screens in those engines, Edge by name, and any real iPhone or Safari.
+
+## D-0303 — A photograph id is accepted only from whoever uploaded it (2026-12-23)
+
+**Requirement.** PRD 21.2 (object-level access control); SEC-063.
+
+**Decision (mine).** `POST /auth/customer/register` refuses any photograph id, because a person who is not signed in has uploaded
+nothing. A staff draft or hand-off change accepts a new id only for a checked profile picture uploaded by the person saving it or
+by the customer. Deleting an account removes the named picture only if the customer or a staff member uploaded it, which also
+protects records written before this rule. Before this change a sign-up could name another customer's picture, and deleting the
+new account would then remove it.
+
+**Not covered.** Whether such a record already exists is not scanned for: nothing is deployed yet, so there is no live data.
+

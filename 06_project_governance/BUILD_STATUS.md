@@ -814,3 +814,7 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: The Super Admin can set the logo from the portal; website and app show it (PRD 17.2, D-0300, contract draft.88). CI result pending.
 
 2026-12-23: Dashboard figures can be compared with the period before (PRD 16.3, D-0301, contract draft.89). CI result pending.
+
+2026-12-23: The browser journey also opens the sign-in-free pages in WebKit and Firefox (D-0302). CI result pending.
+
+2026-12-23: A photograph id is accepted only from whoever uploaded it, and account deletion cannot remove another customer's picture (D-0303, SEC-063, contract draft.90). CI result pending.

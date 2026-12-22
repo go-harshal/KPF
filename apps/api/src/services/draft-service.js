@@ -18,6 +18,7 @@ import { runInTransaction } from '../db/transaction.js';
 import { parseIfMatch, updateVersioned } from '../db/version.js';
 import { buildCustomerRecords, insertCustomerRecords } from './customer-records.js';
 import { toOnboardingResource } from './onboarding-service.js';
+import { assertOwnPhoto } from './profile-photo.js';
 
 const HEX24 = /^[0-9a-f]{24}$/i;
 const objectIdOf = (v) => (typeof v === 'string' && HEX24.test(v) ? new ObjectId(v) : null);
@@ -152,6 +153,10 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
         const address = await addresses.findOne({ customerUserId: userId, isDefault: true, isActive: true }, { session });
         if (!address) throw new Error('a draft always has its address; this one does not'); // a defect, not a refusal
 
+        // A photograph that is being newly named must be one the person making this change, or the customer, uploaded.
+        const photo = data.profileImageAssetId;
+        if (photo && photo !== profile.profilePhotoAssetId) await assertOwnPhoto(db, photo, [userId, auditActor.id], session);
+
         const next = buildCustomerRecords({
           user: { _id: userId, fullName: data.fullName, mobile: `+91${data.mobileKey}` },
           source: profile.source,
@@ -233,6 +238,7 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
       const placeCopies = await geography.resolveServiceableAddress(body.address);
       if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
       const at = clock();
+      if (data.profileImageAssetId) await assertOwnPhoto(db, data.profileImageAssetId, [actor.id]);
       try {
         return await runInTransaction(client, async (session) => {
           const clash = await users.findOne(

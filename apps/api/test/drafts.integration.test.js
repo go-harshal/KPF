@@ -232,6 +232,39 @@ describe('Marketing drafts on a real replica set', { skip: URI ? false : 'MONGOD
     assert.equal(login.status, 401);
   });
 
+  test('a draft cannot name a photograph that the person saving it did not upload (SEC-063, D-0303)', async () => {
+    const theirs = (
+      await ctx.db
+        .collection('fileAssets')
+        .insertOne(
+          { ownerId: new ObjectId(), ownerType: 'CUSTOMER', purpose: 'PROFILE_IMAGE', status: 'AVAILABLE', displayName: 'x.jpg' },
+          { bypassDocumentValidation: true },
+        )
+    ).insertedId;
+    const withPhoto = (id) => {
+      const body = draftBody();
+      return { ...body, customerData: { ...body.customerData, profileImageAssetId: String(id) } };
+    };
+    const refused = await create(withPhoto(theirs));
+    assert.equal(refused.status, 422, JSON.stringify(refused.json));
+    const first = await create(draftBody());
+    const changed = await patch(first.json.data.id, withPhoto(theirs), '"1"');
+    assert.equal(changed.status, 422, JSON.stringify(changed.json));
+    const mine = (
+      await ctx.db.collection('fileAssets').insertOne(
+        {
+          ownerId: new ObjectId(staff.MARKETING.id),
+          ownerType: 'MANAGEMENT',
+          purpose: 'PROFILE_IMAGE',
+          status: 'AVAILABLE',
+          displayName: 'y.jpg',
+        },
+        { bypassDocumentValidation: true },
+      )
+    ).insertedId;
+    assert.equal((await create(withPhoto(mine))).status, 201, 'a picture the staff member uploaded is accepted');
+  });
+
   test('who may create a draft, and where', async () => {
     assert.equal((await create(draftBody(), 'ASSISTANT_MANAGER')).status, 403);
     assert.equal((await call('POST', '/admin/onboarding/drafts', { body: draftBody() })).status, 401);

@@ -440,3 +440,8 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.89
 
 - `GET /admin/dashboard?compare=PREVIOUS`: `previous` on each figure of the period and `comparedWith` (D-0301).
+
+## draft.90
+
+- A profile photograph id is accepted only from whoever uploaded it. `POST /auth/customer/register` refuses one (`422 ASSET_NOT_USABLE`);
+  staff drafts and hand-off changes refuse a new id that is not their own picture (SEC-063, D-0303).

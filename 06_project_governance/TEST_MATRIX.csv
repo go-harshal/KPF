@@ -759,3 +759,6 @@ P1-706,PRD-17.2,Customer app,"The app shows the logo, and the letters when there
 P1-707,PRD-16.3,Dashboard,The period before is the whole one when the chosen period is over and the same length of it while it runs (D-0301),awaiting the CI run,unit,NOT RUN,apps/api/test/report-periods.test.js
 P1-708,PRD-16.3,Dashboard,Each figure of the period has its earlier value and figures of this moment have none (D-0301),awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-709,PRD-16.3,Dashboard,"A change is said in words, in percent or points (D-0301)",awaiting the CI run,unit,NOT RUN,apps/web/test/dashboard-compare.test.js
+P1-710,PRD-20.3,browsers,Pages that need no sign-in opened in WebKit and Firefox,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-711,PRD-21.2,security,"Sign-up names another customer’s photograph, and a deletion of a record that names one",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
+P1-712,PRD-21.2,security,Staff draft names a photograph the staff member did not upload,awaiting the CI run,integration,NOT RUN,apps/api/test/drafts.integration.test.js

@@ -92,7 +92,14 @@ export function createCustomerErasureService({ client, db, storage, clock = () =
         // Only a profile photograph is followed this way: a stored id pointing at any other file must not remove it (D-0294).
         if (ObjectId.isValid(profile.profilePhotoAssetId ?? ''))
           own.push({ _id: new ObjectId(profile.profilePhotoAssetId), purpose: 'PROFILE_IMAGE' });
-        const rows = await assets.find({ $or: own }, { session }).toArray();
+        const found = await assets.find({ $or: own }, { session }).toArray();
+        // Records written before D-0303 could name another customer's picture: only the customer's own or a staff upload goes.
+        const owners = found.map((r) => r.ownerId).filter((o) => String(o) !== String(userId));
+        const staff = owners.length
+          ? await users.find({ _id: { $in: owners }, principalType: 'MANAGEMENT' }, { session, projection: { _id: 1 } }).toArray()
+          : [];
+        const allowed = new Set([String(userId), ...staff.map((u) => String(u._id))]);
+        const rows = found.filter((r) => allowed.has(String(r.ownerId)));
         if (rows.length > 0)
           await assets.updateMany(
             { _id: { $in: rows.map((r) => r._id) } },

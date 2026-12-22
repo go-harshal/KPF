@@ -20,6 +20,7 @@ import { createBreachCheck } from '../security/breach-check.js';
 
 const MINUTE = 60 * 1000;
 const RESET_STATUSES = ['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
+import { photoRefused } from './profile-photo.js';
 
 export function createPublicAccountService({
   breachCheck = createBreachCheck(),
@@ -72,6 +73,8 @@ export function createPublicAccountService({
     await breachCheck.assertNotBreached(body.password);
     const placeCopies = await geography.resolveServiceableAddress(body.address);
     if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
+    // Nobody who is not signed in has uploaded a file, so any id given here belongs to someone else or to nothing (SEC-063).
+    if (body.profileImageAssetId) throw photoRefused();
     const language = body.consent.language;
     const passwordHash = await hashPassword(body.password); // same work on both paths below
     const existing = await users.findOne({ $or: [{ emailKey }, { mobileKey }] }, { projection: { _id: 1 } });
@@ -82,7 +85,7 @@ export function createPublicAccountService({
     const t = now();
     // Only the contract's profile fields are kept, by name. The password and the contact details used for sign-in are stored separately.
     const profile = Object.fromEntries(
-      ['businessName', 'customerTypesRequested', 'address', 'alternateMobile', 'gstin', 'profileImageAssetId', 'additionalInformation']
+      ['businessName', 'customerTypesRequested', 'address', 'alternateMobile', 'gstin', 'additionalInformation']
         .filter((k) => body[k] !== undefined)
         .map((k) => [k, body[k]]),
     );

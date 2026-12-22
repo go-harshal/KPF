@@ -780,7 +780,6 @@ describe('onboarding review and the customer own profile on a real replica set',
         customerTypesRequested: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'],
         alternateMobile: '9123456780',
         gstin: '27AAPFU0939F1ZV',
-        profileImageAssetId: 'a'.repeat(64),
         additionalInformation: 'i'.repeat(1000),
         address: {
           ...PLACE_IDS,
@@ -1838,6 +1837,49 @@ describe('onboarding review and the customer own profile on a real replica set',
       const audit = await ctx.db.collection('auditEvents').findOne({ targetId: c.id, action: 'customer.password_change' });
       assert.ok(audit);
       assert.equal(JSON.stringify(audit).includes(NEW), false, 'the audit event never holds a password');
+    });
+  });
+
+  describe('a photograph id from someone else (SEC-063, D-0303)', () => {
+    const picture = async (ownerId) =>
+      (
+        await ctx.db.collection('fileAssets').insertOne({
+          ownerId: new ObjectId(ownerId),
+          ownerType: 'CUSTOMER',
+          purpose: 'PROFILE_IMAGE',
+          displayName: 'me.jpg',
+          declaredType: 'image/jpeg',
+          declaredSize: 10,
+          maxBytes: 100,
+          status: 'AVAILABLE',
+          tokenHash: rand(32),
+          storageKey: rand(16),
+          expiresAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+      ).insertedId;
+
+    test('sign-up refuses a photograph id, and deleting an account never removes another customer’s picture', async () => {
+      const victim = await newCustomer();
+      const theirs = await picture(victim.id);
+      const sent = await call('POST', '/auth/customer/register', { body: registration({ profileImageAssetId: String(theirs) }) });
+      assert.equal(sent.status, 422, JSON.stringify(sent.json));
+      assert.match(JSON.stringify(sent.json), /ASSET_NOT_USABLE/);
+
+      // A record written before the rule, naming someone else's picture.
+      const other = await newCustomer();
+      await profiles().updateOne({ userId: new ObjectId(other.id) }, { $set: { profilePhotoAssetId: String(theirs) } });
+      const own = await picture(other.id);
+      await decide('GENERAL_MANAGER', other.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      await users().updateOne({ _id: new ObjectId(other.id) }, { $set: { accountStatus: 'DEACTIVATED' } });
+      const gone = await call('POST', `/admin/customers/${other.id}/delete`, {
+        token: staff.SUPER_ADMIN.token,
+        body: { reason: 'asked to be deleted', confirmed: true },
+      });
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      assert.equal((await ctx.db.collection('fileAssets').findOne({ _id: theirs })).status, 'AVAILABLE', 'not theirs to remove');
+      assert.equal((await ctx.db.collection('fileAssets').findOne({ _id: own })).status, 'REJECTED', 'their own goes');
     });
   });
 
