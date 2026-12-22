@@ -42,7 +42,7 @@ export function createPublicAccountService({ client, db, config, clock = () => n
   }
   // Render-time text depends on the locale, so the stored payload keeps the number and the worker formats it.
   const linkPayload = (path, token, minutes) => ({
-    link: `${config.publicWebBaseUrl}/${path}?token=${encodeURIComponent(token)}`,
+    link: `${config.publicWebBaseUrl}/account/${path}#token=${encodeURIComponent(token)}`,
     expiresMinutes: minutes,
   });
 

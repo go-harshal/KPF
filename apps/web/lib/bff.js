@@ -6,6 +6,8 @@
 
 export const ADMIN_COOKIE = '__Host-kpf_admin';
 export const CSRF_COOKIE = '__Host-kpf_csrf';
+// The session of a customer finishing a staff-assisted sign-up on the public pages (D-0232). HttpOnly: the page never sees it.
+export const HANDOFF_COOKIE = '__Host-kpf_handoff';
 export const MAX_BODY_BYTES = 1024 * 1024;
 // The bytes of one picture (PUT /assets/{id}/content). The API enforces the real cap for the purpose (5 MiB by default) before it reads a
 // byte; this is only the portal's own ceiling, the same as the API's hard ceiling for any upload (D-0102).
@@ -18,7 +20,7 @@ const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const AUTH_PATHS_VIA_PROXY = new Set(['auth/admin/mfa/enrol', 'auth/admin/mfa/confirm']);
 const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'idempotency-key', 'if-match', 'x-request-id'];
 const RETURN_RESPONSE_HEADERS = ['content-type', 'etag', 'retry-after', 'content-disposition', 'x-request-id', 'content-language'];
-const TOKEN_KEYS = new Set(['accessToken', 'refreshToken']);
+const TOKEN_KEYS = new Set(['accessToken', 'refreshToken', 'sessionToken']);
 
 export function parseApiOrigin(value, { production = false } = {}) {
   if (!value) return null;
@@ -154,7 +156,7 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
    * Passes an API answer to the browser: tokens removed from JSON, only safe headers, never cached.
    * `keepSessionOn401` lists problem codes whose 401 does NOT mean the session ended (a wrong re-authentication code).
    */
-  async function relay(res, extraCookies = [], keepSessionOn401 = []) {
+  async function relay(res, extraCookies = [], keepSessionOn401 = [], { staff = true } = {}) {
     const out = new Headers(NO_STORE);
     for (const name of RETURN_RESPONSE_HEADERS) {
       const v = res.headers.get(name);
@@ -178,7 +180,7 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
       response = new Response(res.body, { status: res.status, headers: out });
     }
     // A refused session means it ended or was revoked: drop the cookies so the page sends the person to sign in.
-    return withCookies(response, res.status === 401 && !keepSession ? [...clearedCookies(), ...extraCookies] : extraCookies);
+    return withCookies(response, staff && res.status === 401 && !keepSession ? [...clearedCookies(), ...extraCookies] : extraCookies);
   }
 
   /** Sets the cookies when an API answer holds a new session; the body goes on without tokens. */
@@ -222,7 +224,64 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
     }
   }
 
+  const handoffCookie = (value, maxAge) => `${HANDOFF_COOKIE}=${value}; HttpOnly; Path=/; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+
+  /** A call on behalf of the hand-off session. The API's 401 here ends that session only; the staff cookies are not touched. */
+  async function handoffCall(request, apiPath, method) {
+    const g = guard(request);
+    if (g) return g;
+    const token = parseCookies(request.headers.get('cookie'))[HANDOFF_COOKIE];
+    if (!token) return problemResponse(401, 'HANDOFF_SESSION_ENDED', 'Link needed', 'Open the sign-up link again.');
+    let bytes;
+    if (method !== 'GET') {
+      const b = await jsonBody(request);
+      if (b.error) return bodyProblem(b.error);
+      bytes = b.bytes;
+    }
+    try {
+      const res = await upstream(apiPath, {
+        method,
+        headers: { authorization: `Bearer ${token}`, ...(bytes ? { 'content-type': 'application/json' } : {}) },
+        body: bytes,
+        request,
+      });
+      const ended = res.status === 401 || (apiPath.endsWith('/submit') && res.status === 200);
+      return await relay(res, ended ? [handoffCookie('', 0)] : [], [], { staff: false });
+    } catch {
+      return unreachable();
+    }
+  }
+
   return {
+    // Public customer pages (D-0232). No staff session is read or made.
+    customerVerify: (request) => publicPost(request, '/api/v1/auth/email/verify'),
+    customerReset: (request) => publicPost(request, '/api/v1/auth/password/reset'),
+    async handoffRedeem(request) {
+      const g = guard(request);
+      if (g) return g;
+      const b = await jsonBody(request);
+      if (b.error) return bodyProblem(b.error);
+      try {
+        const res = await upstream('/api/v1/handoff/redeem', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: b.bytes,
+          request,
+        });
+        if (res.status !== 200) return await relay(res, [], [], { staff: false });
+        const parsed = await res.clone().json();
+        const token = parsed?.data?.sessionToken;
+        if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{16,512}$/.test(token)) return unreachable();
+        const seconds = Math.max(1, Math.floor((Date.parse(parsed.data.expiresAt) - Date.now()) / 1000) || 3600);
+        return await relay(res, [handoffCookie(token, seconds)], [], { staff: false });
+      } catch {
+        return unreachable();
+      }
+    },
+    handoffDraft: (request) => handoffCall(request, '/api/v1/handoff/draft', request.method === 'PATCH' ? 'PATCH' : 'GET'),
+    handoffVerify: (request) => handoffCall(request, '/api/v1/handoff/email/verify', 'POST'),
+    handoffSubmit: (request) => handoffCall(request, '/api/v1/handoff/submit', 'POST'),
+
     async login(request) {
       const g = guard(request);
       if (g) return g;

@@ -201,7 +201,7 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
       headers: { 'Idempotency-Key': crypto.randomUUID() },
     });
   const redeem = (token) => call('POST', '/handoff/redeem', { body: { token } });
-  const tokenOf = (url) => new URL(url).searchParams.get('token');
+  const tokenOf = (url) => new URLSearchParams(new URL(url).hash.slice(1)).get('token');
   const mine = (token) => call('GET', '/handoff/draft', { token });
   const fix = (token, body) => call('PATCH', '/handoff/draft', { token, body });
   const consent = (over = {}) => ({ accepted: true, termsVersion: 'terms-1', privacyNoticeVersion: 'privacy-1', language: 'hi', ...over });
@@ -287,7 +287,7 @@ describe('Marketing hand-off on a real replica set', { skip: URI ? false : 'MONG
     // one email to the address on the draft, with a link; the same token never reaches the log or the state
     const sent = await mails(d.email);
     assert.equal(sent.length, 1);
-    assert.match(sent[0].payload.link, /\/handoff\/verify-email\?token=/);
+    assert.match(sent[0].payload.link, /\/handoff\/verify-email#token=/);
     // an expired link
     const e = await newDraft();
     const ie = await issue(e.id);

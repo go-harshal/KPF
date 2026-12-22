@@ -292,9 +292,9 @@ test('issue: a new link is stored as a hash that fits the collection, the link i
   let n = 0;
   const hnd = harness(draftScript({ onboardingHandoffs: { findOne: async () => (++n === 1 ? null : { _id: new ObjectId(hex(40)) }) } }));
   const out = await hnd.svc.issue({ draftId: DRAFT, body: { expiresInMinutes: 30 }, actor, ip: '203.0.113.5', requestId: 'req-1' });
-  const token = new URL(out.url).searchParams.get('token');
+  const token = new URLSearchParams(new URL(out.url).hash.slice(1)).get('token');
   assert.ok(token.length >= 40);
-  assert.equal(out.url.startsWith('https://app.example.test/handoff?token='), true);
+  assert.equal(out.url.startsWith('https://app.example.test/handoff#token='), true);
   assert.equal(out.qrPayload, out.url);
   assert.equal(out.singleUse, true);
   assert.equal(new Date(out.expiresAt).getTime(), T0.getTime() + 30 * 60000);
@@ -442,7 +442,7 @@ test('redeem: one conditional update decides; every kind of unusable link is the
   assert.equal(hnd.sent.length, 1);
   assert.equal(hnd.sent[0].template, 'handoff_verify_email');
   assert.equal(hnd.sent[0].to, 'ravi@example.com');
-  assert.match(hnd.sent[0].payload.link, /^https:\/\/app\.example\.test\/handoff\/verify-email\?token=/);
+  assert.match(hnd.sent[0].payload.link, /^https:\/\/app\.example\.test\/handoff\/verify-email#token=/);
   const [mailLink] = hnd.on('onboardingHandoffs', 'updateOne');
   assert.equal(mailLink.args[1].$set.emailVerify.emailKey, 'ravi@example.com');
   assert.equal(JSON.stringify(mailLink.args[1]).includes(new URL(hnd.sent[0].payload.link).searchParams.get('token')), false);

@@ -53,7 +53,8 @@ export function createHandoffService({ client, db, config, clock = () => new Dat
     requestId,
     reason,
   });
-  const linkTo = (path, token) => `${config.publicWebBaseUrl}/${path}?token=${encodeURIComponent(token)}`;
+  // The token is after "#" so a browser never sends it to a server: it stays out of proxy logs and Referer headers (D-0232).
+  const linkTo = (path, token) => `${config.publicWebBaseUrl}/${path}#token=${encodeURIComponent(token)}`;
 
   // The draft as the contract's AddressInput + customer fields. A contact name or business name that is only the default (the
   // customer's own name or business name) is left out so it keeps following those when they are corrected.

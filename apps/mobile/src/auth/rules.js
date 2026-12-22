@@ -107,7 +107,7 @@ export function checkLogin({ identifier, password }) {
 export function tokenFromPaste(text) {
   const raw = String(text ?? '').trim();
   if (!raw) return null;
-  const m = /[?&]token=([^&#\s]+)/.exec(raw);
+  const m = /[?&#]token=([^&#\s]+)/.exec(raw);
   let candidate = raw;
   if (m) {
     try {
