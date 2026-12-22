@@ -64,6 +64,17 @@ Do these in order. Each step needs the one before it.
 6. Users: invite the General Manager and other staff. A registration the Super Admin fills in for a customer needs a second
    person (the General Manager) to approve it.
 
+## Before going live: load test
+
+Once, before real customers use it, check the server with 100 users at the same time (`docs/PERFORMANCE_TEST.md`). On the server,
+with Node.js 22, from the repository folder:
+
+    npm ci
+    MONGODB_URI='<the database address>' npm run loadtest -- --seconds 90
+
+It fills a new database of its own with made-up data and drops it at the end, so the database user must be allowed to create and drop
+databases. Do not run it while customers are using the system: it takes a large share of the server.
+
 ## When someone asks to delete their account
 
 The request appears in the web app under Privacy requests. Check who is asking, then:

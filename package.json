@@ -34,7 +34,8 @@
     "security:sast": "eslint -c eslint.security.config.js --quiet apps packages tools",
     "security:regex": "node tools/security/check-regex.mjs",
     "security:audit": "npm audit --audit-level=high && npm audit --audit-level=high --prefix apps/mobile",
-    "security": "npm run security:secrets && npm run security:sast && npm run security:regex && npm run security:audit"
+    "security": "npm run security:secrets && npm run security:sast && npm run security:regex && npm run security:audit",
+    "loadtest": "node tools/loadtest/api-load.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

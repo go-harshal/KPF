@@ -1,0 +1,32 @@
+npm run loadtest -- --seconds 90, run 2026-12-22 on the development machine (2 CPU, 8 GB), after the D-0272 report fix
+seeding: 40 products, 100 customers, 500 past orders
+orders in the database: 20500
+running: 100 customers and 5 staff for 90 s, thinking about 2000 ms between requests
+
+request                 count  errors    p50    p95    p99    max  (ms)
+address lists             128       0     7    23    46    89
+categories                321       0     5    13    31    40
+my order                  188       0     6    22    50    51
+my orders                 452       0    20    37    61    71
+notifications             143       0     5    18    29    40
+order quote               260       0    15    46   105   182
+place order               260       0    31    75   209   284
+price                     654       0    11    36    55    87
+product list              985       0    10    26    59    98
+product                   909       0     9    24    47    85
+save cart                 426       0    25    57    83   130
+staff action queue         16       0    26    65    65    65
+staff customers            21       0     9    19    29    29
+staff dashboard            54       0   358   762   995   995
+staff monthly report       13       0   248   366   366   366
+staff order list           50       0    32    58    69    69
+staff order                26       0     6    11    11    11
+staff trend                23       0    66   148   266   266
+staff yearly report         6       0  1173  1286  1286  1286
+
+4935 requests in 93 s (53.3 a second), 0 failed
+read p95 39 ms, target 800 ms: met
+write p95 64 ms, target 1500 ms: met
+dashboard p95 624 ms, target 3000 ms: met
+report p95 1286 ms, target 5000 ms: met
+machine: 2 cpu, 8 GB; API, database and load generator together

@@ -64,6 +64,27 @@ const byId = async (db, collection, ids, projection, field = '_id') =>
     ).map((d) => [String(d[field]), d]),
   );
 
+// Sales per category. The category of each product is read once and handed to the database as two matching lists; asking the
+// database to look the product up for every order line made the yearly report several times slower (load test, D-0272).
+async function byCategory(db, orders, perOrder, productRows) {
+  const productIds = productRows.map((r) => r._id);
+  const products = await byId(db, PRODUCTS, productIds, { categoryId: 1 });
+  const categoryIds = productIds.map((id) => products.get(String(id))?.categoryId ?? null);
+  const categoryOfLine = {
+    $let: {
+      vars: { i: { $indexOfArray: [{ $literal: productIds }, '$_id.p'] } },
+      in: { $cond: [{ $lt: ['$$i', 0] }, null, { $arrayElemAt: [{ $literal: categoryIds }, '$$i'] }] },
+    },
+  };
+  return orders
+    .aggregate([
+      ...perOrder,
+      { $group: { _id: { o: '$_id.o', c: categoryOfLine }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
+      { $group: { _id: '$_id.c', orders: { $sum: 1 }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
+    ])
+    .toArray();
+}
+
 export async function salesBreakdown(db, orders, filter) {
   // One row per order and product, so an order with two lines of a product is one order of it.
   const perOrder = [
@@ -71,7 +92,7 @@ export async function salesBreakdown(db, orders, filter) {
     { $unwind: '$lines' },
     { $group: { _id: { o: '$_id', p: '$lines.productId' }, name: { $first: '$lines.productName' }, ...lineSums } },
   ];
-  const [productRows, categoryRows, customerRows, addressRows, onboarderRows] = await Promise.all([
+  const [productRows, customerRows, addressRows, onboarderRows] = await Promise.all([
     orders
       .aggregate([
         ...perOrder,
@@ -86,24 +107,11 @@ export async function salesBreakdown(db, orders, filter) {
         },
       ])
       .toArray(),
-    orders
-      .aggregate([
-        ...perOrder,
-        { $lookup: { from: PRODUCTS, localField: '_id.p', foreignField: '_id', as: 'product' } },
-        {
-          $group: {
-            _id: { o: '$_id.o', c: { $first: '$product.categoryId' } },
-            gross: { $sum: '$gross' },
-            discount: { $sum: '$discount' },
-          },
-        },
-        { $group: { _id: '$_id.c', orders: { $sum: 1 }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
-      ])
-      .toArray(),
     orders.aggregate([{ $match: filter }, { $group: { _id: '$customerUserId', ...orderSums } }]).toArray(),
     orders.aggregate([{ $match: filter }, { $group: { _id: '$addressId', ...orderSums } }]).toArray(),
     orders.aggregate([{ $match: filter }, { $group: { _id: '$onboardedBy', ...orderSums } }]).toArray(),
   ]);
+  const categoryRows = await byCategory(db, orders, perOrder, productRows);
 
   const [categories, profiles, addresses, onboarders] = await Promise.all([
     byId(

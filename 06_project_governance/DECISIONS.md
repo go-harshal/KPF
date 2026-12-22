@@ -929,3 +929,13 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Verified.** A production build served locally: every script on the pages carried the value and no inline style remained; the whole browser journey passed under the policy.
 
 **Not done.** Browsers other than Chrome were not tried. Violations are not reported back to a server.
+
+## D-0272 — Load test at 100 concurrent users (2026-12-22)
+
+**Gap.** PRD 22 and 23.1 require a performance test at 100 concurrent users. There was none.
+
+**Decision (mine).** `npm run loadtest` starts its own API and a throwaway database, fills them with made-up data, and runs 100 customers and 5 staff with a realistic mix. It prints the times against the PRD targets (which the PRD calls recommended). It runs by hand, not on every push: it takes minutes and the times depend on the machine.
+
+**Found and fixed.** The yearly sales report took 3.5 s with 20,000 orders because it looked up the product of every order line in the database. The categories are now read once. The figures are unchanged (the report tests pass); the report's 95th percentile fell to 1.3 s.
+
+**Result.** Targets met on the development machine (details in `docs/PERFORMANCE_TEST.md`). Not a measurement of the real server.
