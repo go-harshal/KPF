@@ -31,6 +31,13 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 22 | Use the app with TalkBack and larger text | every control is announced and reachable | |
 | 23 | Take a backup and restore it into a new database | data and pictures are back | |
 | 24 | Run the load test (`docs/PERFORMANCE_TEST.md`) | within its stated limits | |
-| 25 | Record and confirm counter cash, then open the statement in the app, the portal and the Excel file | the money and the sale show once, on that address only; all three agree |
+| 25 | Record and confirm counter cash, then open the statement in the app, the portal and the Excel file | the money and the sale show once, on that address only; all three agree | |
+| 26 | Under Settings, choose a logo and the two brand colours; then "Use the built-in colours" | website and app show them; a colour too light to read is refused; built-in colours return | |
+| 27 | Give collection hours and a same-day cut-off time; add a closed day | the app shows all three at checkout and on the order | |
+| 28 | On a draft product, "Preview as a customer"; do the same for an advertisement | shows what a customer would see; nothing is published | |
+| 29 | Import a small customer file; finish one of the drafts through its link | drafts appear under Assisted sign-up; no account works until the customer finishes and is approved | |
+| 30 | Ask for a stock adjustment with a photograph; switch "require a photograph" on and try without one | the approver sees the photograph; without one it is refused | |
+| 31 | Open the Grievances and Privacy requests pages after a customer raises each | both appear with their dates | |
+| 32 | Make the offer from a customer's page and check it in that customer's cart | the discount applies for that customer only | |
 
 Sign-off: name, role, date. Outstanding failures and who accepted them:
