@@ -31,6 +31,7 @@ export const STATUS_WORDS = Object.freeze({
   ACKNOWLEDGED: { en: 'acknowledged', hi: 'पावती दी गई' },
   ESCALATED: { en: 'passed to a senior', hi: 'वरिष्ठ को भेजा गया' },
   CASH_TO_CONFIRM: { en: 'recorded, please confirm it', hi: 'दर्ज, कृपया पुष्टि करें' },
+  NEW_PRICE: { en: 'changed, please accept the new total', hi: 'बदला गया, कृपया नई कुल राशि स्वीकार करें' },
 });
 // A date for {{expiryDate}} in the customer's language, in Indian time.
 const dateText = (d, lang) =>
@@ -381,6 +382,14 @@ export function withNotices({
     const id = args?.id ?? dataOf(r)?.id;
     return notifier.account(event, id, { version: dataOf(r)?.version ?? r?.version });
   };
+  // A change by staff that leaves a new total waiting for the customer (PRD 10.5).
+  const newTotal = (name) =>
+    after(orders, name, async (r) => {
+      if (dataOf(r)?.pendingPrice) {
+        await notifier.order('ORDER_STATUS_CHANGED', dataOf(r)?.id, { version: dataOf(r)?.version, statusKey: 'NEW_PRICE' });
+      }
+    });
+  const revisions = ['adminEdit', 'reprice', 'setActualQuantity', 'partialFulfilment'].filter((name) => orders[name]);
   return {
     ...(onboarding
       ? {
@@ -427,6 +436,7 @@ export function withNotices({
       : {}),
     orders: {
       ...orders,
+      ...Object.fromEntries(revisions.map((name) => [name, newTotal(name)])),
       placeOrder: after(orders, 'placeOrder', async (r) => {
         await notifier.order('ORDER_PLACED', dataOf(r)?.id, { version: dataOf(r)?.version });
         if (dataOf(r)?.status === 'PENDING_APPROVAL') await notifier.orderAwaitingReview(dataOf(r)?.id, { version: dataOf(r)?.version });

@@ -346,3 +346,23 @@ test('recorded cash asks the customer to confirm; only a confirmed payment says 
   ]);
   assert.equal(STATUS_WORDS.CASH_TO_CONFIRM.en, 'recorded, please confirm it');
 });
+
+test('a staff change that leaves a new total waiting tells the customer; one that changes no price does not', async () => {
+  const calls = [];
+  const notifier = { order: async (...args) => calls.push(args) };
+  const change = async (pending) => ({ status: 200, data: { id: 'o9', version: 4, ...(pending ? { pendingPrice: {} } : {}) } });
+  const noop = () => {};
+  const orders = { placeOrder: noop, edit: noop, approve: noop, reject: noop, staffMove: noop };
+  Object.assign(orders, { adminEdit: change, reprice: change, setActualQuantity: change, partialFulfilment: change });
+  const w = withNotices({
+    orders,
+    tickets: { escalate: noop, reply: noop, resolve: noop, reopen: noop },
+    grievances: { acknowledge: noop, escalate: noop, resolve: noop },
+    notifier,
+  });
+  for (const name of ['adminEdit', 'reprice', 'setActualQuantity', 'partialFulfilment']) await w.orders[name](false);
+  assert.equal(calls.length, 0);
+  for (const name of ['adminEdit', 'reprice', 'setActualQuantity', 'partialFulfilment']) await w.orders[name](true);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls[0], ['ORDER_STATUS_CHANGED', 'o9', { version: 4, statusKey: 'NEW_PRICE' }]);
+});

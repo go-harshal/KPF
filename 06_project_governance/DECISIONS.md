@@ -1046,3 +1046,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 - The customer's in-app notice uses the existing "Cash request" and "Payment confirmed" events, sent only if the Super Admin has published wording for them.
 
 **Not covered.** Cash collected by Marketing (needs invoices); approve, reject, dispute, reverse and correct operations; invoice and ledger posting (no invoice is raised, so the GST invoice must be issued outside the application); part or advance payment; evidence photo and location; undoing a confirmed entry; an alert to the farm when a customer denies. Hindi text added here is not reviewed.
+
+## D-0282 — Tell the customer when a new total waits for them (2026-12-22)
+
+**Requirement.** PRD 10.5 (price change needs acceptance); PRD 17.5 (order status notifications).
+
+**Decision (mine).** When staff change quantities, reprice, set an actual quantity or fulfil part of an order and the total has to be accepted, the existing "Order status" in-app notice is sent with the words "changed, please accept the new total". It is sent only if the Super Admin has published wording for that event.
+
+**Not covered.** Push, SMS and e-mail (no sender). Hindi words not reviewed. No notice for account registration or deactivation in the app: those people cannot use the inbox.
