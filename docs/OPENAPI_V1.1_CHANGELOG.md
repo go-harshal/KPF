@@ -427,3 +427,4 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.86
 
 - New field `orderable` on products (request and resource): shown and orderable are separate settings (D-0297). A line for a product that cannot be ordered answers 422 `NOT_ORDERABLE`.
+- A saved cart line for such a product carries `orderable: false` and keeps its name.

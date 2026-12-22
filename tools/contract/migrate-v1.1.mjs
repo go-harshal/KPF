@@ -4182,7 +4182,8 @@ S.ProductMutationRequest.properties.orderable = {
     'Whether customers can order it. Separate from visibility. Left out on a change, the saved setting stays; a new product can be ordered.',
 };
 S.ProductResource.properties.orderable = { type: 'boolean' };
-note('N77 draft.86: ProductResource and ProductMutationRequest carry orderable (D-0297)');
+S.CartLineResource.properties.orderable = { type: 'boolean', description: 'Present and false when this line can no longer be ordered.' };
+note('N77 draft.86: ProductResource, ProductMutationRequest and CartLineResource carry orderable (D-0297)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +

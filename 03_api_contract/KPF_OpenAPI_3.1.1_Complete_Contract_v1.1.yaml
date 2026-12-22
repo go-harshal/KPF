@@ -23593,6 +23593,9 @@ components:
           type: integer
         variantName:
           $ref: "#/components/schemas/BilingualText"
+        orderable:
+          type: boolean
+          description: Present and false when this line can no longer be ordered.
       additionalProperties: false
     OrderResource:
       type: object

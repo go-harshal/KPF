@@ -1,16 +1,21 @@
 # Deployment plan to 5 January 2027
 
-Written 22 December 2026. Server steps are in `deploy/RUNBOOK.md`; this page says what is ready, what is not, what only the owner can
+Written 22 December 2026, updated the same day. Server steps are in `deploy/RUNBOOK.md`; this page says what is ready, what is not, what only the owner can
 supply, and by when.
 
 ## 1. What works today
 
-Run end to end on a real server stack (API, worker, web app, database, browser and the app's own code) with test data:
+Run end to end on a full local stack (API, worker, web app, database, browser and the app's own code) with test data. CI also builds
+the server images and starts them.
 
 - Super Admin set-up with two-step sign-in; staff invitation for the other three roles; password reset.
-- Places, units, categories, products with pictures and served PIN codes, prices, opening stock.
+- Places, units, categories, products with pictures and served PIN codes, prices, opening stock; file imports for products, prices,
+  opening stock and customer opening balances.
 - Customer sign-up (in the app, or started by staff and finished by the customer from a one-time link), email check, approval.
-- Order, review and approval, order status for the customer, coupons, advertisements, support tickets, published legal texts.
+- Order, review and approval, coupons and offers, advertisements, support tickets, grievances, published legal texts.
+- **Cash at the counter** (off until the Super Admin switches it on): record, confirm, stock goes down, ready, collected.
+- Customer and business statements, dashboard, sales reports, exports, audit log.
+- In-app notices, switched on in one step under **Notifications**.
 - The WhatsApp button.
 
 Not yet run anywhere: a real hosting server, a real email provider, a real Android phone, the file scanner.
@@ -19,11 +24,10 @@ Not yet run anywhere: a real hosting server, a real email provider, a real Andro
 
 | Gap | Effect at launch |
 |---|---|
-| Cash collection, invoices, ledgers | **An order stops at "payment pending". No sale can be completed and stock never goes down.** |
-| Online payment in the app (the server side of Razorpay exists; the app has no checkout step) | No card or UPI payment. |
-| Push notifications (no sender, no Firebase in the app) | Customers see updates inside the app and by email only. |
-| Portal screens for audit export, deleting a user, resolving a stock exception | Not reachable from the portal. |
-| Imports other than opening stock | Data is typed in. |
+| Invoices | A counter-cash sale completes without a tax invoice from the system. **Ask your GST adviser how you will invoice until then.** |
+| Online payment (the server side of Razorpay exists; the app has no checkout step) and refunds | Cash at the counter only. |
+| Cash collected by Marketing staff | Only the Super Admin records counter cash. |
+| Push notifications, and email or SMS copies of order notices | Customers see order updates in the app. Sign-up, activation and password emails are built. |
 | iOS release | Android only. |
 | WhatsApp logo | The button shows the word "WhatsApp". |
 
@@ -33,7 +37,7 @@ In order of urgency. "By" is the last safe day, leaving time to test before 5 Ja
 
 | # | Needed | By | Why |
 |---|---|---|---|
-| 1 | **Decision: build cash collection and invoices now, with legal name, GSTIN and address left blank in the settings until you fill them?** | 23 Dec | Without them no order can finish. It is the largest remaining piece. |
+| 1 | Invoice details: legal name, GSTIN, address, FSSAI number, invoice numbering, and payment gateway keys | when ready | Invoices and online payment start once you supply these. |
 | 2 | **Decision: how the Android app reaches customers.** A *new personal* Google Play account must first run a 14-day closed test with 12 testers, then apply. Starting 23 December that ends on 6 January at the earliest, so it cannot meet 5 January. Use an organisation account (business verification takes time, start now), an existing account that is exempt, or give the APK file to customers directly for the first weeks. | 23 Dec | Fixed waiting times that nobody can shorten. |
 | 3 | Email account: SMTP host, user, password, sender address on your domain, with SPF and DKIM | 26 Dec | The server refuses to start without it. Sign-up, activation and password reset all need it. |
 | 4 | Server, domain name, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
@@ -61,31 +65,32 @@ Never send these by chat or email, and never commit them.
 
 | File | What is in it |
 |---|---|
-| `deploy/.env` (copy `deploy/env.production.example`) | Domain, database address, two secrets you generate, email account, file scanner choice, public contact email, Razorpay keys (leave empty for now), complaint and privacy periods |
+| `deploy/.env` (copy `deploy/env.production.example`) | Domain, database address, two secrets you generate, email account, file scanner choice, public contact email, the leaked-password check, Razorpay keys (leave empty for now), complaint and privacy periods |
 | `apps/mobile/release.env` (copy `release.env.example`) | Server address, app version, upload key and its passwords |
 
 Entered in the web portal after the first start, not in a file: places, Terms, Privacy Notice, Contact text, WhatsApp number,
-low-stock number, units, categories, products, prices, stock, coupons, advertisements, staff.
+low-stock number, the counter cash switch, the notice wording, units, categories, products, prices, stock, coupons, advertisements, staff.
 
 ## 6. Dates
 
 | Date | Owner | Development |
 |---|---|---|
-| 22–23 Dec | Decisions 1 and 2; order server, domain, email, database | Cash collection and invoices, if approved |
-| 24–27 Dec | Email, server, upload key, logo | Finish cash and invoices; remaining portal screens |
+| 22–23 Dec | Decision 2; order server, domain, email, database | Remaining items that need nothing from you |
+| 24–27 Dec | Email, server, upload key, logo | Fix what CI and the journey show |
 | 28–29 Dec | PIN list, legal texts, second manager | First start on the real server; fix what it shows; test email delivery |
 | 30–31 Dec | Products, prices, stock; Hindi review | Release APK; test on real Android phones; backup and restore test |
 | 1–2 Jan | Trial orders with a few staff and customers | Fix faults |
 | 3–4 Jan | Go / no-go | Freeze; final backup |
 | 5 Jan | Open to customers | Watch logs and email delivery |
 
-These dates depend on the decisions and accounts above arriving on time.
+These dates depend on the accounts and details above arriving on time.
 
 ## 7. Go / no-go check
 
 1. `https://<domain>/api/v1/health` answers, and both containers are "healthy".
 2. A sign-up email, an activation email and a password reset arrive in a real inbox (not spam).
-3. One customer registers on a real phone, is approved, orders, and the order is completed with payment and invoice.
+3. One customer registers on a real phone, is approved, orders, pays at the counter and collects; you have issued the invoice the way
+   your adviser told you to.
 4. A database backup has been restored once into a spare database.
 5. Terms, Privacy Notice and Contact pages show the final text.
 6. The Super Admin's and General Manager's recovery codes are stored safely.

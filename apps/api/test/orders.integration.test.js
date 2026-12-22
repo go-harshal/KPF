@@ -651,6 +651,13 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
     test('it stays visible, takes no new cart, quote or order, and an order already placed can still be approved', async () => {
       const placed = await newOrder();
       const quoted = await getQuote();
+      const saved = await call('GET', '/cart', { token: cust.token });
+      const version = saved.status === 200 ? saved.json.data.priceVersion : undefined;
+      const kept = await call('PUT', '/cart', {
+        token: cust.token,
+        body: basket(cust, version === undefined ? {} : { expectedVersion: version }),
+      });
+      assert.equal(kept.status, 200, JSON.stringify(kept.json));
       await setOrderable(false);
       try {
         const shown = await call('GET', `/catalogue/products/${eggs}?addressId=${cust.addressId}&customerType=TRADER`, {
@@ -658,6 +665,11 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
         });
         assert.equal(shown.status, 200, JSON.stringify(shown.json));
         assert.equal(shown.json.data.orderable, false);
+        const cart = (await call('GET', '/cart', { token: cust.token })).json.data;
+        const line = cart.lines.find((l) => l.productId === eggs);
+        assert.equal(line.orderable, false);
+        assert.ok(line.productName, 'the line is still named');
+        assert.equal(line.unitPricePaise, undefined);
         for (const [method, path] of [
           ['POST', '/orders/quote'],
           ['PUT', '/cart'],

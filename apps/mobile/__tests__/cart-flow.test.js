@@ -42,7 +42,7 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
       availability: 'AVAILABLE',
       unitPricePaise: PRICES[l.productId],
       lineTotalPaise: Math.round(PRICES[l.productId] * Number(l.quantity)),
-    }));
+    })).map(l => (st.notOrderable === l.productId ? { ...l, orderable: false, unitPricePaise: undefined, lineTotalPaise: undefined } : l));
     const applied = (c.couponCodes ?? []).filter(x => x === 'SAVE5');
     const subtotal = lines.reduce((s, l) => s + l.lineTotalPaise, 0);
     const discount = applied.length ? 500 : 0;
@@ -625,4 +625,14 @@ test('P1-560 a cart whose address is gone is emptied against the default address
   await press(renderer, 'cart-empty-confirm');
   expect(calls(server, 'PUT /cart').pop().body.addressId).toBe('a1');
   expect(byTestId(renderer, 'cart-empty').length).toBeGreaterThan(0);
+});
+
+test('a saved line that can no longer be ordered says so in the cart (D-0297)', async () => {
+  const { st, routes } = shop();
+  st.cart = { addressId: 'a1', selectedCustomerType: 'TRADER', lines: [{ productId: 'p1', quantity: '2', unitCode: 'TRAY' }], couponCodes: [] };
+  st.notOrderable = 'p1';
+  const { renderer } = await open(routes);
+  await press(renderer, 'catalogue-cart');
+  expect(textOf(renderer)).toContain('This product is not taking orders right now. Remove it from the cart.');
+  expect(textOf(renderer)).not.toContain('There is no price for this item');
 });

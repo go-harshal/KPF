@@ -153,7 +153,8 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
       const p = prods.get(l.productId);
       if (!p) return fail('invalid', 'PRODUCT_NOT_AVAILABLE');
       // Switching ordering off stops new carts and orders; staff can still approve and correct an order already placed.
-      if (p.orderable === false && !existingOrder) return fail('invalid', 'NOT_ORDERABLE');
+      // the name goes with the refusal so a saved cart can still say which line it is
+      if (p.orderable === false && !existingOrder) return { ...fail('invalid', 'NOT_ORDERABLE'), productName: p.name };
       if (l.unitCode !== p.unitCode) return fail('invalid', 'UNIT_DIFFERS_FROM_PRODUCT');
       const active = p.variants.filter((v) => v.isActive);
       let variant = null;

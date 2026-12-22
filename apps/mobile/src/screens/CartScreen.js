@@ -169,7 +169,7 @@ export default function CartScreen({ navigation }) {
             return (
               <View key={key} testID={`cart-line-${key}`} style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
                 <LineSummary line={line} />
-                {!priced ? <AppText variant="small" tone="danger">{t('cart_noPriceLine')}</AppText> : null}
+                {!priced ? <AppText variant="small" tone="danger">{t(line.orderable === false ? 'cart_err_notOrderable' : 'cart_noPriceLine')}</AppText> : null}
                 {line.availability === 'UNAVAILABLE' ? <AppText variant="small" tone="muted">{t('cart_stockNote')}</AppText> : null}
                 <View style={styles.controls}>
                   <Pressable

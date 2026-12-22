@@ -256,6 +256,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       return {
         productId: l.productId,
         ...(i?.productName ? { productName: i.productName } : {}),
+        ...(i?.reason === 'NOT_ORDERABLE' ? { orderable: false } : {}),
         ...(l.variantId ? { variantId: l.variantId } : {}),
         ...(i?.variantName ? { variantName: i.variantName } : {}),
         quantity: l.quantity,
