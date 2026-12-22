@@ -625,3 +625,8 @@ which cannot be a public address). Anything else is still refused.
 - `effectiveTo: null` on a change now removes the end date. Before, it was ignored, so ended access could not be restored without inventing a date.
 - The screen sends the last day of access as the end of that day in Indian time. Giving codes again after access ended starts it from now.
 
+## D-0238 — Interim launcher icon (2026-12-22)
+
+The Android app had the React Native template icon. It now shows "KPF" on the brand green, the same mark the app's screens show. It is a
+stand-in: the owner supplies the logo (PRD: logo approved by Super Admin). The 512 px store icon is `apps/mobile/store/play-icon-512.png`.
+
