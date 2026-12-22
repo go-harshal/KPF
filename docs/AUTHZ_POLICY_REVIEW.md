@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 24, self 11, customer 56, management 190, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
+Operations by kind: public 24, self 11, customer 56, management 190, deprecated 1, handoff 4. Policy grants by basis: PRD 58, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
 
 ## 2. Policy table
 
@@ -63,6 +63,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | orders | GM | read,write,decide | ALL |  | PRD | 6.6 orders row; 6.3 |
 | orders | AM | read | ALL |  | PRD | 6.6 orders row |
 | orders | MK | read | MARKETING_SCOPE |  | PRD | 6.5; 6.6 orders row |
+| actualWeight | SA | write | ALL |  | PRD | 10.4 "Super Admin is the responsible role for recording the actual measured weight"; G-13 |
 | inventory | SA | read,decide,configure | ALL |  | PRD | 6.6 inventory row "Configure/approve" |
 | inventory | SA | create,write | ALL |  | OWNER | Q-04: Super Admin handles all inventory actions (6.6 inventory row); no self-approval still applies |
 | inventory | GM | read,create,write,decide | ALL |  | PRD | 6.6 inventory row "Create/approve subject to no self-approval"; 6.3 |
@@ -119,7 +120,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 
 Functions with no row for a role deny that role. `auditLog` has no General Manager row on purpose (PRD 6.6: "No unless explicitly granted"): a Super Admin grant adds it.
 
-Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; cashBankReference.create/write/decide/override only for SA; managementMfaReset.create/write/decide/override only for SA; managementMfaRequirement.create/write/decide/override only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
+Non-grantable (a per-user grant of these is ignored): basePrice.create/write only for SA GM; basePrice.decide only for SA GM; actualWeight.create/write/decide/override only for SA; cashBankReference.create/write/decide/override only for SA; managementMfaReset.create/write/decide/override only for SA; managementMfaRequirement.create/write/decide/override only for SA; refunds.read/create/decide only for SA; exports.read/create only for SA; auditLog.create/write/decide/override/delete only for nobody; *.delete only for SA; *.configure only for SA.
 
 Upload purposes (management): PRODUCT_IMAGE -> needs create on catalogue; AD_BANNER -> needs create on advertisements; BRAND_LOGO -> needs create on settings; PROFILE_IMAGE -> needs create on endUsers or onboardingDrafts or managementAccounts; TICKET_ATTACHMENT -> needs create on tickets; IMPORT_FILE -> needs create on imports; INVOICE -> needs create on invoices.
 
@@ -260,6 +261,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_inventory_stock_counts | SA GM AM | SA GM | too wide: AM |
 | post_admin_inventory_stock_counts_id_submit | SA GM AM | SA GM | too wide: AM |
 | post_admin_inventory_stock_counts_id_reconcile | SA GM AM | SA GM | too wide: AM |
+| post_admin_orders_id_set_actual_quantity | SA GM | SA | too wide: GM |
 | get_admin_orders_id | SA GM | SA GM AM MK | too narrow: AM MK |
 | post_admin_payments_id_reconcile | SA GM AM MK | SA | too wide: GM AM MK |
 | get_admin_payments_reconciliation | SA GM AM MK | SA GM AM | too wide: MK |
@@ -308,7 +310,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | put_admin_notification_routing | SA GM | SA | too wide: GM |
 | get_admin_notification_providers | SA GM AM | SA | too wide: GM AM |
 
-82 of 150 management operations that existed in draft.1 differ: 67 had a role the PRD does not give, 15 lacked a role the PRD gives.
+83 of 150 management operations that existed in draft.1 differ: 68 had a role the PRD does not give, 15 lacked a role the PRD gives.
 
 ## 6. Operation matrix
 
@@ -424,7 +426,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_orders_id_reject | management | orders.decide | SA GM | approval |
 | post_admin_orders_id_reprice | management | orders.write | SA GM |  |
 | post_orders_id_price_acceptance | customer |  | customer (active) | owned |
-| post_admin_orders_id_set_actual_quantity | management | orders.write | SA GM |  |
+| post_admin_orders_id_set_actual_quantity | management | actualWeight.write | SA |  |
 | post_admin_orders_id_partial_fulfilment | management | orders.write | SA GM |  |
 | post_admin_orders_id_ready_for_pickup | management | orders.write | SA GM |  |
 | post_admin_orders_id_collected | management | orders.write | SA GM |  |
