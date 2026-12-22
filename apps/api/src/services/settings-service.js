@@ -5,6 +5,7 @@ import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { LOCATION_CODE } from '../db/inventory.js';
 import { SETTINGS } from '../db/settings.js';
+import { TICKET_PRIORITIES } from '../db/tickets.js';
 import { parseIfMatch } from '../db/version.js';
 import { MASK_FIELDS } from './masking.js';
 
@@ -87,6 +88,25 @@ const KEYS = Object.freeze({
       return { fields: MASK_FIELDS.filter((f) => fields.includes(f)) };
     },
   }),
+  // PRD 18.3: hours in which a ticket should get its first answer and be resolved, per priority (D-0267). No figure is built in.
+  TICKET_TARGETS: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'targets') throw 'FIELDS_NOT_ALLOWED';
+      const { targets } = value;
+      if (!targets || typeof targets !== 'object' || Object.keys(targets).sort().join() !== [...TICKET_PRIORITIES].sort().join())
+        throw 'TARGETS_NOT_VALID';
+      const hours = (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= MAX_TARGET_HOURS);
+      const out = {};
+      for (const priority of TICKET_PRIORITIES) {
+        const row = targets[priority];
+        if (!row || Object.keys(row).sort().join() !== 'resolveHours,respondHours') throw 'TARGETS_NOT_VALID';
+        if (!hours(row.respondHours) || !hours(row.resolveHours)) throw 'TARGETS_NOT_VALID';
+        out[priority] = { respondHours: row.respondHours, resolveHours: row.resolveHours };
+      }
+      return { targets: out };
+    },
+  }),
   // PRD 18.1, 25: the categories offered on a new support request (D-0257). A ticket stores the English name.
   TICKET_CATEGORIES: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -101,6 +121,7 @@ const KEYS = Object.freeze({
     },
   }),
 });
+const MAX_TARGET_HOURS = 720; // 30 days; an engineering bound, not a business figure
 const WHATSAPP_NUMBER = /^\+[1-9][0-9]{9,14}$/;
 const validation = (path, message) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
@@ -124,6 +145,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     async lowStockThreshold() {
       const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
       return row ? row.value.quantity : null;
+    },
+    /** Response and resolution targets by priority, or null while none are saved. */
+    async ticketTargets() {
+      const row = await rows.findOne({ key: 'TICKET_TARGETS' });
+      return row?.value.targets ?? null;
     },
     /** The kinds of detail masked for Assistant Managers; none until the Super Admin chooses. */
     async maskedFields() {

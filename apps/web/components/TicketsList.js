@@ -137,7 +137,11 @@ export default function TicketsList({ lang }) {
                   <td>
                     {k.customerName ? (k.customerBusinessName ? `${k.customerName} (${k.customerBusinessName})` : k.customerName) : '-'}
                   </td>
-                  <td>{t[`tstatus_${k.status}`] ?? k.status}</td>
+                  <td>
+                    {t[`tstatus_${k.status}`] ?? k.status}
+                    {k.responseOverdue && <strong className="overdue">{t.tt_answerLate}</strong>}
+                    {k.resolutionOverdue && <strong className="overdue">{t.tt_resolveLate}</strong>}
+                  </td>
                   <td>{t[`tprio_${k.priority}`] ?? k.priority}</td>
                   <td>{k.category ?? '-'}</td>
                   <td>{k.assignee?.displayName ?? t.tk_unassigned}</td>

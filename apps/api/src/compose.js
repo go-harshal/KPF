@@ -183,7 +183,7 @@ export function buildApp({
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });
   const devices = createDeviceService({ db, clock });
-  const baseTickets = createTicketService({ client, db, clock });
+  const baseTickets = createTicketService({ client, db, clock, targets: () => settingsService.ticketTargets() });
   const privacy = createPrivacyRequestService({ client, db, config: env, clock });
   const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });
   // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).

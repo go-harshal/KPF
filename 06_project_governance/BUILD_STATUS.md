@@ -745,6 +745,8 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0264 (2026-12-22).** Eight more dashboard figures. CI run 51047471377 passed.
 
-**D-0265 (2026-12-22).** Delete a staff account (contract 1.1.0-draft.69). CI result pending.
+**D-0265 (2026-12-22).** Delete a staff account (contract 1.1.0-draft.69). CI run 51048969386 passed.
 
 **D-0266 (2026-12-22).** Delete a customer account, for accounts with nothing to keep (contract 1.1.0-draft.70, 267 operations). CI result pending.
+
+**D-0267 (2026-12-22).** Support response and resolution targets (PRD 18.3; contract 1.1.0-draft.71). The Super Admin enters hours per priority in Settings; staff see due times and overdue labels on the ticket list and ticket. Nothing is built in, nothing escalates by itself. API ticket tests 11/11, web rule tests 5/5 and the browser subset ran locally. CI result pending.

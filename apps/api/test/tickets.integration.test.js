@@ -604,4 +604,39 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
       [['STAFF', 'Call the supplier tomorrow.']],
     );
   });
+
+  test('ticket targets: none until saved; then staff see due times and what is overdue, customers see neither (D-0267)', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    assert.equal((await detail(t.id)).json.data.ticket.responseDueAt, undefined, 'no figures are built in');
+    const none = { respondHours: null, resolveHours: null };
+    const targets = { LOW: none, NORMAL: { respondHours: 2, resolveHours: 48 }, HIGH: none, URGENT: none };
+    const save = (role, value) => call('PATCH', '/admin/settings/TICKET_TARGETS', { token: as(role), body: { value } });
+    assert.equal((await save('GENERAL_MANAGER', { targets })).status, 404, 'Super Admin only');
+    for (const bad of [{ targets: { NORMAL: none } }, { targets: { ...targets, LOW: { respondHours: 0, resolveHours: null } } }])
+      assert.equal((await save('SUPER_ADMIN', bad)).status, 422);
+    const saved = await save('SUPER_ADMIN', { targets });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+
+    // three hours old: the first reply is late, the resolution is not
+    const createdAt = new Date(Date.now() - 3 * 3_600_000);
+    await ctx.db.collection('tickets').updateOne({ _id: new ObjectId(t.id) }, { $set: { createdAt } });
+    let k = (await detail(t.id)).json.data.ticket;
+    assert.equal(k.responseDueAt, new Date(createdAt.getTime() + 2 * 3_600_000).toISOString());
+    assert.deepEqual([k.responseOverdue, k.resolutionOverdue], [true, false]);
+    const row = (await call('GET', '/admin/tickets?limit=100', { token: as('SUPER_ADMIN') })).json.items.find((x) => x.id === t.id);
+    assert.equal(row.responseOverdue, true);
+    const mine = await call('GET', `/tickets/${t.id}`, { token: who.token });
+    assert.equal(mine.status, 200);
+    assert.ok(!JSON.stringify(mine.json).includes('Overdue') && !JSON.stringify(mine.json).includes('DueAt'));
+
+    assert.equal((await reply(t.id, 'SUPER_ADMIN')).status, 200);
+    k = (await detail(t.id)).json.data.ticket;
+    assert.equal(k.responseOverdue, undefined, 'answered');
+    assert.equal(k.resolutionOverdue, false);
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
+    assert.equal((await detail(t.id)).json.data.ticket.resolutionDueAt, undefined, 'resolved');
+    assert.equal((await act(t.id, 'reopen', { reason: 'Still not right' }, 'SUPER_ADMIN')).status, 200);
+    assert.equal((await detail(t.id)).json.data.ticket.resolutionDueAt, undefined, 'no rule for reopened tickets');
+  });
 });

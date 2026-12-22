@@ -283,6 +283,10 @@ a {
   color: var(--kpf-ink);
   font: inherit;
 }
+.overdue {
+  display: block;
+  color: var(--kpf-danger);
+}
 .table-note {
   min-height: 1.5rem;
 }

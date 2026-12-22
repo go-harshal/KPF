@@ -410,6 +410,7 @@ def account(page, watch, state):
     page.wait_for_selector('text=This device'); settle(page)
     expect_clean(page, watch, 'signed-in devices')
     staff_delete(page, watch, state)
+    ticket_targets(page, watch, state)
 
 def staff_delete(page, watch, state):
     """PRD 7.6: a staff account is deactivated and then deleted for good."""
@@ -437,6 +438,20 @@ def staff_delete(page, watch, state):
     assert page.get_by_role('link', name=name).count() == 0, 'the deleted account is still listed'
     watch.problems = [p for p in watch.problems if 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 POST' not in p]
     expect_clean(page, watch, 'delete a staff account')
+
+def ticket_targets(page, watch, state):
+    """The Super Admin sets a response target; the setting survives a reload and the ticket list still opens (D-0267)."""
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    form = page.locator('form[aria-labelledby=tt-h]')
+    form.locator('input[name=NORMAL_respondHours]').fill('1')
+    form.locator('input[name=NORMAL_resolveHours]').fill('24')
+    form.get_by_role('button', name='Save').click()
+    page.wait_for_selector('form[aria-labelledby=tt-h] [role=status]:has-text("Saved.")', timeout=15000)
+    page.reload(); settle(page)
+    assert page.locator('form[aria-labelledby=tt-h] input[name=NORMAL_resolveHours]').input_value() == '24'
+    page.goto(f'{WEB}/portal/tickets'); settle(page)
+    watch.problems = [p for p in watch.problems if '404 GET /bff/api/admin/settings/' not in p]  # never saved = not set
+    expect_clean(page, watch, 'ticket targets')
 
 def assisted(browser, page, watch, state):
     """PRD 7.3: staff write a draft, the customer opens the one-time link on their own phone, confirms the email and submits; staff approve."""

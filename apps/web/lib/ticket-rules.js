@@ -26,3 +26,20 @@ export const assigneeRolesFor = (level) => Object.keys(TICKET_ROLE_RANK).filter(
 
 /** The levels a ticket may be escalated to from this one: higher levels only, and only L2 and L3 exist as targets. */
 export const escalationTargets = (level) => [2, 3].filter((l) => l > level);
+
+export const TARGET_PRIORITIES = Object.freeze(['URGENT', 'HIGH', 'NORMAL', 'LOW']);
+
+/** Hours typed per priority; blank means no target. { ok, value } or { ok: false }. `read(name)` returns the field's text. */
+export function checkTargetsForm(read) {
+  const targets = {};
+  for (const priority of TARGET_PRIORITIES) {
+    const row = {};
+    for (const field of ['respondHours', 'resolveHours']) {
+      const text = String(read(`${priority}_${field}`) ?? '').trim();
+      if (text !== '' && !(/^[0-9]{1,3}$/.test(text) && Number(text) >= 1 && Number(text) <= 720)) return { ok: false };
+      row[field] = text === '' ? null : Number(text);
+    }
+    targets[priority] = row;
+  }
+  return { ok: true, value: { targets } };
+}

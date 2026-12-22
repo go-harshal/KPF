@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.70';
+d.info.version = '1.1.0-draft.71';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3562,6 +3562,17 @@ note('N58 draft.69: staff account deletion answers the id and time of deletion (
   added.push('post_admin_customers_id_delete');
 }
 note('N59 draft.70: new operation post_admin_customers_id_delete, permanent deletion of a customer account (D-0266)');
+// Ticket response and resolution targets (PRD 18.3, D-0267).
+for (const [name, type, text] of [
+  ['responseDueAt', 'string', 'Staff only. When the first staff reply is due; present while a customer ticket still waits for one.'],
+  ['responseOverdue', 'boolean', 'Staff only. True when responseDueAt has passed.'],
+  ['resolutionDueAt', 'string', 'Staff only. When the ticket should be resolved; present while it is open and was not reopened.'],
+  ['resolutionOverdue', 'boolean', 'Staff only. True when resolutionDueAt has passed.'],
+])
+  S.TicketResource.properties[name] = { type, ...(type === 'string' ? { format: 'date-time' } : {}), description: text };
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3).';
+note('N60 draft.71: ticket response and resolution targets; due and overdue fields on staff tickets (D-0267)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4008,7 +4019,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.70:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.71:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

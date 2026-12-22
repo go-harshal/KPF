@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { authz } from '@kpf/shared';
-import { TICKET_ROLE_RANK, assigneeRolesFor, canActOnTicket, canAssignTickets, escalationTargets } from '../lib/ticket-rules.js';
+import {
+  TICKET_ROLE_RANK,
+  assigneeRolesFor,
+  canActOnTicket,
+  canAssignTickets,
+  checkTargetsForm,
+  escalationTargets,
+} from '../lib/ticket-rules.js';
 
 const az = authz.createAuthorizer({ stepUpMaxAgeSeconds: 300, criticalStepUpMaxAgeSeconds: 120, clock: () => 1_800_000_000_000 });
 const person = (role) => ({
@@ -60,4 +67,13 @@ test('ticket assignee roles and escalation targets', () => {
   assert.deepEqual(escalationTargets(1), [2, 3]);
   assert.deepEqual(escalationTargets(2), [3]);
   assert.deepEqual(escalationTargets(3), []);
+});
+
+test('ticket targets form: blank means none; only whole hours from 1 to 720', () => {
+  const read = (values) => checkTargetsForm((name) => values[name]);
+  const ok = read({ NORMAL_respondHours: ' 4 ', NORMAL_resolveHours: '72' });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.value.targets.NORMAL, { respondHours: 4, resolveHours: 72 });
+  assert.deepEqual(ok.value.targets.URGENT, { respondHours: null, resolveHours: null });
+  for (const bad of ['0', '721', '1.5', '-1', 'x']) assert.equal(read({ LOW_resolveHours: bad }).ok, false, bad);
 });

@@ -179,6 +179,10 @@ export default function TicketDetail({ lang, id, role }) {
             {fact(t.tk_assignee, k.assignee?.displayName ?? t.tk_unassigned)}
             {fact(t.tk_level, k.escalationLevel ?? '-')}
             {fact(t.tk_created, formatWhen(k.createdAt, lang))}
+            {k.responseDueAt &&
+              fact(t.tt_answerBy, `${formatWhen(k.responseDueAt, lang)}${k.responseOverdue ? ` · ${t.tt_answerLate}` : ''}`)}
+            {k.resolutionDueAt &&
+              fact(t.tt_resolveBy, `${formatWhen(k.resolutionDueAt, lang)}${k.resolutionOverdue ? ` · ${t.tt_resolveLate}` : ''}`)}
             {k.orderId && (
               <div className="fact">
                 <dt>{t.td_order}</dt>

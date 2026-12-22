@@ -51,7 +51,7 @@ function toTicketResource(t, { staff }) {
   };
 }
 
-export function createTicketService({ client, db, clock = () => new Date() }) {
+export function createTicketService({ client, db, clock = () => new Date(), targets = async () => null }) {
   const tickets = db.collection(TICKETS);
   const messages = db.collection(TICKET_MESSAGES);
   const orders = db.collection(ORDERS);
@@ -103,6 +103,34 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
       return p ? { ...r, customerName: p.fullName, customerBusinessName: p.businessName } : r;
     });
   }
+  // Staff see when a ticket should have had its first answer and been resolved, and whether that time has passed (D-0267). Calendar
+  // hours from when the ticket was opened. A target is shown only while it still applies: the answer target until a staff member
+  // replies (customer tickets only), the resolution target until the ticket is resolved. A reopened ticket has no resolution target,
+  // because the rules for reopening are not decided.
+  async function withTargets(rows, resources) {
+    const policy = await targets();
+    if (!policy || rows.length === 0) return resources;
+    const answered = new Set(
+      (
+        await messages
+          .aggregate([{ $match: { ticketId: { $in: rows.map((t) => t._id) }, authorType: 'STAFF' } }, { $group: { _id: '$ticketId' } }])
+          .toArray()
+      ).map((m) => String(m._id)),
+    );
+    const now = clock();
+    return resources.map((r, i) => {
+      const t = rows[i];
+      const { respondHours, resolveHours } = policy[t.priority] ?? {};
+      const out = { ...r };
+      const due = (hours) => new Date(t.createdAt.getTime() + hours * 3_600_000);
+      if (t.status === 'RESOLVED') return out;
+      if (respondHours && t.createdByType === 'CUSTOMER' && !answered.has(String(t._id)))
+        Object.assign(out, { responseDueAt: iso(due(respondHours)), responseOverdue: now > due(respondHours) });
+      if (resolveHours && t.status !== 'REOPENED')
+        Object.assign(out, { resolutionDueAt: iso(due(resolveHours)), resolutionOverdue: now > due(resolveHours) });
+      return out;
+    });
+  }
   async function page(filter, query, staff) {
     const limit = parseLimit(query.limit);
     const f = { ...filter };
@@ -119,7 +147,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
     const shown = more ? rows.slice(0, limit) : rows;
     const resources = shown.map((t) => toTicketResource(t, { staff }));
     return {
-      items: staff ? await withCustomerNames(resources) : resources,
+      items: staff ? await withTargets(shown, await withCustomerNames(resources)) : resources,
       nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null,
     };
   }
@@ -336,7 +364,7 @@ export function createTicketService({ client, db, clock = () => new Date() }) {
       const _id = oidOf(id);
       const t = _id ? await tickets.findOne({ _id }) : null;
       if (!t) throw notFound();
-      const [ticket] = await withCustomerNames([toTicketResource(t, { staff: true })]);
+      const [ticket] = await withTargets([t], await withCustomerNames([toTicketResource(t, { staff: true })]));
       return { status: 200, data: { ticket, messages: await messagesOf(t._id) } };
     },
 

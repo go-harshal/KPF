@@ -881,3 +881,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Still open, for you and counsel.** What to do for a customer who has ordered. GST records must be kept (PRD 7.6 cites about 72 months), so their data needs a rule on what is kept and what is masked. Until then those requests are handled by hand. Old audit events may hold details recorded when the account was edited; they cannot be changed. Exported spreadsheets already downloaded are outside the system.
 
+
+## D-0267 — Support response and resolution targets (2026-12-22)
+
+**Gap.** PRD 18.3 asks for configurable response and resolution targets, published by the Super Admin before any SLA timer runs, with no built-in durations.
+
+**Decision (mine).** (1) Setting `TICKET_TARGETS`: whole hours (1 to 720) or none, for answer and resolution, per priority. Super Admin only. (2) Hours are calendar hours from when the ticket was opened. (3) Staff see the due time and an overdue label; customers see nothing. (4) The answer target counts only customer tickets and ends at the first staff message. The resolution target ends when resolved. A reopened ticket has no resolution target. (5) Targets are computed when read, so changing them also changes how older open tickets are shown.
+
+**Not built, needs your rules.** Working-hours calendar, automatic escalation and its intervals, reopening rules, closure requirements, and a compliance percentage in the support report. Editable ticket states and priorities are also not built.
