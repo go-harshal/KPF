@@ -14,6 +14,7 @@ import { scheduleIso } from '../lib/content-rules.js';
 import { messages } from '../lib/i18n.js';
 import { loadAll } from '../lib/lookups.js';
 import AdForm from './AdForm.js';
+import AdPreview from './AdPreview.js';
 import { Field, failureText, forField, reasonText } from './CatalogueUi.js';
 import { textIn } from './ProductsList.js';
 import useStepUp from './use-step-up.js';
@@ -436,6 +437,7 @@ export default function AdsAdmin({ lang, canCreate = false, canWrite = false, ca
               <dd>{adStatusText(t, viewing)}</dd>
             </div>
           </dl>
+          <AdPreview key={viewing.id} lang={lang} ad={viewing} />
           <div className="actions">
             <button type="button" className="button--secondary" onClick={() => setViewing(null)}>
               {t.ad_close}

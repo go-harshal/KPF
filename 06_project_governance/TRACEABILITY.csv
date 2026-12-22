@@ -36,7 +36,7 @@ PRD-9,"Product catalogue, variants and publishing",PRD v2.0 §9,,,Built,See the 
 PRD-9.1,Initial catalogue,PRD v2.0 §9.1,,,Built,Catalogue is data; the owner loads the products.
 PRD-9.2,Product configuration,PRD v2.0 §9.2,,,Built,Product editor. Variant attributes can be set through the API only.
 PRD-9.3,Product visibility and stock availability,PRD v2.0 §9.3,,,Built,Availability label and Contact us where no price applies.
-PRD-9.4,"Draft, publish and scheduled publish",PRD v2.0 §9.4; D-0275,apps/api/src/services/catalogue-publishing.js; apps/api/src/services/product-service.js; apps/api/src/services/catalogue-masters-service.js; apps/api/src/worker/jobs.js; apps/web/components/CatalogueChanges.js,P1-643 P1-644 P1-645 P1-646,Partial,"Draft, publish, schedule and restore built for content and catalogue; preview is for content and products (D-0308), not for categories or advertisements."
+PRD-9.4,"Draft, publish and scheduled publish",PRD v2.0 §9.4; D-0275,apps/api/src/services/catalogue-publishing.js; apps/api/src/services/product-service.js; apps/api/src/services/catalogue-masters-service.js; apps/api/src/worker/jobs.js; apps/web/components/CatalogueChanges.js,P1-643 P1-644 P1-645 P1-646,Partial,"Draft, publish, schedule and restore built for content and catalogue; preview is for content, products (D-0308) and advertisements (D-0314); a held category change is read in the changes list."
 PRD-10,"Pricing, quantity slabs, taxes and charges",PRD v2.0 §10,,,Built,See the rows below.
 PRD-10.1,Base price model,PRD v2.0 §10.1,,,Built,"Base price by product, type, PIN and class/slab, with history."
 PRD-10.2,Currency and price examples,PRD v2.0 §10.2,,,Built,Integer paise.

@@ -906,6 +906,10 @@ def advert(page, watch, state, starts, ends, ready):
     page.fill('#ad-from', starts); page.fill('#ad-until', ends)
     button(page, 'Save'); expect_clean(page, watch, 'advert')
     publish_from_list(page, watch, state, 'advert publish')
+    button(page, re.compile('^View'))
+    button(page, 'Preview as a customer')
+    page.wait_for_selector('#ad-preview img.banner-preview')
+    expect_clean(page, watch, 'advert preview')
     state['offerStarts'] = ready
 
 def answer_ticket(page, watch, state):

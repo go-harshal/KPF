@@ -767,6 +767,7 @@ P1-714,PRD-8.1,geography,"Remove a wrongly entered place: in use, active, wrong 
 P1-715,D-0308,geography,Product preview shows the waiting change in both languages,passed in GitHub Actions run 51168517603,e2e,PASS,apps/web/test/catalogue-changes.test.js; tools/e2e/run.py (product preview)
 P1-716,D-0309,Dashboard,"Sales by variant and by pricing class add up to the totals, on screen and in the export",passed in GitHub Actions run 51172496946,integration,PASS,apps/api/test/dashboard.integration.test.js; apps/api/test/exports.integration.test.js
 P1-717,D-0310,Ledgers,Staff opening a customer statement is recorded in the audit log,passed in GitHub Actions run 51172496946,integration,PASS,apps/api/test/payments.integration.test.js
-P1-718,D-0312,Catalogue,"Only the Super Admin adds, changes or removes a tax code or GST rate",awaiting the CI run,integration,NOT RUN,apps/api/test/catalogue.integration.test.js
+P1-718,D-0312,Catalogue,"Only the Super Admin adds, changes or removes a tax code or GST rate",passed in GitHub Actions run 51176981987,integration,PASS,apps/api/test/catalogue.integration.test.js
 P1-719,D-0313,Inventory,"A stock adjustment takes only the asker's own finished photograph, once; those who read stock see it; the Super Admin can make one compulsory",awaiting the CI run,integration,NOT RUN,apps/api/test/stock-evidence.integration.test.js
 P1-720,D-0313,Inventory,"In the browser a photograph is attached to a stock change and shows with the request",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-721,D-0314,Advertisements,"An advertisement can be read as a customer would see it, in both languages",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py

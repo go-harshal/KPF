@@ -1331,3 +1331,11 @@ place at a time, lowest level first.
 **Decision (mine).** A new upload purpose STOCK_EVIDENCE (JPEG, PNG or WebP, 5 MB), sent by whoever may ask for an adjustment (Super Admin, General Manager). An adjustment takes up to 5, each finished, sent by the person asking and used by no other adjustment. Those who may read stock (including the Assistant Manager) see them; Marketing and customers do not. A Super Admin switch (setting STOCK_EVIDENCE) makes one compulsory; it is off until switched on. Contract draft.95.
 
 **Not covered.** PDF documents as evidence; evidence on stock counts and receipts; evidence on ledger or cash entries (still refused). An accepted photograph that is never attached to a request stays in storage.
+
+## D-0314 — A customer's-eye preview of an advertisement (2026-12-23)
+
+**Requirement.** PRD 17.1: the General Manager can create, edit, preview, publish and pause.
+
+**Decision (mine).** The advertisement details panel has "Preview as a customer": the picture, title, description and button label in English and in Hindi, with the same language fallback the app uses. It is not pixel-exact to any phone.
+
+**Not covered.** A preview from inside the edit form before saving (save as draft, then preview).
