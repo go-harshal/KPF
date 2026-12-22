@@ -96,6 +96,8 @@ def tour(page, watch, lang='en'):
         SHOTS.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
         problems = watch.take() + a11y(page, href)
+        if page.viewport_size['width'] < 500 and page.evaluate('document.documentElement.scrollWidth > window.innerWidth'):
+            problems.append('the page is wider than the phone screen')
         print(f'{href:34} {heading.inner_text() if heading else "(no heading)"}')
         for p in problems + [f'alert: {a}' for a in alerts]:
             print('    !', p)
@@ -814,6 +816,11 @@ def staff_joins(browser, who, since, state):
     watch.take()
     print(f'{role} signed in')
     found = tour(page, watch, who)
+    if role == 'MARKETING':
+        # field staff work from a phone (PRD 7.3; GAP-08-01): every page of their menu again at phone width
+        page.set_viewport_size({'width': 390, 'height': 844})
+        found += tour(page, watch, f'{who}-phone')
+        page.set_viewport_size({'width': 1280, 'height': 900})
     if who == 'gm' and state.pop('assistedPending', False):
         page.goto(f'{WEB}/portal'); settle(page)
         approve_customer(page, watch, mine)

@@ -853,6 +853,21 @@ test('exhaustive: Marketing is never allowed an item operation on a foreign reco
   assert.ok(checked > 80);
 });
 
+test('exhaustive: nobody outside management is allowed any management operation', () => {
+  const outsiders = [{ kind: 'anonymous' }, customer(), { kind: 'handoff', id: 'h-1', draftId: 'd-1' }];
+  const record = { ownerId: 'c-1', createdBy: 'c-1', requestedBy: 'x', status: 'DRAFT', draftId: 'd-1' };
+  let checked = 0;
+  for (const [id, o] of Object.entries(OPERATIONS)) {
+    if (o.kind !== 'management') continue;
+    for (const p of outsiders) {
+      const d = az.authorize(p, id, { resource: record, scopeRecord: record, purpose: 'PRODUCT_IMAGE' });
+      assert.equal(d.allow, false, `${id} allowed ${p.kind}`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 3 * 140, `only ${checked} combinations checked`);
+});
+
 // ---- MFA reset (owner 2026-12-08 19:08 IST, OPEN-18) ------------------------------------------------------------------------
 test('MFA reset: Super Admin only, critical re-authentication, never grantable, and General Manager cannot reach it through managementAccounts', () => {
   const id = 'post_admin_users_id_mfa_reset';

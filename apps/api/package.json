@@ -25,7 +25,6 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
-    "mailparser": "3.15.2",
     "smtp-server": "3.21.9"
   }
 }

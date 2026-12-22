@@ -2,12 +2,12 @@
 // Dummy names and passwords only.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import mailparser from 'mailparser';
+import { text } from 'node:stream/consumers';
 import smtpServer from 'smtp-server';
 import { createSmtpTransport, smtpOptions } from '../src/email/smtp-transport.js';
+import { readMail } from '../../../tools/e2e/read-mail.mjs';
 
 const { SMTPServer } = smtpServer;
-const { simpleParser } = mailparser;
 
 function startServer({ password = 'right-pass', offerStarttls = false } = {}) {
   const received = [];
@@ -23,8 +23,8 @@ function startServer({ password = 'right-pass', offerStarttls = false } = {}) {
       return cb(null, { user: auth.username });
     },
     onData(stream, _session, cb) {
-      simpleParser(stream).then((mail) => {
-        received.push(mail);
+      text(stream).then((raw) => {
+        received.push(readMail(raw));
         cb();
       }, cb);
     },
@@ -75,11 +75,28 @@ test('smtp: a message reaches the server with the right sender, recipient, subje
     await t.send({ to: 'buyer@dummy-mail.net', subject: 'Test subject', text: 'Line one\nLine two' });
     assert.equal(srv.received.length, 1);
     const mail = srv.received[0];
-    assert.equal(mail.from.value[0].address, 'no-reply@dummy-host.net');
-    assert.equal(mail.to.value[0].address, 'buyer@dummy-mail.net');
-    assert.equal(mail.subject, 'Test subject');
+    assert.deepEqual(mail.from, ['no-reply@dummy-host.net']);
+    assert.deepEqual(mail.to, ['buyer@dummy-mail.net']);
+    assert.deepEqual(mail.subjects, ['Test subject']);
     assert.equal(mail.text.trim(), 'Line one\nLine two');
     assert.ok(srv.logins.some((l) => l.user === 'mailer'));
+  } finally {
+    t.close();
+    await srv.stop();
+  }
+});
+
+test('smtp: Hindi text and a long link arrive unchanged', async () => {
+  const srv = await startServer();
+  const t = createSmtpTransport({ host: '127.0.0.1', port: srv.port, tls: 'none', from: 'no-reply@dummy-host.net' });
+  const link = `https://portal.dummy-host.net/activate?token=${'a1B2'.repeat(30)}`;
+  try {
+    for (const body of [`नमस्ते\n${link}`, `Open this link:\n${link}`, 'केवल हिन्दी में लिखा हुआ संदेश। '.repeat(8).trim()]) {
+      await t.send({ to: 'buyer@dummy-mail.net', subject: 'खाता चालू करने के लिए अपना ईमेल पक्का करें', text: body });
+      const mail = srv.received.at(-1);
+      assert.equal(mail.text.trim(), body);
+      assert.deepEqual(mail.subjects, ['खाता चालू करने के लिए अपना ईमेल पक्का करें']);
+    }
   } finally {
     t.close();
     await srv.stop();
@@ -92,9 +109,9 @@ test('smtp: a header-injection attempt in the subject does not create a second h
   try {
     await t.send({ to: 'buyer@dummy-mail.net', subject: 'Hello\r\nBcc: attacker@dummy-mail.net', text: 'body' });
     const mail = srv.received[0];
-    assert.equal(mail.bcc, undefined);
-    assert.equal(mail.to.value.length, 1);
-    assert.ok(!mail.subject.includes('\n'));
+    assert.deepEqual(mail.bcc, []);
+    assert.deepEqual(mail.to, ['buyer@dummy-mail.net']);
+    assert.equal(mail.subjects.length, 1);
   } finally {
     t.close();
     await srv.stop();

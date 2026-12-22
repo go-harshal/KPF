@@ -835,3 +835,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Contract rule tests (GAP-05, GAP-06, GAP-15-02) and contract lint added to CI. CI result pending.
 
 2026-12-23: Product preview in the portal (D-0308). CI result pending.
+
+2026-12-23: CI security job failed on new advisories in domutils, which came only with the test-only package mailparser. The package is removed; a small reader in tools/e2e/read-mail.mjs serves the mail test and the browser journey. Added: nobody outside management is allowed any management operation (P1-018), and Marketing pages at phone width in the journey (GAP-08-01). CI result pending.

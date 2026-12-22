@@ -1,15 +1,17 @@
 // A throwaway mail server for end-to-end runs: keeps every message in memory and shows them on a local web address. Test use only.
 import http from 'node:http';
+import { text } from 'node:stream/consumers';
 import { SMTPServer } from 'smtp-server';
-import { simpleParser } from 'mailparser';
+import { readMail } from './read-mail.mjs';
 
 const mail = [];
 new SMTPServer({
   authOptional: true,
   disabledCommands: ['STARTTLS', 'AUTH'],
   onData(stream, _session, done) {
-    simpleParser(stream).then((m) => {
-      mail.push({ to: m.to?.text ?? '', subject: m.subject ?? '', text: m.text ?? '' });
+    text(stream).then((raw) => {
+      const m = readMail(raw);
+      mail.push({ to: m.to.join(', '), subject: m.subjects[0] ?? '', text: m.text });
       done();
     }, done);
   },
