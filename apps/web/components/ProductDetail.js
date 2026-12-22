@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import CatalogueChanges from './CatalogueChanges.js';
+import ProductPreview from './ProductPreview.js';
 import { textIn } from './ProductsList.js';
 import useStepUp from './use-step-up.js';
 
@@ -179,6 +180,8 @@ export default function ProductDetail({ lang, id, canWrite = false, canArchive =
             {p.storageInstructions && fact(t.prdd_storage, textIn(p.storageInstructions, lang))}
             {p.qualityInformation && fact(t.prdd_quality, textIn(p.qualityInformation, lang))}
           </dl>
+
+          <ProductPreview lang={lang} product={p} />
 
           <h2>{t.prd_variants}</h2>
           {(p.variants ?? []).length === 0 ? (

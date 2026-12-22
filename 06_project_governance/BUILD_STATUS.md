@@ -833,3 +833,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Least-privilege database role (D-0307). The restricted end-to-end run found that the worker rebuilt collections at start-up; fixed. Journey passed under the role here. CI result pending.
 
 2026-12-23: Contract rule tests (GAP-05, GAP-06, GAP-15-02) and contract lint added to CI. CI result pending.
+
+2026-12-23: Product preview in the portal (D-0308). CI result pending.

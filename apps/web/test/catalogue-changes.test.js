@@ -1,7 +1,7 @@
 // Waiting changes on products and categories (PRD 9.4; D-0275): what the screens start from and what they offer.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asEdited, canBringBack, CATEGORY_ROWS, PRODUCT_ROWS } from '../lib/catalogue-changes.js';
+import { asEdited, canBringBack, CATEGORY_ROWS, PRODUCT_ROWS, productPreview } from '../lib/catalogue-changes.js';
 import { messages } from '../lib/i18n.js';
 
 test('an edit form starts from the waiting change, and a removed optional field does not come back from the live record', () => {
@@ -56,4 +56,25 @@ test('every reason a timed publication can fail for has words in both languages'
     'NO_ACTIVE_VARIANT',
   ];
   for (const lang of ['en', 'hi']) for (const c of codes) assert.ok(messages[lang][`prdd_problem_${c}`], `${lang} prdd_problem_${c}`);
+});
+
+test('the preview shows the waiting change, lets the other language stand in, and leaves out what is empty', () => {
+  const record = {
+    sku: 'S1',
+    unitCode: 'KG',
+    name: { en: 'Old', hi: 'पुराना' },
+    variants: [{ code: 'L', name: { en: 'Large' } }],
+    imageAssetIds: ['a'],
+    pendingChanges: { content: { name: { en: 'New', hi: '' }, variants: [{ code: 'L', name: { en: 'Large' } }], imageAssetIds: ['b'] } },
+  };
+  assert.deepEqual(productPreview(record, 'hi'), {
+    name: 'New',
+    sku: 'S1',
+    unitCode: 'KG',
+    description: '',
+    storage: '',
+    quality: '',
+    variants: ['Large'],
+    pictures: ['b'],
+  });
 });

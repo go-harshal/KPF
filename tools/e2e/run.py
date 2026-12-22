@@ -193,6 +193,10 @@ def publish(page, watch):
 def go_live(page, watch):
     page.goto(f'{WEB}/portal/products'); settle(page)
     page.get_by_role('link', name=re.compile('Egg tray')).first.click(); settle(page)
+    button(page, 'Preview as a customer')
+    page.wait_for_selector('#prd-preview img.banner-preview')
+    expect_clean(page, watch, 'product preview')
+    button(page, 'Hide the preview')
     button(page, 'Publish product')
     if page.get_by_role('button', name=re.compile('Confirm|Yes')).count():
         button(page, re.compile('Confirm|Yes'))

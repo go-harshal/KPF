@@ -1283,3 +1283,11 @@ place at a time, lowest level first.
 **Decision (mine).** An optional, recommended setup: the running application uses a database user whose only role (`kpfApp`, `apps/api/src/db/app-role.js`) can add to and read ten evidence collections (audit, consent, both ledgers' entries, stock movements, payment events, ticket messages, price history, catalogue and page versions) but not change or remove them. A stronger account (`MONGODB_MIGRATE_URI`) is used only to create collections and to restore; the running API and worker never receive it. To make this possible, ledger posting now reads then inserts instead of an upsert, and the worker no longer builds collections when it starts. CI runs the whole end-to-end journey under this role.
 
 **Not covered.** It is not on by itself: the owner (or whoever deploys) makes the role and the user. On Atlas the role must be updated by hand after an update that adds collections. A database administrator can still change anything; there is no tamper detection (hash chain or external copy). The integration tests do not run under the role.
+
+## D-0308 — Product preview before publishing (2026-12-23)
+
+**Requirement.** PRD 9.4: Draft, then Preview, then Publish, as applicable.
+
+**Decision (mine).** The product page in the portal has "Preview as a customer": pictures, name, code and unit, description, storage and quality notes and variant names, in English and Hindi, including a change that is waiting to be published. No price is shown, because it depends on the customer's type and PIN code.
+
+**Not covered.** It follows the app's product page in content, not in looks. Categories and advertisements have no separate preview. The new Hindi wording needs the owner's review.

@@ -31,3 +31,23 @@ export const CATEGORY_ROWS = Object.freeze(['name', 'description', 'parentId', '
 
 /** A restore is offered for any version but the live one: bringing that one back is what "Discard changes" does. */
 export const canBringBack = (version) => !version.current;
+
+/**
+ * What a customer would read for one language once the waiting change (if any) is published: the fields of the app's product page,
+ * with the other language standing in for a missing one, as the app does.
+ */
+export function productPreview(record, language) {
+  const content = asEdited(record);
+  const other = language === 'en' ? 'hi' : 'en';
+  const pick = (b) => b?.[language] || b?.[other] || '';
+  return {
+    name: pick(content.name),
+    sku: content.sku ?? '',
+    unitCode: content.unitCode ?? '',
+    description: pick(content.description),
+    storage: pick(content.storageInstructions),
+    quality: pick(content.qualityInformation),
+    variants: (content.variants ?? []).map((v) => pick(v.name) || v.code),
+    pictures: content.imageAssetIds ?? [],
+  };
+}
