@@ -148,6 +148,11 @@ export const POLICY = Object.freeze({
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 orders row')],
     MARKETING: [g(['read'], 'MARKETING_SCOPE', PRD, '6.5; 6.6 orders row')],
   },
+  // The measured weight or quantity of an order line. PRD 10.4 and G-13 name Super Admin as the role that records it, unlike other
+  // order changes (D-0006, D-0311).
+  actualWeight: {
+    SUPER_ADMIN: [g(['write'], 'ALL', PRD, '10.4 "Super Admin is the responsible role for recording the actual measured weight"; G-13')],
+  },
   inventory: {
     SUPER_ADMIN: [
       g(['read', 'decide', 'configure'], 'ALL', PRD, '6.6 inventory row "Configure/approve"'),
@@ -360,6 +365,12 @@ export const NON_GRANTABLE = Object.freeze([
     levels: ['decide'],
     onlyRoles: ['SUPER_ADMIN', 'GENERAL_MANAGER'],
     src: 'Owner 2026-12-08 16:29 IST (D-0073): only Super Admin and General Manager publish base prices; no per-user grant can add anyone else',
+  },
+  {
+    fn: 'actualWeight',
+    levels: ['create', 'write', 'decide', 'override'],
+    onlyRoles: ['SUPER_ADMIN'],
+    src: '10.4, G-13: only Super Admin records the actual measured weight; no per-user grant can add anyone else (D-0006, D-0311)',
   },
   {
     fn: 'cashBankReference',

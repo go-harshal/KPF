@@ -502,7 +502,7 @@ export const OPERATIONS = Object.freeze({
     m: 'POST',
     p: '/admin/orders/{id}/set-actual-quantity',
     kind: 'management',
-    fn: 'orders',
+    fn: 'actualWeight',
     level: 'write',
   },
   post_admin_orders_id_partial_fulfilment: {

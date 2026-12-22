@@ -809,12 +809,18 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       );
       assert.equal((await step(T(), 'set-actual-quantity', order, body({ measurementSource: 'SCALE' }))).status, 422);
       assert.equal((await step(T(), 'set-actual-quantity', order, body({ measuredQuantity: '2.500' }))).status, 409, 'unchanged');
-      assert.equal((await step(as('MARKETING'), 'set-actual-quantity', order, body())).status, 403);
+      // PRD 10.4: the measured quantity is recorded by the Super Admin only
+      for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await step(as(role), 'set-actual-quantity', order, body())).status, 403, role);
       const r = await step(T(), 'set-actual-quantity', order, body({ reason: 'Weighed at the counter' }));
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.data.status, 'CONFIRMED');
       assert.equal(r.json.data.pendingPrice.totalPaise, 6000 + 60000);
       assert.equal(r.json.data.pendingPrice.lines[1].quantity, '2.4');
+      const weighed = await ctx.db
+        .collection('auditEvents')
+        .findOne({ action: 'ORDER_PRICE_REVISED', targetId: order.id, 'after.via': 'post_admin_orders_id_set_actual_quantity' });
+      assert.equal(weighed?.actorRole, 'SUPER_ADMIN');
     });
 
     test('partial fulfilment only lowers a named line, never to zero or above the order, and needs the consent reference', async () => {

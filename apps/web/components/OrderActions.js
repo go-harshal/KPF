@@ -24,7 +24,7 @@ const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 const GOOD = ['done', 'edited'];
 
-export default function OrderActions({ lang, order, canWrite = false, onChanged, productName }) {
+export default function OrderActions({ lang, order, canWrite = false, canWeigh = false, onChanged, productName }) {
   const t = messages[lang];
   const [kind, setKind] = useState(null);
   const [text, setText] = useState('');
@@ -37,7 +37,7 @@ export default function OrderActions({ lang, order, canWrite = false, onChanged,
   const key = useRef({ sig: '', key: '' });
   const panel = useRef(null);
   const note = useRef(null);
-  const actions = orderActions(order, { canWrite });
+  const actions = orderActions(order, { canWrite, canWeigh });
 
   useEffect(() => {
     if (kind) panel.current?.focus();

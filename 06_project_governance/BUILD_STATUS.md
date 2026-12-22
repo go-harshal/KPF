@@ -841,3 +841,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Sales report and export also break down by variant and by pricing class (D-0309); load test with 20,000 orders: report p95 1.8 s against 5 s. CI result pending.
 
 2026-12-23: Staff opening a customer ledger statement is audited (D-0310). CI result pending.
+
+2026-12-23: Fixed: the General Manager could record the actual weight, against PRD 10.4 (D-0311; contract draft.94). CI result pending.

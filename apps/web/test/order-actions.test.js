@@ -28,8 +28,10 @@ const order = (status, extra = {}) => ({
 test('which actions an order offers, by state; nobody without write sees any', () => {
   const w = { canWrite: true };
   assert.deepEqual(orderActions(order('PENDING_APPROVAL'), w), ['cancel']);
-  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'partial', 'actual', 'reprice', 'cancel']);
-  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'partial', 'actual', 'reprice', 'cancel']);
+  assert.deepEqual(orderActions(order('CONFIRMED'), w), ['edit', 'partial', 'reprice', 'cancel']);
+  assert.deepEqual(orderActions(order('PAYMENT_PENDING'), w), ['edit', 'partial', 'reprice', 'cancel']);
+  const weigher = { ...w, canWeigh: true }; // only the Super Admin records a measured quantity (PRD 10.4)
+  assert.deepEqual(orderActions(order('CONFIRMED'), weigher), ['edit', 'partial', 'actual', 'reprice', 'cancel']);
   assert.deepEqual(orderActions(order('PROCESSING'), w), ['ready_for_pickup', 'hold']);
   assert.deepEqual(orderActions(order('READY_FOR_PICKUP'), w), ['collected', 'hold']);
   assert.deepEqual(orderActions(order('COLLECTED'), w), ['complete']);

@@ -14,7 +14,7 @@ const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function OrderDetail({ lang, id, canDecide = false, canWrite = false, canCash = false }) {
+export default function OrderDetail({ lang, id, canDecide = false, canWrite = false, canWeigh = false, canCash = false }) {
   const t = messages[lang];
   const [order, setOrder] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
@@ -232,6 +232,7 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
             lang={lang}
             order={order}
             canWrite={canWrite}
+            canWeigh={canWeigh}
             onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))}
             productName={(l) => name(l.productName)}
           />

@@ -1307,3 +1307,11 @@ place at a time, lowest level first.
 **Decision (mine).** A staff member opening a customer's ledger statement, or the all-addresses statement, writes LEDGER_VIEWED with who, which record and when. No amounts are stored in the entry. A customer reading their own statement, and a refused attempt, are not recorded here.
 
 **Not covered.** The list of ledger balances, and supplier and book statements, are not recorded.
+
+## D-0311 — Only the Super Admin records the actual weight (2026-12-23)
+
+**Found.** PRD 10.4 and G-13 give this to the Super Admin, and D-0006 says not to grant it to the General Manager. The API treated it as an ordinary order change, so the General Manager could do it too, and D-0176 put the button on the General Manager's order page. PRD 6.6 lets the General Manager process orders; 10.4 is the specific rule.
+
+**Decision (mine).** Follow 10.4 and D-0006: a separate permission `actualWeight`, Super Admin only and never grantable. The portal shows "Enter actual quantity" to the Super Admin only. Changing ordered quantities and partial fulfilment stay with both.
+
+**For the owner.** If the General Manager should weigh orders at the counter, say so and the PRD line needs to change with it.

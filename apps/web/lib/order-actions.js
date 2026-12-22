@@ -10,10 +10,11 @@ export const needsReason = (kind) => NEEDS_REASON.includes(kind);
 export const isUnpaid = (order) => PAYMENT_NOT_PAID.includes(order?.paymentStatus);
 
 /**
- * The actions to offer for this order. Only a person who may write orders sees any. Approve and reject have their own buttons.
+ * The actions to offer for this order. Only a person who may write orders sees any; the actual quantity is for whoever records weights
+ * (the Super Admin, PRD 10.4). Approve and reject have their own buttons.
  * `processing` is the resume step: from ON_HOLD it returns to where the order was; from STOCK_EXCEPTION it takes the stock now.
  */
-export function orderActions(order, { canWrite }) {
+export function orderActions(order, { canWrite, canWeigh = false }) {
   if (!canWrite || !order) return [];
   const unpaid = isUnpaid(order);
   switch (order.status) {
@@ -21,7 +22,7 @@ export function orderActions(order, { canWrite }) {
       return ['cancel'];
     case 'CONFIRMED':
     case 'PAYMENT_PENDING':
-      return unpaid ? ['edit', 'partial', 'actual', 'reprice', 'cancel'] : [];
+      return unpaid ? ['edit', 'partial', ...(canWeigh ? ['actual'] : []), 'reprice', 'cancel'] : [];
     case 'PROCESSING':
       return ['ready_for_pickup', 'hold'];
     case 'READY_FOR_PICKUP':
