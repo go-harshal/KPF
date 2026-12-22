@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { dayStart, formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
+import SearchBox from './SearchBox.js';
 
 const STATUSES = [
   'PLACED',
@@ -29,6 +30,7 @@ export default function OrdersList({ lang }) {
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [q, setQ] = useState(''); // what was searched for, set when the form is sent
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | badFilter | failed
@@ -38,7 +40,7 @@ export default function OrdersList({ lang }) {
   const load = useCallback(
     async (cursor) => {
       const ticket = ++latest.current;
-      const res = await apiGet(`/admin/orders${query({ status, from: dayStart(from), to: dayStart(to, 1), limit: PAGE, cursor })}`);
+      const res = await apiGet(`/admin/orders${query({ q, status, from: dayStart(from), to: dayStart(to, 1), limit: PAGE, cursor })}`);
       if (ticket !== latest.current) return;
       if (!res.ok) {
         setState(res.status === 403 ? 'denied' : res.status === 422 ? 'badFilter' : 'failed');
@@ -49,7 +51,7 @@ export default function OrdersList({ lang }) {
       setNext(res.page?.nextCursor ?? null);
       setState('ready');
     },
-    [status, from, to],
+    [q, status, from, to],
   );
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export default function OrdersList({ lang }) {
     <section aria-labelledby="orders-h">
       <h1 id="orders-h">{t.ordl_title}</h1>
       <p>{t.ordl_intro}</p>
+      <SearchBox lang={lang} label={t.srch_order} onSearch={(value) => value !== q && change(setQ)({ target: { value } })} />
       <div className="filters">
         <label>
           {t.ord_status}
@@ -99,7 +102,7 @@ export default function OrdersList({ lang }) {
 
       <p role="status" aria-live="polite" className="table-note">
         {state === 'loading' && t.users_loading}
-        {state === 'ready' && rows.length === 0 && t.ordl_empty}
+        {state === 'ready' && rows.length === 0 && (q ? t.srch_none : t.ordl_empty)}
         {state === 'ready' && rows.length > 0 && `${t.users_showing}: ${rows.length}`}
       </p>
       {state === 'denied' && (

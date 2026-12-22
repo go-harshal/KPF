@@ -774,3 +774,9 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 - For the owner: the app header calls the customer's own address "Pickup address" (approved wording), while the address
   screens say orders are collected from the farm.
 
+## D-0253 — Staff can search customers and orders (2026-12-22)
+
+**Decision (mine, under the owner's "take smaller decisions on your own").** `q` on the two staff lists. Customers: part of the name or business name; part of the e-mail when the text has an `@`; at least 4 digits of the mobile or alternate mobile. Orders: part of the order number. 2 to 60 characters, matched as plain text, always inside the caller's existing record scope (Marketing still sees only its own). Searches are not written to the audit log. No index serves a part-of-text match; the lists are small at this business size.
+
+**Alternatives.** Prefix-only search (indexable, but staff often know only the last digits or a middle word); a text index (whole words only).
+

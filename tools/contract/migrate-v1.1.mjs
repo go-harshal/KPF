@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.61';
+d.info.version = '1.1.0-draft.62';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2179,6 +2179,25 @@ S.AppContactResource.properties.pickup = {
 d.paths['/admin/settings/{key}'].patch.description +=
   ' PICKUP_HOURS: { opens: "HH:MM", closes: "HH:MM" }, opens before closes (Super Admin only; PRD 12.5).';
 note('N50 draft.61: GET /contact also answers pickup (hours and the validated farm location) and the PICKUP_HOURS setting (D-0252)');
+// ---------------------------------------------------------------- draft.62: staff can search customers and orders (D-0253)
+for (const [path, what] of [
+  ['/admin/customers', 'Part of a name or business name; part of an e-mail address (with @); or at least 4 digits of a mobile number.'],
+  ['/admin/orders', 'Part of an order number.'],
+]) {
+  const op = d.paths[path].get;
+  must(op, `no list operation at ${path}`);
+  op.parameters = [
+    ...(op.parameters ?? []),
+    {
+      name: 'q',
+      in: 'query',
+      required: false,
+      schema: { type: 'string', minLength: 2, maxLength: 60 },
+      description: `${what} Plain text, 2 to 60 characters; the caller's own record scope still applies.`,
+    },
+  ];
+}
+note('N51 draft.62: q on GET /admin/customers and GET /admin/orders (D-0253)');
 // ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
 // D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
 // so access that had ended could not be given back without inventing an end date.
@@ -3808,7 +3827,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.61:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.62:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

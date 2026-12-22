@@ -16,6 +16,7 @@ import { CARTS, COUNTERS, ORDER_NUMBER_PREFIX, ORDER_QUOTES, ORDERS } from '../d
 import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
+import { contains, searchText } from './search-text.js';
 
 export const QUOTE_TTL_MS = 15 * 60 * 1000;
 const QUOTE_KEEP_MS = 24 * 60 * 60 * 1000;
@@ -645,6 +646,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
     },
     async listAdmin({ query = {}, scope = null }) {
       const filter = marketingQuery(scope);
+      const text = searchText(query.q);
+      if (text !== null) filter.orderNumber = contains(text);
       if (query.status !== undefined) {
         if (!rules.ORDER_STATUSES.includes(query.status)) throw validation([{ path: 'status', message: 'STATUS_NOT_VALID' }]);
         filter.status = query.status;

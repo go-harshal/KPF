@@ -533,6 +533,11 @@ export const messages = {
     inv_problem_REFERENCE_LENGTH: 'The reference must be 1 to 100 characters.',
     inv_problem_REFERENCE_REQUIRED: 'A reversal needs a reference: the adjustment being reversed.',
     cust_title: 'Customers',
+    srch_customer: 'Search: name, business, e-mail or mobile digits',
+    srch_order: 'Search: order number',
+    srch_go: 'Search',
+    srch_short: 'Type at least 2 characters.',
+    srch_none: 'Nothing matches that search.',
     cust_intro:
       'Everyone who has registered, oldest registration first, 25 at a time. The service offers no search or filter for customers yet. A Marketing user sees only their own customers.',
     cust_empty: 'No customers yet.',
@@ -3038,6 +3043,11 @@ export const messages = {
     inv_problem_REFERENCE_LENGTH: 'संदर्भ 1 से 100 अक्षर का होना चाहिए।',
     inv_problem_REFERENCE_REQUIRED: 'पलटने के लिए संदर्भ चाहिए: जिस समायोजन को पलटा जा रहा है।',
     cust_title: 'ग्राहक',
+    srch_customer: 'खोजें: नाम, व्यवसाय, ई-मेल या मोबाइल के अंक',
+    srch_order: 'खोजें: ऑर्डर संख्या',
+    srch_go: 'खोजें',
+    srch_short: 'कम से कम 2 अक्षर लिखें।',
+    srch_none: 'इस खोज से कुछ नहीं मिला।',
     cust_intro:
       'जिन्होंने भी पंजीकरण किया है, सबसे पुराना पंजीकरण पहले, एक बार में 25। सेवा में अभी ग्राहकों के लिए खोज या फ़िल्टर नहीं है। मार्केटिंग उपयोगकर्ता सिर्फ़ अपने ग्राहक देखता है।',
     cust_empty: 'अभी कोई ग्राहक नहीं।',

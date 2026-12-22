@@ -649,11 +649,13 @@ P1-596,D-0246,Management web,"The browser is named at sign-in so sessions can be
 P1-597,D-0247,Management web,"A new staff ticket needs a subject and details of the allowed length and names a customer only when chosen",passed in GitHub Actions run 51027244178,unit,PASS,apps/web/test/ticket-create.test.js
 P1-598,D-0248,API,"The audit export is for the Super Admin only, needs a bounded period, hides identifying values and is itself audited",passed in GitHub Actions run 51027244178,integration,PASS,apps/api/test/exports.integration.test.js
 P1-599,D-0248,Management web,"An audit export request covers whole India days and goes to its own operation",passed in GitHub Actions run 51027244178,unit,PASS,apps/web/test/export-rules.test.js
-P1-600,D-0249,API,"A person saves their own language; sign-in and GET /me give it back; only en or hi; nobody else changes",awaiting the CI run,integration,NOT RUN,apps/api/test/accounts.integration.test.js
-P1-601,D-0249,Mobile app,"The saved language is applied on a new phone and a tap while signed in is saved",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/language-sync.test.js
-P1-602,D-0249,Management web,"After sign-in the saved language is shown unless one was just chosen",awaiting the CI run,unit,NOT RUN,apps/web/test/lang-choice.test.js
-P1-603,D-0250,API,"Each view of the audit log is itself recorded with the viewer and the filters; refused and not-found reads add nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/audit.integration.test.js
+P1-600,D-0249,API,"A person saves their own language; sign-in and GET /me give it back; only en or hi; nobody else changes",passed in GitHub Actions run 51029690483,integration,PASS,apps/api/test/accounts.integration.test.js
+P1-601,D-0249,Mobile app,"The saved language is applied on a new phone and a tap while signed in is saved",passed in GitHub Actions run 51029690483,unit,PASS,apps/mobile/__tests__/language-sync.test.js
+P1-602,D-0249,Management web,"After sign-in the saved language is shown unless one was just chosen",passed in GitHub Actions run 51029690483,unit,PASS,apps/web/test/lang-choice.test.js
+P1-603,D-0250,API,"Each view of the audit log is itself recorded with the viewer and the filters; refused and not-found reads add nothing",passed in GitHub Actions run 51029690483,integration,PASS,apps/api/test/audit.integration.test.js
 P1-604,D-0251,Management web,"The content preview shows each language as a reader sees it, with the fallback when one is empty",awaiting the CI run,unit,NOT RUN,apps/web/test/content-rules.test.js
 P1-605,D-0252,API,"Collection hours default to 10:00 to 18:00, only the Super Admin changes them, and the farm address shows only once validated",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-606,D-0252,Mobile app,"The farm and the collection hours are shown in the chosen language; nothing when not answered",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/pickup-info.test.js
 P1-607,D-0252,Management web,"Collection hours need two times with the first earlier",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-608,D-0253,API,"Staff find a customer by name, business, e-mail or mobile digits, only inside their own scope; pattern text matches nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
+P1-609,D-0253,API,"Staff find an order by part of its number",awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js

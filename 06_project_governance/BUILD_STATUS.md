@@ -713,10 +713,12 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0248 (2026-12-22).** The Super Admin can export the audit log to Excel from the data centre screen. CI run 51027244178 passed.
 
-**D-0249 (2026-12-22).** The chosen language is saved to the account and follows it to other devices (app and portal). Contract draft.60 (265 operations). CI result pending.
+**D-0249 (2026-12-22).** The chosen language is saved to the account and follows it to other devices (app and portal). Contract draft.60 (265 operations). CI run 51029690483 passed.
 
-**D-0250 (2026-12-22).** Each view of the audit log is now itself recorded (PRD 19.2). CI result pending.
+**D-0250 (2026-12-22).** Each view of the audit log is now itself recorded (PRD 19.2). CI run 51029690483 passed.
 
 **D-0251 (2026-12-22).** Preview of page content before publishing. CI result pending.
 
 **D-0252 (2026-12-22).** The app shows where and when an order is collected; the Super Admin sets the hours. Contract draft.61. CI result pending.
+
+**D-0253 (2026-12-22).** Staff can search customers (name, business, e-mail, mobile) and orders (number). Contract draft.62. CI result pending.

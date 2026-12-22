@@ -452,3 +452,4 @@ REQ-language-account,The chosen language persists per account across devices,PRD
 REQ-audit-access-logged,Access to the audit log is itself logged,PRD 19.2,apps/api/src/services/audit-read-service.js,P1-603,implemented,
 REQ-cms-preview,Page content can be previewed before it is published,PRD 9.4,apps/web/components/ContentEditor.js,P1-604,Partial,Page content only; not products categories or advertisements
 REQ-pickup-info,The customer is shown the pickup location and operating hours,PRD 12.5,apps/api/src/services/settings-service.js; apps/mobile/src/components/PickupInfo.js,P1-605 to P1-607,Partial,Scheduling parameters and closure dates not built
+REQ-staff-search,Staff can search customers and orders,D-0253,apps/api/src/services/search-text.js; apps/web/components/SearchBox.js,P1-608 P1-609,Partial,Customers and orders only

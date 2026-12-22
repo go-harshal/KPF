@@ -923,6 +923,25 @@ describe('onboarding review and the customer own profile on a real replica set',
       assert.equal((await call('GET', '/admin/customers/not-an-id', { token: staff.SUPER_ADMIN.token })).status, 404);
     });
 
+    test('staff find a customer by name, business, e-mail or mobile digits, inside their own scope; the text is never a pattern', async () => {
+      const gm = staff.GENERAL_MANAGER.token;
+      const find = async (q, token = gm) => {
+        const r = await call('GET', `/admin/customers?limit=100&q=${encodeURIComponent(q)}`, { token });
+        assert.equal(r.status, 200, `${q} ${JSON.stringify(r.json)}`);
+        return r.json.items.map((i) => i.id);
+      };
+      const user = await ctx.db.collection('users').findOne({ _id: new ObjectId(cust.id) });
+      const profile = await ctx.db.collection('customerProfiles').findOne({ userId: user._id });
+      for (const q of [profile.fullName.slice(0, 6).toUpperCase(), profile.businessName, user.email.toUpperCase(), user.mobile.slice(-6)])
+        assert.ok((await find(q)).includes(cust.id), q);
+      assert.deepEqual(await find('zz-nobody-zz'), []);
+      assert.deepEqual(await find('.*'), [], 'a pattern is only text');
+      assert.equal((await find(profile.fullName.slice(0, 6), staff.MARKETING.token)).includes(cust.id), false, 'outside Marketing scope');
+      for (const bad of ['a', 'x'.repeat(61)])
+        assert.equal((await call('GET', `/admin/customers?q=${bad}`, { token: gm })).status, 422, bad);
+      assert.equal((await call('GET', '/admin/customers?q=ab&q=cd', { token: gm })).status, 422, 'two values are not a text');
+    });
+
     test('management users: three roles read, Marketing and customers are refused, a customer id is a 404', async () => {
       for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
         const r = await call('GET', '/admin/users?role=MARKETING', { token: staff[role].token });

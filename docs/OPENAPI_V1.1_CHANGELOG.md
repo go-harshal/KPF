@@ -330,3 +330,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - `GET /contact` also returns `pickup` (collection hours, and the farm's name and address once validated). New setting `PICKUP_HOURS`
   (Super Admin). No new operation.
 
+## draft.62 (D-0253: staff search)
+
+- Optional `q` on `GET /admin/customers` (name, business, e-mail, mobile digits) and `GET /admin/orders` (order number).
+

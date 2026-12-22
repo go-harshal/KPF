@@ -1,10 +1,11 @@
 'use client';
-// Customers (screen A05, list), read only. The API offers no filter and no search for customers yet: it lists them oldest
-// registration first, 25 at a time. Marketing sees only its own customers (the server decides).
+// Customers (screen A05, list), read only: oldest registration first, 25 at a time, with a search by name, business, e-mail or
+// mobile. Marketing sees only its own customers (the server decides).
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import SearchBox from './SearchBox.js';
 
 const PAGE = 25;
 
@@ -16,21 +17,25 @@ export default function CustomersList({ lang }) {
   const [next, setNext] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | failed
   const [busyMore, setBusyMore] = useState(false);
+  const [q, setQ] = useState(''); // what was searched for, set when the form is sent
   const latest = useRef(0);
 
-  const load = useCallback(async (cursor) => {
-    const ticket = ++latest.current;
-    const res = await apiGet(`/admin/customers${query({ limit: PAGE, cursor })}`);
-    if (ticket !== latest.current) return;
-    if (!res.ok) {
-      setState(res.status === 403 ? 'denied' : 'failed');
-      return;
-    }
-    const items = res.page?.items ?? [];
-    setRows((prev) => (cursor ? [...prev, ...items] : items));
-    setNext(res.page?.nextCursor ?? null);
-    setState('ready');
-  }, []);
+  const load = useCallback(
+    async (cursor) => {
+      const ticket = ++latest.current;
+      const res = await apiGet(`/admin/customers${query({ q, limit: PAGE, cursor })}`);
+      if (ticket !== latest.current) return;
+      if (!res.ok) {
+        setState(res.status === 403 ? 'denied' : 'failed');
+        return;
+      }
+      const items = res.page?.items ?? [];
+      setRows((prev) => (cursor ? [...prev, ...items] : items));
+      setNext(res.page?.nextCursor ?? null);
+      setState('ready');
+    },
+    [q],
+  );
 
   useEffect(() => {
     // Fetching on first show is the point of this effect; the setters run after the answer arrives.
@@ -48,9 +53,20 @@ export default function CustomersList({ lang }) {
     <section aria-labelledby="cust-h">
       <h1 id="cust-h">{t.cust_title}</h1>
       <p>{t.cust_intro}</p>
+      <SearchBox
+        lang={lang}
+        label={t.srch_customer}
+        onSearch={(value) => {
+          if (value === q) return;
+          setState('loading');
+          setRows([]);
+          setNext(null);
+          setQ(value);
+        }}
+      />
       <p role="status" aria-live="polite" className="table-note">
         {state === 'loading' && t.users_loading}
-        {state === 'ready' && rows.length === 0 && t.cust_empty}
+        {state === 'ready' && rows.length === 0 && (q ? t.srch_none : t.cust_empty)}
         {state === 'ready' && rows.length > 0 && `${t.users_showing}: ${rows.length}`}
       </p>
       {state === 'denied' && (

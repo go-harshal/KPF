@@ -530,6 +530,16 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       assert.equal(byCustomer.json.items.length, 1);
       assert.ok(byCustomer.json.nextCursor);
       const next = await call('GET', `/admin/orders?customerId=${cust.id}&limit=50&cursor=${byCustomer.json.nextCursor}`, { token: t });
+      const number = byCustomer.json.items[0].orderNumber;
+      for (const q of [number, number.slice(-5).toLowerCase()]) {
+        const found = await call('GET', `/admin/orders?q=${encodeURIComponent(q)}&limit=100`, { token: t });
+        assert.ok(
+          found.json.items.some((o) => o.orderNumber === number),
+          q,
+        );
+      }
+      assert.equal((await call('GET', '/admin/orders?q=.*', { token: t })).json.items.length, 0, 'a pattern is only text');
+      assert.equal((await call('GET', '/admin/orders?q=a', { token: t })).status, 422);
       assert.ok(!next.json.items.some((o) => o.id === byCustomer.json.items[0].id), 'no order on two pages');
       assert.equal((await call('GET', `/admin/orders?pinCodeId=${pinA}`, { token: t })).json.items.length >= 3, true);
       assert.equal((await call('GET', `/admin/orders?pinCodeId=${new ObjectId()}`, { token: t })).json.items.length, 0);

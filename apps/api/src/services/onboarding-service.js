@@ -18,6 +18,7 @@ import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { updateVersioned } from '../db/version.js';
 import { parseLimit } from './session-service.js';
+import { contains, searchText } from './search-text.js';
 
 const HEX24 = /^[0-9a-f]{24}$/i;
 // The queue shows review outcomes. A profile exists only after the customer has submitted, so there is no DRAFT or
@@ -189,6 +190,23 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
   }
 
   // One page of profiles in one review state, oldest first, inside the caller's scope.
+  // Name or business name; an e-mail address when the text has an @; a mobile number when it is mostly digits (D-0253).
+  async function matching(text) {
+    const digits = text.replace(/[\s-]/g, '');
+    const byMobile = /^\+?[0-9]{4,}$/.test(digits);
+    const userWhere = byMobile
+      ? [{ mobile: contains(digits) }, { alternateMobile: contains(digits) }]
+      : text.includes('@')
+        ? [{ email: contains(text) }]
+        : null;
+    if (!userWhere) return { $or: [{ fullName: contains(text) }, { businessName: contains(text) }] };
+    const found = await users
+      .find({ principalType: 'CUSTOMER', $or: userWhere }, { projection: { _id: 1 } })
+      .limit(500)
+      .toArray();
+    return { userId: { $in: found.map((u) => u._id) } };
+  }
+
   async function pageOf({ approval, query, scope }) {
     const limit = parseLimit(query.limit);
     const filter = { 'approval.status': approval, ...scopeQuery(scope) };
@@ -200,10 +218,14 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
         filter.primaryPinCodeId = { $in: filter.primaryPinCodeId.$in.filter((p) => String(p) === String(pin)) };
       } else filter.primaryPinCodeId = pin;
     }
+    const and = [];
     if (query.cursor !== undefined) {
       const c = decodeCursor(query.cursor);
-      filter.$and = [{ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] }];
+      and.push({ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] });
     }
+    const text = searchText(query.q);
+    if (text !== null) and.push(await matching(text));
+    if (and.length > 0) filter.$and = and;
     const rows = await profiles
       .find(filter)
       .sort({ createdAt: 1, _id: 1 })
