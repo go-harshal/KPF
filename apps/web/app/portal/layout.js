@@ -21,7 +21,7 @@ export default async function PortalLayout({ children }) {
   if (status !== 200 || !user) redirect('/login');
   const lang = await currentLanguage();
   const t = messages[lang];
-  const groups = navFor(user.managementRole);
+  const groups = navFor({ role: user.managementRole, restrictions: user.restrictions });
   return (
     <div className="shell" lang={lang}>
       <header className="shell__bar">

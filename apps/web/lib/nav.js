@@ -1,8 +1,9 @@
 // Role-aware navigation (D-0144). An entry is shown when the role's grant for that function includes "read" (or the level the entry names) in the authorisation
 // policy the API itself enforces (packages/shared/src/authz/policy.js), so the menu cannot drift from the rules.
-// UX ONLY: the API decides every request, and per-user grants and denials are not known here.
+// UX ONLY: the API decides every request. Restrictions on the signed-in person are taken into account when passed in (D-0268).
 // `built` is true only for screens that exist; the rest are listed as "Not built yet" so nobody is led to a missing page.
 import { POLICY } from '@kpf/shared/authz-policy';
+import { allowsAfterRestrictions } from '@kpf/shared/authz-restrictions';
 
 export const NAV_GROUPS = Object.freeze([
   {
@@ -62,15 +63,25 @@ export const NAV_GROUPS = Object.freeze([
   },
 ]);
 
-/** True when the role holds a grant for the function (or any of several) at one of the levels (default: read). */
-export function canOpen(role, fn, levels = ['read']) {
-  return [fn].flat().some((f) => (POLICY[f]?.[role] ?? []).some((grant) => grant.levels.some((l) => levels.includes(l))));
+/**
+ * True when the person holds a grant for the function (or any of several) at one of the levels (default: read). `access` is a role
+ * name, or { role, restrictions } so that what was taken away from this person is hidden too (D-0268).
+ */
+export function canOpen(access, fn, levels = ['read']) {
+  const { role, restrictions } = typeof access === 'string' ? { role: access } : (access ?? {});
+  return [fn]
+    .flat()
+    .some((f) =>
+      (POLICY[f]?.[role] ?? []).some((grant) =>
+        grant.levels.some((l) => levels.includes(l) && allowsAfterRestrictions(restrictions, f, l)),
+      ),
+    );
 }
 
 /** The groups and items the role should see; groups with nothing in them are left out. */
-export function navFor(role) {
+export function navFor(access) {
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((i) => canOpen(role, i.fn, i.levels)).map((i) => ({ ...i, built: i.built === true })),
+    items: g.items.filter((i) => canOpen(access, i.fn, i.levels)).map((i) => ({ ...i, built: i.built === true })),
   })).filter((g) => g.items.length > 0);
 }

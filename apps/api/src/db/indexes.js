@@ -23,6 +23,7 @@ import { PAYMENT_SPECS } from './payments.js';
 import { ORDER_SPECS } from './orders.js';
 import { INVENTORY_SPECS } from './inventory.js';
 import { geoNodesSpec } from './geo.js';
+import { userRestrictionsSpec } from './user-restrictions.js';
 import { marketingPinAssignmentsSpec } from './marketing-pin-assignments.js';
 import { onboardingHandoffsSpec } from './onboarding-handoffs.js';
 
@@ -32,6 +33,7 @@ export const COLLECTION_SPECS = Object.freeze([
   idempotencySpec,
   auditSpec,
   usersSpec,
+  userRestrictionsSpec,
   ...AUTH_SPECS,
   fileAssetsSpec,
   geoNodesSpec,

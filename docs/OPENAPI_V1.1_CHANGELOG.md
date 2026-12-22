@@ -372,3 +372,8 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - Staff `TicketResource` gains `responseDueAt`, `responseOverdue`, `resolutionDueAt`, `resolutionOverdue`.
 - New setting `TICKET_TARGETS`.
+
+## draft.72 (D-0268: restrictions on a staff member)
+
+- New: `GET` and `PUT /admin/users/{id}/permissions` (critical re-authentication on PUT).
+- `GET /me` may carry `restrictions`.

@@ -1,21 +1,21 @@
 import PriceRulesAdmin from '../../../components/PriceRulesAdmin.js';
 import { canOpen } from '../../../lib/nav.js';
 import { currentLanguage } from '../../../lib/server-lang.js';
-import { currentRole } from '../../../lib/server-session.js';
+import { currentAccess } from '../../../lib/server-session.js';
 
 export const metadata = { title: 'Price rules | KPF Management Portal' };
 export const dynamic = 'force-dynamic';
 
 export default async function PricesPage() {
   const lang = await currentLanguage();
-  const role = await currentRole();
+  const access = await currentAccess();
   return (
     <div lang={lang}>
       <PriceRulesAdmin
         lang={lang}
-        canCreate={canOpen(role, 'basePrice', ['create'])}
-        canWrite={canOpen(role, 'basePrice', ['write'])}
-        canDecide={canOpen(role, 'basePrice', ['decide'])}
+        canCreate={canOpen(access, 'basePrice', ['create'])}
+        canWrite={canOpen(access, 'basePrice', ['write'])}
+        canDecide={canOpen(access, 'basePrice', ['decide'])}
       />
     </div>
   );

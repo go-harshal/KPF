@@ -178,3 +178,21 @@ test('advertisements: Super Admin and General Manager create and change; only Su
   assert.deepEqual(grants('MARKETING'), [false, false, false, false]);
   assert.deepEqual(grants(null), [false, false, false, false]);
 });
+
+test('menu and buttons hide what was taken away from the person, and nothing else (D-0268)', () => {
+  const access = {
+    role: 'GENERAL_MANAGER',
+    restrictions: [
+      { area: 'catalogue', access: 'VIEW_ONLY' },
+      { area: 'tickets', access: 'NONE' },
+    ],
+  };
+  assert.equal(canOpen(access, 'catalogue'), true);
+  assert.equal(canOpen(access, 'catalogue', ['write']), false);
+  assert.equal(canOpen(access, 'tickets'), false);
+  assert.equal(canOpen(access, 'orders', ['write']), true);
+  assert.equal(canOpen('GENERAL_MANAGER', 'tickets'), true);
+  const ids = navFor(access).flatMap((g) => g.items.map((i) => i.id));
+  assert.equal(ids.includes('tickets'), false);
+  assert.equal(ids.includes('products'), true);
+});

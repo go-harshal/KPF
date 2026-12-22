@@ -35,6 +35,24 @@ const periodGuard = (fn) => {
   }
 };
 
+// A staff member restricted from an area sees none of its figures on the dashboard either (D-0268).
+const AREA_OF_GROUP = Object.freeze({
+  orders: 'orders',
+  sales: 'orders',
+  customers: 'endUsers',
+  support: 'tickets',
+  inventory: 'inventory',
+});
+const AREA_OF_QUEUE_ITEM = Object.freeze({
+  ORDERS_AWAITING_APPROVAL: 'orders',
+  CUSTOMERS_AWAITING_APPROVAL: 'endUsers',
+  OPEN_TICKETS: 'tickets',
+  PAYMENTS_NEEDING_REVIEW: 'payments',
+  LOW_STOCK_ITEMS: 'inventory',
+});
+const hidden = (denies, area) => (denies ?? []).some((d) => d.fn === area && d.level === 'read');
+const permittedKpis = (role, denies) => kpisFor(role).filter((k) => !hidden(denies, AREA_OF_GROUP[k.permissionKey.split('.')[1]]));
+
 export function createDashboardService({ db, clock = () => new Date(), settings = null }) {
   const orders = db.collection(ORDERS);
   const profiles = db.collection(CUSTOMER_PROFILES);
@@ -230,11 +248,11 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       .map((x) => x.k);
   };
 
-  async function buildDashboard({ user, role, scope, rangeName, from, to }) {
+  async function buildDashboard({ user, role, scope, denies, rangeName, from, to }) {
     const now = clock();
     const range = periodGuard(() => dashboardRange(rangeName, now, { from, to }));
     const row = await prefs.findOne({ userId: user._id });
-    const widgets = sortedWidgets(kpisFor(role), row);
+    const widgets = sortedWidgets(permittedKpis(role, denies), row);
     const figures = {
       ...(widgets.some((k) => /^dashboard\.(orders|sales)$/.test(k.permissionKey)) ? await orderFigures(orderScope(scope), range) : {}),
       ...(role !== 'MARKETING' && widgets.some((k) => /^dashboard\.(customers|support)$/.test(k.permissionKey))
@@ -269,8 +287,14 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
 
   return Object.freeze({
     // One point per India-time day, zeros included, for the chart (D-0146). Same order rules as the sales reports.
-    async trend({ scope, query }) {
+    async trend({ scope, denies, query }) {
       const range = parseRangeQuery(query);
+      // Restricted from orders: no series at all, rather than a line of zeros that would read as "no sales".
+      if (hidden(denies, 'orders'))
+        return {
+          status: 200,
+          data: { dateRange: { range: query.range ?? 'MONTH', ...describeRange(range) }, basis: 'ORDER_DATE', currency: 'INR', points: [] },
+        };
       const rows = await orders
         .aggregate([
           { $match: { ...orderScope(scope), createdAt: { $gte: range.from, $lt: range.to }, status: { $nin: NOT_SALES } } },
@@ -297,7 +321,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     },
 
     // Work waiting right now, whatever the date (D-0146). Marketing sees its own orders only and no customer or ticket counts.
-    async actionQueue({ role, scope }) {
+    async actionQueue({ role, scope, denies }) {
       const now = clock();
       const items = [
         { id: 'ORDERS_AWAITING_APPROVAL', count: await orders.countDocuments({ ...orderScope(scope), status: 'PENDING_APPROVAL' }) },
@@ -319,23 +343,25 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         if (limit !== null && limit !== undefined)
           items.push({ id: 'LOW_STOCK_ITEMS', count: await balances.countDocuments({ onHandMicro: { $lte: limit * 1_000_000 } }) });
       }
-      return { status: 200, data: { items, generatedAt: now.toISOString() } };
+      const shown = items.filter((i) => !hidden(denies, AREA_OF_QUEUE_ITEM[i.id]));
+      return { status: 200, data: { items: shown, generatedAt: now.toISOString() } };
     },
 
-    async dashboard({ user, role, scope, query }) {
+    async dashboard({ user, role, scope, denies, query }) {
       const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to'].includes(k));
       if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
-      const r = await buildDashboard({ user, role, scope, rangeName: query.range ?? 'MONTH', from: query.from, to: query.to });
+      const rangeName = query.range ?? 'MONTH';
+      const r = await buildDashboard({ user, role, scope, denies, rangeName, from: query.from, to: query.to });
       return { status: 200, data: r.data, version: r.version };
     },
 
-    async catalogue({ role }) {
-      return { items: kpisFor(role).map(toDefinition), nextCursor: null };
+    async catalogue({ role, denies }) {
+      return { items: permittedKpis(role, denies).map(toDefinition), nextCursor: null };
     },
 
     // Replace the user's chosen cards. The first save needs no version; after that If-Match must carry the current one.
-    async savePreferences({ user, role, scope, body, ifMatch }) {
-      const permitted = new Set(kpisFor(role).map((k) => k.id));
+    async savePreferences({ user, role, scope, denies, body, ifMatch }) {
+      const permitted = new Set(permittedKpis(role, denies).map((k) => k.id));
       const ids = body.selectedKpiIds;
       if (!Array.isArray(ids) || ids.length > MAX_SELECTED_KPIS) throw validation('selectedKpiIds', 'LIST_TOO_LONG');
       for (const id of ids) {
@@ -378,7 +404,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
             'Your dashboard settings were changed elsewhere. Reload and try again.',
           );
       }
-      const r = await buildDashboard({ user, role, scope, rangeName: 'MONTH' });
+      const r = await buildDashboard({ user, role, scope, denies, rangeName: 'MONTH' });
       return { status: 200, data: r.data, version: r.version };
     },
 

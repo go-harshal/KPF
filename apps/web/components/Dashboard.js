@@ -41,7 +41,7 @@ export default function Dashboard({ lang }) {
       if (res.ok) {
         setData(res.data);
         setEtag(res.etag ?? null);
-        setTrend(tr.ok ? tr.data : null);
+        setTrend(tr.ok && tr.data.points.length > 0 ? tr.data : null);
         setQueue(qu.ok ? qu.data : null);
         setRecent(rc.ok ? (rc.page?.items ?? []) : null);
         setExtrasFailed(!(tr.ok && qu.ok) || (!rc.ok && rc.status !== 403));

@@ -178,6 +178,21 @@ export const OPERATIONS = Object.freeze({
   post_admin_users: { m: 'POST', p: '/admin/users', kind: 'management', fn: 'managementAccounts', level: 'create', stepUp: 'critical' },
   patch_admin_users_id: { m: 'PATCH', p: '/admin/users/{id}', kind: 'management', fn: 'managementAccounts', level: 'write' },
   get_admin_users_id: { m: 'GET', p: '/admin/users/{id}', kind: 'management', fn: 'managementAccounts', level: 'read' },
+  get_admin_users_id_permissions: {
+    m: 'GET',
+    p: '/admin/users/{id}/permissions',
+    kind: 'management',
+    fn: 'managementAccounts',
+    level: 'write',
+  },
+  put_admin_users_id_permissions: {
+    m: 'PUT',
+    p: '/admin/users/{id}/permissions',
+    kind: 'management',
+    fn: 'managementAccounts',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_admin_users_id_deactivate: {
     m: 'POST',
     p: '/admin/users/{id}/deactivate',

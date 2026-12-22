@@ -750,3 +750,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0266 (2026-12-22).** Delete a customer account, for accounts with nothing to keep (contract 1.1.0-draft.70, 267 operations). CI result pending.
 
 **D-0267 (2026-12-22).** Support response and resolution targets (PRD 18.3; contract 1.1.0-draft.71). The Super Admin enters hours per priority in Settings; staff see due times and overdue labels on the ticket list and ticket. Nothing is built in, nothing escalates by itself. API ticket tests 11/11, web rule tests 5/5 and the browser subset ran locally. CI result pending.
+
+**D-0268 (2026-12-22).** Restrictions on one staff member (PRD 6.3, 6.6; contract 1.1.0-draft.72, 269 operations): view only or no access per area, set on the staff account page. Extra grants beyond a role are not built. Restriction tests 5/5, dashboard 15/15, web 239 and the browser subset ran locally. CI result pending.

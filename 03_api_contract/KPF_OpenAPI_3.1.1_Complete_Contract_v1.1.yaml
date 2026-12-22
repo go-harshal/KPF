@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.71
+  version: 1.1.0-draft.72
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.71:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.72:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19662,6 +19662,191 @@ paths:
       x-authz-level: delete
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/users/{id}/permissions:
+    get:
+      tags:
+        - User administration
+      operationId: get_admin_users_id_permissions
+      summary: Restrictions on a staff member
+      description: The areas this staff member can be restricted in and what is restricted now (Super Admin; General Manager for users below).
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPermissionsEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: pinCodeId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
+      x-permission-action: users:read
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
+    put:
+      tags:
+        - User administration
+      operationId: put_admin_users_id_permissions
+      summary: Restrict a staff member
+      description: Replaces the restrictions on a staff member. It can only take access away from what the role gives. 403 SET_BY_SUPER_ADMIN or AREA_RESTRICTED_FOR_YOU for a General Manager; 409 for your own account.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPermissionsEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "412":
+          description: Precondition failed; `If-Match` version does not match current record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserPermissionsRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
+      x-permission-action: users:write
+      x-record-scope: role-policy
+      x-audit-event:
+        name: users.deactivate
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: managementAccounts
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+      x-authz-conditions:
+        - targetBelowActor
 components:
   securitySchemes:
     bearerAuth:
@@ -21689,16 +21874,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a39
+        challengeId: &a41
           type: string
-        methods: &a40
+        methods: &a42
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a41
+        expiresAt: &a43
           type: string
           format: date-time
       additionalProperties: false
@@ -21805,6 +21990,11 @@ components:
           type: string
           format: date-time
           description: "Present only while status is PENDING_ACTIVATION and a live activation link exists: when it stops working. Absent when the link expired or was replaced; send a new one."
+        restrictions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionRestriction"
+          description: "GET /me only: restrictions placed on the signed-in staff member. Absent when there are none."
       additionalProperties: false
     CustomerResource:
       type: object
@@ -27491,6 +27681,107 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    PermissionRestriction:
+      type: object
+      additionalProperties: false
+      required:
+        - area
+        - access
+      properties:
+        area: &a39
+          type: string
+          maxLength: 40
+        access: &a40
+          type: string
+          enum:
+            - VIEW_ONLY
+            - NONE
+    UserPermissions:
+      type: object
+      additionalProperties: false
+      required:
+        - userId
+        - role
+        - version
+        - restrictions
+        - areas
+      properties:
+        userId:
+          type: string
+        role:
+          $ref: "#/components/schemas/ManagementRole"
+        version:
+          type: integer
+          minimum: 0
+          description: Send back as expectedVersion. 0 until something was saved.
+        restrictions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - area
+              - access
+              - setByRole
+            properties:
+              area: *a39
+              access: *a40
+              setByRole:
+                type: string
+                enum:
+                  - SUPER_ADMIN
+                  - GENERAL_MANAGER
+        areas:
+          type: array
+          description: The areas this role has, and so can be restricted in.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - area
+              - changes
+              - locked
+            properties:
+              area:
+                type: string
+              changes:
+                type: boolean
+                description: The role can do more than view, so VIEW_ONLY means something.
+              locked:
+                type: boolean
+                description: The person asking may not change this area.
+    UserPermissionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - restrictions
+        - reason
+        - expectedVersion
+      properties:
+        restrictions:
+          type: array
+          maxItems: 60
+          items:
+            $ref: "#/components/schemas/PermissionRestriction"
+          description: The whole list for this role.
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 0
+    UserPermissionsEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/UserPermissions"
+        requestId:
+          type: string
+      additionalProperties: false
     PublicAcknowledgement:
       type: object
       required:
@@ -27522,9 +27813,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a39
-        methods: *a40
-        expiresAt: *a41
+        challengeId: *a41
+        methods: *a42
+        expiresAt: *a43
         provisioning:
           type: object
           required:
@@ -27548,9 +27839,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a39
-        methods: *a40
-        expiresAt: *a41
+        challengeId: *a41
+        methods: *a42
+        expiresAt: *a43
         recoveryCodes:
           type: array
           minItems: 10

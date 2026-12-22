@@ -266,3 +266,5 @@ GET,/admin/dashboard/action-queue,get_admin_dashboard_action_queue,Dashboard,Wor
 GET,/admin/exports/{id}/download,get_admin_exports_id_download,Exports,Download an export file,,,Admin session cookie,SUPER_ADMIN
 GET,/admin/reports/tickets,get_admin_reports_tickets,Reports,Support ticket report,,TicketReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/customers/{id}/delete,post_admin_customers_id_delete,Administration,Delete a customer account permanently,AdminDeleteRequest,DeletedUserResourceEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/users/{id}/permissions,get_admin_users_id_permissions,User administration,Restrictions on a staff member,,UserPermissionsEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
+PUT,/admin/users/{id}/permissions,put_admin_users_id_permissions,User administration,Restrict a staff member,UserPermissionsRequest,UserPermissionsEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

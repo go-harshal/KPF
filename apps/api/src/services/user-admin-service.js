@@ -212,7 +212,13 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
     // GET /me
     async me({ user }) {
       const language = user.language === 'en' || user.language === 'hi' ? { preferredLanguage: user.language } : {};
-      if (user.principalType === 'MANAGEMENT') return { status: 200, data: { ...(await resourcesFor([user]))[0], ...language } };
+      if (user.principalType === 'MANAGEMENT') {
+        // The portal shows its menu and buttons by these; the API enforces them whatever the portal does (D-0268).
+        const row = await db.collection('userPermissionOverrides').findOne({ _id: user._id });
+        const restrictions = user.managementRole === 'SUPER_ADMIN' ? [] : (row?.restrictions ?? []);
+        const limited = restrictions.length ? { restrictions: restrictions.map((r) => ({ area: r.area, access: r.access })) } : {};
+        return { status: 200, data: { ...(await resourcesFor([user]))[0], ...language, ...limited } };
+      }
       const profile = await profiles.findOne({ userId: user._id });
       const data = {
         id: String(user._id),
@@ -409,6 +415,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
         ])
           await db.collection(name).deleteMany({ userId }, { session });
         await db.collection('notifications').deleteMany({ staffUserId: userId }, { session });
+        await db.collection('userPermissionOverrides').deleteOne({ _id: userId }, { session });
         // Queued or kept e-mail addressed to the person, so the address does not linger until the queue's own clean-up.
         if (target.email) await db.collection('emailOutbox').deleteMany({ to: target.email }, { session });
         await assignments.updateOne(

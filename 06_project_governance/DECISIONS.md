@@ -889,3 +889,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** (1) Setting `TICKET_TARGETS`: whole hours (1 to 720) or none, for answer and resolution, per priority. Super Admin only. (2) Hours are calendar hours from when the ticket was opened. (3) Staff see the due time and an overdue label; customers see nothing. (4) The answer target counts only customer tickets and ends at the first staff message. The resolution target ends when resolved. A reopened ticket has no resolution target. (5) Targets are computed when read, so changing them also changes how older open tickets are shown.
 
 **Not built, needs your rules.** Working-hours calendar, automatic escalation and its intervals, reopening rules, closure requirements, and a compliance percentage in the support report. Editable ticket states and priorities are also not built.
+
+## D-0268 — Restrictions on a staff member (2026-12-22)
+
+**Gap.** PRD 6.2, 6.3 and 6.6 describe per-user permission assignments. The engine could apply them but nothing stored or edited them.
+
+**Decision (mine): restrict only.** (1) Per staff member and area: as the role allows, view only, or no access. It can never give more than the role. (2) Super Admin restricts anyone else; a General Manager only users below, never itself, never an area it is restricted in, never a restriction the Super Admin set. The Super Admin cannot be restricted. (3) Applies from the next request. Critical re-authentication, reason and audit event. (4) Kept across a role change; removed when the account is deleted. (5) The menu, page buttons and dashboard follow it.
+
+**Not built, and why.** Giving someone MORE than their role: several services also decide by role, so a grant would work in some places and not others, and it widens access. Tell me if you need it. **Limits to know.** A restricted area hides that area's own screens and records, not every mention of its data elsewhere (an order still shows the customer's name to someone restricted from Customers; staff notices still arrive).

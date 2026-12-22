@@ -6,7 +6,7 @@ import { etagFor, parseIfMatch } from '../db/version.js';
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
 
-export function createUserAdminHandlers({ userAdmin, staffInvites }) {
+export function createUserAdminHandlers({ userAdmin, staffInvites, restrictions }) {
   const targeted = {
     load: async (req, principal) => {
       if (principal.kind !== 'management') return {};
@@ -42,6 +42,15 @@ export function createUserAdminHandlers({ userAdmin, staffInvites }) {
       handle: async ({ req, user }) => withEtag(await userAdmin.get({ id: req.params.id, viewer: actorOf(user) })),
     },
     patch_admin_users_id: change('patch'),
+    get_admin_users_id_permissions: {
+      ...targeted,
+      handle: async ({ req, user }) => restrictions.get({ id: req.params.id, actor: actorOf(user) }),
+    },
+    put_admin_users_id_permissions: {
+      ...targeted,
+      handle: async ({ req, user, ip }) =>
+        restrictions.replace({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id }),
+    },
     post_admin_users_id_deactivate: change('deactivate'),
     post_admin_users_id_reactivate: change('reactivate'),
     post_admin_users_id_delete: {

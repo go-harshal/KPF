@@ -85,6 +85,7 @@ import { createCatalogueReadService } from './services/catalogue-read-service.js
 import { createPriceRuleService } from './services/price-rule-service.js';
 import { createProductService } from './services/product-service.js';
 import { createUserAdminService } from './services/user-admin-service.js';
+import { createUserRestrictionService } from './services/user-restriction-service.js';
 import { createAddressService } from './services/address-service.js';
 import { createOrdersAreaGuard } from './services/area-guard.js';
 import { createGeographyService } from './services/geography-service.js';
@@ -232,7 +233,7 @@ export function buildApp({
       hiddenFrom,
     }),
     ...createAddressHandlers({ addressBook }),
-    ...createUserAdminHandlers({ userAdmin, staffInvites }),
+    ...createUserAdminHandlers({ userAdmin, staffInvites, restrictions: createUserRestrictionService({ client, db, clock }) }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),
     ...createProductHandlers({ productService }),
     ...createPriceRuleHandlers({ priceRules: priceRuleService }),

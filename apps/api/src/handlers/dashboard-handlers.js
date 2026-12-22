@@ -13,13 +13,23 @@ export function createDashboardHandlers({ dashboard }) {
   return {
     get_admin_dashboard: {
       handle: async ({ req, user, principal, decision }) =>
-        withEtag(await dashboard.dashboard({ user, role: principal.role, scope: decision.filter ?? null, query: req.query })),
+        withEtag(
+          await dashboard.dashboard({
+            user,
+            role: principal.role,
+            scope: decision.filter ?? null,
+            denies: principal.denies,
+            query: req.query,
+          }),
+        ),
     },
     get_admin_dashboard_trend: {
-      handle: async ({ req, decision }) => dashboard.trend({ scope: decision.filter ?? null, query: req.query }),
+      handle: async ({ req, principal, decision }) =>
+        dashboard.trend({ scope: decision.filter ?? null, denies: principal.denies, query: req.query }),
     },
     get_admin_dashboard_action_queue: {
-      handle: async ({ principal, decision }) => dashboard.actionQueue({ role: principal.role, scope: decision.filter ?? null }),
+      handle: async ({ principal, decision }) =>
+        dashboard.actionQueue({ role: principal.role, scope: decision.filter ?? null, denies: principal.denies }),
     },
     put_admin_dashboard_preferences: {
       handle: async ({ req, user, principal }) =>
@@ -28,13 +38,17 @@ export function createDashboardHandlers({ dashboard }) {
             user,
             role: principal.role,
             scope: ownScope(principal),
+            denies: principal.denies,
             body: req.body,
             ifMatch: req.get('If-Match'),
           }),
         ),
     },
     get_admin_reports_kpi_catalogue: {
-      handle: async ({ principal }) => ({ status: 200, page: await dashboard.catalogue({ role: principal.role }) }),
+      handle: async ({ principal }) => ({
+        status: 200,
+        page: await dashboard.catalogue({ role: principal.role, denies: principal.denies }),
+      }),
     },
     get_admin_reports_tickets: {
       handle: async (ctx) => dashboard.ticketReport({ query: ctx.req.query, actor: actorOf(ctx.user), ip: ctx.ip, requestId: ctx.req.id }),

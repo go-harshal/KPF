@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.71';
+d.info.version = '1.1.0-draft.72';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3573,6 +3573,85 @@ for (const [name, type, text] of [
 d.paths['/admin/settings/{key}'].patch.description +=
   ' TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3).';
 note('N60 draft.71: ticket response and resolution targets; due and overdue fields on staff tickets (D-0267)');
+// Restrictions on one staff member (PRD 6.3, 6.6; D-0268). Restrict only: nothing here gives more than the role does.
+{
+  const restriction = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['area', 'access'],
+    properties: { area: { type: 'string', maxLength: 40 }, access: { type: 'string', enum: ['VIEW_ONLY', 'NONE'] } },
+  };
+  S.PermissionRestriction = restriction;
+  S.UserPermissions = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['userId', 'role', 'version', 'restrictions', 'areas'],
+    properties: {
+      userId: { type: 'string' },
+      role: ref('ManagementRole'),
+      version: { type: 'integer', minimum: 0, description: 'Send back as expectedVersion. 0 until something was saved.' },
+      restrictions: {
+        type: 'array',
+        items: {
+          ...restriction,
+          required: ['area', 'access', 'setByRole'],
+          properties: { ...restriction.properties, setByRole: { type: 'string', enum: ['SUPER_ADMIN', 'GENERAL_MANAGER'] } },
+        },
+      },
+      areas: {
+        type: 'array',
+        description: 'The areas this role has, and so can be restricted in.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['area', 'changes', 'locked'],
+          properties: {
+            area: { type: 'string' },
+            changes: { type: 'boolean', description: 'The role can do more than view, so VIEW_ONLY means something.' },
+            locked: { type: 'boolean', description: 'The person asking may not change this area.' },
+          },
+        },
+      },
+    },
+  };
+  S.UserPermissionsRequest = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['restrictions', 'reason', 'expectedVersion'],
+    properties: {
+      restrictions: { type: 'array', maxItems: 60, items: ref('PermissionRestriction'), description: 'The whole list for this role.' },
+      reason: { type: 'string', minLength: 5, maxLength: 500 },
+      expectedVersion: { type: 'integer', minimum: 0 },
+    },
+  };
+  S.UserResource.properties.restrictions = {
+    type: 'array',
+    items: ref('PermissionRestriction'),
+    description: 'GET /me only: restrictions placed on the signed-in staff member. Absent when there are none.',
+  };
+  envelope('UserPermissions');
+  const read = structuredClone(d.paths['/admin/users/{id}'].get);
+  read.operationId = 'get_admin_users_id_permissions';
+  read.summary = 'Restrictions on a staff member';
+  read.description =
+    'The areas this staff member can be restricted in and what is restricted now (Super Admin; General Manager for users below).';
+  read.responses['200'].content['application/json'].schema = ref('UserPermissionsEnvelope');
+  delete read.responses['200'].headers;
+  read['x-permission-action'] = 'users:read';
+  const put = structuredClone(d.paths['/admin/users/{id}/deactivate'].post);
+  put.operationId = 'put_admin_users_id_permissions';
+  put.summary = 'Restrict a staff member';
+  put.description =
+    'Replaces the restrictions on a staff member. It can only take access away from what the role gives. 403 SET_BY_SUPER_ADMIN or ' +
+    'AREA_RESTRICTED_FOR_YOU for a General Manager; 409 for your own account.';
+  put.parameters = (put.parameters ?? []).filter((x) => !/If-Match|IfMatch|Idempotency/.test(x.$ref ?? x.name ?? ''));
+  put.requestBody = { required: true, content: { 'application/json': { schema: ref('UserPermissionsRequest') } } };
+  put.responses['200'] = structuredClone(read.responses['200']);
+  put['x-permission-action'] = 'users:write';
+  d.paths['/admin/users/{id}/permissions'] = { get: read, put };
+  added.push('get_admin_users_id_permissions', 'put_admin_users_id_permissions');
+}
+note('N61 draft.72: new operations to read and replace the restrictions on a staff member; restrictions on GET /me (D-0268)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4019,7 +4098,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.71:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.72:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

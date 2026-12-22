@@ -422,6 +422,15 @@ def staff_delete(page, watch, state):
     step_up(page, state)
     page.goto(f'{WEB}/portal/users'); settle(page)
     page.get_by_role('link', name=name).click(); settle(page)
+    # D-0268: take one area away from this person and see it saved
+    form = page.locator('form[aria-labelledby=ur-h]')
+    form.locator('select[name=tickets]').select_option('NONE')
+    form.locator('textarea').fill('Does not handle support')
+    form.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('form[aria-labelledby=ur-h] [role=status]:has-text("Saved.")', timeout=15000)
+    page.reload(); settle(page)
+    assert page.locator('form[aria-labelledby=ur-h] select[name=tickets]').input_value() == 'NONE'
     button(page, 'Deactivate')
     form = page.locator('form[aria-labelledby=ud-act-h]')
     form.locator('textarea').fill('Added by mistake')

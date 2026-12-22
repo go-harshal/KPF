@@ -8,7 +8,8 @@
 //  - mobile refresh tokens rotate on every use; presenting the token that was just replaced revokes the whole session.
 import crypto from 'node:crypto';
 import { ObjectId } from 'mongodb';
-import { ApiError, lockout, pinAssignmentRules, uniquenessKeys } from '@kpf/shared';
+import { ApiError, authz, lockout, pinAssignmentRules, uniquenessKeys } from '@kpf/shared';
+import { USER_RESTRICTIONS } from '../db/user-restrictions.js';
 import { hashPassword, verifyPassword, dummyVerify } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { appendAuditEvent } from '../db/audit.js';
@@ -254,6 +255,11 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
       row.idleExpiresAt = idleExpiresAt;
     }
     const principal = principalFor(row, user);
+    // Restrictions placed on this staff member apply at once, so they are read on every request (D-0268).
+    if (principal.kind === 'management' && principal.role !== 'SUPER_ADMIN') {
+      const restricted = await db.collection(USER_RESTRICTIONS).findOne({ _id: user._id });
+      principal.denies = authz.deniesFor(restricted?.restrictions);
+    }
     // A Marketing user's scope is their PIN assignment as it stands NOW (read on every request, so a change applies at once).
     if (principal.kind === 'management' && principal.role === 'MARKETING') {
       const assignment = await pinAssignmentsCol.findOne({ marketingUserId: user._id });
@@ -272,7 +278,7 @@ export function createAuthService({ db, config, clock = () => new Date(), log = 
       mfaRequired: user.mfaRequired === true,
       mfaVerified: row.mfaVerifiedAt instanceof Date,
       recentAuthAt: row.recentAuthAt.getTime(),
-      // Per-user grants and denies (userPermissionOverrides) are not built: every management user has role permissions only.
+      // Extra per-user grants are not built (D-0268): nobody has more than their role. Restrictions are added by resolveAccess.
       grants: [],
       denies: [],
     };
