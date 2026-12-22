@@ -74,7 +74,8 @@ N61 draft.72: new operations to read and replace the restrictions on a staff mem
 N62 draft.73: new operation post_admin_customers_id_account_details (D-0269)
 N63 draft.74: waiting changes, timed publication, history and restore for products and categories (D-0275)
 N64 draft.75: the KPI_ROLE_WIDGETS setting: dashboard figures switched off per role (D-0276)
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 183 management, 54 customer, 11 self, 23 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 88 operations; x-self-approval-policy:false on 16 operations
+N65 draft.76: support policy: automatic escalation, reopening limits, working hours; customers reopen with post_tickets_id_reopen (D-0278)
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 183 management, 55 customer, 11 self, 23 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 88 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
@@ -92,7 +93,7 @@ N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is de
 N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)
 N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
-added operations: 89
+added operations: 90
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -182,3 +183,4 @@ post_admin_catalogue_products_id_restore
 post_admin_catalogue_categories_id_discard
 get_admin_catalogue_categories_id_history
 post_admin_catalogue_categories_id_restore
+post_tickets_id_reopen

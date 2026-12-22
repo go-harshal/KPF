@@ -996,3 +996,37 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Fixed.** The panels now show the code prompt and send the save again. The set-up page says to sign in again and links to sign-in. A test reads the portal source and fails when a screen sends such an action without the prompt.
 
 **Why the tests missed it.** The browser journey saves each setting within 15 minutes of signing in, and its helper for typing the code looked for a field that does not exist, so it never typed one. The helper is fixed and a step now ages the sign-in by an hour before saving a setting.
+
+## D-0278 — Support policy: escalation times, reopening and working hours (2026-12-22)
+
+**Requirement.** PRD 18.3: states, priorities, categories, response and resolution targets, escalation intervals, closure requirements, working-hours calendar and reopening rules are configurable; no hard-coded durations; SLA automation starts only after the Super Admin configures and publishes the ticket policy.
+
+**Decision (mine).**
+- One Super Admin setting, empty by default. Until a value is saved nothing escalates by itself and no customer can reopen.
+- Escalation: per priority, hours at level 1 before level 2, and at level 2 before level 3. The background worker checks every minute, escalates, removes the assignee and records "Automatic escalation" in the audit log.
+- Hours are counted from the later of: the ticket reaching its level, and the moment escalation was switched on. Switching it on therefore does not escalate every old ticket at once.
+- Working hours: days, from, to (India time), and optionally skipping the days in the farm's closed-days list. Targets and escalation times then count working time only.
+- Reopening: a number of days for staff (empty = no limit, as before) and a number of days for customers (empty = customers cannot reopen). A customer must give a reason, which is added to the conversation.
+- A reopened ticket gets a new resolution target counted from the reopening.
+
+**Not built.** Configurable ticket states and closure requirements: the states are the fixed set in code, and resolving needs a resolution note as before. No alert is sent when a ticket escalates (e-mail and push wait for a sender). Priorities are the fixed four.
+
+## D-0279 — Handover documents, own database copy, log copy (2026-12-22)
+
+**Requirement.** PRD 24.3 deliverables; PRD 21.3 security score; CERT-In log retention (D-0028).
+
+**Decision (mine).**
+- The documents are in `docs/handover/`. The data model is generated from the collection definitions and a test fails when it is stale.
+- Added our own backup and restore commands beside the managed service's backups. A restore only goes into an empty database and checks every file first.
+- The runbook now copies container logs out daily and keeps 180 days; Docker's own limit raised to 10 files of 20 MB.
+- The security scorecard is my self-assessment: 8.05 of 10, below the 9.0 release gate. The gap is mostly things that need the real server and phone.
+
+**Not covered.** iOS package, test on the real server, Hindi manuals, and any independent assessment.
+
+## D-0280 — Excel files on the import page (2026-12-22)
+
+**Requirement.** PRD 19.1: upload CSV or XLSX.
+
+**Decision (mine).** The browser turns the first sheet of an .xlsx into CSV and uploads that. The server still accepts CSV only, so its checks are unchanged and it never opens a workbook. Limits: 5 MB, 5,000 rows, 100 columns. Row numbers in the check result match Excel unless a cell holds a line break. Old .xls files are refused.
+
+**Not covered.** The file kept by the server is the converted CSV, not the workbook. Import types are still opening stock, prices and products; customer, user, ledger and supplier imports and batch rollback are not built.

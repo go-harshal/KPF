@@ -2,7 +2,8 @@
 
 In the web app: Imports and exports > Import from a file. Super Admin only. Download the empty template there.
 
-All files: CSV saved as UTF-8, headings on the first line, at most 500 data rows, at most 10 MB. You say which column is which, then
+All files: CSV saved as UTF-8, or an Excel workbook (.xlsx, at most 5 MB; only the first sheet is read), headings on the first
+line, at most 500 data rows, at most 10 MB. You say which column is which, then
 "Upload and check the file" writes nothing and lists every row that would be refused. Only the rows that passed are posted, after you
 tick the box and enter your authenticator code. There is no batch undo.
 

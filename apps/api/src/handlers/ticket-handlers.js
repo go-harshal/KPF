@@ -31,6 +31,10 @@ export function createTicketHandlers({ ticketService }) {
       load: ownedByCustomer,
       handle: ({ req, user, ip }) => ticketService.addMessage({ user, id: req.params.id, body: req.body, ip, requestId: req.id }),
     },
+    post_tickets_id_reopen: {
+      load: ownedByCustomer,
+      handle: ({ req, user, ip }) => ticketService.reopenMine({ user, id: req.params.id, body: req.body, ip, requestId: req.id }),
+    },
     post_admin_tickets: {
       handle: ({ req, user, ip }) =>
         ticketService.createByStaff({

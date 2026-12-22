@@ -789,6 +789,25 @@ def answer_ticket(page, watch, state):
     page.locator('main form textarea').first.fill('Reply from the end-to-end run.')
     button(page, 'Send reply'); expect_clean(page, watch, 'ticket reply')
 
+def reopen_policy(page, watch, state):
+    """The Super Admin lets customers reopen for 7 days and sets an escalation time (D-0278), then resolves the ticket."""
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    form = page.locator('form[aria-labelledby=tp-h]')
+    form.locator('input[name=NORMAL_L2]').fill('48')
+    form.locator('input[name=customerDays]').fill('7')
+    form.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('form[aria-labelledby=tp-h] [role=status]:has-text("Saved.")', timeout=15000)
+    page.reload(); settle(page)
+    assert page.locator('form[aria-labelledby=tp-h] input[name=customerDays]').input_value() == '7'
+    page.goto(f'{WEB}/portal/tickets'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, 'Resolve ticket')
+    page.locator('main form textarea').last.fill('Resolved in the end-to-end run.')
+    button(page, 'Yes, resolve')
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 PATCH' not in p]
+    expect_clean(page, watch, 'support policy and resolve')
+
 def open_mail_link(browser, watch_label, path, fill):
     """A customer taps the link in the mail: the public web page, with no sign-in."""
     context = browser.new_context(viewport={'width': 390, 'height': 844})
@@ -860,6 +879,8 @@ def main(step):
                 advert(page, watch, state, *soon_and_later())
             if step == 'answer-ticket':
                 answer_ticket(page, watch, state)
+            if step == 'reopen-policy':
+                reopen_policy(page, watch, state)
             if step == 'customer-reset':
                 def fill(pg):
                     pg.fill('#pr-password', NEW_PASSWORD); pg.fill('#pr-confirm', NEW_PASSWORD)

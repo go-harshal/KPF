@@ -6,6 +6,7 @@ import MaskingSetting from '../../../components/MaskingSetting.js';
 import PickupHoursSetting from '../../../components/PickupHoursSetting.js';
 import SettingsForm from '../../../components/SettingsForm.js';
 import TargetsSetting from '../../../components/TargetsSetting.js';
+import TicketPolicySetting from '../../../components/TicketPolicySetting.js';
 import { currentLanguage } from '../../../lib/server-lang.js';
 import { currentRole } from '../../../lib/server-session.js';
 
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <ClosuresSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <CategoriesSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TargetsSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <TicketPolicySetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <MaskingSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <KpiVisibilitySetting lang={lang} />}
     </div>

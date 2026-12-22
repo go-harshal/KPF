@@ -1,4 +1,6 @@
 // Data centre, imports (A24, D-0186, D-0254): the pure parts. Opening stock and prices can be imported; the server decides every row.
+import { XLSX_MAX_BYTES, XlsxError, xlsxToCsv } from './xlsx-read.js';
+
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 export const IMPORT_FIELDS = Object.freeze([
   { id: 'sku', required: true },
@@ -83,6 +85,27 @@ export function checkCsvFile({ name, size }) {
   if (!Number.isInteger(size) || size < 1) return { ok: false, reason: 'SIZE_NOT_VALID' };
   if (size > IMPORT_MAX_BYTES) return { ok: false, reason: 'FILE_TOO_LARGE' };
   return { ok: true };
+}
+
+/**
+ * The CSV file to work with: a .csv as chosen, or the first sheet of an .xlsx turned into one here in the browser (D-0280).
+ * Returns { ok: true, file } or { ok: false, key } with the message to show.
+ */
+export async function asCsvFile(file) {
+  if (!/\.xlsx$/i.test(file?.name ?? '')) {
+    const verdict = checkCsvFile(file);
+    return verdict.ok ? { ok: true, file } : { ok: false, key: fileProblemKey(verdict) };
+  }
+  if (file.size > XLSX_MAX_BYTES) return { ok: false, key: 'im_msg_xlsx_TOO_LARGE' };
+  let csv;
+  try {
+    csv = xlsxToCsv(new Uint8Array(await file.arrayBuffer()));
+  } catch (err) {
+    return { ok: false, key: err instanceof XlsxError ? `im_msg_xlsx_${err.code}` : 'im_msg_unreadable' };
+  }
+  const made = new File([csv], file.name.replace(/\.xlsx$/i, '.csv'), { type: 'text/csv' });
+  const verdict = checkCsvFile(made);
+  return verdict.ok ? { ok: true, file: made } : { ok: false, key: fileProblemKey(verdict) };
 }
 
 /** The headings of the first line of a CSV text (quotes understood). Empty headings are dropped. */

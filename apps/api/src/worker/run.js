@@ -1,4 +1,5 @@
-// Worker process: sends queued email, publishes what was set for a time, and purges unverified registrations and abandoned drafts.
+// Worker process: sends queued email, publishes what was set for a time, moves overdue support tickets up a level, and purges
+// unverified registrations and abandoned drafts.
 // Run: npm run -w apps/api worker
 import { uploadPolicy } from '@kpf/shared';
 import { loadEnv } from '../config/env.js';
@@ -14,7 +15,9 @@ import { createDashboardService } from '../services/dashboard-service.js';
 import { createFileStorage } from '../uploads/storage.js';
 import { createCatalogueMastersService } from '../services/catalogue-masters-service.js';
 import { createProductService } from '../services/product-service.js';
+import { createTicketService } from '../services/ticket-service.js';
 import {
+  escalateTickets,
   publishScheduled,
   purgeAbandonedDrafts,
   purgeAbandonedUploads,
@@ -62,6 +65,12 @@ const notifier = createInAppNotifier({ db, log });
 const settings = createSettingsService({ db });
 const masters = createCatalogueMastersService({ client, db });
 const products = createProductService({ client, db });
+const tickets = createTicketService({
+  client,
+  db,
+  targets: () => settings.ticketTargets(),
+  policy: () => settings.ticketPolicy(),
+});
 
 const running = new Set();
 const every = (ms, name, job) =>
@@ -86,6 +95,13 @@ const timers = [
       masters,
       products,
       onError: (err) => log('error', { message: 'a timed publication failed', code: err?.code ?? err?.name }),
+    }),
+  ),
+  every(60_000, 'ticket-escalation', () =>
+    escalateTickets({
+      tickets,
+      notifier,
+      onError: (err) => log('error', { message: 'an escalation notice failed', code: err?.code ?? err?.name }),
     }),
   ),
   every(10_000, 'exports', () => exportService.processQueued()),

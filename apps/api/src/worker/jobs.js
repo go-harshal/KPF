@@ -326,6 +326,20 @@ export async function sweepCouponExpiry({ db, notifier, clock = () => new Date()
   return { notified };
 }
 
+// Moves up one level the open tickets whose time at their level has run out, as the published support policy says (PRD 18.3;
+// D-0278), and tells the staff. A notice that fails does not undo the move.
+export async function escalateTickets({ tickets, notifier, onError = () => {} }) {
+  const moved = await tickets.escalateDue();
+  for (const { id, version } of moved) {
+    try {
+      await notifier.ticketEscalated(id, { version });
+    } catch (err) {
+      onError(err);
+    }
+  }
+  return { escalated: moved.length };
+}
+
 // Publishes the products and categories whose set time has come (PRD 9.4; D-0275). Each is its own transaction, taken on the
 // authority of the person who set the time; one that cannot go live keeps the reasons and loses its time, so it is not retried.
 export async function publishScheduled({ db, masters, products, clock = () => new Date(), batchSize = 50, onError = () => {} }) {

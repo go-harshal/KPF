@@ -1,0 +1,100 @@
+# Manual for Super Admin, General Manager and Assistant Manager
+
+Words in **bold** are the names on the screen. The web app has an English and a Hindi view.
+
+## Roles in short
+
+| Work | Super Admin | General Manager | Assistant Manager |
+|---|---|---|---|
+| Approve customers | yes, and override a rejection | yes | view |
+| Orders | approve, reject, move along | approve, reject, move along | view |
+| Products and categories | all | create and change | view |
+| Prices | all | all | view |
+| Offers, advertisements | all | create and change | view |
+| Stock | all | all, but never approve their own request | view |
+| Staff users | all | users below General Manager | view |
+| Areas and PIN codes | change | view | view |
+| Website and app content | change | change | view |
+| Settings, exports, audit log, data-rights requests | yes | no | no |
+
+The exact rules are in `docs/AUTHZ_POLICY_REVIEW.md`. The Super Admin can take single actions away from one person.
+
+## Signing in
+
+- Passwords for staff have at least 14 characters.
+- Super Admin and General Manager also type a code from an authenticator app. Keep the recovery codes somewhere safe. The Super Admin
+  can switch the code on for other staff, and resets it when a phone is lost (**Reset two-step verification**).
+- Sensitive actions ask for the code again (**Confirm it is you**) if the last one was more than 15 minutes ago.
+- **Signed-in devices** lists where your account is open; sign out any you do not know.
+- Forgot the password: use the link on the sign-in page.
+
+## First set-up (Super Admin, once)
+
+Follow `deploy/RUNBOOK.md`: create the Super Admin, load the served places, publish the terms and privacy notice, then enter the
+business data in the order given there (settings, farm location, units, categories, products, prices, opening stock, staff).
+
+## Every day
+
+1. Open **Dashboard**. The waiting work is listed first.
+2. **Customer approvals**: open a registration, check the details, **Approve customer** and tick the customer types allowed, or
+   **Reject customer** with a reason.
+3. **Orders**: open a new order, check it, **Approve order** or **Reject order**. If prices changed since it was placed, the customer is
+   asked to accept the new price.
+4. **Support tickets**: answer, **Resolve ticket**, pass up a level or assign.
+5. **Grievances**: acknowledge and resolve before the dates shown.
+6. **Notifications** and the bell at the top show what happened.
+
+**Payments:** there is no online payment and no cash recording yet, so an approved order waits at "Payment pending". Do not hand over
+goods against such an order without your own written record.
+
+## Customers
+
+- **Customers** lists them. Open one to change details, allowed types or pricing class (Super Admin), or to **Suspend account**,
+  **Deactivate account** or **Reactivate account**. A reason is asked for and recorded.
+- A Super Admin can fill in a registration for a customer; another person (General Manager) must approve it.
+- Deleting is possible only for an account with no orders, tickets, complaints or payments. See "When someone asks to delete their
+  account" in the runbook.
+
+## Catalogue
+
+- **Products**: create with SKU, category, unit, names, GST rate, tax code (HSN), PIN codes and customer types, then add pictures and
+  variants and **Publish product**. Many products can be loaded from a file (**Imports and exports**); they arrive as drafts.
+- **A change to a published product or category is saved as waiting. Customers see it only after Publish.** It can also be set to
+  publish at a date and time, or be discarded. The Super Admin can restore an earlier version.
+- **Prices**: a rule is for one product, customer type and PIN code, optionally a pricing class and quantity bands. Prices include
+  GST. Set the start time, save, then **Publish**. A published price cannot be edited; end it and make a new one.
+- **Offers and coupons**: create a draft, choose who gets it, **Publish**. Assign to named customers under **Customers**.
+- **Advertisements**: add picture, audience, dates and publish; pause or archive when done.
+
+## Stock
+
+- **Opening stock**: first enter and confirm the farm location, then post the quantity per product (or load it from a file).
+- **Record a stock receipt** when goods come in.
+- **Stock adjustments**: ask with a reason; another person approves. **Stock counts**: record what you find, submit, reconcile.
+- The low-stock number is in **Settings**.
+
+## Staff
+
+**Staff users** → **Invite a staff member**: name, e-mail, mobile, role. The person gets a link to set the password. Until e-mail is
+working, no invitation can arrive. **Deactivate** a person who leaves; their history stays.
+
+## Settings (Super Admin unless stated)
+
+| Panel | What it changes |
+|---|---|
+| Low-stock alert | the number at which a product counts as low |
+| WhatsApp button | the number customers can message |
+| Collection hours, Closed days | shown to customers |
+| Support request categories | the choices customers see |
+| Support response and resolution targets | when a ticket counts as late |
+| Support policy | automatic escalation, reopening time limits, working hours. Nothing happens until saved |
+| What Assistant Managers cannot see | hides chosen details from that role |
+| Dashboard figures by role | which figures each role may see |
+
+## Reports, records, files
+
+- **Reports**: sales and support reports.
+- **Imports and exports** (Super Admin): Excel downloads and file imports. Columns are in `docs/IMPORT_TEMPLATES.md`. An import is
+  checked first; nothing is stored until you post it.
+- **Audit log** (Super Admin): who did what and when. It cannot be changed.
+- **Data-rights requests** (Super Admin): personal-data requests; record what was done.

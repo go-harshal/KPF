@@ -221,6 +221,21 @@ const stages = {
     await ReactTestRenderer.act(async () => renderer.unmount());
   },
 
+  // The farm resolved the request and allows reopening; the customer reopens it with a reason (D-0278).
+  async 'support-reopen'() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-support');
+    await until(renderer, 'the ticket', () => textOf(renderer).includes('Question from the end-to-end run'));
+    const [row] = pressable(renderer, p => String(p.testID ?? '').startsWith('ticket-'));
+    await ReactTestRenderer.act(async () => row.props.onPress());
+    await until(renderer, 'the reopen offer', () => textOf(renderer).includes('you can reopen it until'));
+    await type(renderer, 'ticket-reopen-reason', 'Still not sorted in the end-to-end run.');
+    await press(renderer, 'ticket-reopen');
+    await until(renderer, 'the reopened ticket', () => textOf(renderer).includes('Reopened'));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
   // Asks for a reset link; the link is then opened in a browser (run.py customer-reset).
   async forgot() {
     const renderer = await start();

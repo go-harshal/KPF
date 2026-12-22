@@ -1,5 +1,5 @@
 // Support tickets and their conversation (D-0130; PRD 18). Customer tickets are visible to their customer; staff-made tickets are internal.
-// States are built-in defaults until Super Admin publishes a ticket policy (PRD 18.3); no SLA timer or automation runs from them.
+// States are fixed. Timers and automatic moves run only from the targets and policy the Super Admin saves (PRD 18.3; D-0267, D-0278).
 const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 
@@ -53,6 +53,9 @@ export const ticketsSpec = Object.freeze({
         messageCount: bson('int', { minimum: 0, maximum: MAX_TICKET_MESSAGES }),
         resolution: nullable('string', { maxLength: 1000 }),
         resolvedAt: nullable('date'),
+        // when the ticket reached its present level, and when it was last reopened (D-0278)
+        levelSince: bson('date'),
+        reopenedAt: bson('date'),
         attachmentAssetIds: attachments(),
         version: bson('int', { minimum: 1 }),
         createdAt: bson('date'),

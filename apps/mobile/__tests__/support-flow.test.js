@@ -216,6 +216,34 @@ test('a resolved ticket takes no reply; a refused reply on a just-resolved ticke
   expect(textOf(late.renderer)).toContain('This request is already resolved.');
 });
 
+test('a resolved ticket is reopened with a reason while the server allows it, and not offered otherwise', async () => {
+  const resolved = { ...T1, status: 'RESOLVED', reopenableUntil: '2026-12-25T10:00:00Z' };
+  let current = resolved;
+  const routes = base({
+    'GET /tickets': page([resolved]),
+    'GET /customers/me/grievances': page([]),
+    'GET /tickets/t1': () => ({ data: { ticket: current, messages: [] } }),
+    'POST /tickets/t1/reopen': () => {
+      current = { ...T1, status: 'REOPENED' };
+      return { data: current };
+    },
+  });
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'home-support');
+  await press(renderer, 'ticket-t1');
+  expect(textOf(renderer)).toContain('you can reopen it until 2026-12-25');
+  await type(renderer, 'ticket-reopen-reason', '  Still short by two kilos ');
+  await press(renderer, 'ticket-reopen');
+  expect(calls(server, 'POST /tickets/t1/reopen')[0].body).toEqual({ reason: 'Still short by two kilos' });
+  expect(textOf(renderer)).toContain('Reopened');
+  expect(byTestId(renderer, 'ticket-reply').length).toBeGreaterThan(0);
+  const no = await open(base({ 'GET /tickets': page([T1]), 'GET /customers/me/grievances': page([]), 'GET /tickets/t1': { data: { ticket: { ...T1, status: 'RESOLVED' }, messages: [] } } }));
+  await press(no.renderer, 'home-support');
+  await press(no.renderer, 'ticket-t1');
+  expect(byTestId(no.renderer, 'ticket-reopen')).toHaveLength(0);
+  expect(supportFailure(409, 'REOPEN_NOT_AVAILABLE')).toBe('sup_err_reopen');
+});
+
 test('a grievance page shows the statutory dates in words and the resolution; a missing one says so', async () => {
   const resolved = { ...G1, status: 'RESOLVED', dueAt: undefined, resolvedAt: '2026-12-19T10:00:00Z', complaintCopyIssuedAt: '2026-12-18T12:00:00Z', resolution: 'A refund was agreed.' };
   const a = await open(base({ 'GET /tickets': page([]), 'GET /customers/me/grievances': page([G1]), 'GET /customers/me/grievances/g1': { data: resolved } }));

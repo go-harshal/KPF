@@ -1,0 +1,39 @@
+# Security checklist and scorecard
+
+A **self-assessment by the builder**, not an audit and not a certification (PRD 21.3). No independent penetration test has been
+done; the owner accepted that risk before launch, with an external test within 90 days after (D-0029). Scores are judgement based on
+the evidence named. The detailed risks are in `06_project_governance/SECURITY_RISK_REGISTER.md`.
+
+Release needs at least 9.0 of 10 and no open Critical or High finding.
+
+| Area | Weight | Score | In place (evidence) | Open |
+|---|---|---|---|---|
+| Sign-in, recovery, sessions | 1.5 | 1.3 | short access tokens, rotating refresh, lockout, rate limits, authenticator for Super Admin and General Manager, fresh code for sensitive actions, one-time setup claim (API tests) | no check against known breached passwords (SEC-045); recovery drill not rehearsed; e-mail recovery unproven without a mail provider |
+| Permissions on actions, records, fields | 2.0 | 1.8 | deny by default, one policy for API and menu, record-scope and negative tests, masking, staff restrictions (`docs/AUTHZ_POLICY_REVIEW.md`) | no review by a second person; Marketing scope not tried on real data |
+| Data protection and privacy | 1.5 | 1.0 | hashed passwords and tokens, encrypted authenticator secrets, private files, consent records, request workflow | encryption of the database and disk depends on the hosting chosen; privacy policy not final; no automatic removal after retention periods; no masking tool for accounts with records |
+| Input and business-flow safety | 1.5 | 1.3 | contract validation, idempotency, transactions, webhook signature check, upload checks, content security policy | payment flows untested with a real provider; malware scan only when ClamAV is switched on |
+| Mobile | 1.0 | 0.7 | tokens in Android Keystore, HTTPS only, signed release build in CI | never run on a physical phone; no screen-reader or rooted-device check; minimum Android is 7.0 |
+| Secrets, configuration, dependencies | 1.0 | 0.9 | no secrets in the repository (scan in CI), dependency audit fails on high or critical, SBOM, start-up refuses missing settings | production configuration not yet reviewed (no server) |
+| Audit and security events | 0.75 | 0.6 | append-only audit log, views of sensitive records logged, security log events | 180-day retention and clock sync not proven on a host; no alerting (not requested) |
+| Backup, release, test evidence | 0.75 | 0.45 | restore tool tested on a test database, rollback steps, CI on every push | no restore on the production database; no load test on the production server |
+| **Total** | **10.0** | **8.05** | | |
+
+**Result: below the 9.0 gate today.** Most of the gap can only be closed on the real server and phone.
+
+## Before launch
+
+- [ ] Server: only 80, 443 and restricted SSH open; automatic security updates on.
+- [ ] `.env` filled on the server, file permission 600, copy in a password manager.
+- [ ] Database reachable only from the server; encryption at rest and backups on.
+- [ ] Super Admin and General Manager have authenticators and stored recovery codes.
+- [ ] `UPLOAD_SCANNER=clamd` and the scanner running.
+- [ ] Log copy and clock synchronisation working (runbook), one sample kept as evidence.
+- [ ] Backup taken and restored once; load test run.
+- [ ] App tried on real phones, including TalkBack.
+- [ ] Named person responsible for incidents and CERT-In reporting.
+- [ ] External penetration test booked for within 90 days.
+
+## Scans
+
+The `security` job in CI runs the secrets scan, security lint, expression check and dependency audit on every push; its output is
+kept with each run on GitHub. Run the same locally with `npm run security`.

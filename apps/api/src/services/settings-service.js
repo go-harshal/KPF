@@ -1,7 +1,7 @@
 // Business settings (D-0149; PRD 6.2, 6.6 and the settings table). Only the keys defined below can be saved; any other key is 404.
 // Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
-import { ApiError } from '@kpf/shared';
+import { ApiError, workingTime } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { LOCATION_CODE } from '../db/inventory.js';
 import { SETTINGS } from '../db/settings.js';
@@ -15,6 +15,7 @@ export const CONTACT_READ_POLICY = Object.freeze({
   get_contact: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
 });
 const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // The roles whose dashboard figures the Super Admin can switch off (PRD 16.1). The Super Admin's own are never hidden from them.
 const LIMITABLE_ROLES = Object.freeze(['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']);
 // PRD 3.1: orders are collected 10:00 to 18:00 India time. The Super Admin can change it (PRD 12.5; D-0252).
@@ -109,6 +110,49 @@ const KEYS = Object.freeze({
       return { hidden: out };
     },
   }),
+  // PRD 18.3 (D-0278): when an unresolved ticket moves up a level by itself, how long a resolved one may be reopened, and which hours
+  // count. Nothing is built in: with no policy saved, nothing moves by itself and reopening is as it was (staff only, any time).
+  TICKET_POLICY: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'escalateAfterHours,reopen,workingHours') throw 'FIELDS_NOT_ALLOWED';
+      const whole = (v, max) => v === null || v === undefined || (Number.isInteger(v) && v >= 1 && v <= max);
+      const { escalateAfterHours: after, reopen, workingHours } = value;
+      if (!isObject(after) || Object.keys(after).some((k) => !TICKET_PRIORITIES.includes(k))) throw 'PRIORITIES_NOT_VALID';
+      const escalateAfterHours = {};
+      for (const priority of TICKET_PRIORITIES) {
+        const row = after[priority];
+        if (row === undefined) continue;
+        if (!isObject(row) || Object.keys(row).some((k) => k !== 'L2' && k !== 'L3') || !whole(row.L2, 720) || !whole(row.L3, 720))
+          throw 'HOURS_NOT_VALID';
+        escalateAfterHours[priority] = { L2: row.L2 ?? null, L3: row.L3 ?? null };
+      }
+      if (!isObject(reopen) || Object.keys(reopen).some((k) => k !== 'staffDays' && k !== 'customerDays')) throw 'DAYS_NOT_VALID';
+      if (!whole(reopen.staffDays, 365) || !whole(reopen.customerDays, 90)) throw 'DAYS_NOT_VALID';
+      let hours = null;
+      if (workingHours !== null) {
+        const { days, from, to, skipClosedDays } = workingHours ?? {};
+        if (!isObject(workingHours) || Object.keys(workingHours).some((k) => !['days', 'from', 'to', 'skipClosedDays'].includes(k)))
+          throw 'WORKING_HOURS_NOT_VALID';
+        if (!Array.isArray(days) || days.length === 0 || days.some((d) => !workingTime.WEEK_DAYS.includes(d)))
+          throw 'WORKING_HOURS_NOT_VALID';
+        const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (!clock.test(from ?? '') || !clock.test(to ?? '') || from >= to || typeof skipClosedDays !== 'boolean')
+          throw 'WORKING_HOURS_NOT_VALID';
+        hours = { days: workingTime.WEEK_DAYS.filter((d) => days.includes(d)), from, to, skipClosedDays };
+      }
+      return {
+        escalateAfterHours,
+        reopen: { staffDays: reopen.staffDays ?? null, customerDays: reopen.customerDays ?? null },
+        workingHours: hours,
+      };
+    },
+    // Automatic moves are counted from the moment they were switched on, so that old open tickets do not all jump at once.
+    stamp(value, previous, at) {
+      const moves = (v) => Object.values(v?.escalateAfterHours ?? {}).some((row) => row.L2 !== null || row.L3 !== null);
+      return { ...value, escalationSince: moves(value) ? (moves(previous) ? previous.escalationSince : at.toISOString()) : null };
+    },
+  }),
   // PRD 18.3: hours in which a ticket should get its first answer and be resolved, per priority (D-0267). No figure is built in.
   TICKET_TARGETS: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -177,6 +221,13 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       const row = await rows.findOne({ key: 'TICKET_TARGETS' });
       return row?.value.targets ?? null;
     },
+    /** The saved support policy with the closed days it may skip, or null while none is saved. */
+    async ticketPolicy() {
+      const row = await rows.findOne({ key: 'TICKET_POLICY' });
+      if (!row) return null;
+      const closures = row.value.workingHours?.skipClosedDays ? await rows.findOne({ key: 'FARM_CLOSURES' }) : null;
+      return { ...row.value, closedDays: closures?.value.dates ?? [] };
+    },
     /** The kinds of detail masked for Assistant Managers; none until the Super Admin chooses. */
     async maskedFields() {
       const row = await rows.findOne({ key: 'AM_MASKING' });
@@ -237,6 +288,7 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       const at = clock();
       const who = { id: String(actor.id), role: actor.role, fullName: actor.fullName };
       const before = await rows.findOne({ key });
+      if (KEYS[key].stamp) value = KEYS[key].stamp(value, before?.value, at);
       let row;
       if (!before) {
         // The first save has no earlier version to match, so it needs no If-Match; it is a create (D-0149).

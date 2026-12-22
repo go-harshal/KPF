@@ -65,6 +65,8 @@ portal offers
 app support
 portal answer-ticket
 app support-read
+portal reopen-policy
+app support-reopen
 portal wait-offer
 app offer
 app forgot

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import {
+  asCsvFile,
   buildValidateRequest,
   canPost,
   checkCsvFile,
@@ -63,7 +64,7 @@ export default function ImportsPanel({ lang }) {
   const say = (kind, key) => setMessage({ kind, key });
 
   async function choose(e) {
-    const f = e.target.files?.[0] ?? null;
+    let f = e.target.files?.[0] ?? null;
     setJob(null);
     setConfirmed(false);
     setProblems([]);
@@ -72,8 +73,9 @@ export default function ImportsPanel({ lang }) {
     setHeadings([]);
     setChoice({});
     if (!f) return;
-    const verdict = checkCsvFile(f);
-    if (!verdict.ok) return say('danger', fileProblemKey(verdict));
+    const usable = await asCsvFile(f);
+    if (!usable.ok) return say('danger', usable.key);
+    f = usable.file;
     let head = [];
     try {
       head = headingsOf(await f.slice(0, 4096).text());
@@ -196,7 +198,13 @@ export default function ImportsPanel({ lang }) {
         <form onSubmit={upload} noValidate aria-labelledby="im-h">
           <label>
             {t.im_file}
-            <input key={kind} type="file" accept=".csv,text/csv" onChange={choose} disabled={busy} />
+            <input
+              key={kind}
+              type="file"
+              accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={choose}
+              disabled={busy}
+            />
           </label>
           {file && (
             <>

@@ -17,6 +17,7 @@ const CONFLICTS = {
   TICKET_THREAD_FULL: 'full',
   LEVEL_NOT_HIGHER: 'levelNotHigher',
   LEVEL_CANNOT_GO_DOWN: 'levelNotHigher',
+  REOPEN_WINDOW_PASSED: 'windowPassed',
 };
 
 const GOOD = ['replied', 'resolvedOk', 'reopened', 'escalated', 'assigned']; // results that are good news; the rest are shown as errors
@@ -183,6 +184,7 @@ export default function TicketDetail({ lang, id, role }) {
               fact(t.tt_answerBy, `${formatWhen(k.responseDueAt, lang)}${k.responseOverdue ? ` · ${t.tt_answerLate}` : ''}`)}
             {k.resolutionDueAt &&
               fact(t.tt_resolveBy, `${formatWhen(k.resolutionDueAt, lang)}${k.resolutionOverdue ? ` · ${t.tt_resolveLate}` : ''}`)}
+            {k.escalatesAt && fact(t.tk_escalates, formatWhen(k.escalatesAt, lang))}
             {k.orderId && (
               <div className="fact">
                 <dt>{t.td_order}</dt>

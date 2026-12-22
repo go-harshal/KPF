@@ -12,13 +12,14 @@ import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { isOpenTicket, supportFailure, ticketStatusKey } from '../support/rules.js';
-import { loadThread, sendMessage } from '../support/api.js';
+import { loadThread, reopenTicket, sendMessage } from '../support/api.js';
 import { useTheme } from '../theme/useTheme.js';
 import { whenText } from './OrderScreen.js';
 
 /**
  * One support ticket: what was asked, where it stands, and the messages between the customer and staff, oldest first. While the ticket
- * is not resolved the customer can reply. A resolved ticket cannot take replies (the server refuses them); the customer starts a new one.
+ * is not resolved the customer can reply. A resolved ticket cannot take replies (the server refuses them). When the farm's support
+ * policy allows it, the customer can reopen the ticket until the date the server gives; otherwise they start a new one.
  * A reply has no idempotency key (owner ruling), so the send button is held while a send is in flight.
  */
 export default function TicketScreen({ route, navigation }) {
@@ -29,6 +30,7 @@ export default function TicketScreen({ route, navigation }) {
   const [thread, setThread] = useState(null);
   const [failure, setFailure] = useState(null);
   const [text, setText] = useState('');
+  const [reason, setReason] = useState(''); // why a resolved ticket is being reopened
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState([]); // photos to go with the reply
   const [sending, setSending] = useState(false);
@@ -68,6 +70,20 @@ export default function TicketScreen({ route, navigation }) {
     }
     setText('');
     setFiles([]);
+    load();
+  };
+
+  const reopen = async () => {
+    setBusy(true);
+    setProblem(null);
+    const res = await reopenTicket(api, id, reason.trim());
+    setBusy(false);
+    if (!res.ok) {
+      setProblem(supportFailure(res.status, res.code, res.errors));
+      if (res.status === 409) load();
+      return;
+    }
+    setReason('');
     load();
   };
 
@@ -125,10 +141,30 @@ export default function TicketScreen({ route, navigation }) {
               ) : null}
               <Button label={t('sup_send')} onPress={send} busy={busy} disabled={!text.trim() || sending} testID="ticket-send" />
             </>
+          ) : ticket.reopenableUntil ? (
+            <>
+              <Notice kind="info" testID="ticket-resolved">
+                {t('sup_reopenNote', { date: whenText(ticket.reopenableUntil) })}
+              </Notice>
+              <TextField testID="ticket-reopen-reason" label={t('sup_reopenReason')} value={reason} onChangeText={setReason} multiline maxLength={1000} />
+              {problem ? (
+                <Notice kind="danger" testID="ticket-problem">
+                  {t(problem)}
+                </Notice>
+              ) : null}
+              <Button label={t('sup_reopen')} onPress={reopen} busy={busy} disabled={reason.trim().length < 3} testID="ticket-reopen" />
+            </>
           ) : (
-            <Notice kind="info" testID="ticket-resolved">
-              {t('sup_resolvedNote')}
-            </Notice>
+            <>
+              {problem ? (
+                <Notice kind="danger" testID="ticket-problem">
+                  {t(problem)}
+                </Notice>
+              ) : null}
+              <Notice kind="info" testID="ticket-resolved">
+                {t('sup_resolvedNote')}
+              </Notice>
+            </>
           )}
         </>
       ) : null}

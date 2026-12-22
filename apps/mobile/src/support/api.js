@@ -11,4 +11,6 @@ export const sendMessage = (api, id, message, attachmentAssetIds = []) =>
     { message, ...(attachmentAssetIds.length ? { attachmentAssetIds } : {}) },
     { auth: 'required' },
   );
+export const reopenTicket = (api, id, reason) =>
+  api.post(`/tickets/${encodeURIComponent(id)}/reopen`, { reason }, { auth: 'required' });
 export const loadOrderChoices = api => api.get('/orders', { auth: 'required', query: { limit: 100 } });

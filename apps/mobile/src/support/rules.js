@@ -43,6 +43,8 @@ export function supportFailure(status, code, errors = []) {
     if (code === 'TOO_MANY_OPEN_TICKETS' || code === 'TOO_MANY_OPEN_GRIEVANCES') return 'sup_err_tooMany';
     if (code === 'TICKET_RESOLVED') return 'sup_err_resolved';
     if (code === 'TICKET_THREAD_FULL') return 'sup_err_full';
+    if (code === 'REOPEN_NOT_AVAILABLE') return 'sup_err_reopen';
+    if (code === 'TICKET_NOT_RESOLVED') return 'sup_err_openAgain';
   }
   if ((status === 422 || status === 400) && errors.some(e => e && e.path === 'orderId')) return 'sup_err_order';
   if ((status === 422 || status === 400) && errors.some(e => e && e.message === 'ATTACHMENTS_NOT_SUPPORTED_YET')) return 'cart_err_failed';

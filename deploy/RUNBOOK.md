@@ -44,10 +44,14 @@ Registration refuses every address until the location list is loaded. Prepare th
     docker compose exec api node apps/api/scripts/import-geography.js --file /tmp/served-places.csv --operator "Your Name"
     # read the report, then run the same line again with --yes at the end
 
-## Publish Terms and Privacy Notice
+## Publish Terms, Privacy Notice and Contact
 
 In the web app open Content, fill in the final text and publish. The app and `https://YOUR-DOMAIN/legal/privacy` show the published
 version. Google Play asks for that address and for `https://YOUR-DOMAIN/legal/account-deletion`.
+
+In **Contact** put the legal name of the business, its addresses, the customer-care contact, and the grievance officer's name, e-mail,
+telephone and mobile. A change to the e-commerce consumer rules takes effect on 1 January 2027 and asks for these to be shown
+prominently. Have your adviser confirm this and the other points in `docs/LEGAL_AND_OPERATIONAL_LAUNCH_GATES.md` before launch.
 
 ## Set up the business data (once, in the web app)
 
@@ -100,10 +104,51 @@ A newer version may have added fields or indexes to the database; older code ign
 
 ## Backups
 
-- Database: the managed service's backups. Test a restore before launch.
-- Uploaded files (product pictures, attachments, exports) are in the Docker volume `kpf_assets`. Copy it off the server daily:
+Two things hold the business: the database and the uploaded files (product pictures, attachments, exports). Back up both.
 
-      docker run --rm -v kpf_assets:/data:ro -v "$PWD":/out debian:bookworm-slim tar czf /out/assets-$(date +%F).tar.gz -C /data .
+1. Database: switch on the managed service's backups. They are the main protection.
+2. A copy you hold yourself, from the `kpf/deploy` folder:
+
+       mkdir -p backups && sudo chown 1000:1000 backups
+       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/backup-database.js --out /backups/$(date +%F)
+
+3. Uploaded files, the Docker volume `kpf_assets`:
+
+       docker run --rm -v kpf_assets:/data:ro -v "$PWD/backups":/out debian:bookworm-slim tar czf /out/assets-$(date +%F).tar.gz -C /data .
+
+Run 2 and 3 daily (for example from `cron`) and move the files off the server. The database copy holds customers' personal data and
+password hashes: keep it encrypted and limit who can read it. Keep `.env` too: without `MFA_SECRET_ENCRYPTION_KEY` the restored
+staff accounts must set up their authenticators again.
+
+## Restore
+
+Test this once before launch, into a new database name.
+
+1. In `.env` set `MONGODB_DB` to a new, empty database (for example `kpf_restored`). The tool refuses one that holds data.
+2. Check the copy, then restore it:
+
+       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/restore-database.js --from /backups/2027-01-31
+       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/restore-database.js --from /backups/2027-01-31 --yes
+
+3. Uploaded files, into an empty volume:
+
+       docker run --rm -v kpf_assets:/data -v "$PWD/backups":/in:ro debian:bookworm-slim tar xzf /in/assets-2027-01-31.tar.gz -C /data
+
+4. `docker compose up -d`, sign in, and check that recent orders and product pictures are there.
+
+## Keep logs for 180 days, and keep the clock right
+
+CERT-In's Directions ask for 180 days of logs kept in India and for clocks synchronised to Indian time servers. Confirm with your
+adviser that this applies to you. Docker keeps only a limited amount, so copy the logs out every day. From `kpf/deploy`, add to
+`crontab -e` (one line; `%` must be written `\%` there):
+
+    55 23 * * * cd /home/YOU/kpf/deploy && mkdir -p logs && docker compose logs --no-color --timestamps --since 24h | gzip > logs/$(date +\%F).log.gz && find logs -name '*.log.gz' -mtime +180 -delete
+
+Copy the `logs` folder to storage in India that only named people can read. This covers the application containers. The server's own
+sign-in and system logs, and the database service's logs, need the same treatment.
+
+For the clock, set `NTP=time.nplindia.org` in `/etc/systemd/timesyncd.conf` (confirm the current server names with NPL or NIC), run
+`sudo systemctl restart systemd-timesyncd` and check with `timedatectl timesync-status`.
 
 ## When something is wrong
 

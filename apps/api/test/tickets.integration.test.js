@@ -12,6 +12,9 @@ import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
+import { createSettingsService } from '../src/services/settings-service.js';
+import { createTicketService } from '../src/services/ticket-service.js';
+import { escalateTickets } from '../src/worker/jobs.js';
 import { hashPassword } from '../src/security/passwords.js';
 
 const URI = process.env.MONGODB_URI;
@@ -637,6 +640,166 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
     assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
     assert.equal((await detail(t.id)).json.data.ticket.resolutionDueAt, undefined, 'resolved');
     assert.equal((await act(t.id, 'reopen', { reason: 'Still not right' }, 'SUPER_ADMIN')).status, 200);
-    assert.equal((await detail(t.id)).json.data.ticket.resolutionDueAt, undefined, 'no rule for reopened tickets');
+    const again = (await dbTicket(t.id)).reopenedAt;
+    assert.equal(
+      (await detail(t.id)).json.data.ticket.resolutionDueAt,
+      new Date(again.getTime() + 48 * 3_600_000).toISOString(),
+      'after a reopening the resolution target runs afresh',
+    );
+  });
+
+  // The worker's run as it would be `hours` from now.
+  async function workerRun(hours) {
+    const clock = () => new Date(Date.now() + hours * 3_600_000);
+    const settings = createSettingsService({ db: ctx.db, clock });
+    const tickets = createTicketService({ client: ctx.client, db: ctx.db, clock, policy: () => settings.ticketPolicy() });
+    const told = [];
+    const result = await escalateTickets({ tickets, notifier: { ticketEscalated: async (id) => told.push(id) } });
+    assert.equal(result.escalated, told.length);
+    return told;
+  }
+  const policyOf = (over = {}) => ({
+    escalateAfterHours: {},
+    reopen: { staffDays: null, customerDays: null },
+    workingHours: null,
+    ...over,
+  });
+  const savePolicy = (value, role = 'SUPER_ADMIN', headers = {}) =>
+    call('PATCH', '/admin/settings/TICKET_POLICY', { token: as(role), body: { value }, headers });
+
+  test('support policy: nothing moves by itself or reopens for customers until saved; values are checked; Super Admin only (PRD 18.3)', async () => {
+    await ctx.db.collection('tickets').deleteMany({});
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    assert.deepEqual(await workerRun(10000), [], 'no policy, no automatic move');
+    assert.equal((await detail(t.id)).json.data.ticket.escalatesAt, undefined);
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
+    const refused = await call('POST', `/tickets/${t.id}/reopen`, { token: who.token, body: { reason: 'Still not right' } });
+    assert.deepEqual([refused.status, refused.json.code], [409, 'REOPEN_NOT_AVAILABLE']);
+    assert.equal((await savePolicy(policyOf(), 'GENERAL_MANAGER')).status, 404);
+    for (const bad of [
+      policyOf({ escalateAfterHours: { NORMAL: { L2: 0, L3: null } } }),
+      policyOf({ escalateAfterHours: { SOON: { L2: 1, L3: null } } }),
+      policyOf({ reopen: { staffDays: 400, customerDays: null } }),
+      policyOf({ reopen: { staffDays: null, customerDays: 91 } }),
+      policyOf({ workingHours: { days: [], from: '10:00', to: '18:00', skipClosedDays: false } }),
+      policyOf({ workingHours: { days: ['MON'], from: '18:00', to: '10:00', skipClosedDays: false } }),
+      { reopen: { staffDays: null, customerDays: null } },
+    ])
+      assert.equal((await savePolicy(bad)).status, 422, JSON.stringify(bad));
+  });
+
+  test('support policy: an unresolved ticket moves up after its hours, one level at a time, counted from the switch-on, and is audited', async () => {
+    await ctx.db.collection('tickets').deleteMany({});
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_POLICY' });
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    const low = (await open(who, { priority: 'LOW' })).json.data;
+    // an old ticket: it must not jump the moment the policy is switched on
+    await ctx.db
+      .collection('tickets')
+      .updateOne({ _id: new ObjectId(t.id) }, { $set: { createdAt: new Date(Date.now() - 500 * 3_600_000) }, $unset: { levelSince: '' } });
+    const on = policyOf({ escalateAfterHours: { NORMAL: { L2: 4, L3: 8 } } });
+    const saved = await savePolicy(on);
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    const since = saved.json.data.value.escalationSince;
+    assert.ok(since);
+    const kept = await savePolicy(on, 'SUPER_ADMIN', { 'If-Match': saved.headers.get('etag') });
+    assert.equal(kept.json.data.value.escalationSince, since, 'saving again does not restart the clocks');
+    assert.equal((await detail(t.id)).json.data.ticket.escalatesAt, new Date(Date.parse(since) + 4 * 3_600_000).toISOString());
+    assert.equal((await detail(low.id)).json.data.ticket.escalatesAt, undefined, 'no hours for this priority');
+    assert.deepEqual(await workerRun(3), []);
+    assert.equal((await act(t.id, 'assign', { assigneeUserId: staff.ASSISTANT_MANAGER.id }, 'SUPER_ADMIN')).status, 200);
+
+    assert.deepEqual(await workerRun(5), [t.id]);
+    let row = await dbTicket(t.id);
+    assert.deepEqual([row.escalationLevel, row.status, row.assignee], [2, 'ESCALATED', null]);
+    assert.deepEqual(await workerRun(5), [], 'level 2 has its own hours, counted from when it got there');
+    assert.deepEqual(await workerRun(14), [t.id]);
+    row = await dbTicket(t.id);
+    assert.equal(row.escalationLevel, 3);
+    assert.deepEqual(await workerRun(1000), [], 'nothing above level 3');
+    assert.equal((await detail(t.id)).json.data.ticket.escalatesAt, undefined);
+    assert.equal((await dbTicket(low.id)).escalationLevel, 1);
+
+    const events = await ctx.db
+      .collection('auditEvents')
+      .find({ targetId: t.id, action: 'TICKET_ESCALATED' })
+      .sort({ createdAt: 1 })
+      .toArray();
+    assert.deepEqual(
+      events.map((e) => [e.actorRole, e.actorUserId, e.after.escalationLevel]),
+      [
+        ['SYSTEM', null, 2],
+        ['SYSTEM', null, 3],
+      ],
+    );
+    assert.match(events[0].reason, /within 4 hours at level L1/);
+    const log = await call('GET', `/admin/audit-events?targetId=${t.id}`, { token: as('SUPER_ADMIN') });
+    assert.equal(log.status, 200, JSON.stringify(log.json));
+    const off = await savePolicy(policyOf(), 'SUPER_ADMIN', { 'If-Match': kept.headers.get('etag') });
+    assert.equal(off.json.data.value.escalationSince, null);
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_POLICY' });
+  });
+
+  test('support policy: customers reopen only within the days allowed, with a reason that joins the thread; staff have their own limit', async () => {
+    await ctx.db.collection('tickets').deleteMany({});
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_POLICY' });
+    assert.equal((await savePolicy(policyOf({ reopen: { staffDays: 5, customerDays: 3 } }))).status, 200);
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    const reopen = (id, by = who, reason = 'The eggs are still missing') =>
+      call('POST', `/tickets/${id}/reopen`, { token: by.token, body: { reason } });
+    assert.equal((await reopen(t.id)).json.code, 'TICKET_NOT_RESOLVED');
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
+    const mine = (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data.ticket;
+    const resolvedAt = (await dbTicket(t.id)).resolvedAt;
+    assert.equal(mine.reopenableUntil, new Date(resolvedAt.getTime() + 3 * 86_400_000).toISOString());
+    const listed = (await call('GET', '/tickets', { token: who.token })).json.items.find((x) => x.id === t.id);
+    assert.equal(listed.reopenableUntil, mine.reopenableUntil);
+    assert.equal((await detail(t.id)).json.data.ticket.reopenableUntil, undefined, 'staff are not told this');
+    assert.equal((await reopen(t.id, await customer({ types: ['TRADER'] }))).status, 404, 'somebody else’s ticket');
+    assert.equal((await reopen(t.id, who, 'no')).status, 422);
+    const back = await reopen(t.id);
+    assert.equal(back.status, 200, JSON.stringify(back.json));
+    assert.equal(back.json.data.status, 'REOPENED');
+    const after = (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data;
+    assert.equal(after.messages.at(-1).body, 'The eggs are still missing');
+    assert.equal(after.ticket.reopenableUntil, undefined);
+
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out again.' }, 'SUPER_ADMIN')).status, 200);
+    const age = (days) =>
+      ctx.db
+        .collection('tickets')
+        .updateOne({ _id: new ObjectId(t.id) }, { $set: { resolvedAt: new Date(Date.now() - days * 86_400_000) } });
+    await age(4);
+    assert.equal((await reopen(t.id)).json.code, 'REOPEN_NOT_AVAILABLE');
+    assert.equal((await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data.ticket.reopenableUntil, undefined);
+    await age(6);
+    const late = await act(t.id, 'reopen', { reason: 'Customer called' }, 'SUPER_ADMIN');
+    assert.deepEqual([late.status, late.json.code], [409, 'REOPEN_WINDOW_PASSED']);
+    await age(4);
+    assert.equal((await act(t.id, 'reopen', { reason: 'Customer called' }, 'SUPER_ADMIN')).status, 200);
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_POLICY' });
+  });
+
+  test('support policy: working hours and closed days move the due times', async () => {
+    await ctx.db.collection('tickets').deleteMany({});
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    // Monday 2099-01-05 at 17:00 India time, the next day closed: two working hours end on Wednesday at 11:00
+    await ctx.db.collection('tickets').updateOne({ _id: new ObjectId(t.id) }, { $set: { createdAt: new Date('2099-01-05T11:30:00Z') } });
+    await ctx.db.collection('settings').deleteOne({ key: 'FARM_CLOSURES' });
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_TARGETS' });
+    const none = { respondHours: null, resolveHours: null };
+    await call('PATCH', '/admin/settings/TICKET_TARGETS', {
+      token: T(),
+      body: { value: { targets: { LOW: none, NORMAL: { respondHours: 2, resolveHours: null }, HIGH: none, URGENT: none } } },
+    });
+    await call('PATCH', '/admin/settings/FARM_CLOSURES', { token: T(), body: { value: { dates: ['2099-01-06'], note: {} } } });
+    const workingHours = { days: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], from: '10:00', to: '18:00', skipClosedDays: true };
+    assert.equal((await savePolicy(policyOf({ workingHours }))).status, 200);
+    assert.equal((await detail(t.id)).json.data.ticket.responseDueAt, '2099-01-07T05:30:00.000Z');
+    for (const key of ['TICKET_POLICY', 'TICKET_TARGETS', 'FARM_CLOSURES']) await ctx.db.collection('settings').deleteOne({ key });
   });
 });

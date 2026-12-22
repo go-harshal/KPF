@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.75';
+d.info.version = '1.1.0-draft.76';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3843,6 +3843,37 @@ note('N63 draft.74: waiting changes, timed publication, history and restore for 
 d.paths['/admin/settings/{key}'].patch.description +=
   ' KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out.';
 note('N64 draft.75: the KPI_ROLE_WIDGETS setting: dashboard figures switched off per role (D-0276)');
+// ---------------------------------------------------------------- draft.76: the support policy (PRD 18.3; D-0278)
+{
+  d.paths['/admin/settings/{key}'].patch.description +=
+    ' TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince.';
+  Object.assign(S.TicketResource.properties, {
+    escalatesAt: { type: 'string', format: 'date-time', description: 'Staff only. When this open ticket moves up a level by itself.' },
+    reopenableUntil: { type: 'string', format: 'date-time', description: 'Customer only. Until when you may reopen this resolved ticket.' },
+  });
+  S.TicketReopenRequest = {
+    type: 'object',
+    required: ['reason'],
+    properties: { reason: { type: 'string', minLength: 3, maxLength: 1000 } },
+    additionalProperties: false,
+  };
+  const op = structuredClone(d.paths['/tickets/{id}/messages'].post);
+  for (const k of Object.keys(op)) if (k.startsWith('x-')) delete op[k];
+  op.operationId = 'post_tickets_id_reopen';
+  op['x-permission-action'] = 'self:tickets:reopen';
+  op['x-record-scope'] = 'customer-owned';
+  op.summary = 'Reopen your resolved ticket';
+  op.description =
+    'Reopens your own resolved ticket while reopenableUntil has not passed; the reason joins the thread. Only when the published support policy allows customers to reopen. 409 TICKET_NOT_RESOLVED, 409 REOPEN_NOT_AVAILABLE, 409 TOO_MANY_OPEN_TICKETS.';
+  op.requestBody.content['application/json'].schema = ref('TicketReopenRequest');
+  d.paths['/tickets/{id}/reopen'] = { post: op };
+  added.push('post_tickets_id_reopen');
+  d.paths['/admin/tickets/{id}/reopen'].post.description =
+    'Reopens a resolved ticket (reason required). When the support policy limits how long staff may reopen, later is 409 REOPEN_WINDOW_PASSED.';
+}
+note(
+  'N65 draft.76: support policy: automatic escalation, reopening limits, working hours; customers reopen with post_tickets_id_reopen (D-0278)',
+);
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4289,7 +4320,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.75:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.76:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

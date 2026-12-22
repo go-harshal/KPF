@@ -1,15 +1,16 @@
 // Support tickets (D-0130; PRD 18, Q-09). Customers raise and follow their own tickets and write in the thread; Assistant Manager,
 // General Manager and Super Admin read all and act within their level (L1, L2, L3: the engine checks the ticket's level); Marketing
 // creates and reads only the tickets it made. General Manager and Super Admin reassign.
-//  - States are BUILT-IN DEFAULTS (NEW, ASSIGNED, ESCALATED, RESOLVED, REOPENED) until Super Admin publishes a ticket policy; no SLA
-//    timer, auto-escalation or working-hours rule runs (PRD 18.3 says none may before the policy is published).
+//  - States are fixed (NEW, ASSIGNED, ESCALATED, RESOLVED, REOPENED). Nothing is timed until the Super Admin saves it (PRD 18.3):
+//    TICKET_TARGETS gives due times (D-0267); TICKET_POLICY gives automatic moves up a level, reopening limits and working hours
+//    (D-0278). Without a policy only staff reopen, at any time.
 //  - A ticket made by a customer is visible to that customer; a ticket made by staff is internal and the customer never sees it.
 //  - Escalation raises the level (L1 to L2 to L3), clears the assignee (the previous person may lack the new level) and sets ESCALATED;
 //    assigning again sets ASSIGNED. The assignee's role must be at least the ticket's level.
-//  - The customer cannot write on a RESOLVED ticket (409); staff reopen it. Staff speak in the thread only through the resolution text:
-//    the contract has no staff reply operation (recorded in D-0130).
+//  - The customer cannot write on a RESOLVED ticket (409); staff reopen it, or the customer does within the days the policy allows.
+//    Staff speak in the thread only through the resolution text: the contract has no staff reply operation (recorded in D-0130).
 import { ObjectId } from 'mongodb';
-import { ApiError } from '@kpf/shared';
+import { ApiError, workingTime } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { claimAttachments } from './ticket-attachments.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
@@ -29,6 +30,8 @@ const validation = (errors) =>
 const conflict = (code, detail) => new ApiError(409, code, 'Not allowed', detail);
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
+const DAY = 86_400_000;
+const SYSTEM = Object.freeze({ id: null, role: 'SYSTEM', fullName: 'Automatic escalation' });
 const actorDoc = (a) => ({ id: String(a.id), role: a.role, fullName: a.fullName });
 
 const attached = (row) => (row.attachmentAssetIds?.length ? { attachmentAssetIds: row.attachmentAssetIds.map(String) } : {});
@@ -51,7 +54,7 @@ function toTicketResource(t, { staff }) {
   };
 }
 
-export function createTicketService({ client, db, clock = () => new Date(), targets = async () => null }) {
+export function createTicketService({ client, db, clock = () => new Date(), targets = async () => null, policy = async () => null }) {
   const tickets = db.collection(TICKETS);
   const messages = db.collection(TICKET_MESSAGES);
   const orders = db.collection(ORDERS);
@@ -63,7 +66,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
     appendAuditEvent(
       db,
       {
-        actorUserId: String(actor.id),
+        actorUserId: actor.id === null ? null : String(actor.id),
         actorRole: actor.role,
         actorName: actor.fullName,
         action,
@@ -103,13 +106,40 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       return p ? { ...r, customerName: p.fullName, customerBusinessName: p.businessName } : r;
     });
   }
-  // Staff see when a ticket should have had its first answer and been resolved, and whether that time has passed (D-0267). Calendar
-  // hours from when the ticket was opened. A target is shown only while it still applies: the answer target until a staff member
-  // replies (customer tickets only), the resolution target until the ticket is resolved. A reopened ticket has no resolution target,
-  // because the rules for reopening are not decided.
+  // Hours are counted round the clock, or inside the working hours of the policy when it sets them (D-0278).
+  const after = (rules, start, hours) => workingTime.addHours(start, hours, rules?.workingHours ?? null, rules?.closedDays ?? []);
+  // When an open ticket will move up a level by itself, or null. Counted from when it reached its level, and never from before
+  // automatic moves were switched on.
+  function escalatesAt(t, rules) {
+    if (!rules?.escalationSince || t.status === 'RESOLVED' || t.escalationLevel > 2) return null;
+    const hours = rules.escalateAfterHours[t.priority]?.[t.escalationLevel === 1 ? 'L2' : 'L3'];
+    if (!hours) return null;
+    const reached = (t.levelSince ?? t.createdAt).getTime();
+    return after(rules, new Date(Math.max(reached, Date.parse(rules.escalationSince))), hours);
+  }
+  // Until when the customer may reopen their resolved ticket, or null when they may not.
+  function reopenableUntil(t, rules) {
+    const days = rules?.reopen.customerDays;
+    if (!days || t.status !== 'RESOLVED' || t.createdByType !== 'CUSTOMER') return null;
+    const until = new Date(t.resolvedAt.getTime() + days * DAY);
+    return until > clock() ? until : null;
+  }
+  const withReopening = (rows, resources, rules) =>
+    resources.map((r, i) => {
+      const until = reopenableUntil(rows[i], rules);
+      return until ? { ...r, reopenableUntil: iso(until) } : r;
+    });
+  // Staff see when a ticket should have had its first answer and been resolved, and whether that time has passed (D-0267), and when
+  // it will move up by itself. A target is shown only while it still applies: the answer target until a staff member replies
+  // (customer tickets only), the resolution target until the ticket is resolved. After a reopening the resolution target runs afresh.
   async function withTargets(rows, resources) {
-    const policy = await targets();
-    if (!policy || rows.length === 0) return resources;
+    const [wanted, rules] = await Promise.all([targets(), policy()]);
+    if (rows.length === 0) return resources;
+    const moved = resources.map((r, i) => {
+      const at = escalatesAt(rows[i], rules);
+      return at ? { ...r, escalatesAt: iso(at) } : r;
+    });
+    if (!wanted) return moved;
     const answered = new Set(
       (
         await messages
@@ -118,16 +148,16 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       ).map((m) => String(m._id)),
     );
     const now = clock();
-    return resources.map((r, i) => {
+    return moved.map((r, i) => {
       const t = rows[i];
-      const { respondHours, resolveHours } = policy[t.priority] ?? {};
+      const { respondHours, resolveHours } = wanted[t.priority] ?? {};
       const out = { ...r };
-      const due = (hours) => new Date(t.createdAt.getTime() + hours * 3_600_000);
       if (t.status === 'RESOLVED') return out;
-      if (respondHours && t.createdByType === 'CUSTOMER' && !answered.has(String(t._id)))
-        Object.assign(out, { responseDueAt: iso(due(respondHours)), responseOverdue: now > due(respondHours) });
-      if (resolveHours && t.status !== 'REOPENED')
-        Object.assign(out, { resolutionDueAt: iso(due(resolveHours)), resolutionOverdue: now > due(resolveHours) });
+      const respondBy = respondHours && after(rules, t.createdAt, respondHours);
+      if (respondBy && t.createdByType === 'CUSTOMER' && !answered.has(String(t._id)))
+        Object.assign(out, { responseDueAt: iso(respondBy), responseOverdue: now > respondBy });
+      const resolveBy = resolveHours && after(rules, t.reopenedAt ?? t.createdAt, resolveHours);
+      if (resolveBy) Object.assign(out, { resolutionDueAt: iso(resolveBy), resolutionOverdue: now > resolveBy });
       return out;
     });
   }
@@ -147,7 +177,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
     const shown = more ? rows.slice(0, limit) : rows;
     const resources = shown.map((t) => toTicketResource(t, { staff }));
     return {
-      items: staff ? await withTargets(shown, await withCustomerNames(resources)) : resources,
+      items: staff ? await withTargets(shown, await withCustomerNames(resources)) : withReopening(shown, resources, await policy()),
       nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null,
     };
   }
@@ -178,7 +208,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       refuse(before);
       const next = await tickets.findOneAndUpdate(
         { _id, version: before.version, ...filter },
-        { $set: { ...set, updatedAt: at }, $inc: { version: 1 }, ...extra },
+        { $set: { ...(typeof set === 'function' ? set(before, at) : set), updatedAt: at }, $inc: { version: 1 }, ...extra },
         { session, returnDocument: 'after' },
       );
       if (!next)
@@ -245,6 +275,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
             ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
             resolution: null,
             resolvedAt: null,
+            levelSince: at,
             version: 1,
             createdAt: at,
             updatedAt: at,
@@ -317,6 +348,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
             ...(files.length > 0 ? { attachmentAssetIds: files } : {}),
             resolution: null,
             resolvedAt: null,
+            levelSince: at,
             version: 1,
             createdAt: at,
             updatedAt: at,
@@ -346,7 +378,8 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       const _id = oidOf(id);
       const t = _id ? await tickets.findOne({ _id, customerUserId: user._id, createdByType: 'CUSTOMER' }) : null;
       if (!t) throw notFound();
-      return { status: 200, data: { ticket: toTicketResource(t, { staff: false }), messages: await messagesOf(t._id) } };
+      const [ticket] = withReopening([t], [toTicketResource(t, { staff: false })], await policy());
+      return { status: 200, data: { ticket, messages: await messagesOf(t._id) } };
     },
 
     async listAll({ query = {}, scope = null }) {
@@ -440,11 +473,12 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
           if (RANK[person.managementRole] < Math.max(toLevel ?? 1, t.escalationLevel))
             throw validation([{ path: 'assigneeUserId', message: 'ROLE_TOO_LOW_FOR_THIS_LEVEL' }]);
         },
-        set: {
+        set: (before, at) => ({
           assignee: actorDoc({ id: person._id, role: person.managementRole, fullName: person.fullName ?? 'Manager' }),
           status: 'ASSIGNED',
           ...(toLevel ? { escalationLevel: toLevel } : {}),
-        },
+          ...(toLevel && toLevel > before.escalationLevel ? { levelSince: at } : {}),
+        }),
       });
       return { status: 200, data: toTicketResource(next, { staff: true }) };
     },
@@ -462,7 +496,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
           if (t.status === 'RESOLVED') throw conflict('TICKET_RESOLVED', 'A resolved ticket cannot be escalated.');
           if (body.toLevel <= t.escalationLevel) throw conflict('LEVEL_NOT_HIGHER', 'The new level must be higher than the current one.');
         },
-        set: { escalationLevel: body.toLevel, status: 'ESCALATED', assignee: null },
+        set: (before, at) => ({ escalationLevel: body.toLevel, status: 'ESCALATED', assignee: null, levelSince: at }),
       });
       return { status: 200, data: toTicketResource(next, { staff: true }) };
     },
@@ -532,6 +566,7 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
     },
 
     async reopen({ id, body, actor, ip, requestId }) {
+      const days = (await policy())?.reopen.staffDays;
       const { next } = await change({
         id,
         actor,
@@ -542,10 +577,95 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
         filter: { status: 'RESOLVED' },
         refuse: (t) => {
           if (t.status !== 'RESOLVED') throw conflict('TICKET_NOT_RESOLVED', 'Only a resolved ticket can be reopened.');
+          if (days && clock() - t.resolvedAt > days * DAY)
+            throw conflict('REOPEN_WINDOW_PASSED', `This ticket was resolved more than ${days} days ago. Open a new one.`);
         },
-        set: { status: 'REOPENED', resolution: null, resolvedAt: null },
+        set: (before, at) => ({ status: 'REOPENED', resolution: null, resolvedAt: null, reopenedAt: at, levelSince: at }),
       });
       return { status: 200, data: toTicketResource(next, { staff: true }) };
+    },
+
+    /** The customer reopens their own resolved ticket, only as far as the policy allows. Their reason joins the thread. */
+    async reopenMine({ user, id, body, ip, requestId }) {
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const text = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (text.length < 3) throw validation([{ path: 'reason', message: 'TOO_SHORT' }]);
+      const rules = await policy();
+      const out = await runInTransaction(client, async (session) => {
+        const at = clock();
+        const t = await tickets.findOne({ _id, customerUserId: user._id, createdByType: 'CUSTOMER' }, { session });
+        if (!t) throw notFound();
+        if (t.status !== 'RESOLVED') throw conflict('TICKET_NOT_RESOLVED', 'This ticket is not resolved. Write your message on it.');
+        if (!reopenableUntil(t, rules))
+          throw conflict('REOPEN_NOT_AVAILABLE', 'This ticket can no longer be reopened. Start a new ticket if you need more help.');
+        const open = await tickets.countDocuments(
+          { customerUserId: user._id, createdByType: 'CUSTOMER', status: { $in: OPEN_TICKET_STATUSES } },
+          { session, limit: MAX_OPEN_CUSTOMER_TICKETS },
+        );
+        if (open >= MAX_OPEN_CUSTOMER_TICKETS)
+          throw conflict('TOO_MANY_OPEN_TICKETS', `At most ${MAX_OPEN_CUSTOMER_TICKETS} tickets can be open at once.`);
+        const next = await tickets.findOneAndUpdate(
+          { _id, version: t.version, status: 'RESOLVED', messageCount: { $lt: MAX_TICKET_MESSAGES } },
+          {
+            $set: { status: 'REOPENED', resolution: null, resolvedAt: null, reopenedAt: at, levelSince: at, updatedAt: at },
+            $inc: { messageCount: 1, version: 1 },
+          },
+          { session, returnDocument: 'after' },
+        );
+        if (!next) throw conflict('TICKET_THREAD_FULL', 'This ticket cannot take more messages. Start a new ticket.');
+        await messages.insertOne(
+          { ticketId: _id, authorType: 'CUSTOMER', authorId: String(user._id), body: text, createdAt: at },
+          { session },
+        );
+        const who = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
+        await audit('TICKET_REOPENED', t, light(t), light(next), who, { ip, requestId }, session);
+        return next;
+      });
+      return { status: 200, data: toTicketResource(out, { staff: false }) };
+    },
+
+    /** The worker's job: moves up one level every open ticket whose time at its level has run out. Returns the ids moved. */
+    async escalateDue({ batch = 200 } = {}) {
+      const rules = await policy();
+      const moved = [];
+      if (!rules?.escalationSince) return moved;
+      const now = clock();
+      for (const priority of TICKET_PRIORITIES)
+        for (const [level, key] of [
+          [1, 'L2'],
+          [2, 'L3'],
+        ]) {
+          const hours = rules.escalateAfterHours[priority]?.[key];
+          if (!hours) continue;
+          // Oldest at this level first: a later one is never due before an earlier one, so the oldest 200 cannot hide a due one.
+          const waiting = await tickets
+            .find({ status: { $in: OPEN_TICKET_STATUSES }, priority, escalationLevel: level })
+            .sort({ levelSince: 1, createdAt: 1 })
+            .limit(batch)
+            .toArray();
+          for (const t of waiting) {
+            const due = escalatesAt(t, rules);
+            if (!due || due > now) continue;
+            const done = await runInTransaction(client, async (session) => {
+              const next = await tickets.findOneAndUpdate(
+                { _id: t._id, version: t.version },
+                {
+                  $set: { escalationLevel: level + 1, status: 'ESCALATED', assignee: null, levelSince: now, updatedAt: now },
+                  $inc: { version: 1 },
+                },
+                { session, returnDocument: 'after' },
+              );
+              // Changed by someone meanwhile: left for the next run.
+              if (!next) return false;
+              const why = `Not resolved within ${hours} hours at level L${level}`;
+              await audit('TICKET_ESCALATED', t, light(t), light(next), SYSTEM, { requestId: 'worker-escalation' }, session, why);
+              return true;
+            });
+            if (done) moved.push({ id: String(t._id), version: t.version + 1 });
+          }
+        }
+      return moved;
     },
   });
 }

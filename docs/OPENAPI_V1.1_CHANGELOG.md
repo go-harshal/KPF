@@ -392,3 +392,9 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - No new operation. `PATCH /admin/settings/{key}` takes the key `KPI_ROLE_WIDGETS` (Super Admin only): the dashboard figures a role does not get.
 - `GET /admin/reports/kpi-catalogue`, `GET /admin/dashboard` and `PUT /admin/dashboard/preferences` leave those figures out for that role.
+
+## draft.76 (D-0278: support policy)
+
+- New: `POST /tickets/{id}/reopen` (customer, own resolved ticket, only while the published policy allows it).
+- `PATCH /admin/settings/{key}` takes the key `TICKET_POLICY` (Super Admin only).
+- `TicketResource` gains `escalatesAt` (staff) and `reopenableUntil` (customer).

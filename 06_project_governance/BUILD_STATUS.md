@@ -765,6 +765,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0274 (2026-12-22).** Accessibility checks on every customer-app screen the tests open, and picture descriptions fixed. App tests 253/253 locally. A try with a screen reader on a real phone is still open. In CI run 51067725716 the app tests passed; the Android build of that run failed because a build plugin could not be downloaded.
 
-**D-0275 (2026-12-22).** Changes to a published product or category now wait for Publish (PRD 9.4), can be published at a set India time by the background worker, discarded, and earlier versions restored by the Super Admin. Staff need to know: Save no longer makes a change visible. CI result pending.
+**D-0275 (2026-12-22).** Changes to a published product or category now wait for Publish (PRD 9.4), can be published at a set India time by the background worker, discarded, and earlier versions restored by the Super Admin. Staff need to know: Save no longer makes a change visible. CI run 51076892456 passed.
 
-**D-0276, D-0277 (2026-12-22).** The Super Admin chooses which dashboard figures each role sees (PRD 16.1). Fixed a fault of mine: six setting screens could not save 15 minutes after signing in because they never asked for the authenticator code. CI result pending.
+**D-0276, D-0277 (2026-12-22).** The Super Admin chooses which dashboard figures each role sees (PRD 16.1). Fixed a fault of mine: six setting screens could not save 15 minutes after signing in because they never asked for the authenticator code. CI run 51080033178 passed.
+
+**D-0278 (2026-12-22).** Support policy (PRD 18.3): the Super Admin sets escalation times, reopening limits and working hours in Settings. Nothing is switched on until saved. Ticket states and closure rules stay fixed. CI result pending.
+
+**D-0279, D-0280 (2026-12-22).** Handover documents in `docs/handover/`, database backup and restore tools, daily log copy in the runbook, and Excel upload on the import page. Open before launch: no order can be completed until online payment or cash recording exists (asked the owner); security self-score 8.05 against a 9.0 gate. CI result pending.

@@ -43,3 +43,31 @@ export function checkTargetsForm(read) {
   }
   return { ok: true, value: { targets } };
 }
+
+export const WEEK = Object.freeze(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
+
+/**
+ * The support policy as typed (PRD 18.3): blank boxes mean no automatic move, or no limit. `read(name)` returns a field's text,
+ * `days` the ticked working days. { ok: true, value } or { ok: false, problem: 'number' | 'hours' }.
+ */
+export function checkPolicyForm(read, days) {
+  let bad = false;
+  const whole = (name, max) => {
+    const text = String(read(name) ?? '').trim();
+    if (text === '') return null;
+    if (/^[0-9]{1,3}$/.test(text) && Number(text) >= 1 && Number(text) <= max) return Number(text);
+    bad = true;
+    return null;
+  };
+  const escalateAfterHours = Object.fromEntries(
+    TARGET_PRIORITIES.map((p) => [p, { L2: whole(`${p}_L2`, 720), L3: whole(`${p}_L3`, 720) }]),
+  );
+  const reopen = { staffDays: whole('staffDays', 365), customerDays: whole('customerDays', 90) };
+  if (bad) return { ok: false, problem: 'number' };
+  if (!read('useHours')) return { ok: true, value: { escalateAfterHours, reopen, workingHours: null } };
+  const from = String(read('from') ?? '');
+  const to = String(read('to') ?? '');
+  if (days.length === 0 || !from || !to || from >= to) return { ok: false, problem: 'hours' };
+  const workingHours = { days: WEEK.filter((d) => days.includes(d)), from, to, skipClosedDays: Boolean(read('skipClosedDays')) };
+  return { ok: true, value: { escalateAfterHours, reopen, workingHours } };
+}

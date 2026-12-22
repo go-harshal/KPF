@@ -27,6 +27,7 @@
     "format:check": "prettier --check .",
     "ci": "npm run lint && npm run format:check && npm run verify && npm test && npm run web:build",
     "design:build": "node tools/design/build-tokens.mjs",
+    "docs:data-model": "node tools/docs/data-model.mjs",
     "design:check": "node tools/design/build-tokens.mjs --check",
     "web:build": "npm run build --workspace=@kpf/web",
     "mobile:ci": "npm ci --prefix apps/mobile && npm run lint --prefix apps/mobile && npm test --prefix apps/mobile -- --ci && npm run bundle:android --prefix apps/mobile && npm run bundle:ios --prefix apps/mobile",
