@@ -3,6 +3,7 @@ import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
+import PickupInfo from '../components/PickupInfo.js';
 import Screen from '../components/Screen.js';
 import { statusKey } from '../cart/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
@@ -43,6 +44,7 @@ export default function OrderPlacedScreen({ navigation, route }) {
         </AppText>
       </View>
       <AppText>{t('op_body2')}</AppText>
+      <PickupInfo />
       <AppText variant="small" tone="muted">
         {t('op_track')}
       </AppText>

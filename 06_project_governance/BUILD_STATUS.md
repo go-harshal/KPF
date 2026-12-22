@@ -718,3 +718,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0250 (2026-12-22).** Each view of the audit log is now itself recorded (PRD 19.2). CI result pending.
 
 **D-0251 (2026-12-22).** Preview of page content before publishing. CI result pending.
+
+**D-0252 (2026-12-22).** The app shows where and when an order is collected; the Super Admin sets the hours. Contract draft.61. CI result pending.

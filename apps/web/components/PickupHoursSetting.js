@@ -1,0 +1,80 @@
+'use client';
+// When orders can be collected (PRD 12.5), set by the Super Admin. Customers are shown 10:00 to 18:00 (PRD 3.1) until it is saved.
+import { useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend } from '../lib/api-client.js';
+import { checkHoursForm } from '../lib/contact-rules.js';
+import { messages } from '../lib/i18n.js';
+
+const KEY = '/admin/settings/PICKUP_HOURS';
+
+export default function PickupHoursSetting({ lang }) {
+  const t = messages[lang];
+  const [saved, setSaved] = useState(undefined); // undefined = loading, null = never saved, false = could not be read
+  const [note, setNote] = useState(''); // '' | saved | hours | changed | failed
+  const [busy, setBusy] = useState(false);
+  const said = useRef(null);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const res = await apiGet(KEY);
+      if (!live) return;
+      if (res.ok) setSaved({ ...res.data.value, etag: res.etag });
+      else setSaved(res.status === 404 ? null : false);
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (note && note !== 'saved') said.current?.focus();
+  }, [note]);
+
+  async function submit(e) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const checked = checkHoursForm({ opens: f.get('opens'), closes: f.get('closes') });
+    if (!checked.ok) return setNote('hours');
+    setBusy(true);
+    const res = await apiSend('PATCH', KEY, { value: checked.value }, { ifMatch: saved?.etag });
+    setBusy(false);
+    if (res.ok) {
+      setSaved({ ...res.data.value, etag: res.etag });
+      return setNote('saved');
+    }
+    return setNote(res.status === 412 || res.status === 409 ? 'changed' : 'failed');
+  }
+
+  if (saved === undefined) return <p role="status">{t.users_loading}</p>;
+  if (saved === false)
+    return (
+      <p role="alert" className="form-error">
+        {t.errDown}
+      </p>
+    );
+  return (
+    <form className="panel" onSubmit={submit} noValidate key={saved?.etag ?? 'new'} aria-labelledby="pk-h">
+      <h2 id="pk-h">{t.pk_title}</h2>
+      <p>{t.pk_help}</p>
+      <label>
+        {t.pk_opens}
+        <input name="opens" type="time" defaultValue={saved?.opens ?? '10:00'} />
+      </label>
+      <label>
+        {t.pk_closes}
+        <input name="closes" type="time" defaultValue={saved?.closes ?? '18:00'} />
+      </label>
+      <button type="submit" disabled={busy} aria-disabled={busy}>
+        {t.set_save}
+      </button>
+      <p
+        role={note === 'saved' ? 'status' : 'alert'}
+        ref={said}
+        tabIndex={-1}
+        className={note && note !== 'saved' ? 'form-error' : 'table-note'}
+      >
+        {note && t[`pk_msg_${note}`]}
+      </p>
+    </form>
+  );
+}

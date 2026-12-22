@@ -10,6 +10,7 @@ import CheckRow from '../components/CheckRow.js';
 import ChoiceGroup from '../components/ChoiceGroup.js';
 import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
+import PickupInfo from '../components/PickupInfo.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { loadCart, loadMe, placeOrder, requestQuote, saveCart } from '../cart/api.js';
@@ -197,6 +198,7 @@ export default function CheckoutScreen({ navigation }) {
           <AppText variant="small" tone="muted">
             {t('co_addressNote')}
           </AppText>
+          <PickupInfo />
           {addresses.length > 1 && !choosing ? (
             <Button kind="text" label={t('co_change')} onPress={() => setChoosing(true)} testID="checkout-change-address" />
           ) : null}

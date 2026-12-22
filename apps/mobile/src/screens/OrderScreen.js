@@ -7,6 +7,7 @@ import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
+import PickupInfo from '../components/PickupInfo.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { newKey } from '../api/client.js';
@@ -26,6 +27,9 @@ export function whenText(iso) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+// Nothing is left to collect in these.
+const OVER = ['CANCELLED', 'REJECTED', 'COLLECTED', 'COMPLETED'];
 
 /**
  * M15. One order: where it stands, the steps it goes through, its lines and its totals. Everything is read from the server each time the
@@ -167,6 +171,7 @@ export default function OrderScreen({ navigation, route }) {
               {t(statusKey(order.status))}
             </AppText>
             <AppText testID="order-message">{t(message)}</AppText>
+            {OVER.includes(order.status) ? null : <PickupInfo />}
             {order.statusReason ? <AppText variant="small" testID="order-reason">{`${t('od_reason')}: ${order.statusReason}`}</AppText> : null}
           </View>
           {done ? (

@@ -762,3 +762,15 @@ PRD 9.4 and 18 name Draft, Preview, Publish. The content editor now has a Previe
 in each language as a reader sees it (an empty language shows the other). It shows the text as the pages show it (plain text
 with line breaks); it is not a picture of the phone screen. Products, categories and advertisements have no preview.
 
+## D-0252 — Customers are shown where and when to collect (2026-12-22)
+
+PRD 12.5: the customer is shown the pickup location and the configured operating hours. Neither was shown.
+- The app shows them on checkout, the order-placed screen and an open order.
+- Hours: 10:00 to 18:00 India time (PRD 3.1) until the Super Admin saves `PICKUP_HOURS` in portal Settings.
+- Farm name and address: from the farm location, only once saved as validated; before that the app says "The farm".
+  They come with the public `GET /contact`, so they are readable without signing in.
+- NOT built: the advance-order and same-day scheduling parameters and closure dates that PRD 12.5 also lists. Customers
+  choose no date or time in Release 1, so what those settings would change is not stated; owner to say.
+- For the owner: the app header calls the customer's own address "Pickup address" (approved wording), while the address
+  screens say orders are collected from the farm.
+

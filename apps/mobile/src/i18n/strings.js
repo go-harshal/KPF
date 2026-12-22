@@ -83,6 +83,9 @@ export const messages = {
     pickerSearch: 'Search',
     pickerClose: 'Close',
     pickerChoose: 'Choose {name}',
+    pk_title: 'Collect your order from',
+    pk_farm: 'The farm',
+    pk_hours: 'Collection hours: {opens} to {closes}',
     pickupNote:
       'Orders are collected from the farm. This address is for your account only.',
 
@@ -726,6 +729,9 @@ export const messages = {
     pickerSearch: 'खोजें',
     pickerClose: 'बंद करें',
     pickerChoose: '{name} चुनें',
+    pk_title: 'अपना ऑर्डर यहाँ से लें',
+    pk_farm: 'फार्म',
+    pk_hours: 'ऑर्डर लेने का समय: {opens} से {closes} तक',
     pickupNote:
       'ऑर्डर फार्म से स्वयं उठाए जाते हैं। यह पता केवल आपके खाते के लिए है।',
 

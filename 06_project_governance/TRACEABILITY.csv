@@ -451,3 +451,4 @@ REQ-audit-export,The Super Admin exports the audit log to Excel,PRD 19.2,apps/ap
 REQ-language-account,The chosen language persists per account across devices,PRD 17.3,apps/api/src/services/user-admin-service.js; apps/mobile/src/i18n/LanguageSync.js; apps/web/lib/lang-choice.js,P1-600 to P1-602,implemented,Browser step in tools/e2e passed locally; app not run on a phone
 REQ-audit-access-logged,Access to the audit log is itself logged,PRD 19.2,apps/api/src/services/audit-read-service.js,P1-603,implemented,
 REQ-cms-preview,Page content can be previewed before it is published,PRD 9.4,apps/web/components/ContentEditor.js,P1-604,Partial,Page content only; not products categories or advertisements
+REQ-pickup-info,The customer is shown the pickup location and operating hours,PRD 12.5,apps/api/src/services/settings-service.js; apps/mobile/src/components/PickupInfo.js,P1-605 to P1-607,Partial,Scheduling parameters and closure dates not built

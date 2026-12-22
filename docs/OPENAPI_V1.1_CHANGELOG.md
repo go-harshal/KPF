@@ -324,3 +324,9 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - New `PUT /me/language` (`en` or `hi`), the signed-in person only, customers and staff. `UserResource.preferredLanguage` is returned by
   sign-in and `GET /me` when saved. 265 operations.
+
+## draft.61 (D-0252: where and when to collect)
+
+- `GET /contact` also returns `pickup` (collection hours, and the farm's name and address once validated). New setting `PICKUP_HOURS`
+  (Super Admin). No new operation.
+

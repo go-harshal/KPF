@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.60';
+d.info.version = '1.1.0-draft.61';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2151,6 +2151,34 @@ add({
 d.paths['/admin/settings/{key}'].patch.description +=
   ' WHATSAPP_CONTACT: { number: "+<country code><number>", message: { en, hi? } }, one line of at most 200 characters each (Super Admin only; PRD 17.4).';
 note('N47 draft.58: GET /contact (public) and the WHATSAPP_CONTACT setting (D-0243)');
+// ---------------------------------------------------------------- draft.61: where and when an order is collected (PRD 12.5; D-0252)
+S.AppContactResource.properties.pickup = {
+  type: 'object',
+  required: ['hours'],
+  properties: {
+    hours: {
+      type: 'object',
+      required: ['opens', 'closes'],
+      properties: {
+        opens: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
+        closes: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
+      },
+      additionalProperties: false,
+      description: 'India time. 10:00 to 18:00 (PRD 3.1) until the Super Admin saves PICKUP_HOURS.',
+    },
+    place: {
+      type: 'object',
+      required: ['name', 'address'],
+      properties: { name: { type: 'string' }, address: { type: 'string' } },
+      additionalProperties: false,
+      description: 'The farm location. Absent until the Super Admin has saved it as validated.',
+    },
+  },
+  additionalProperties: false,
+};
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' PICKUP_HOURS: { opens: "HH:MM", closes: "HH:MM" }, opens before closes (Super Admin only; PRD 12.5).';
+note('N50 draft.61: GET /contact also answers pickup (hours and the validated farm location) and the PICKUP_HOURS setting (D-0252)');
 // ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
 // D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
 // so access that had ended could not be given back without inventing an end date.
@@ -3780,7 +3808,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.60:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.61:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

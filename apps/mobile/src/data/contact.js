@@ -1,18 +1,17 @@
-// The business's WhatsApp destination (GET /contact, public). Read once and kept for ten minutes per API client; a failed read is
+// The business's WhatsApp destination and collection point (GET /contact, public). Read once and kept for ten minutes per API client; a failed read is
 // not kept, so the next screen tries again.
 const KEEP_MS = 10 * 60 * 1000;
 const kept = new WeakMap();
 
-/** { number, message } or null. Never throws. */
-export function loadContact(api, now = Date.now()) {
+/** What GET /contact answers, or null. Never throws. */
+function loadInfo(api, now) {
   const hit = kept.get(api);
   if (hit && now - hit.at < KEEP_MS) return hit.value;
   const value = api
     .get('/contact')
     .then(res => {
       if (!res.ok) kept.delete(api);
-      const c = res.ok ? res.data?.whatsapp : null;
-      return c && typeof c.number === 'string' && /^\+[1-9]\d{9,14}$/.test(c.number) ? c : null;
+      return res.ok ? res.data : null;
     })
     .catch(() => {
       kept.delete(api);
@@ -20,6 +19,24 @@ export function loadContact(api, now = Date.now()) {
     });
   kept.set(api, { at: now, value });
   return value;
+}
+
+/** { number, message } or null. */
+export function loadContact(api, now = Date.now()) {
+  return loadInfo(api, now).then(info => {
+    const c = info?.whatsapp;
+    return c && typeof c.number === 'string' && /^\+[1-9]\d{9,14}$/.test(c.number)
+      ? c
+      : null;
+  });
+}
+
+/** Where and when orders are collected: { hours: { opens, closes }, place? } or null. */
+export function loadPickup(api, now = Date.now()) {
+  return loadInfo(api, now).then(info => {
+    const p = info?.pickup;
+    return p?.hours?.opens && p.hours.closes ? p : null;
+  });
 }
 
 /** The click-to-chat address, with the first message in the chosen language (English when there is none in it). */

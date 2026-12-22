@@ -20,3 +20,10 @@ export function checkContactForm({ number, en, hi }) {
   if (!message.en) return { ok: false, problem: 'message' };
   return { ok: true, value: { number: digits, message } };
 }
+
+/** The collection hours form: two HH:MM times, the first earlier. */
+export function checkHoursForm({ opens, closes }) {
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!time.test(opens ?? '') || !time.test(closes ?? '') || opens >= closes) return { ok: false };
+  return { ok: true, value: { opens, closes } };
+}

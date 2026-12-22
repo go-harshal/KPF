@@ -654,3 +654,6 @@ P1-601,D-0249,Mobile app,"The saved language is applied on a new phone and a tap
 P1-602,D-0249,Management web,"After sign-in the saved language is shown unless one was just chosen",awaiting the CI run,unit,NOT RUN,apps/web/test/lang-choice.test.js
 P1-603,D-0250,API,"Each view of the audit log is itself recorded with the viewer and the filters; refused and not-found reads add nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/audit.integration.test.js
 P1-604,D-0251,Management web,"The content preview shows each language as a reader sees it, with the fallback when one is empty",awaiting the CI run,unit,NOT RUN,apps/web/test/content-rules.test.js
+P1-605,D-0252,API,"Collection hours default to 10:00 to 18:00, only the Super Admin changes them, and the farm address shows only once validated",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
+P1-606,D-0252,Mobile app,"The farm and the collection hours are shown in the chosen language; nothing when not answered",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/pickup-info.test.js
+P1-607,D-0252,Management web,"Collection hours need two times with the first earlier",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js

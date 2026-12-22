@@ -402,7 +402,8 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
   test('WhatsApp destination: Super Admin saves it, anyone can read it, nothing is shown before (PRD 17.4)', async () => {
     const save = (role, value, headers = {}) =>
       call('PATCH', '/admin/settings/WHATSAPP_CONTACT', { token: as(role), body: { value }, headers });
-    assert.deepEqual((await call('GET', '/contact')).json.data, { whatsapp: null });
+    const hours = { opens: '10:00', closes: '18:00' };
+    assert.deepEqual((await call('GET', '/contact')).json.data, { whatsapp: null, pickup: { hours } });
     const good = { number: '+91 98765-43210', message: { en: 'Hello', hi: '' } };
     assert.equal((await save('GENERAL_MANAGER', good)).status, 404, 'the General Manager cannot reach this setting');
     for (const value of [
@@ -418,9 +419,39 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     const first = await save('SUPER_ADMIN', good);
     assert.equal(first.status, 200, JSON.stringify(first.json));
     const read = await call('GET', '/contact');
-    assert.deepEqual(read.json.data, { whatsapp: { number: '+919876543210', message: { en: 'Hello' } } });
+    assert.deepEqual(read.json.data, { whatsapp: { number: '+919876543210', message: { en: 'Hello' } }, pickup: { hours } });
     const listed = await call('GET', '/admin/settings', { token: as('GENERAL_MANAGER') });
     assert.ok(!listed.json.items.some((i) => i.key === 'WHATSAPP_CONTACT'));
+  });
+
+  test('collection point and hours: shown to anyone; the address only once validated; the hours only by the Super Admin (PRD 12.5)', async () => {
+    const save = (role, value) => call('PATCH', '/admin/settings/PICKUP_HOURS', { token: as(role), body: { value } });
+    const read = async () => (await call('GET', '/contact')).json.data.pickup;
+    const places = ctx.db.collection('inventoryLocations');
+    await places.deleteMany({});
+    const doc = {
+      code: 'CENTRAL',
+      name: 'Test farm',
+      address: 'Test address, not real',
+      version: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await places.insertOne({ ...doc, validatedAt: null, validatedBy: null });
+    assert.equal((await read()).place, undefined, 'not shown before it is validated');
+    await places.updateOne({ code: 'CENTRAL' }, { $set: { validatedAt: new Date() } });
+    assert.deepEqual((await read()).place, { name: 'Test farm', address: 'Test address, not real' });
+    assert.equal((await save('GENERAL_MANAGER', { opens: '09:00', closes: '17:00' })).status, 404);
+    for (const value of [
+      { opens: '18:00', closes: '10:00' },
+      { opens: '10:00', closes: '10:00' },
+      { opens: '9:00', closes: '17:00' },
+      { opens: '10:00' },
+    ])
+      assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
+    assert.equal((await save('SUPER_ADMIN', { opens: '09:00', closes: '17:30' })).status, 200);
+    assert.deepEqual((await read()).hours, { opens: '09:00', closes: '17:30' });
+    await places.deleteMany({});
   });
 
   test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {

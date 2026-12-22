@@ -3,6 +3,7 @@
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { LOCATION_CODE } from '../db/inventory.js';
 import { SETTINGS } from '../db/settings.js';
 import { parseIfMatch } from '../db/version.js';
 
@@ -11,6 +12,9 @@ export const CONTACT_READ_POLICY = Object.freeze({
   get_contact: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
 });
 const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
+// PRD 3.1: orders are collected 10:00 to 18:00 India time. The Super Admin can change it (PRD 12.5; D-0252).
+export const DEFAULT_PICKUP_HOURS = Object.freeze({ opens: '10:00', closes: '18:00' });
+const CLOCK_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 // A value check returns the cleaned value or throws a message code.
 const KEYS = Object.freeze({
   LOW_STOCK_THRESHOLD: Object.freeze({
@@ -44,6 +48,16 @@ const KEYS = Object.freeze({
       return { number, message };
     },
   }),
+  // PRD 12.5: when an order can be collected, shown to customers.
+  PICKUP_HOURS: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'closes,opens') throw 'FIELDS_NOT_ALLOWED';
+      const { opens, closes } = value;
+      if (![opens, closes].every((v) => typeof v === 'string' && CLOCK_TIME.test(v)) || opens >= closes) throw 'HOURS_NOT_VALID';
+      return { opens, closes };
+    },
+  }),
 });
 const WHATSAPP_NUMBER = /^\+[1-9][0-9]{9,14}$/;
 const validation = (path, message) =>
@@ -69,12 +83,19 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
       return row ? row.value.quantity : null;
     },
-    /** What the public app may know: the WhatsApp destination, or null while none is saved. */
+    /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const row = await rows.findOne({ key: 'WHATSAPP_CONTACT' });
-      if (!row) return { whatsapp: null };
-      const { number, message } = row.value;
-      return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } } };
+      const [wa, hours, place] = await Promise.all([
+        rows.findOne({ key: 'WHATSAPP_CONTACT' }),
+        rows.findOne({ key: 'PICKUP_HOURS' }),
+        // The farm's address is shown only after the Super Admin has confirmed it.
+        db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
+      ]);
+      const { opens, closes } = hours?.value ?? DEFAULT_PICKUP_HOURS;
+      const pickup = { hours: { opens, closes }, ...(place ? { place: { name: place.name, address: place.address } } : {}) };
+      if (!wa) return { whatsapp: null, pickup };
+      const { number, message } = wa.value;
+      return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } }, pickup };
     },
     async list({ role }) {
       const mine = Object.keys(KEYS).filter((k) => allowed(k, role));

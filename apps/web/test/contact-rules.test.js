@@ -13,3 +13,15 @@ test('WhatsApp setting: a ten-digit Indian mobile gets +91, English is required,
   for (const en of ['', '  ', 'x'.repeat(201), 'two\nlines'])
     assert.deepEqual(checkContactForm({ number: '9876543210', en }), { ok: false, problem: 'message' }, en);
 });
+
+import { checkHoursForm } from '../lib/contact-rules.js';
+
+test('collection hours need two times with the first earlier', () => {
+  assert.deepEqual(checkHoursForm({ opens: '09:30', closes: '18:00' }), { ok: true, value: { opens: '09:30', closes: '18:00' } });
+  for (const bad of [
+    { opens: '18:00', closes: '09:00' },
+    { opens: '', closes: '18:00' },
+    { opens: '9:00', closes: '18:00' },
+  ])
+    assert.equal(checkHoursForm(bad).ok, false);
+});
