@@ -26,6 +26,7 @@ test('a draft may be incomplete: only the name in both languages and the type ar
     discountType: 'PERCENTAGE',
     targeting: { customerTypes: [], customerIds: [], pinCodeIds: [], newUsersOnly: false },
     productIds: [],
+    categoryIds: [],
   });
   assert.deepEqual(problemsOf(emptyCoupon()), ['nameEn:NAME_BOTH_LANGUAGES', 'nameHi:NAME_BOTH_LANGUAGES', 'discountType:TYPE_REQUIRED']);
   assert.deepEqual(problemsOf(plain({ nameHi: '  ' })), ['nameHi:NAME_BOTH_LANGUAGES']);
@@ -92,6 +93,7 @@ test('the audience and the products go out as lists; a bad id is refused in its 
       customerIds: [id('b'), id('c')],
       newUsersOnly: true,
       productIds: [id('d')],
+      categoryIds: [],
     }),
   );
   assert.deepEqual(r.body.targeting, {
@@ -121,6 +123,7 @@ test('a stored coupon round-trips unchanged, and a saved value cannot be emptied
     perCustomerLimit: 2,
     maxDiscountPaise: 20050,
     productIds: [id('d')],
+    categoryIds: [],
     stackingPolicy: 'STACKABLE',
     redeemedCount: 0,
     version: 3,
@@ -138,6 +141,7 @@ test('a stored coupon round-trips unchanged, and a saved value cannot be emptied
     discountValue: 1250,
     targeting: stored.targeting,
     productIds: stored.productIds,
+    categoryIds: [],
     validFrom: '2026-12-20T09:30:00+05:30',
     validUntil: '2027-01-20T09:30:00+05:30',
     usageLimit: 100,
@@ -165,6 +169,7 @@ test('changing the end of a published coupon sends everything else back exactly 
     perCustomerLimit: 1,
     maxDiscountPaise: 5000,
     productIds: [],
+    categoryIds: [],
     stackingPolicy: 'EXCLUSIVE',
     redeemedCount: 4,
     version: 5,
@@ -175,6 +180,7 @@ test('changing the end of a published coupon sends everything else back exactly 
     discountType: 'FIXED_AMOUNT',
     targeting: stored.targeting,
     productIds: [],
+    categoryIds: [],
     validUntil: '2027-02-01T18:00:00+05:30',
     code: 'WELCOME',
     discountValue: 5000,

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.77
+  version: 1.1.0-draft.78
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.77:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.78:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -21897,6 +21897,12 @@ components:
           type: integer
           minimum: 1
           description: Largest discount in paise this coupon may give on one order (PRD 15.2). Required before publish.
+        categoryIds:
+          type: array
+          items:
+            type: string
+          maxItems: 50
+          description: "Product categories the discount covers, with any listed products. Both empty: every line of the basket (PRD 15.1)."
       additionalProperties: false
     CouponAssignmentRequest:
       type: object
@@ -23882,6 +23888,10 @@ components:
           type: integer
         createdByRole:
           type: string
+        categoryIds:
+          type: array
+          items:
+            type: string
       additionalProperties: false
     AdvertisementResource:
       type: object

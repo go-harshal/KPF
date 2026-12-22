@@ -404,3 +404,5 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - `CashCollectionRequest`: `invoiceId` and `customerId` are no longer required; `orderId` added. `CashCollectionResource`: `invoiceId` no longer required; `orderNumber`, `customerName` added.
 - `OrderResource.paymentStatus` uses `OrderPaymentStatus`, which adds `CASH_AWAITING_CONFIRMATION` and `CAPTURED_REFUND_REQUIRED` (the server already sent the second one, which the old list did not allow). New `OrderResource.cashConfirmation`.
 - Setting `COUNTER_CASH { enabled }`.
+
+- draft.78 (N67): coupons carry `categoryIds` (request and response); an offer can cover whole product categories.

@@ -27,6 +27,8 @@ export const emptyCoupon = () => ({
   customerIds: [],
   newUsersOnly: false,
   productIds: [],
+  categoryIds: [],
+  categoryIds: [],
   from: '',
   until: '',
   usageLimit: '',
@@ -53,6 +55,7 @@ export const couponToForm = (c) => ({
   customerIds: [...(c.targeting?.customerIds ?? [])],
   newUsersOnly: c.targeting?.newUsersOnly === true,
   productIds: [...(c.productIds ?? [])],
+  categoryIds: [...(c.categoryIds ?? [])],
   from: c.validFrom ? istLocal(c.validFrom) : '',
   until: c.validUntil ? istLocal(c.validUntil) : '',
   usageLimit: Number.isInteger(c.usageLimit) ? String(c.usageLimit) : '',
@@ -77,6 +80,7 @@ export function couponWithNewEnd(c, untilLocal) {
       newUsersOnly: c.targeting?.newUsersOnly === true,
     },
     productIds: [...(c.productIds ?? [])],
+    categoryIds: [...(c.categoryIds ?? [])],
     validUntil: until ?? trim(untilLocal),
   };
   for (const f of ['code', 'discountValue', 'validFrom', 'usageLimit', 'perCustomerLimit', 'maxDiscountPaise', 'stackingPolicy'])
@@ -95,6 +99,7 @@ const FIELDS = {
   'targeting.pinCodeIds': 'pinCodeIds',
   'targeting.newUsersOnly': 'targeting',
   productIds: 'productIds',
+  categoryIds: 'categoryIds',
   validFrom: 'from',
   validUntil: 'until',
   usageLimit: 'usageLimit',
@@ -165,11 +170,13 @@ export function checkCouponForm(form, stored = null) {
     [form.pinCodeIds, 'pinCodeIds'],
     [form.customerIds, 'customerIds'],
     [form.productIds, 'productIds'],
+    [form.categoryIds, 'categoryIds'],
   ])
     if (list.some((id) => !HEX_ID.test(id))) add(field, 'ID_NOT_VALID');
   if (form.customerIds.length > 200) add('customerIds', 'LIST_TOO_LONG');
   if (form.pinCodeIds.length > 200) add('pinCodeIds', 'LIST_TOO_LONG');
   if (form.productIds.length > 100) add('productIds', 'LIST_TOO_LONG');
+  if (form.categoryIds.length > 50) add('categoryIds', 'LIST_TOO_LONG');
   body.targeting = {
     customerTypes: CUSTOMER_TYPES.filter((c) => form.customerTypes.includes(c)),
     customerIds: [...form.customerIds],
@@ -177,6 +184,7 @@ export function checkCouponForm(form, stored = null) {
     newUsersOnly: form.newUsersOnly === true,
   };
   body.productIds = [...form.productIds];
+  body.categoryIds = [...form.categoryIds];
 
   const dates = {};
   for (const [box, field] of [

@@ -17,6 +17,7 @@ export const OFFER_BOXES = [
   'customerTypes',
   'pinCodeIds',
   'customerIds',
+  'categoryIds',
   'productIds',
   'from',
   'until',
@@ -26,7 +27,7 @@ export const OFFER_BOXES = [
   'stackingPolicy',
 ];
 
-/** `lookups`: { products, pins, customers, truncated, customersState }. `setField(name, value)` changes one box. */
+/** `lookups`: { products, categories, pins, customers, truncated, customersState }. `setField(name, value)` changes one box. */
 export default function OfferForm({ lang, form, problems, setField, lookups }) {
   const t = messages[lang];
   const percent = form.discountType === 'PERCENTAGE' || form.discountType === 'PRODUCT_SPECIFIC';
@@ -136,6 +137,20 @@ export default function OfferForm({ lang, form, problems, setField, lookups }) {
         onChange={(v) => setField('customerIds', v)}
         lang={lang}
         problems={forField(problems, 'customerIds')}
+        loading={lookups.state === 'loading'}
+        cut={lookups.truncated}
+      />
+      <TickList
+        id="off-categories"
+        legend={t.offf_categories}
+        hint={t.offf_categories_hint}
+        items={(lookups.categories ?? [])
+          .filter((c) => c.status !== 'ARCHIVED' || form.categoryIds.includes(c.id))
+          .map((c) => ({ id: c.id, label: textIn(c.name, lang), detail: '' }))}
+        selected={form.categoryIds}
+        onChange={(v) => setField('categoryIds', v)}
+        lang={lang}
+        problems={forField(problems, 'categoryIds')}
         loading={lookups.state === 'loading'}
         cut={lookups.truncated}
       />

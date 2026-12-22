@@ -3,7 +3,7 @@
 //
 // A snapshot is the part of a coupon that decides the amount, copied onto the order when it is placed so that later edits of the coupon
 // (or its expiry) cannot change an order that already holds it:
-//   { couponId, code, discountType, discountValue, productIds: string[], maxDiscountPaise, stackingPolicy }
+//   { couponId, code, discountType, discountValue, productIds: string[], categoryIds: string[], maxDiscountPaise, stackingPolicy }
 import { gstIncludedPaise } from './order-rules.js';
 
 export const STACKING_POLICIES = Object.freeze(['STACKABLE', 'EXCLUSIVE']);
@@ -22,8 +22,15 @@ export function stackingConflicts(snapshots) {
   return snapshots.filter((s) => s.stackingPolicy === 'EXCLUSIVE').map((s) => s.code);
 }
 
-/** Which lines a coupon covers: the listed products, or every line when it lists none. */
-export const inScope = (snapshot, line) => snapshot.productIds.length === 0 || snapshot.productIds.includes(String(line.productId));
+/**
+ * Which lines a coupon covers: every line when it lists no product and no category; otherwise a line whose product is listed, or whose
+ * product belongs to a listed category (PRD 15.1).
+ */
+export const inScope = (snapshot, line) => {
+  const categories = snapshot.categoryIds ?? [];
+  if (snapshot.productIds.length === 0 && categories.length === 0) return true;
+  return snapshot.productIds.includes(String(line.productId)) || (Boolean(line.categoryId) && categories.includes(String(line.categoryId)));
+};
 
 /**
  * Apply coupons, in the order given (each later coupon works on what the earlier ones left), to priced lines.

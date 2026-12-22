@@ -23,6 +23,7 @@ export const snapshotOf = (c) => ({
   discountType: c.discountType,
   discountValue: Number(c.discountValue),
   productIds: (c.productIds ?? []).map(String),
+  categoryIds: (c.categoryIds ?? []).map(String),
   maxDiscountPaise: c.maxDiscountPaise === undefined || c.maxDiscountPaise === null ? null : Number(c.maxDiscountPaise),
   stackingPolicy: c.stackingPolicy,
 });
@@ -33,6 +34,7 @@ export const pureSnapshot = (s) => ({
   discountType: s.discountType,
   discountValue: Number(s.discountValue),
   productIds: (s.productIds ?? []).map(String),
+  categoryIds: (s.categoryIds ?? []).map(String),
   maxDiscountPaise: s.maxDiscountPaise === null || s.maxDiscountPaise === undefined ? null : Number(s.maxDiscountPaise),
   stackingPolicy: s.stackingPolicy,
 });
@@ -203,6 +205,7 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
       discountType: s.discountType,
       discountValue: s.discountValue,
       productIds: s.productIds ?? [],
+      categoryIds: s.categoryIds ?? [],
       maxDiscountPaise: s.maxDiscountPaise ?? null,
       stackingPolicy: s.stackingPolicy,
       discountPaise: amounts.get(s.code) ?? 0,

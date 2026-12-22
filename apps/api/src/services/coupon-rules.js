@@ -84,6 +84,11 @@ export function checkCouponFields(body) {
     if (!r.ok) return r;
     out.productIds = r.value;
   }
+  if (body.categoryIds !== undefined) {
+    const r = ids(body.categoryIds, 'categoryIds', 50);
+    if (!r.ok) return r;
+    out.categoryIds = r.value;
+  }
   for (const f of ['validFrom', 'validUntil']) {
     if (body[f] === undefined) continue;
     const d = date(body[f]);
@@ -114,7 +119,8 @@ export function publishBlockers(c, now) {
     need(isInt(c.discountValue ?? 0), 'discountValue', 'VALUE_REQUIRED');
     if (isInt(c.discountValue ?? 0)) need(c.discountValue <= TYPES_WITH_VALUE[c.discountType], 'discountValue', 'VALUE_TOO_LARGE');
   }
-  if (c.discountType === 'PRODUCT_SPECIFIC') need(c.productIds.length > 0, 'productIds', 'PRODUCTS_REQUIRED');
+  if (c.discountType === 'PRODUCT_SPECIFIC')
+    need(c.productIds.length > 0 || (c.categoryIds?.length ?? 0) > 0, 'productIds', 'PRODUCTS_REQUIRED');
   need(c.validFrom instanceof Date, 'validFrom', 'START_REQUIRED');
   need(c.validUntil instanceof Date, 'validUntil', 'END_REQUIRED');
   if (c.validFrom && c.validUntil) need(c.validUntil > c.validFrom, 'validUntil', 'END_BEFORE_START');

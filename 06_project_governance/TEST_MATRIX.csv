@@ -711,3 +711,7 @@ P1-658,PRD-13.3,Portal,"Cash is offered only for an unpaid approved order; input
 P1-659,PRD-13.3,App,"The customer is asked whether they paid, answers once with one retry key, and sees the result",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
 P1-660,PRD-13.3,Notifications,"Recorded cash asks the customer to confirm in the app; a confirmed payment is announced, a denial is not",awaiting the CI run,unit,NOT RUN,apps/api/test/in-app-notifier.test.js
 P1-661,PRD-13.3,Notifications,"A staff change that leaves a new total waiting sends the customer a notice; a change without one does not (D-0282)",awaiting the CI run,unit,NOT RUN,apps/api/test/in-app-notifier.test.js
+P1-662,PRD-15.1,Offers,"The discount covers the ticked category and the listed products, and nothing else (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
+P1-663,PRD-15.1,Offers,"A category with nothing in the basket discounts nothing and does not fall back to the whole basket (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
+P1-664,PRD-15.1,Offers,"A coupon with no product and no category still covers every line, including an old order snapshot (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
+P1-665,PRD-15.1,Offers,"A product offer can be published with a category only; bad or repeated category ids are refused (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js

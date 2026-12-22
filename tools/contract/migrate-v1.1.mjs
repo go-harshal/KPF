@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.77';
+d.info.version = '1.1.0-draft.78';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3914,6 +3914,19 @@ note(
 note(
   'N66 draft.77: counter cash by Super Admin, switched by setting; new post_admin_cash_collections_id_withdraw; invoiceId optional (D-0281)',
 );
+// ---------------------------------------------------------------- draft.78: offers can be aimed at product categories (PRD 15.1; D-0283)
+{
+  const field = {
+    type: 'array',
+    items: { type: 'string' },
+    maxItems: 50,
+    description: 'Product categories the discount covers, with any listed products. Both empty: every line of the basket (PRD 15.1).',
+  };
+  S.CouponMutationRequest.properties.categoryIds = { ...field };
+  S.CouponResource.properties.categoryIds = { type: 'array', items: { type: 'string' } };
+  note('N67 draft.78: coupons carry categoryIds, so an offer can cover whole product categories (D-0283)');
+}
+
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4360,7 +4373,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.77:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.78:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -67,7 +67,7 @@ PRD-14.1,Ledger categories,PRD v2.0 §14.1,,,Not started,Heading-level only. Per
 PRD-14.2,Accounting depth,PRD v2.0 §14.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-14.3,Customer statements and exports,PRD v2.0 §14.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-15,Coupons and promotional offers,PRD v2.0 §15,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
-PRD-15.1,Offer capability,PRD v2.0 §15.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-15.1,Offer capability,PRD v2.0 §15.1,apps/api/src/services/coupon-rules.js;packages/shared/src/orders/coupon-apply.js,P1-662..665,Partial,"Percentage, fixed amount, product and category offers built (D-0283). Bundle and free item not built (undefined); district targeting and product-level caps not built."
 PRD-15.2,Coupon rules,PRD v2.0 §15.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-16,"Dashboard, KPIs and reports",PRD v2.0 §16,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-16.1,Role-oriented dashboards,PRD v2.0 §16.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).

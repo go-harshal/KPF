@@ -1054,3 +1054,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** When staff change quantities, reprice, set an actual quantity or fulfil part of an order and the total has to be accepted, the existing "Order status" in-app notice is sent with the words "changed, please accept the new total". It is sent only if the Super Admin has published wording for that event.
 
 **Not covered.** Push, SMS and e-mail (no sender). Hindi words not reviewed. No notice for account registration or deactivation in the app: those people cannot use the inbox.
+
+## D-0283 — Offers can be aimed at product categories (2026-12-22)
+
+**Requirement.** PRD 15.1 (offers may target product or category).
+
+**Decision (mine).** A coupon may list product categories as well as products. A basket line gets the discount when its product is listed or belongs to a listed category. Both lists empty still means every line. An order keeps the category list it was given, so later changes to the coupon do not change it; a product moved into or out of the category before a staff change to an unpaid order is judged by its category at that moment.
+
+**Not covered.** Bundle and free-item offers (no rule for what they give), district targeting, a cap per product, and an "existing customers only" switch. These stay open for the owner.

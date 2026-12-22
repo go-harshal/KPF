@@ -169,6 +169,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
       });
       const base = {
         productId: l.productId,
+        categoryId: p.categoryId ? String(p.categoryId) : null,
         productName: p.name,
         variantId: variant ? String(variant._id) : null,
         variantName: variant ? variant.name : null,

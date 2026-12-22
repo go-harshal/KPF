@@ -81,7 +81,7 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
   publish at a date and time, or be discarded. The Super Admin can restore an earlier version.
 - **Prices**: a rule is for one product, customer type and PIN code, optionally a pricing class and quantity bands. Prices include
   GST. Set the start time, save, then **Publish**. A published price cannot be edited; end it and make a new one.
-- **Offers and coupons**: create a draft, choose who gets it, **Publish**. Assign to named customers under **Customers**.
+- **Offers and coupons**: create a draft, choose who gets it and, if you like, which product categories or products it covers, **Publish**. Assign to named customers under **Customers**.
 - **Advertisements**: add picture, audience, dates and publish; pause or archive when done.
 
 ## Stock

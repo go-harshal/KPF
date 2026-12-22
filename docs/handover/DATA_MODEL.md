@@ -934,6 +934,7 @@ Offers and their rules.
 | discountValue | number or null |  |
 | targeting | object | yes |
 | productIds | array of objectId | yes |
+| categoryIds | array of objectId |  |
 | validFrom | date or null |  |
 | validUntil | date or null |  |
 | usageLimit | number or null |  |
