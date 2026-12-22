@@ -64,6 +64,17 @@ Do these in order. Each step needs the one before it.
 6. Users: invite the General Manager and other staff. A registration the Super Admin fills in for a customer needs a second
    person (the General Manager) to approve it.
 
+## When someone asks to delete their account
+
+The request appears in the web app under Privacy requests. Check who is asking, then:
+
+- **Never ordered, and no ticket, complaint or payment:** open the customer, deactivate, then "Delete account". This cannot be undone.
+- **Has records:** the button refuses. Decide with your accountant and lawyer what must be kept and for how long. The system has no tool
+  for masking such an account, and nothing removes kept records automatically when their period ends, although the public
+  account-deletion page says they are removed then. That is work for a person until a tool exists.
+
+Record the outcome on the privacy request. Staff accounts: deactivate, then "Delete account" under Users.
+
 ## Update to a newer version
 
     cd kpf && git pull && cd deploy
