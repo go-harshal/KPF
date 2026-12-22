@@ -777,6 +777,11 @@ P1-724,D-0316,Catalogue,The app shows the chosen option's attributes,passed in G
 P1-725,D-0317,Audit,"A staff entry records the username and the browser, without the caller passing them; both show on the event",passed in GitHub Actions run 51189466637,integration,PASS,apps/api/test/audit.integration.test.js
 P1-726,D-0317,Audit,"A customer username is not copied into the log, and an entry made outside a request has no browser",passed in GitHub Actions run 51189466637,integration,PASS,apps/api/test/audit.integration.test.js
 P1-727,D-0317,Audit,The portal passes the person's browser name to the service,passed in GitHub Actions run 51189466637,unit,PASS,apps/web/test/bff.test.js
-P1-728,D-0318,Imports,"A customer file is checked row by row without writing; each passing row becomes one draft with no password or consent, once",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
-P1-729,D-0318,Imports,"The customer file and its rows are deleted after posting, or after the draft period if never posted",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
-P1-730,D-0318,Imports,"The portal imports a customer file and the draft appears under Assisted sign-up",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-728,D-0318,Imports,"A customer file is checked row by row without writing; each passing row becomes one draft with no password or consent, once",passed in GitHub Actions run 51193554671,integration,PASS,apps/api/test/import.integration.test.js
+P1-729,D-0318,Imports,"The customer file and its rows are deleted after posting, or after the draft period if never posted",passed in GitHub Actions run 51193554671,integration,PASS,apps/api/test/import.integration.test.js
+P1-730,D-0318,Imports,The portal imports a customer file and the draft appears under Assisted sign-up,passed in GitHub Actions run 51193554671,e2e,PASS,tools/e2e/run.py
+P1-731,D-0319,Branding,Every accepted pair of brand colours meets every contrast pair in light and dark; unreadable ones are refused,awaiting the CI run,unit,NOT RUN,packages/shared/test/brand-colours.test.js
+P1-732,D-0319,Branding,Only the Super Admin sets the colours; /contact carries the shades until they are taken back,awaiting the CI run,integration,NOT RUN,apps/api/test/brand-logo.integration.test.js
+P1-733,D-0319,Branding,The website writes only checked hex values into its nonce style,awaiting the CI run,unit,NOT RUN,apps/web/test/brand-theme.test.js
+P1-734,D-0319,Branding,The app lays the chosen colours over its light and dark palettes,awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/brand-theme.test.js
+P1-735,D-0319,Branding,"The portal saves colours, the website shows them under its content policy, and the built-in ones come back",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py

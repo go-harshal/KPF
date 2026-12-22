@@ -1,5 +1,7 @@
 // The business's WhatsApp destination and collection point (GET /contact, public). Read once and kept for ten minutes per API client; a failed read is
 // not kept, so the next screen tries again.
+import { setBrandTheme } from '../theme/brand.js';
+
 const KEEP_MS = 10 * 60 * 1000;
 const kept = new WeakMap();
 
@@ -11,6 +13,7 @@ function loadInfo(api, now) {
     .get('/contact')
     .then(res => {
       if (!res.ok) kept.delete(api);
+      else setBrandTheme(res.data?.theme);
       return res.ok ? res.data : null;
     })
     .catch(() => {

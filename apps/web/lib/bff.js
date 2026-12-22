@@ -449,12 +449,12 @@ export function createBff({ apiOrigin, fetchImpl = fetch }) {
     },
 
     // For the portal's own server pages: the id of the logo in use, or null. Never throws: a page shows without one.
-    async logoId() {
+    // The public facts about the business (GET /contact), for the portal's own server pages. null when the service cannot be asked.
+    async publicContact() {
       if (!apiOrigin) return null;
       try {
         const res = await upstream('/api/v1/contact', { method: 'GET', headers: { accept: 'application/json' } });
-        const id = res.status === 200 ? (await res.json())?.data?.logo?.id : null;
-        return typeof id === 'string' && /^[a-f0-9]{24}$/.test(id) ? id : null;
+        return res.status === 200 ? ((await res.json())?.data ?? null) : null;
       } catch {
         return null;
       }

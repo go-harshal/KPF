@@ -23,4 +23,5 @@ export * as inventoryRules from './inventory/inventory-rules.js';
 export * as orderRules from './orders/order-rules.js';
 export * as couponApply from './orders/coupon-apply.js';
 export * as design from './design/tokens.js';
+export * as brandColours from './design/brand-colours.js';
 export * as workingTime from './support/working-time.js';

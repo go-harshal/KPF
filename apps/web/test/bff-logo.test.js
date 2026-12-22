@@ -24,11 +24,12 @@ test('the logo is passed on as a picture, and no cookie goes to the API', async 
   assert.equal(calls.at(-1).cookie, null);
 });
 
-test('anything that is not a picture is not passed on, and a page just has no logo', async () => {
+test('anything that is not a picture is not passed on, and a page reads the public facts or nothing', async () => {
   const bff = answer(() => new Response('<script></script>', { headers: { 'content-type': 'text/html' } }));
   assert.equal((await bff.logo(request)).status, 404);
-  assert.equal(await bff.logoId(), null);
-  const id = 'a'.repeat(24);
-  assert.equal(await answer(() => Response.json({ data: { logo: { id } } })).logoId(), id);
-  assert.equal(await answer(() => Response.json({ data: { logo: { id: '"><x' } } })).logoId(), null);
+  assert.equal(await bff.publicContact(), null);
+  const data = { logo: { id: 'a'.repeat(24) } };
+  assert.deepEqual(await answer(() => Response.json({ data })).publicContact(), data);
+  assert.equal(calls.at(-1).cookie, null);
+  assert.equal(await answer(() => new Response('no', { status: 500 })).publicContact(), null);
 });

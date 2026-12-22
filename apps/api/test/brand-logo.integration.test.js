@@ -171,4 +171,32 @@ describe('the business logo on a real replica set', { skip: URI ? false : 'MONGO
     assert.equal((await contact()).logo, undefined);
     assert.deepEqual(conformance.failures ?? [], []);
   });
+
+  test('the Super Admin chooses the brand colours, the app is told the shades, and unreadable ones are refused (D-0319)', async () => {
+    const sa = staff.SUPER_ADMIN.token;
+    const save = (value, token = sa, headers = {}) => call('PATCH', '/admin/settings/BRAND_COLOURS', { token, body: { value }, headers });
+    assert.equal((await contact()).theme, undefined);
+    const other = await save({ primary: '#1E3A8A', accent: '#DC2626' }, staff.GENERAL_MANAGER.token);
+    assert.equal(other.status, 404, JSON.stringify(other.json));
+    for (const [value, code] of [
+      [{ primary: '#FFEE88', accent: '#DC2626' }, 'PRIMARY_COLOUR_TOO_LIGHT'],
+      [{ primary: 'navy', accent: '#DC2626' }, 'PRIMARY_NOT_A_COLOUR'],
+      [{ primary: '#1E3A8A', accent: null }, 'ACCENT_NOT_A_COLOUR'],
+      [{ primary: '#1E3A8A', accent: '#DC2626', canvas: '#000000' }, 'FIELDS_NOT_ALLOWED'],
+    ]) {
+      const refused = await save(value);
+      assert.equal(refused.status, 422, `${code} ${JSON.stringify(refused.json)}`);
+      assert.match(JSON.stringify(refused.json), new RegExp(code));
+    }
+    const saved = await save({ primary: '#1e3a8a', accent: '#dc2626' });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    assert.deepEqual(saved.json.data.value, { primary: '#1E3A8A', accent: '#DC2626' });
+    const { theme } = await contact();
+    assert.equal(theme.light.primary, '#1E3A8A');
+    for (const look of [theme.light, theme.dark]) for (const hex of Object.values(look)) assert.match(hex, /^#[0-9A-F]{6}$/);
+    const back = await save({ primary: null, accent: null }, sa, { 'If-Match': saved.headers.get('etag') });
+    assert.equal(back.status, 200, JSON.stringify(back.json));
+    assert.equal((await contact()).theme, undefined);
+    assert.deepEqual(conformance.failures ?? [], []);
+  });
 });

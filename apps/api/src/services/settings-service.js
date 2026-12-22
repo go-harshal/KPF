@@ -2,7 +2,7 @@
 // Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
 import { ObjectId } from 'mongodb';
-import { ApiError, workingTime } from '@kpf/shared';
+import { ApiError, workingTime, brandColours } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { FILE_ASSETS } from '../db/assets.js';
 import { LOCATION_CODE } from '../db/inventory.js';
@@ -214,6 +214,17 @@ const KEYS = Object.freeze({
       return { targets: out };
     },
   }),
+  // PRD 17.2: the two brand colours of the website and the app (D-0319). Both null goes back to the built-in palette.
+  BRAND_COLOURS: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'accent,primary') throw 'FIELDS_NOT_ALLOWED';
+      if (value.primary === null && value.accent === null) return { primary: null, accent: null };
+      const made = brandColours.brandPalette(value);
+      if (!made.ok) throw `${made.field.toUpperCase()}_${made.code}`;
+      return { primary: brandColours.colourOf(value.primary), accent: brandColours.colourOf(value.accent) };
+    },
+  }),
   // PRD 18.1, 25: the categories offered on a new support request (D-0257). A ticket stores the English name.
   TICKET_CATEGORIES: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -299,7 +310,7 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
     },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const [wa, hours, closures, kinds, place, mark] = await Promise.all([
+      const [wa, hours, closures, kinds, place, mark, colours] = await Promise.all([
         rows.findOne({ key: 'WHATSAPP_CONTACT' }),
         rows.findOne({ key: 'PICKUP_HOURS' }),
         rows.findOne({ key: 'FARM_CLOSURES' }),
@@ -307,7 +318,9 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
         // The farm's address is shown only after the Super Admin has confirmed it.
         db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
         rows.findOne({ key: 'BRAND_LOGO' }),
+        rows.findOne({ key: 'BRAND_COLOURS' }),
       ]);
+      const palette = colours?.value.primary ? brandColours.brandPalette(colours.value) : null;
       const { opens, closes } = hours?.value ?? DEFAULT_PICKUP_HOURS;
       const today = indiaDay(clock());
       const closedOn = (closures?.value.dates ?? []).filter((d) => d >= today);
@@ -324,6 +337,8 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
         ...(kinds ? { ticketCategories: kinds.value.categories.map((c) => ({ en: c.en, ...(c.hi ? { hi: c.hi } : {}) })) } : {}),
         // absent without a logo: the apps then show their own mark
         ...(mark?.value.assetId ? { logo: { id: mark.value.assetId } } : {}),
+        // absent while the built-in palette is used
+        ...(palette?.ok ? { theme: palette.value } : {}),
       };
       if (!wa) return { whatsapp: null, pickup, ...extra };
       const { number, message } = wa.value;

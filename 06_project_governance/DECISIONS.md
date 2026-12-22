@@ -1375,3 +1375,13 @@ place at a time, lowest level first.
 **For the owner.** A draft lasts 30 days from the import (your rule, D-0108), so import in batches you can follow up. Links are sent one at a time from Assisted sign-up, and the customer's e-mail check needs the sender account before launch. Import only people who agreed that you may hold their details.
 
 **Not covered.** Staff users are not imported (they are few, and each needs an activation link). No batch rollback: an unfinished draft simply expires.
+
+## D-0319 — The two brand colours are managed from the portal (2026-12-23)
+
+**Found.** PRD 17.2 lists the colour palette among the things managed from the portal. The website and the app used only the built-in colours.
+
+**Decision (mine).** The Super Admin chooses a main colour and a second colour under Settings (`BRAND_COLOURS`). The server works out every other shade and accepts a choice only when every text and focus contrast pair still passes (WCAG 2.2 AA), in the light and the dark look. A colour that cannot pass is refused with a reason. `GET /contact` carries the shades; the website applies them through a nonce style and the app lays them over its palette. Page, card, text, success, warning and error colours stay as designed.
+
+**For the owner.** The dark look is computed from your colour and can look paler than the built-in one. A light or bright main colour (yellow, light green) is refused. The phone app's icon and opening screen do not change; they need a new app build. The app shows the built-in colours for a moment on opening, until it has read your choice.
+
+**Not covered.** No preview before saving; "Use the built-in colours" takes a choice back. Fonts and the designed layout are not editable.

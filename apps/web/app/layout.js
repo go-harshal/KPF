@@ -6,6 +6,7 @@ import '@fontsource/noto-sans-devanagari/600.css';
 import '@fontsource/noto-sans-devanagari/700.css';
 import './tokens.css';
 import './globals.css';
+import BrandTheme from '../components/BrandTheme.js';
 import { messages } from '../lib/i18n.js';
 import { currentLanguage } from '../lib/server-lang.js';
 
@@ -21,6 +22,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang={lang}>
       <body>
+        <BrandTheme />
         <a className="skip-link" href="#main">
           {messages[lang].skip}
         </a>

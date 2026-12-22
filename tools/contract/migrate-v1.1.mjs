@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.96';
+d.info.version = '1.1.0-draft.97';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4346,6 +4346,28 @@ note('N86 draft.95: upload purpose STOCK_EVIDENCE, the setting of the same name,
 S.AuditEventResource.properties.actorUsername = { type: 'string', description: 'The username (email) of a staff actor.' };
 S.AuditEventResource.properties.application = { type: 'string', maxLength: 512, description: 'The browser or app that sent the request.' };
 note('N87 draft.96: AuditEventResource gains actorUsername and application (D-0317)');
+// ---------------------------------------------------------------- draft.97: the brand colours the Super Admin chose (PRD 17.2; D-0319)
+{
+  const shade = { type: 'string', pattern: '^#[0-9A-F]{6}$' };
+  const set = {
+    type: 'object',
+    required: ['primary', 'primary2', 'onPrimary', 'focus', 'accent', 'accent2', 'accentStrong', 'onAccent'],
+    properties: Object.fromEntries(
+      ['primary', 'primary2', 'onPrimary', 'focus', 'accent', 'accent2', 'accentStrong', 'onAccent'].map((k) => [k, shade]),
+    ),
+    additionalProperties: false,
+  };
+  S.AppContactResource.properties.theme = {
+    type: 'object',
+    required: ['light', 'dark'],
+    properties: { light: set, dark: structuredClone(set) },
+    additionalProperties: false,
+    description: 'The colours that replace the built-in ones, light and dark. Absent while none are chosen.',
+  };
+  d.paths['/admin/settings/{key}'].patch.description +=
+    ' BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2).';
+}
+note('N88 draft.97: GET /contact also answers theme; the BRAND_COLOURS setting (D-0319)');
 
 const az = annotateAuthz(d);
 note(
@@ -4795,7 +4817,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.96:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.97:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

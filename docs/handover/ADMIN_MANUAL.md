@@ -152,6 +152,7 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 | What Assistant Managers cannot see | hides chosen details from that role |
 | Dashboard figures by role | which figures each role may see |
 | Logo | the picture beside the business name on the website and in the app (PNG, JPEG or WebP, up to 1 MB). The app icon on the phone is separate and needs a new app build |
+| Brand colours | the main and second colour of the website and the app. A colour that would make text hard to read is refused. The app icon and opening screen need a new app build |
 
 ## Reports, records, files
 

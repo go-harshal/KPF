@@ -395,7 +395,35 @@ def drafts_check(page, watch, state):
     page.wait_for_selector('text=Published at a set time')
     expect_clean(page, watch, 'product published at the set time')
 
-def content(page, watch):
+def brand_colours(page, watch, state):
+    """The two brand colours are saved, the website shows them under its content security policy, and are taken back (D-0319)."""
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    form = page.locator('form[aria-labelledby=bc-h]')
+    def shows(colour):
+        # read through the debugger: waiting for a function inside the page would need eval, which the page's policy refuses
+        for _ in range(60):
+            try:
+                if page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--kpf-primary')").strip().upper() == colour:
+                    return
+            except Exception:
+                pass  # the page is loading again
+            page.wait_for_timeout(250)
+        raise SystemExit(f'the website does not show {colour}')
+    form.locator('input[name=primary]').fill('#1e3a8a')
+    form.locator('button[type=submit]').click()
+    step_up(page, state)
+    shows('#1E3A8A')
+    settle(page)
+    watch.problems = [p for p in watch.problems if '404' not in p]  # a setting never saved answers 404
+    expect_clean(page, watch, 'settings in the chosen colours')
+    form.get_by_role('button', name='Use the built-in colours').click()
+    step_up(page, state)
+    shows('#1F4D40')
+    settle(page)
+    watch.problems = [p for p in watch.problems if '404' not in p]  # a setting never saved answers 404
+    expect_clean(page, watch, 'brand colours')
+
+def content(page, watch, state):
     """Placeholder Terms, Privacy Notice and contact text, so sign-up can be tried. NOT the business's text."""
     for key in ('terms', 'privacy', 'contact'):
         page.goto(f'{WEB}/portal/content/{key}'); settle(page)
@@ -451,6 +479,7 @@ def content(page, watch):
         raise SystemExit(f'the app would not get the saved number: {shown}')
     print('public WhatsApp contact: ok')
     watch.take()  # a setting that was never saved answers 404, which the settings page treats as "not set"
+    brand_colours(page, watch, state)
     page.goto(f'{WEB}/portal/reports'); settle(page)
     page.get_by_role('button', name='Show the report').click(); settle(page)
     page.wait_for_selector('h2 >> text=By product')
@@ -1053,7 +1082,7 @@ def main(step):
                     finally:
                         other.close()
             if step == 'content':
-                content(page, watch)
+                content(page, watch, state)
             if step == 'notices-on':
                 notices_on(page, watch, state)
             if step == 'approve-customer':

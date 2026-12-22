@@ -857,3 +857,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Audit entries now carry the staff username and the browser or app (D-0317). Local API database suite run. CI result pending.
 
 2026-12-23: Customers can be imported as drafts (D-0318). CI result pending.
+
+2026-12-23: The two brand colours are set from the portal and reach the website and the app (D-0319). CI result pending.
