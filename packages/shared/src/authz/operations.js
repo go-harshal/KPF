@@ -606,6 +606,7 @@ export const OPERATIONS = Object.freeze({
   },
   get_admin_reports_sales_monthly: { m: 'GET', p: '/admin/reports/sales/monthly', kind: 'management', fn: 'reports', level: 'read' },
   get_admin_reports_sales_yearly: { m: 'GET', p: '/admin/reports/sales/yearly', kind: 'management', fn: 'reports', level: 'read' },
+  get_admin_reports_tickets: { m: 'GET', p: '/admin/reports/tickets', kind: 'management', fn: 'reports', level: 'read' },
   get_admin_reports_kpi_catalogue: { m: 'GET', p: '/admin/reports/kpi-catalogue', kind: 'management', fn: 'dashboard', level: 'read' },
   get_admin_dashboard: { m: 'GET', p: '/admin/dashboard', kind: 'management', fn: 'dashboard', level: 'read' },
   get_admin_dashboard_trend: { m: 'GET', p: '/admin/dashboard/trend', kind: 'management', fn: 'dashboard', level: 'read' },

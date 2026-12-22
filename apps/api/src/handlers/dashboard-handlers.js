@@ -36,6 +36,9 @@ export function createDashboardHandlers({ dashboard }) {
     get_admin_reports_kpi_catalogue: {
       handle: async ({ principal }) => ({ status: 200, page: await dashboard.catalogue({ role: principal.role }) }),
     },
+    get_admin_reports_tickets: {
+      handle: async (ctx) => dashboard.ticketReport({ query: ctx.req.query, actor: actorOf(ctx.user), ip: ctx.ip, requestId: ctx.req.id }),
+    },
     get_admin_reports_sales_monthly: {
       handle: async (ctx) =>
         dashboard.salesReport({

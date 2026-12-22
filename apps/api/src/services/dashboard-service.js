@@ -11,6 +11,7 @@ import { PAYMENTS } from '../db/payments.js';
 import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { USERS_COLLECTION } from '../db/users.js';
 import { salesBreakdown } from '../reports/sales-breakdown.js';
+import { ticketFigures } from '../reports/ticket-report.js';
 import { parseIfMatch } from '../db/version.js';
 import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
 import { KPI_LIBRARY, kpisFor } from '../reports/kpis.js';
@@ -397,6 +398,39 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     },
 
     // One report as the API sends it: figures plus a trace that somebody looked (PRD 16.4).
+    // Support ticket analytics (PRD 18.2; D-0262). With no dates: the last 30 days, today included. Viewing it is audited.
+    async ticketReport({ query, actor, ip, requestId }) {
+      const now = clock();
+      const DAY_MS = 24 * 3600 * 1000;
+      const chosen = query.from !== undefined || query.to !== undefined;
+      const range = periodGuard(() =>
+        chosen
+          ? dashboardRange('CUSTOM', now, { from: query.from, to: query.to })
+          : (({ to }) => ({ from: new Date(to.getTime() - 30 * DAY_MS), to }))(dashboardRange('TODAY', now)),
+      );
+      const { from, to } = describeRange(range);
+      const data = { from, to, generatedAt: now.toISOString(), ...(await ticketFigures(db, range, now)) };
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(actor.id),
+          actorRole: actor.role,
+          actorName: actor.fullName,
+          action: 'REPORT_VIEWED',
+          module: 'reports',
+          targetType: 'ticketReport',
+          targetId: `${from}..${to}`,
+          before: null,
+          after: { from, to },
+          ip: ip ?? null,
+          requestId,
+          reason: null,
+        },
+        { clock },
+      );
+      return { status: 200, data };
+    },
+
     async salesReport({ kind, query, scope, actor, ip, requestId }) {
       const data = await this.salesFigures({ kind, query, scope });
       await appendAuditEvent(

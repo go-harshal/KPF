@@ -839,3 +839,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Limits.** The customer app adds photos only, from the phone's photo picker (new dependency `react-native-image-picker` 8.3.0, no storage permission); a PDF that staff attach shows there as "cannot be shown". The app computes the upload checksum with its own SHA-256, tested against Node's. Not tried on a real phone. Files on tickets are never deleted (no retention rule is decided). With `UPLOAD_SCANNER=none` files are not virus-scanned, and a PDF cannot be cleaned by re-encoding (D-0102 item 5).
 
+## D-0262 — Support ticket report (2026-12-22)
+
+**Gap.** PRD 16.2 and 18.2 ask for ticket analytics (open and closed counts, ageing, first response time, resolution time, category, priority, manager, region, customer). Only dashboard counts existed.
+
+**Decision (mine).** New operation `get_admin_reports_tickets` (contract 1.1.0-draft.68, N57) and portal page Reports → Support ticket report, for Super Admin, General Manager and Assistant Manager (the report permission; Marketing has none). Definitions the PRD does not give: "closed" means Resolved; first response is the first staff message on a ticket a customer opened, for tickets opened in the period; resolution time is for tickets resolved in the period (a reopened ticket drops out until resolved again); ageing bands are under 1, 1–3, 4–7 and over 7 days; region is the District of the customer's default saved address, and the PIN code is the ticket's own or else that address's. Default period is the last 30 days; at most 400 days; viewing is audited.
+
+**Not built.** SLA compliance (no ticket policy is published, PRD 18.3); Excel export of this report.
+

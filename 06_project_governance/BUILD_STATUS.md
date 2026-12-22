@@ -738,3 +738,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0260 (2026-12-22).** Sales reports by product, category, customer, District, Taluka, Marketing member and manager. Contract draft.66. CI result pending.
 
 **D-0261 (2026-12-22).** Files on support tickets: portal view and upload, photos from the customer app. Contract draft.67. CI result pending.
+
+**D-0262 (2026-12-22).** Support ticket report in the portal. Contract draft.68, 266 operations. CI result pending.

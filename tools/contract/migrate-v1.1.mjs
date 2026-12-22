@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.67';
+d.info.version = '1.1.0-draft.68';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3462,6 +3462,72 @@ for (const [path, item] of Object.entries(d.paths))
   }
 note(`M01 x-permission-action on all operations; x-idempotency-required on ${nIdem}; x-audit-event on ${nAudit}`);
 // Authorisation map (packages/shared/src/authz): x-authz-*, derived x-required-roles, x-record-scope, self-approval flags.
+// D-0262: support ticket analytics (PRD 16.2, 18.2).
+{
+  const op = structuredClone(d.paths['/admin/reports/sales/monthly'].get);
+  op.operationId = 'get_admin_reports_tickets';
+  op.summary = 'Support ticket report';
+  op.description =
+    'Ticket counts and times for a period of India calendar days (both ends included, at most 400 days; with neither date, the last 30 days). Opened and resolved count the period; open, escalated, reopened, ageing and awaiting first response are as of now. First response time is the average hours from a customer opening a ticket to the first staff message, for customer tickets opened in the period; null when none. Resolution time is the average hours for tickets resolved in the period; null when none. No response targets (SLA) are reported. Viewing is audited.';
+  op['x-permission-action'] = 'tickets:report';
+  op.parameters = ['from', 'to'].map((name) => ({ name, in: 'query', required: false, schema: { type: 'string', format: 'date' } }));
+  const count = { type: 'integer', minimum: 0 };
+  const hours = { type: ['number', 'null'], minimum: 0 };
+  S.TicketReportResource = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      from: { type: 'string', format: 'date' },
+      to: { type: 'string', format: 'date' },
+      generatedAt: { type: 'string', format: 'date-time' },
+      opened: count,
+      resolved: count,
+      openNow: count,
+      escalatedNow: count,
+      reopenedNow: count,
+      awaitingFirstResponse: count,
+      averageFirstResponseHours: hours,
+      averageResolutionHours: hours,
+      truncated: { type: 'boolean', description: 'True when more than 20,000 tickets matched and only the newest were counted.' },
+      ageing: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['band', 'count'],
+          properties: { band: { type: 'string', enum: ['UNDER_1_DAY', '1_TO_3_DAYS', '4_TO_7_DAYS', 'OVER_7_DAYS'] }, count },
+        },
+      },
+      breakdown: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['dimension', 'id', 'key', 'opened', 'openNow', 'resolved'],
+          properties: {
+            dimension: { type: 'string', enum: ['CATEGORY', 'PRIORITY', 'MANAGER', 'DISTRICT', 'PIN_CODE', 'CUSTOMER'] },
+            id: { type: 'string' },
+            key: { type: 'string', description: 'The name shown; empty when there is none (for example not assigned).' },
+            opened: count,
+            openNow: count,
+            resolved: count,
+          },
+        },
+      },
+    },
+  };
+  S.TicketReportResource.required = Object.keys(S.TicketReportResource.properties);
+  S.TicketReportResourceEnvelope = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['data', 'requestId'],
+    properties: { data: { $ref: '#/components/schemas/TicketReportResource' }, requestId: { type: 'string' } },
+  };
+  op.responses['200'].content['application/json'].schema = { $ref: '#/components/schemas/TicketReportResourceEnvelope' };
+  d.paths['/admin/reports/tickets'] = { get: op };
+  added.push('get_admin_reports_tickets');
+}
+note('N57 draft.68: new operation get_admin_reports_tickets, support ticket analytics (D-0262)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -3908,7 +3974,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.67:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.68:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

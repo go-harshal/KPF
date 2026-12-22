@@ -712,4 +712,97 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['', 1, 5000, 5000],
     ]);
   });
+
+  test('support ticket report: counts, ageing, response times and breakdown; Marketing and customers refused; audited', async () => {
+    const raw = (name, doc) => ctx.db.collection(name).insertOne(doc, { bypassDocumentValidation: true });
+    await ctx.db.collection('tickets').deleteMany({});
+    await ctx.db.collection('ticketMessages').deleteMany({});
+    const HOUR = 3_600_000;
+    const at = (text) => new Date(text);
+    const asha = new ObjectId();
+    const pin = new ObjectId();
+    await raw('geoNodes', { _id: pin, type: 'PIN_CODE', code: '455999', name: { en: 'x' } });
+    await raw('customerProfiles', { userId: asha, fullName: 'Asha' });
+    await raw('customerAddresses', { customerUserId: asha, pinCodeId: pin, districtName: 'Dewas', isDefault: true, isActive: true });
+    const boss = { id: 'm1', role: 'ASSISTANT_MANAGER', fullName: 'Meera' };
+    const opened = at('2026-05-10T06:00:00Z');
+    // answered after 3 hours and resolved after 10
+    const first = new ObjectId();
+    await raw('tickets', {
+      _id: first,
+      status: 'RESOLVED',
+      category: 'Order issue',
+      priority: 'NORMAL',
+      assignee: boss,
+      customerUserId: asha,
+      createdByType: 'CUSTOMER',
+      createdAt: opened,
+      resolvedAt: new Date(opened.getTime() + 10 * HOUR),
+    });
+    for (const h of [3, 5])
+      await raw('ticketMessages', { ticketId: first, authorType: 'STAFF', createdAt: new Date(opened.getTime() + h * HOUR), body: 'x' });
+    // still open, not answered; and an old internal one, open but opened before the period
+    await raw('tickets', {
+      status: 'ESCALATED',
+      category: 'Other',
+      priority: 'HIGH',
+      assignee: null,
+      customerUserId: asha,
+      createdByType: 'CUSTOMER',
+      createdAt: opened,
+      resolvedAt: null,
+    });
+    await raw('tickets', {
+      status: 'NEW',
+      category: 'Other',
+      priority: 'NORMAL',
+      assignee: null,
+      customerUserId: null,
+      createdByType: 'STAFF',
+      createdAt: at('2026-04-01T06:00:00Z'),
+      resolvedAt: null,
+    });
+    const url = '/admin/reports/tickets?from=2026-05-01&to=2026-05-31';
+    const r = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const d = r.json.data;
+    assert.deepEqual(
+      [d.from, d.to, d.opened, d.resolved, d.openNow, d.escalatedNow, d.reopenedNow, d.awaitingFirstResponse],
+      ['2026-05-01', '2026-05-31', 2, 1, 2, 1, 0, 1],
+    );
+    assert.deepEqual([d.averageFirstResponseHours, d.averageResolutionHours, d.truncated], [3, 10, false]);
+    assert.equal(
+      d.ageing.reduce((a, b) => a + b.count, 0),
+      2,
+    );
+    const rows = (dimension) => d.breakdown.filter((b) => b.dimension === dimension).map((b) => [b.key, b.opened, b.openNow, b.resolved]);
+    assert.deepEqual(rows('CATEGORY'), [
+      ['Other', 1, 2, 0],
+      ['Order issue', 1, 0, 1],
+    ]);
+    assert.deepEqual(rows('MANAGER'), [
+      ['', 1, 2, 0],
+      ['Meera', 1, 0, 1],
+    ]);
+    assert.deepEqual(rows('DISTRICT'), [
+      ['Dewas', 2, 1, 1],
+      ['', 0, 1, 0],
+    ]);
+    assert.deepEqual(rows('PIN_CODE'), [
+      ['455999', 2, 1, 1],
+      ['', 0, 1, 0],
+    ]);
+    assert.deepEqual(rows('CUSTOMER'), [
+      ['Asha', 2, 1, 1],
+      ['', 0, 1, 0],
+    ]);
+    const empty = await call('GET', '/admin/reports/tickets', { token: T() });
+    assert.equal(empty.status, 200);
+    assert.deepEqual([empty.json.data.averageFirstResponseHours, empty.json.data.averageResolutionHours], [null, null]);
+    for (const bad of ['?from=2026-05-01', '?from=2026-05-31&to=2026-05-01', '?from=nope&to=2026-05-01'])
+      assert.equal((await call('GET', `/admin/reports/tickets${bad}`, { token: T() })).status, 422, bad);
+    assert.equal((await call('GET', url, { token: as('MARKETING') })).status, 403);
+    assert.equal((await call('GET', url)).status, 401);
+    assert.equal(await ctx.db.collection('auditEvents').countDocuments({ targetType: 'ticketReport' }), 2);
+  });
 });

@@ -678,3 +678,4 @@ P1-625,D-0261,Tickets,"A file must be the writer's own; customer, staff and the 
 P1-626,D-0261,Access control,"A ticket file is read with ticket permission, any other stored file with catalogue permission",awaiting the CI run,unit,NOT RUN,packages/shared/test/authz-engine.test.js
 P1-627,D-0261,Tickets,"The portal accepts pictures and PDF up to 10 MB for a ticket and sends them with the request",awaiting the CI run,unit,NOT RUN,apps/web/test/ticket-files.test.js
 P1-628,D-0261,Tickets,"The customer app hashes, uploads and attaches photos; a formal complaint offers none",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/attachments.test.js
+P1-629,D-0262,Reports,"Support ticket report: counts, ageing, first response and resolution times and the breakdown; Marketing refused; viewing audited",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js

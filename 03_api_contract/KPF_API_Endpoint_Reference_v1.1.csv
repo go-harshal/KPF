@@ -264,3 +264,4 @@ POST,/admin/tickets/{id}/messages,post_admin_tickets_id_messages,Support,Reply t
 GET,/admin/dashboard/trend,get_admin_dashboard_trend,Dashboard,Daily orders and sales for the dashboard chart,,DashboardTrendResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/dashboard/action-queue,get_admin_dashboard_action_queue,Dashboard,Work waiting for a decision,,ActionQueueResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/exports/{id}/download,get_admin_exports_id_download,Exports,Download an export file,,,Admin session cookie,SUPER_ADMIN
+GET,/admin/reports/tickets,get_admin_reports_tickets,Reports,Support ticket report,,TicketReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"

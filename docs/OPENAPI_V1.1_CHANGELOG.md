@@ -355,3 +355,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - `TicketResource` may carry `attachmentAssetIds`; the two request lists are limited to 5.
 - `GET /assets/{id}/content` also serves ticket files to those who may read the ticket; a PDF is sent as a download.
 
+
+## draft.68 (D-0262: support ticket report)
+
+- New operation `GET /admin/reports/tickets` (`get_admin_reports_tickets`), 266 operations.
