@@ -652,3 +652,4 @@ P1-599,D-0248,Management web,"An audit export request covers whole India days an
 P1-600,D-0249,API,"A person saves their own language; sign-in and GET /me give it back; only en or hi; nobody else changes",awaiting the CI run,integration,NOT RUN,apps/api/test/accounts.integration.test.js
 P1-601,D-0249,Mobile app,"The saved language is applied on a new phone and a tap while signed in is saved",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/language-sync.test.js
 P1-602,D-0249,Management web,"After sign-in the saved language is shown unless one was just chosen",awaiting the CI run,unit,NOT RUN,apps/web/test/lang-choice.test.js
+P1-603,D-0250,API,"Each view of the audit log is itself recorded with the viewer and the filters; refused and not-found reads add nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/audit.integration.test.js

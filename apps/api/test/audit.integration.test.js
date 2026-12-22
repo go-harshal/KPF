@@ -205,6 +205,25 @@ describe('audit log reads on a real replica set', { skip: URI ? false : 'MONGODB
     assert.equal((await call('GET', '/admin/audit-events/does-not-exist', { token: T() })).status, 404);
   });
 
+  test('reading the log is itself logged, with who and what was asked; a refused or empty-handed read is not', async () => {
+    await seed({ action: 'SEED_VIEWED' });
+    const views = () => ctx.db.collection('auditEvents').find({ action: 'AUDIT_LOG_VIEWED' }).sort({ createdAt: -1, _id: -1 }).toArray();
+    const before = (await views()).length;
+    assert.equal((await call('GET', '/admin/audit-events', { token: as('MARKETING') })).status, 403);
+    assert.equal((await call('GET', '/admin/audit-events/does-not-exist', { token: T() })).status, 404);
+    assert.equal((await views()).length, before);
+    const list = await call('GET', '/admin/audit-events?module=seedmodule', { token: as('ASSISTANT_MANAGER') });
+    assert.equal(list.status, 200);
+    const [searched] = await views();
+    assert.equal(searched.actorRole, 'ASSISTANT_MANAGER');
+    assert.equal(searched.targetId, 'search');
+    const one = list.json.items[0];
+    assert.equal((await call('GET', `/admin/audit-events/${one.id}`, { token: T() })).status, 200);
+    const after = await views();
+    assert.equal(after.length, before + 2);
+    assert.ok(after.some((v) => v.targetId === one.id && v.actorRole === 'SUPER_ADMIN'));
+  });
+
   test('bad filters are refused, and no write operation exists for the log', async () => {
     assert.equal((await call('GET', '/admin/audit-events?from=yesterday', { token: T() })).status, 422);
     assert.equal((await call('GET', '/admin/audit-events?cursor=zzz', { token: T() })).status, 400);

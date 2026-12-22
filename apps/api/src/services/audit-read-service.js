@@ -3,7 +3,7 @@
 // a value changed without seeing the value. The address is shown with its last part hidden, and the device only as a hash.
 import crypto from 'node:crypto';
 import { ApiError } from '@kpf/shared';
-import { readAuditEvent, readAuditEvents } from '../db/audit.js';
+import { appendAuditEvent, readAuditEvent, readAuditEvents } from '../db/audit.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 
@@ -66,8 +66,24 @@ const when = (name, v) => {
 };
 
 export function createAuditReadService({ db }) {
+  // PRD 19.2: access to the audit log is itself logged. Written after the read, so a view never lists itself; if it cannot be
+  // written the request fails.
+  const noteView = ({ viewer, ip, requestId }, targetId, filters) =>
+    appendAuditEvent(db, {
+      actorUserId: viewer.id,
+      actorRole: viewer.role,
+      actorName: viewer.fullName,
+      action: 'AUDIT_LOG_VIEWED',
+      module: 'audit',
+      targetType: 'auditLog',
+      targetId,
+      after: filters,
+      ip: ip ?? null,
+      requestId,
+    });
+
   return Object.freeze({
-    async list({ query }) {
+    async list({ query, ...who }) {
       const limit = parseLimit(query.limit);
       const filter = {};
       const actorId = shortText('actorId', query.actorId);
@@ -87,6 +103,8 @@ export function createAuditReadService({ db }) {
       }
       const rows = await readAuditEvents(db, { filter: and.length ? { ...filter, $and: and } : filter, limit: limit + 1 });
       const page = rows.slice(0, limit);
+      const used = Object.fromEntries(Object.entries({ actorId, action, module, from, to }).filter(([, v]) => v));
+      await noteView(who, 'search', { ...used, laterPage: query.cursor !== undefined });
       const last = page[page.length - 1];
       return {
         items: page.map(toAuditEventResource),
@@ -96,9 +114,10 @@ export function createAuditReadService({ db }) {
             : null,
       };
     },
-    async get({ id }) {
+    async get({ id, ...who }) {
       const e = typeof id === 'string' && id.length <= 100 ? await readAuditEvent(db, id) : null;
       if (!e) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+      await noteView(who, e.eventId, undefined);
       return { status: 200, data: toAuditEventResource(e) };
     },
   });

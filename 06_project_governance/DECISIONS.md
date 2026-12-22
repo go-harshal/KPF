@@ -748,3 +748,11 @@ PRD 17.3: the chosen language persists per account across devices. Until now it 
   signed in are saved. A failed save is silent and the next tap tries again.
 - Portal: the same rule.
 
+## D-0250 — Reading the audit log is itself logged (2026-12-22)
+
+PRD 19.2: access to audit logs is itself logged. This was missing. Each successful list or single view now appends
+`AUDIT_LOG_VIEWED` (who, address, the filters used, and whether it was a later page). A refused or not-found read is not
+logged here (refusals are in the security log). The event is written after the read, so a view does not list itself. If it
+cannot be written the read fails. Sensitive-data access elsewhere (PRD 19.1, for example opening a customer record) is
+still NOT logged in the audit trail.
+
