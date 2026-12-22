@@ -334,3 +334,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - Optional `q` on `GET /admin/customers` (name, business, e-mail, mobile digits) and `GET /admin/orders` (order number).
 
+## draft.63 (D-0256: closure dates)
+
+- `GET /contact` `pickup` may carry `closedOn` and `notice`; new setting `FARM_CLOSURES`.
+

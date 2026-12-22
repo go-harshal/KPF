@@ -726,3 +726,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0254 (2026-12-22).** Prices can be imported from a CSV file (check, confirm, publish). CI result pending.
 
 **D-0255 (2026-12-22).** Opening a customer record is recorded in the audit log. CI result pending.
+
+**D-0256 (2026-12-22).** Closed days and a customer message. Contract draft.63. CI result pending.

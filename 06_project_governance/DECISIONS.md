@@ -794,3 +794,9 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Alternative.** Record every read of any personal data (large volume, little signal). Owner to say if lists or orders should count.
 
+## D-0256 — Exceptional closure dates and a message for customers (2026-12-22)
+
+**Decision (mine; PRD 3.2, 12.5).** The Super Admin lists the days the farm is closed (up to 60) with an optional one-line note in English and Hindi. `GET /contact` shows the days from today (India) on, and the note while any is coming; the app shows them with the collection details. **Ordering is not blocked**: PRD 3.2 says orders can be submitted every day, and no rule says what a closure should refuse.
+
+**Not built, needs an owner rule.** Same-day cut-off time and advance-order window: with no pickup slot chosen by the customer (PRD 3.2), these have nothing to act on. To be built they need to say what the app should do (for example, only show a message after a given time).
+

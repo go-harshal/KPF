@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.62';
+d.info.version = '1.1.0-draft.63';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2198,6 +2198,24 @@ for (const [path, what] of [
   ];
 }
 note('N51 draft.62: q on GET /admin/customers and GET /admin/orders (D-0253)');
+// ---------------------------------------------------------------- draft.63: exceptional closure dates (PRD 3.2, 12.5; D-0256)
+Object.assign(S.AppContactResource.properties.pickup.properties, {
+  closedOn: {
+    type: 'array',
+    items: { type: 'string', format: 'date' },
+    description: 'Days the farm is closed, today (India) or later. Absent when there are none. Orders can still be submitted.',
+  },
+  notice: {
+    type: 'object',
+    required: ['en'],
+    properties: { en: { type: 'string' }, hi: { type: 'string' } },
+    additionalProperties: false,
+    description: 'The message for customers about those closures.',
+  },
+});
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' FARM_CLOSURES: { dates: ["YYYY-MM-DD"] (at most 60), note: { en?, hi? } } (Super Admin only; PRD 3.2).';
+note('N52 draft.63: GET /contact also answers closedOn and notice; the FARM_CLOSURES setting (D-0256)');
 // ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
 // D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
 // so access that had ended could not be given back without inventing an end date.
@@ -3827,7 +3845,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.62:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.63:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

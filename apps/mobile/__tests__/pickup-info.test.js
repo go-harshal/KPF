@@ -53,4 +53,19 @@ test('the farm and the hours are shown; without a confirmed address only "the fa
   );
   expect(hindi).toContain('10:00 से 18:00');
   expect(await show({ data: { whatsapp: null } })).toBe('');
+  const closed = {
+    data: {
+      whatsapp: null,
+      pickup: {
+        hours,
+        closedOn: ['2027-01-26', '2027-03-04'],
+        notice: { en: 'Closed for the holiday' },
+      },
+    },
+  };
+  const shut = await show(closed);
+  expect(shut).toContain('26-01-2027, 04-03-2027');
+  expect(shut).toContain('Closed for the holiday');
+  // no Hindi note was written: the English one is shown
+  expect(await show(closed, 'hi')).toContain('Closed for the holiday');
 });

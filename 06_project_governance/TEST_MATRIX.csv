@@ -663,3 +663,6 @@ P1-610,D-0254,API,"A price file is checked rule by rule without writing, then pu
 P1-611,D-0254,API,"Price rows: rupees to paise, India start days, own faults and slab grouping",awaiting the CI run,unit,NOT RUN,apps/api/test/price-import-rules.test.js
 P1-612,D-0254,Management web,"A price file has its own columns, template and required fields",awaiting the CI run,unit,NOT RUN,apps/web/test/import-rules.test.js
 P1-613,D-0255,API,"Opening a customer record writes one audit event; a refusal and the list do not",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
+P1-614,D-0256,API,"Only the Super Admin sets closed days; customers see the coming ones and the message",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
+P1-615,D-0256,Management web,"Closed days are sorted without repeats and a Hindi note needs an English one",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-616,D-0256,Mobile app,"Closed days and the note show with the collection details, English when there is no Hindi",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/pickup-info.test.js

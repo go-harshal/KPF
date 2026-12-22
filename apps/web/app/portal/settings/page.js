@@ -1,3 +1,4 @@
+import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
 import PickupHoursSetting from '../../../components/PickupHoursSetting.js';
 import SettingsForm from '../../../components/SettingsForm.js';
@@ -15,6 +16,7 @@ export default async function SettingsPage() {
       <SettingsForm lang={lang} />
       {role === 'SUPER_ADMIN' && <ContactSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <PickupHoursSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <ClosuresSetting lang={lang} />}
     </div>
   );
 }

@@ -454,6 +454,33 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     await places.deleteMany({});
   });
 
+  test('closure dates: only the Super Admin; customers see the coming ones with the message (PRD 3.2; D-0256)', async () => {
+    const save = (role, value) => call('PATCH', '/admin/settings/FARM_CLOSURES', { token: as(role), body: { value } });
+    const read = async () => (await call('GET', '/contact')).json.data.pickup;
+    assert.equal((await save('GENERAL_MANAGER', { dates: [], note: {} })).status, 404);
+    for (const value of [
+      { dates: ['2027-02-30'], note: {} },
+      { dates: ['26-01-2027'], note: {} },
+      { dates: '2027-01-26', note: {} },
+      { dates: [], note: { hi: 'बंद' } },
+      { dates: [] },
+    ])
+      assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
+    const first = await save('SUPER_ADMIN', {
+      dates: ['2099-02-01', '2001-01-01', '2099-01-26', '2099-02-01'],
+      note: { en: 'Closed for the holiday' },
+    });
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.deepEqual(first.json.data.value.dates, ['2001-01-01', '2099-01-26', '2099-02-01']);
+    const shown = await read();
+    assert.deepEqual(shown.closedOn, ['2099-01-26', '2099-02-01'], 'a day that has passed is not shown');
+    assert.deepEqual(shown.notice, { en: 'Closed for the holiday' });
+    await ctx.db.collection('settings').updateOne({ key: 'FARM_CLOSURES' }, { $set: { 'value.dates': ['2001-01-01'] } });
+    const after = await read();
+    assert.equal(after.closedOn, undefined);
+    assert.equal(after.notice, undefined, 'the message goes with the last closure');
+  });
+
   test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {
     await orders().deleteMany({});
     await seed({ onboardedBy: new ObjectId(staff.MARKETING.id) });

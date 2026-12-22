@@ -27,3 +27,19 @@ export function checkHoursForm({ opens, closes }) {
   if (!time.test(opens ?? '') || !time.test(closes ?? '') || opens >= closes) return { ok: false };
   return { ok: true, value: { opens, closes } };
 }
+
+/** The closure form: days as YYYY-MM-DD and one line per language. { ok, value } or { ok: false, problem: 'date' | 'message' }. */
+export function checkClosuresForm({ dates, en, hi }) {
+  if (dates.length > 60 || !dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return { ok: false, problem: 'date' };
+  const note = {};
+  for (const [lang, raw] of [
+    ['en', en],
+    ['hi', hi],
+  ]) {
+    const text = String(raw ?? '').trim();
+    if (text.length > MAX_MESSAGE || CONTROL.test(text)) return { ok: false, problem: 'message' };
+    if (text !== '') note[lang] = text;
+  }
+  if (note.hi && !note.en) return { ok: false, problem: 'message' };
+  return { ok: true, value: { dates: [...new Set(dates)].sort(), note } };
+}

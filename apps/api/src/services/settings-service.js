@@ -15,6 +15,24 @@ const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 // PRD 3.1: orders are collected 10:00 to 18:00 India time. The Super Admin can change it (PRD 12.5; D-0252).
 export const DEFAULT_PICKUP_HOURS = Object.freeze({ opens: '10:00', closes: '18:00' });
 const CLOCK_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const MAX_CLOSURES = 60;
+const isDay = (v) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+// Today's date in India, as YYYY-MM-DD.
+const indiaDay = (at) => new Date(at.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
+// One line shown to customers, in English and optionally Hindi. Without `required`, both may be empty.
+function cleanLine(m, { required }) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'en' && k !== 'hi')) throw 'MESSAGE_NOT_VALID';
+  const line = {};
+  for (const lang of ['en', 'hi']) {
+    const text = m[lang] === undefined ? '' : m[lang];
+    // eslint-disable-next-line no-control-regex -- a control character in the line is what is refused
+    if (typeof text !== 'string' || text.length > 200 || /[\u0000-\u001F\u007F]/.test(text)) throw 'MESSAGE_NOT_VALID';
+    if (text.trim() !== '') line[lang] = text.trim();
+  }
+  if (!line.en && (required || line.hi)) throw 'MESSAGE_NOT_VALID';
+  return line;
+}
 // A value check returns the cleaned value or throws a message code.
 const KEYS = Object.freeze({
   LOW_STOCK_THRESHOLD: Object.freeze({
@@ -34,18 +52,7 @@ const KEYS = Object.freeze({
       if (Object.keys(value).sort().join() !== 'message,number') throw 'FIELDS_NOT_ALLOWED';
       const number = typeof value.number === 'string' ? value.number.replace(/[\s-]/g, '') : '';
       if (!WHATSAPP_NUMBER.test(number)) throw 'NUMBER_NOT_VALID';
-      const m = value.message;
-      if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'en' && k !== 'hi'))
-        throw 'MESSAGE_NOT_VALID';
-      const message = {};
-      for (const lang of ['en', 'hi']) {
-        const text = m[lang] === undefined ? '' : m[lang];
-        // eslint-disable-next-line no-control-regex -- a control character in the line is what is refused
-        if (typeof text !== 'string' || text.length > 200 || /[\u0000-\u001F\u007F]/.test(text)) throw 'MESSAGE_NOT_VALID';
-        if (text.trim() !== '') message[lang] = text.trim();
-      }
-      if (!message.en) throw 'MESSAGE_NOT_VALID';
-      return { number, message };
+      return { number, message: cleanLine(value.message, { required: true }) };
     },
   }),
   // PRD 12.5: when an order can be collected, shown to customers.
@@ -56,6 +63,16 @@ const KEYS = Object.freeze({
       const { opens, closes } = value;
       if (![opens, closes].every((v) => typeof v === 'string' && CLOCK_TIME.test(v)) || opens >= closes) throw 'HOURS_NOT_VALID';
       return { opens, closes };
+    },
+  }),
+  // PRD 3.2, 12.5: days the farm is closed, and the message shown with them (D-0256).
+  FARM_CLOSURES: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'dates,note') throw 'FIELDS_NOT_ALLOWED';
+      const { dates, note: m } = value;
+      if (!Array.isArray(dates) || dates.length > MAX_CLOSURES || !dates.every(isDay)) throw 'DATES_NOT_VALID';
+      return { dates: [...new Set(dates)].sort(), note: cleanLine(m, { required: false }) };
     },
   }),
 });
@@ -85,14 +102,24 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const [wa, hours, place] = await Promise.all([
+      const [wa, hours, closures, place] = await Promise.all([
         rows.findOne({ key: 'WHATSAPP_CONTACT' }),
         rows.findOne({ key: 'PICKUP_HOURS' }),
+        rows.findOne({ key: 'FARM_CLOSURES' }),
         // The farm's address is shown only after the Super Admin has confirmed it.
         db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
       ]);
       const { opens, closes } = hours?.value ?? DEFAULT_PICKUP_HOURS;
-      const pickup = { hours: { opens, closes }, ...(place ? { place: { name: place.name, address: place.address } } : {}) };
+      const today = indiaDay(clock());
+      const closedOn = (closures?.value.dates ?? []).filter((d) => d >= today);
+      const note = closures?.value.note;
+      const pickup = {
+        hours: { opens, closes },
+        ...(place ? { place: { name: place.name, address: place.address } } : {}),
+        ...(closedOn.length > 0 ? { closedOn } : {}),
+        // the message belongs to the closures: it goes when the last of them has passed
+        ...(closedOn.length > 0 && note?.en ? { notice: { en: note.en, ...(note.hi ? { hi: note.hi } : {}) } } : {}),
+      };
       if (!wa) return { whatsapp: null, pickup };
       const { number, message } = wa.value;
       return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } }, pickup };
