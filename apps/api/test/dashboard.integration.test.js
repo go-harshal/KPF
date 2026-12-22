@@ -232,7 +232,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal(r.json.nextCursor, null);
       assert.ok(r.json.items.every((k) => k.roles.includes(role)));
     }
-    assert.deepEqual(counts, { SUPER_ADMIN: 38, GENERAL_MANAGER: 38, ASSISTANT_MANAGER: 38, MARKETING: 16 });
+    assert.deepEqual(counts, { SUPER_ADMIN: 45, GENERAL_MANAGER: 45, ASSISTANT_MANAGER: 45, MARKETING: 19 });
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
@@ -265,7 +265,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       repeat_customers: 0,
     };
     for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
-    assert.equal(r.json.data.widgets.length, 38);
+    assert.equal(r.json.data.widgets.length, 45);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
     assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
@@ -628,6 +628,61 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal(kpi(r, 'stock_adjustments'), 1);
   });
 
+  test('order frequency, repeat rate, stock problem and on-time ticket cards (PRD 16.2)', async () => {
+    await orders().deleteMany({});
+    await ctx.db.collection('tickets').deleteMany({});
+    await ctx.db.collection('inventoryMovements').deleteMany({});
+    await ctx.db.collection('inventoryBalances').deleteMany({});
+    await ctx.db.collection('stockExceptions').deleteMany({});
+    const all = async () => dash('SUPER_ADMIN', '?range=TODAY');
+    const buyer = new ObjectId();
+    await seed({ customerUserId: buyer });
+    await seed({ customerUserId: buyer });
+    await seed({ customerUserId: new ObjectId() });
+    let r = await all();
+    assert.equal(kpi(r, 'repeat_customer_rate'), 50);
+    assert.equal(kpi(r, 'orders_per_customer'), 1.5);
+    assert.ok(kpi(r, 'products_per_order') >= 0);
+    assert.equal(kpi(r, 'low_stock_products'), 0, 'no threshold set');
+    assert.equal(kpi(r, 'tickets_on_time_rate'), 0, 'no target set');
+
+    const loose = (name, doc) => ctx.db.collection(name).insertOne(doc, { bypassDocumentValidation: true });
+    const settings = ctx.db.collection('settings');
+    await settings.deleteMany({ key: { $in: ['LOW_STOCK_THRESHOLD', 'TICKET_TARGETS', 'TICKET_POLICY'] } });
+    await settings.insertMany(
+      [
+        { key: 'LOW_STOCK_THRESHOLD', value: { quantity: 5 } },
+        { key: 'TICKET_TARGETS', value: { targets: { NORMAL: { respondHours: 1, resolveHours: 4 } } } },
+      ],
+      { bypassDocumentValidation: true },
+    );
+    for (const onHandMicro of [3_000_000, 5_000_000, 9_000_000])
+      await loose('inventoryBalances', { locationCode: 'CENTRAL', productId: new ObjectId(), variantId: null, onHandMicro });
+    await loose('stockExceptions', { status: 'OPEN' });
+    await loose('stockExceptions', { status: 'RESOLVED' });
+    await loose('inventoryMovements', { movementType: 'COUNT_VARIANCE', postedAt: new Date() });
+    const now = Date.now();
+    const resolved = (priority, tookHours) =>
+      loose('tickets', {
+        status: 'RESOLVED',
+        priority,
+        createdAt: new Date(now - tookHours * 3_600_000),
+        resolvedAt: new Date(now),
+      });
+    await resolved('NORMAL', 2);
+    await resolved('NORMAL', 3);
+    await resolved('NORMAL', 9);
+    await resolved('HIGH', 90); // no target for this priority
+    r = await dash('SUPER_ADMIN', '?range=WEEK');
+    assert.equal(kpi(r, 'low_stock_products'), 2);
+    assert.equal(kpi(r, 'open_stock_exceptions'), 1);
+    assert.equal(kpi(r, 'stock_count_differences'), 1);
+    assert.equal(kpi(r, 'tickets_on_time_rate'), 66);
+    await settings.deleteMany({ key: { $in: ['LOW_STOCK_THRESHOLD', 'TICKET_TARGETS'] } });
+    await ctx.db.collection('inventoryBalances').deleteMany({});
+    await ctx.db.collection('stockExceptions').deleteMany({});
+  });
+
   test('preferences: choose and order cards; only permitted cards; the version rules; each person has their own', async () => {
     const put = (role, body, headers = {}) => call('PUT', '/admin/dashboard/preferences', { token: as(role), body, headers });
     assert.equal((await put('MARKETING', { selectedKpiIds: ['tickets_open'] })).status, 422, 'not a Marketing card');
@@ -665,7 +720,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['orders_placed'],
     );
     assert.equal(read.headers.get('etag'), '"2"');
-    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 38, 'another user keeps the defaults');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 45, 'another user keeps the defaults');
     assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
   });
 
@@ -937,12 +992,12 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     // only roles with something switched off are kept, in the library's order
     assert.deepEqual(first.json.data.value, { hidden: { ASSISTANT_MANAGER: ['gross_order_value', 'net_order_value'] } });
     const am = await list('ASSISTANT_MANAGER');
-    assert.equal(am.length, 36);
+    assert.equal(am.length, 43);
     assert.ok(!am.includes('net_order_value') && !am.includes('gross_order_value'));
-    assert.equal((await list('GENERAL_MANAGER')).length, 38);
-    assert.equal((await list('SUPER_ADMIN')).length, 38);
+    assert.equal((await list('GENERAL_MANAGER')).length, 45);
+    assert.equal((await list('SUPER_ADMIN')).length, 45);
     const shown = (await dash('ASSISTANT_MANAGER')).json.data.widgets.map((w) => w.id);
-    assert.equal(shown.length, 36);
+    assert.equal(shown.length, 43);
     assert.ok(!shown.includes('net_order_value'));
     const put = await call('PUT', '/admin/dashboard/preferences', {
       token: as('ASSISTANT_MANAGER'),

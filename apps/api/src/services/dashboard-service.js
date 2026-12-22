@@ -2,7 +2,7 @@
 // nothing is stored except each user's chosen cards. Marketing sees order numbers inside its own scope only. Viewing a report is audited.
 // The Super Admin can switch figures off for a role (the KPI_ROLE_WIDGETS setting; D-0276).
 import { ObjectId } from 'mongodb';
-import { ApiError } from '@kpf/shared';
+import { ApiError, workingTime } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { DASHBOARD_PREFERENCES, MAX_SELECTED_KPIS } from '../db/dashboard.js';
@@ -10,7 +10,7 @@ import { INVENTORY_BALANCES, INVENTORY_MOVEMENTS, LOCATION_CODE } from '../db/in
 import { PRODUCTS } from '../db/catalogue.js';
 import { COUPON_ASSIGNMENTS } from '../db/coupons.js';
 import { ORDERS } from '../db/orders.js';
-import { PAYMENTS } from '../db/payments.js';
+import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { TICKETS, TICKET_MESSAGES, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { USERS_COLLECTION } from '../db/users.js';
 import { salesBreakdown } from '../reports/sales-breakdown.js';
@@ -145,6 +145,10 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       ).map((r) => String(r._id)),
     );
     const fresh = buyers.filter((b) => !before.has(String(b._id)));
+    const [size] = await orders
+      .aggregate([{ $match: counted }, { $group: { _id: null, lines: { $avg: { $size: { $ifNull: ['$lines', []] } } } } }])
+      .toArray();
+    const oneDecimal = (n) => Math.round(n * 10) / 10;
     const freshNet = fresh.reduce((a, b) => a + num(b.net), 0);
     const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
     const s = money(sales);
@@ -156,6 +160,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       orders_cancelled: by.CANCELLED ?? 0,
       orders_completed: by.COMPLETED ?? 0,
       repeat_customers: repeat[0]?.n ?? 0,
+      repeat_customer_rate: percent(repeat[0]?.n ?? 0, buyers.length),
+      orders_per_customer: buyers.length > 0 ? oneDecimal(s.orders / buyers.length) : 0,
+      products_per_order: oneDecimal(size?.lines ?? 0),
       orders_with_coupon: withCoupon,
       first_time_customers: fresh.length,
       new_customer_sales: freshNet,
@@ -192,8 +199,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       tickets.countDocuments({ resolvedAt: created }),
     ]);
     const assigned = await db.collection(COUPON_ASSIGNMENTS).countDocuments({ assignedAt: created });
-    const [converted, firstResponse] = await Promise.all([firstOrderRate(range), firstResponseHours(range)]);
+    const [converted, firstResponse, onTime] = await Promise.all([firstOrderRate(range), firstResponseHours(range), resolvedOnTime(range)]);
     return {
+      tickets_on_time_rate: onTime,
       registration_approval_rate: percent(approved, approved + rejected),
       first_order_rate: converted,
       ticket_first_response_hours: firstResponse,
@@ -249,6 +257,28 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     return percent(row?.ordered ?? 0, row?.all ?? 0);
   }
 
+  // Of the tickets resolved in the period whose priority has a resolution target, how many met it (D-0267, D-0278 hours).
+  async function resolvedOnTime(range) {
+    const [targets, rules] = await Promise.all([settings?.ticketTargets(), settings?.ticketPolicy()]);
+    if (!targets) return 0;
+    const rows = await tickets
+      .find(
+        { resolvedAt: { $gte: range.from, $lt: range.to } },
+        { projection: { _id: 0, priority: 1, createdAt: 1, reopenedAt: 1, resolvedAt: 1 } },
+      )
+      .toArray();
+    let measured = 0;
+    let met = 0;
+    for (const t of rows) {
+      const hours = targets[t.priority]?.resolveHours;
+      if (!hours) continue;
+      measured += 1;
+      const due = workingTime.addHours(t.reopenedAt ?? t.createdAt, hours, rules?.workingHours ?? null, rules?.closedDays ?? []);
+      if (t.resolvedAt <= due) met += 1;
+    }
+    return percent(met, measured);
+  }
+
   async function firstResponseHours(range) {
     const [row] = await tickets
       .aggregate([
@@ -273,7 +303,8 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
   async function inventoryFigures(range) {
     const movements = db.collection(INVENTORY_MOVEMENTS);
     const posted = { $gte: range.from, $lt: range.to };
-    const [published, stocked, receipts, adjustments, issues, wastage] = await Promise.all([
+    const limit = await settings?.lowStockThreshold();
+    const [published, stocked, receipts, adjustments, issues, wastage, low, exceptions, differences] = await Promise.all([
       db
         .collection(PRODUCTS)
         .find({ status: 'PUBLISHED', visibility: 'VISIBLE' }, { projection: { variants: 1 } })
@@ -285,6 +316,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       movements.countDocuments({ movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'] }, postedAt: posted }),
       movements.countDocuments({ movementType: 'STOCK_ISSUE', postedAt: posted }),
       movements.countDocuments({ movementType: 'WASTAGE', postedAt: posted }),
+      limit === null || limit === undefined ? 0 : balances.countDocuments({ onHandMicro: { $lte: limit * 1_000_000 } }),
+      db.collection(STOCK_EXCEPTIONS).countDocuments({ status: 'OPEN' }),
+      movements.countDocuments({ movementType: 'COUNT_VARIANCE', postedAt: posted }),
     ]);
     const keys = new Set(stocked.map((b) => `${b.productId}:${b.variantId ?? ''}`));
     const available = published.filter((p) => {
@@ -298,6 +332,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       stock_adjustments: adjustments,
       stock_issues: issues,
       stock_wastage: wastage,
+      low_stock_products: low,
+      open_stock_exceptions: exceptions,
+      stock_count_differences: differences,
     };
   }
 

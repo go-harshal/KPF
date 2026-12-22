@@ -3,7 +3,7 @@
 const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 
 export const DASHBOARD_PREFERENCES = 'dashboardPreferences';
-export const MAX_SELECTED_KPIS = 40;
+export const MAX_SELECTED_KPIS = 60;
 
 export const dashboardPreferencesSpec = Object.freeze({
   name: DASHBOARD_PREFERENCES,

@@ -792,3 +792,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0290 (2026-12-22).** Cash, bank, expense and supplier statements (PRD 14.1) with Excel export, Super Admin only; contract draft.82. CI for D-0287 and D-0288 passed. CI result pending.
 
 **D-0290 fix (2026-12-22).** The end-to-end run showed that the Excel download of a business statement never finished: the worker built its export service without the statements. The export service now builds these itself. API tests had passed because they passed it in by hand; they now build it as the worker does. CI result pending.
+
+**D-0291 (2026-12-22).** Seven more dashboard figures (PRD 16.2). The full end-to-end journey passed on the D-0290 code. CI result pending.

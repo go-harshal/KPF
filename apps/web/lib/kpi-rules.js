@@ -1,7 +1,7 @@
 // Choosing which KPI cards the dashboard shows, and in what order (D-0182). The server decides which cards a role may pick and checks
 // every save; these helpers only keep the list tidy while the person edits it.
 
-export const MAX_CARDS = 40; // the same limit the server enforces
+export const MAX_CARDS = 60; // the same limit the server enforces
 
 /** The cards now shown, in order. Without saved choices the dashboard shows every permitted card, so this is also "all selected". */
 export const currentIds = (widgets) => (Array.isArray(widgets) ? widgets.map((w) => w.id) : []);

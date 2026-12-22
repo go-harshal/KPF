@@ -29,6 +29,9 @@ export function formatCount(value, lang = 'en') {
 /** One KPI value by its declared format. A format this screen does not know is shown as it came, not guessed at. */
 export function formatKpi(kpi, lang = 'en') {
   if (kpi.format === 'CURRENCY') return formatPaise(kpi.value, lang);
+  // A few figures are averages with one decimal place.
+  if (kpi.format === 'NUMBER' && typeof kpi.value === 'number' && !Number.isInteger(kpi.value))
+    return new Intl.NumberFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 1 }).format(kpi.value);
   if (kpi.format === 'NUMBER') return formatCount(kpi.value, lang);
   if (kpi.format === 'PERCENT') return `${formatCount(kpi.value, lang)}%`;
   return String(kpi.value ?? '-');

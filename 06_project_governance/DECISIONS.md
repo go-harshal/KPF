@@ -1121,3 +1121,10 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not covered.** Razorpay clearing (waits for payments). A transfer between two statements is two entries made by hand: a counter-cash deposit is not moved from Cash to Bank by the bank transaction number. No supplier master (PRD 14.1 excludes it). Accountant check of the direction rule is needed. The new Hindi words are unreviewed.
 
+## D-0291 — Seven more dashboard figures (2026-12-22)
+
+**Requirement.** PRD 16.2 lists repeat-customer rate, order frequency, average units per order, low-stock alerts, stock discrepancy, stock conflict count and SLA compliance, none of which had a card.
+
+**Decision (mine).** Added: repeat-customer rate, orders per customer, products per order (product lines, because kilograms, birds and trays cannot be added up), low-stock items (same rule as the waiting-work list), open stock problems, stock count differences, and tickets resolved on time (against the resolution target and working hours set now, not those in force when the ticket was raised). The saved card choice may now hold 60 cards, not 40.
+
+**Not covered.** Figures that need payments or invoices (collected and invoiced values, payment success and failure, refunds, fees, settlement mismatches, cash requests); trend and chart views per figure. The new Hindi names are unreviewed.
