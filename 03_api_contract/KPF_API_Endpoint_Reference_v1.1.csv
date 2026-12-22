@@ -47,6 +47,7 @@ GET,/admin/geo/nodes,get_admin_geo_nodes,Geography administration,Search locatio
 POST,/admin/geo/nodes,post_admin_geo_nodes,Geography administration,Create geo node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/geo/nodes/{id},patch_admin_geo_nodes_id,Geography administration,Update/activate/deactivate node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/admin/marketing-pin-assignments,post_admin_marketing_pin_assignments,Administration,Assign PIN code(s) to Marketing user,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
+GET,/admin/marketing-pin-assignments,get_admin_marketing_pin_assignments,Administration,List the Marketing PIN assignments,,MarketingPinAssignmentResourcePageEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/marketing-pin-assignments/{id},patch_admin_marketing_pin_assignments_id,Administration,Update assigned PINs,MarketingPinAssignmentRequest,ActionResultEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/catalogue/categories,get_catalogue_categories,Catalogue,Published bilingual category tree,,CategoryResourcePageEnvelope,Bearer token,
 GET,/catalogue/products,get_catalogue_products,Catalogue,Published products filtered by address/type,,ProductResourcePageEnvelope,Bearer token,

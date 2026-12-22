@@ -62,7 +62,7 @@ test('a change keeps the stored dates the request leaves out, and still checks t
   assert.equal(same.value.effectiveFrom, current.effectiveFrom, 'a scheduled start is not moved to now');
   assert.equal(same.value.effectiveTo, current.effectiveTo, 'an end date is not dropped');
   const nulled = r.checkAssignment({ marketingUserId: U, pinCodeIds: [P1], effectiveTo: null }, NOW, current);
-  assert.equal(nulled.value.effectiveTo, current.effectiveTo, 'null counts as not given');
+  assert.equal(nulled.value.effectiveTo, null, 'null removes the end date (D-0237)');
   // moving only the start past the stored end is refused, although the request names no end
   const late = r.checkAssignment(
     { marketingUserId: U, pinCodeIds: [P1], effectiveFrom: new Date(+NOW + 5 * day).toISOString() },

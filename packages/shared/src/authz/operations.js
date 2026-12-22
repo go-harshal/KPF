@@ -260,6 +260,14 @@ export const OPERATIONS = Object.freeze({
     fn: 'areaPin',
     level: 'write',
   },
+  // Only Super Admin may change assignments, so reading them follows the same grant (there is no separate read level for it).
+  get_admin_marketing_pin_assignments: {
+    m: 'GET',
+    p: '/admin/marketing-pin-assignments',
+    kind: 'management',
+    fn: 'pinAssignments',
+    level: 'write',
+  },
   post_admin_marketing_pin_assignments: {
     m: 'POST',
     p: '/admin/marketing-pin-assignments',

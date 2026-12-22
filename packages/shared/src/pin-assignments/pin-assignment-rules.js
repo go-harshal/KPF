@@ -19,7 +19,7 @@ const asDate = (v) => {
  * { ok:false, reason } where reason is a fixed code. For a NEW assignment (no `current`): effectiveFrom defaults to `now` and
  * effectiveTo to null (no end). For a CHANGE, pass the stored assignment as `current`: a date the request leaves out KEEPS its stored
  * value, so repeating a request changes nothing and an omitted start can never quietly move a scheduled start to now.
- * (The contract's effectiveTo is a date-time, never null, so the API cannot clear an end date, only replace it: D-0105.)
+ * An end date is removed only by saying so: effectiveTo null (D-0237).
  */
 export function checkAssignment(body, now, current = null) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return { ok: false, reason: 'BODY_NOT_VALID' };
@@ -36,7 +36,9 @@ export function checkAssignment(body, now, current = null) {
     if (!from) return { ok: false, reason: 'EFFECTIVE_FROM_NOT_VALID' };
   }
   let to = current ? current.effectiveTo : null;
-  if (body.effectiveTo !== undefined && body.effectiveTo !== null) {
+  if (body.effectiveTo === null)
+    to = null; // "no end date", said on purpose (D-0237)
+  else if (body.effectiveTo !== undefined) {
     to = asDate(body.effectiveTo);
     if (!to) return { ok: false, reason: 'EFFECTIVE_TO_NOT_VALID' };
   }

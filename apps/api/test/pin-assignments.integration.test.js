@@ -265,4 +265,31 @@ describe('Marketing PIN assignments on a real replica set', { skip: URI ? false 
     // Other roles never get assignedPins.
     assert.equal((await auth.resolveAccess(staff.GENERAL_MANAGER.token)).principal.assignedPins, undefined);
   });
+
+  test('P1-574 a Super Admin reads the assignments with their codes; null removes an end date', async () => {
+    const mk = await marketingUser();
+    const pin = await pinNode();
+    const made = await create({ marketingUserId: mk, pinCodeIds: [pin], effectiveTo: new Date(Date.now() + DAY).toISOString() });
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    const read = (query, token = SA()) => call('GET', `/admin/marketing-pin-assignments${query}`, { token });
+    for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+      assert.equal((await read('', staff[role].token)).status, 403, role);
+    const one = await read(`?marketingUserId=${mk}`);
+    assert.equal(one.status, 200, JSON.stringify(one.json));
+    assert.equal(one.json.items.length, 1);
+    assert.equal(one.json.items[0].id, made.json.data.id);
+    assert.equal(one.json.items[0].status, 'ACTIVE');
+    assert.equal(one.json.items[0].pins[0].id, pin);
+    assert.match(one.json.items[0].pins[0].code, /^\d{6}$/);
+    assert.equal(one.json.items[0].pins[0].active, true);
+    const first = await read('?limit=1');
+    assert.equal(first.json.items.length, 1);
+    const all = await read('?limit=100');
+    assert.ok(all.json.items.length > 1);
+    assert.equal((await read(`?limit=100&cursor=${first.json.nextCursor}`)).json.items.length, all.json.items.length - 1);
+    assert.equal((await read('?marketingUserId=nope')).status, 422);
+    const open = await patch(made.json.data.id, { marketingUserId: mk, pinCodeIds: [pin], effectiveTo: null }, '"1"');
+    assert.equal(open.status, 200, JSON.stringify(open.json));
+    assert.equal(open.json.data.effectiveTo, null);
+  });
 });

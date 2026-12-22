@@ -1,4 +1,4 @@
-// The two Super Admin operations on Marketing PIN assignments. All rules are in services/pin-assignment-service.js.
+// The three Super Admin operations on Marketing PIN assignments. All rules are in services/pin-assignment-service.js.
 import { etagFor } from '../db/version.js';
 import { toAssignmentResult } from '../services/pin-assignment-service.js';
 
@@ -10,6 +10,9 @@ export function createPinAssignmentHandlers({ pinAssignments, clock = () => new 
     headers: { ETag: etagFor(doc.version) },
   });
   return {
+    get_admin_marketing_pin_assignments: {
+      handle: async ({ req }) => ({ status: 200, page: await pinAssignments.list({ query: req.query }) }),
+    },
     post_admin_marketing_pin_assignments: {
       handle: async ({ req, user, ip }) =>
         reply(200, await pinAssignments.create({ body: req.body, actor: actorOf(user), ip, requestId: req.id }), req),

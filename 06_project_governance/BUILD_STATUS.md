@@ -682,3 +682,5 @@ Public customer web pages and fixed e-mail links (D-0232). Local tests pass, web
 Deployment package in `deploy/` (images, compose, HTTPS proxy, settings template, runbook). Not run on a real server. CI result pending.
 
 Android release build settings and signing (D-0236). No signed build made yet. CI result pending.
+
+Marketing PIN assignment screen A07 with a read operation, contract draft.57 (D-0237). Local tests pass. CI result pending.

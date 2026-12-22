@@ -16,8 +16,15 @@ export const NAV_GROUPS = Object.freeze([
       { id: 'customers', fn: 'endUsers', href: '/portal/customers', built: true, screen: 'A05' },
       { id: 'users', fn: 'managementAccounts', href: '/portal/users', built: true, screen: 'A03' },
       { id: 'geography', fn: 'areaPin', href: '/portal/geography', built: true, screen: 'A06' },
-      // The contract has no operation to READ assignments (D-0144), so this entry follows the write grant instead.
-      { id: 'pinAssignments', fn: 'pinAssignments', levels: ['read', 'write'], href: '/portal/pin-assignments', screen: 'A07' },
+      // There is no read level for assignments: only the role that may change them may list them, so this follows the write grant.
+      {
+        id: 'pinAssignments',
+        fn: 'pinAssignments',
+        levels: ['read', 'write'],
+        href: '/portal/pin-assignments',
+        built: true,
+        screen: 'A07',
+      },
     ],
   },
   {

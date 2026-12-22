@@ -90,7 +90,50 @@ export function createPinAssignmentService({ client, db, clock = () => new Date(
     reason: null, // the contract has no reason field for this operation (D-0105)
   });
 
+  // Every assignment with the codes it holds, for the Super Admin's screen. One query for the places of the whole page.
+  async function list({ query = {} } = {}) {
+    const limit = Math.min(Math.max(Number(query.limit) || 25, 1), 100);
+    const filter = {};
+    if (query.marketingUserId !== undefined) {
+      const user = idOf(query.marketingUserId);
+      if (!user) throw validation([{ path: 'marketingUserId', message: 'MARKETING_USER_NOT_VALID' }]);
+      filter.marketingUserId = user;
+    }
+    if (query.cursor !== undefined) {
+      const after = idOf(query.cursor);
+      if (!after) throw validation([{ path: 'cursor', message: 'CURSOR_NOT_VALID' }]);
+      filter._id = { $gt: after };
+    }
+    const rows = await assignments
+      .find(filter)
+      .sort({ _id: 1 })
+      .limit(limit + 1)
+      .toArray();
+    const docs = rows.slice(0, limit);
+    const ids = docs.flatMap((d) => d.pinCodeIds);
+    const places = ids.length ? await nodes.find({ _id: { $in: ids } }, { projection: { code: 1, nameEn: 1, active: 1 } }).toArray() : [];
+    const byId = new Map(places.map((n) => [String(n._id), n]));
+    const now = clock();
+    return {
+      items: docs.map((d) => ({
+        id: String(d._id),
+        marketingUserId: String(d.marketingUserId),
+        pinCodeIds: d.pinCodeIds.map(String),
+        pins: d.pinCodeIds.map((p) => {
+          const n = byId.get(String(p));
+          return { id: String(p), code: n?.code ?? '', ...(n?.nameEn ? { nameEn: n.nameEn } : {}), active: n?.active === true };
+        }),
+        effectiveFrom: d.effectiveFrom.toISOString(),
+        effectiveTo: d.effectiveTo ? d.effectiveTo.toISOString() : null,
+        status: rules.stateOf(d, now),
+        version: d.version,
+      })),
+      nextCursor: rows.length > limit ? String(docs.at(-1)._id) : null,
+    };
+  }
+
   return Object.freeze({
+    list,
     async create({ body, actor, ip, requestId }) {
       const v = check(body);
       try {

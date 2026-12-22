@@ -618,3 +618,10 @@ which cannot be a public address). Anything else is still refused.
 - Without the owner's key the release output is unsigned (before this it was signed with the public debug key).
 - The key is created and kept by the owner. It is never stored in the repository.
 
+## D-0237 — Marketing PIN assignment screen (2026-12-22)
+
+- Contract draft.57: `GET /admin/marketing-pin-assignments` (Super Admin only, the same people who may change them). Without it no screen could
+  show an assignment (gap recorded in D-0105).
+- `effectiveTo: null` on a change now removes the end date. Before, it was ignored, so ended access could not be restored without inventing a date.
+- The screen sends the last day of access as the end of that day in Indian time. Giving codes again after access ended starts it from now.
+

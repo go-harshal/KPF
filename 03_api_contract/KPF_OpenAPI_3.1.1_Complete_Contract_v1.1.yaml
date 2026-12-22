@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.56
+  version: 1.1.0-draft.57
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.56:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.57:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -2116,7 +2116,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a5
+      security: &a1
         - adminSession: []
       parameters:
         - name: id
@@ -3566,7 +3566,7 @@ paths:
         - Administration
       operationId: post_admin_marketing_pin_assignments
       summary: Assign PIN code(s) to Marketing user
-      description: "Assign PIN code(s) to Marketing user. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to list or read assignments, and none to revoke one: access ends by sending an effectiveTo that is not in the future (D-0105)."
+      description: "Assign PIN code(s) to Marketing user. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to revoke an assignment: access ends by sending an effectiveTo that is not in the future (D-0105). GET on this path lists them (D-0237)."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -3640,13 +3640,73 @@ paths:
       x-authz-level: create
       x-authz-scope:
         SUPER_ADMIN: ALL
+    get:
+      tags:
+        - Administration
+      operationId: get_admin_marketing_pin_assignments
+      summary: List the Marketing PIN assignments
+      description: "Super Admin only. One entry per Marketing user who has ever been assigned PIN codes, with the codes, the period and the state now. Stable order: id asc."
+      responses:
+        "200":
+          description: Filtered, permission-scoped page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketingPinAssignmentResourcePageEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: marketingUserId
+          in: query
+          required: false
+          schema:
+            type: string
+        - &a2
+          name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - &a3
+          name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: marketing_pin_assignments:list
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: pinAssignments
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/marketing-pin-assignments/{id}:
     patch:
       tags:
         - Administration
       operationId: patch_admin_marketing_pin_assignments_id
       summary: Update assigned PINs
-      description: "Update assigned PINs. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value, and effectiveTo cannot be cleared, only replaced. The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event."
+      description: "Update assigned PINs. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value; effectiveTo null removes the end date (D-0237). The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -3775,21 +3835,8 @@ paths:
         - bearerAuth: []
         - adminSession: []
       parameters:
-        - &a1
-          name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 25
-        - &a2
-          name: cursor
-          in: query
-          required: false
-          schema:
-            type: string
+        - *a2
+        - *a3
       x-permission-action: self:categories:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -3855,14 +3902,14 @@ paths:
         - bearerAuth: []
         - adminSession: []
       parameters:
-        - &a3
+        - &a4
           name: customerType
           in: query
           required: false
           description: "The customer type the customer is shopping as. Must be one of the types the account is approved for. When left out: the one approved type, or 422 CUSTOMER_TYPE_REQUIRED when there are several. A management session must not send it (use previewCustomerType)."
           schema:
             $ref: "#/components/schemas/CustomerType"
-        - &a4
+        - &a5
           name: addressId
           in: query
           required: false
@@ -3876,8 +3923,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a1
         - *a2
+        - *a3
       x-permission-action: self:products:list
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -3949,8 +3996,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a3
         - *a4
+        - *a5
       x-permission-action: self:products:read
       x-record-scope: catalogue-filtered-by-customer-type-and-pin
       x-authz-kind: customer
@@ -8207,7 +8254,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -15513,7 +15560,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -15587,8 +15634,8 @@ paths:
       security: &a8
         - bearerAuth: []
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-record-scope: customer-owned
       x-permission-action: self:favourites:list
       x-authz-kind: customer
@@ -15710,8 +15757,8 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a8
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
       x-authz-kind: customer
@@ -15750,8 +15797,8 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a8
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-record-scope: customer-owned
       x-permission-action: self:offers:list
       x-authz-kind: customer
@@ -16014,8 +16061,8 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a8
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-record-scope: customer-owned
       x-permission-action: self:privacy_requests:list
       x-authz-kind: customer
@@ -16097,7 +16144,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: status
           in: query
@@ -16107,8 +16154,8 @@ paths:
             enum:
               - OPEN
               - RESOLVED
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -16152,7 +16199,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16206,7 +16253,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16277,7 +16324,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16347,7 +16394,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16418,7 +16465,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16491,7 +16538,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16567,7 +16614,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16634,7 +16681,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16851,7 +16898,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16859,8 +16906,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -16906,7 +16953,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -16979,7 +17026,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17049,15 +17096,15 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: status
           in: query
           required: false
           schema:
             type: string
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -17101,7 +17148,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17155,7 +17202,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17221,10 +17268,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -17268,7 +17315,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17322,7 +17369,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17390,7 +17437,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17460,7 +17507,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -17525,10 +17572,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_templates:list
@@ -17571,7 +17618,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: key
           in: path
@@ -17649,7 +17696,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: key
           in: path
@@ -17724,7 +17771,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_routing:list
@@ -17766,7 +17813,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -17823,10 +17870,10 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
       x-permission-action: notification_providers:list
@@ -17869,7 +17916,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: channel
           in: path
@@ -18029,7 +18076,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: pinCodeId
           in: query
@@ -18042,8 +18089,8 @@ paths:
           required: false
           schema:
             $ref: "#/components/schemas/CustomerType"
-        - *a1
         - *a2
+        - *a3
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -18086,7 +18133,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -18145,7 +18192,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       x-required-roles:
         - SUPER_ADMIN
         - GENERAL_MANAGER
@@ -18188,7 +18235,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -18247,7 +18294,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18316,7 +18363,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18363,7 +18410,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18467,7 +18514,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18515,7 +18562,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18581,7 +18628,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18647,7 +18694,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18714,14 +18761,14 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: unreadOnly
           in: query
           schema:
             type: boolean
-        - *a1
         - *a2
+        - *a3
       x-permission-action: notifications:list
       x-record-scope: own-account
       x-authz-kind: self
@@ -18753,7 +18800,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18806,7 +18853,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -18961,7 +19008,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a5
+      security: *a1
       parameters:
         - name: id
           in: path
@@ -20005,8 +20052,11 @@ components:
           type: string
           format: date-time
         effectiveTo:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
+          description: "Left out on a change: the stored end stays. null: no end date."
       additionalProperties: false
     BilingualText:
       type: object
@@ -26217,6 +26267,78 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    MarketingPinAssignmentResource:
+      type: object
+      required:
+        - id
+        - marketingUserId
+        - pinCodeIds
+        - pins
+        - effectiveFrom
+        - status
+        - version
+      properties:
+        id:
+          type: string
+        marketingUserId:
+          type: string
+        pinCodeIds:
+          type: array
+          items:
+            type: string
+        pins:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - code
+              - active
+            properties:
+              id:
+                type: string
+              code:
+                type: string
+              nameEn:
+                type: string
+              active:
+                type: boolean
+            additionalProperties: false
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type:
+            - string
+            - "null"
+          format: date-time
+        status:
+          type: string
+          enum:
+            - SCHEDULED
+            - ACTIVE
+            - ENDED
+        version:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    MarketingPinAssignmentResourcePageEnvelope:
+      type: object
+      required:
+        - items
+        - requestId
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketingPinAssignmentResource"
+        nextCursor:
+          type:
+            - string
+            - "null"
         requestId:
           type: string
       additionalProperties: false

@@ -623,3 +623,6 @@ P1-570,D-0235,deployment,"The production images build and the whole stack starts
 P1-571,D-0236,mobile release,"A release is refused while a setting is missing or wrong, and no value is repeated back",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/release-settings.test.js
 P1-572,D-0236,mobile release,"The committed build settings name no server",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/release-settings.test.js
 P1-573,D-0236,mobile release,"The Android release build compiles in CI (unsigned)",awaiting the CI run,integration,NOT RUN,.github/workflows/ci.yml
+P1-574,D-0237,marketing PIN assignments,"A Super Admin reads the assignments with their codes, others are refused, and null removes an end date",awaiting the CI run,integration,NOT RUN,apps/api/test/pin-assignments.integration.test.js
+P1-575,D-0237,marketing PIN assignments,"The save body: the last day is kept whole in Indian time, no end is said outright on a change, ended access restarts now",awaiting the CI run,unit,NOT RUN,apps/web/test/pin-rules.test.js
+P1-576,D-0237,marketing PIN assignments,"Ending access keeps the codes and ends now, also before the start",awaiting the CI run,unit,NOT RUN,apps/web/test/pin-rules.test.js

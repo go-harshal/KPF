@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.56';
+d.info.version = '1.1.0-draft.57';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,54 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
+// D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
+// so access that had ended could not be given back without inventing an end date.
+defs({
+  MarketingPinAssignmentResource: {
+    type: 'object',
+    required: ['id', 'marketingUserId', 'pinCodeIds', 'pins', 'effectiveFrom', 'status', 'version'],
+    properties: {
+      id: { type: 'string' },
+      marketingUserId: { type: 'string' },
+      pinCodeIds: { type: 'array', items: { type: 'string' } },
+      pins: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['id', 'code', 'active'],
+          properties: { id: { type: 'string' }, code: { type: 'string' }, nameEn: { type: 'string' }, active: { type: 'boolean' } },
+          additionalProperties: false,
+        },
+      },
+      effectiveFrom: { ...dt },
+      effectiveTo: { type: ['string', 'null'], format: 'date-time' },
+      status: { type: 'string', enum: ['SCHEDULED', 'ACTIVE', 'ENDED'] },
+      version: { ...ev },
+    },
+    additionalProperties: false,
+  },
+});
+pageEnvelope('MarketingPinAssignmentResource');
+S.MarketingPinAssignmentRequest.properties.effectiveTo = {
+  type: ['string', 'null'],
+  format: 'date-time',
+  description: 'Left out on a change: the stored end stays. null: no end date.',
+};
+add({
+  method: 'get',
+  path: '/admin/marketing-pin-assignments',
+  id: 'get_admin_marketing_pin_assignments',
+  tag: 'Administration',
+  summary: 'List the Marketing PIN assignments',
+  desc: 'Super Admin only. One entry per Marketing user who has ever been assigned PIN codes, with the codes, the period and the state now. Stable order: id asc.',
+  sec: 'admin',
+  res: 'MarketingPinAssignmentResource',
+  list: true,
+  roles: SA,
+  q: [{ name: 'marketingUserId', in: 'query', required: false, schema: { type: 'string' } }],
+});
+note('N46 draft.57: GET /admin/marketing-pin-assignments; effectiveTo null removes the end date (D-0237)');
 // ---------------------------------------------------------------- draft.56: switch a place back on and reactivate its customers in one save (D-0218)
 // D-0214 made this two calls (PATCH, then POST reactivate-customers). The PATCH now takes the ticked customers and the reason, so the
 // switch-on and the reactivations commit together or not at all.
@@ -3562,9 +3610,9 @@ note(
   d.paths['/admin/onboarding/drafts/{id}'].patch.description +=
     ' The body is the same as for create and replaces the draft data; a date or field left out is not special (all of this body is required). If-Match is required (428, or 412 VERSION_MISMATCH). Only while the account is still DRAFT: 409 DRAFT_NOT_EDITABLE once the customer has submitted (Marketing is refused earlier, 403 CONDITION_FAILED). Marketing may change only their own drafts and only to a PIN code assigned to them (403 SCOPE_DENIED). Sending the same data again changes nothing: no new version and no audit event. A mobile number or email address that belongs to another account is 409 DRAFT_DETAILS_IN_USE. A draft that does not exist is 404 for Super Admin and General Manager and 403 SCOPE_DENIED for Marketing.';
   d.paths['/admin/marketing-pin-assignments'].post.description +=
-    ' Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to list or read assignments, and none to revoke one: access ends by sending an effectiveTo that is not in the future (D-0105).';
+    ' Super Admin only. One assignment per Marketing user: a second one is 409 PIN_ASSIGNMENT_EXISTS (change the existing one). The user must be an ACTIVE Marketing user and every PIN code an ACTIVE place of type PIN_CODE (422 with a fixed code: MARKETING_USER_NOT_ELIGIBLE, PIN_NOT_FOUND_OR_INACTIVE, PIN_LIST_NOT_VALID, PIN_LIST_HAS_DUPLICATES, EFFECTIVE_FROM_NOT_VALID, EFFECTIVE_TO_NOT_VALID, EFFECTIVE_TO_NOT_AFTER_FROM). effectiveFrom defaults to now; no effectiveTo means no end. The result carries id, status (SCHEDULED, ACTIVE or ENDED), version (also the ETag) and the assignment fields. There is no operation to revoke an assignment: access ends by sending an effectiveTo that is not in the future (D-0105). GET on this path lists them (D-0237).';
   d.paths['/admin/marketing-pin-assignments/{id}'].patch.description +=
-    " Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value, and effectiveTo cannot be cleared, only replaced. The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event.";
+    " Super Admin only. If-Match is required (428, or 412 VERSION_MISMATCH). marketingUserId must equal the stored one (422 MARKETING_USER_CANNOT_CHANGE); a date left out keeps its stored value; effectiveTo null removes the end date (D-0237). The change takes effect on the Marketing user's next request, without a new sign-in. Sending the same data again changes nothing: no new version and no audit event.";
 }
 note(
   'N09 draft.16: CustomerRegistrationProfile (the customer details of a Marketing draft) gets the limits self-registration already has (name 2 to 120, business name 2 to 150, mobile numbers as in registration, email at most 254, GSTIN 15 capitals or digits, additional information at most 1000), so the database never refuses a value the contract accepted; refusals, scope, versioning and the DRAFT rules described for POST/GET/PATCH /admin/onboarding/drafts and POST/PATCH /admin/marketing-pin-assignments',
@@ -3619,7 +3667,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.56:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.57:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);
