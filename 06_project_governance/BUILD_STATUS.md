@@ -672,3 +672,5 @@ Pull-down refresh (D-0228) on Orders, Notifications, Support. App tests 224 pass
 Order these items again (D-0229). App tests 227 pass, lint clean. CI run 50840160520 passed.
 
 Orders list status filter (D-0230). App tests 228 pass, lint clean. CI run 50851398795 passed.
+
+Empty cart control (D-0231). App tests 230 pass, lint clean. CI result pending.

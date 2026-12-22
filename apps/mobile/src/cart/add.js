@@ -10,6 +10,22 @@ import { cartBody, startingAddress, withLine } from './rules.js';
 export const addToCart = (api, { productId, variantId, quantity, unitCode, customerType }) => addLinesToCart(api, { lines: [{ productId, variantId, quantity, unitCode }], customerType });
 
 /**
+ * Empty the saved cart (lines and codes). It is saved against the default address and a still-approved account type, so a cart whose own
+ * address was removed, or whose type is no longer approved, can still be emptied.
+ */
+export async function emptyCart(api, cart) {
+  const me = await loadMe(api);
+  if (!me.ok) return { ok: false, res: me };
+  const approved = me.data.approvedCustomerTypes ?? [];
+  const kept = (me.data.addresses ?? []).some(a => a.id === cart.addressId && a.isActive !== false);
+  const addressId = kept ? cart.addressId : startingAddress(me.data.addresses);
+  if (!addressId) return { ok: false, reason: 'address' };
+  const customerType = approved.includes(cart.selectedCustomerType) ? cart.selectedCustomerType : (approved[0] ?? cart.selectedCustomerType);
+  const res = await saveCart(api, cartBody({ cart, addressId, customerType, lines: [], couponCodes: [] }));
+  return res.ok ? { ok: true, cart: res.data } : { ok: false, res };
+}
+
+/**
  * The same for several lines at once ("Order these items again"): they are added to what the cart already holds, never replacing it, and
  * all or none are saved. Prices, availability and whether the account type is still approved are the server's to decide when it saves.
  */

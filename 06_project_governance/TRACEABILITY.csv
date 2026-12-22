@@ -432,3 +432,4 @@ REQ-device-name,Signed-in devices list shows readable device names,D-0227,apps/m
 REQ-pull-refresh,Customer can pull list pages down to refresh,D-0228,apps/mobile/src/components/Screen.js; OrdersScreen.js; NotificationsScreen.js; SupportScreen.js,P1-552; P1-553; P1-554,IMPLEMENTED,Gesture not tried on a device
 REQ-order-again,Customer can put the items of a finished order back in the cart,D-0229,apps/mobile/src/cart/add.js; apps/mobile/src/screens/OrderScreen.js,P1-555; P1-556; P1-557,IMPLEMENTED,Hindi unreviewed; server decides price and availability
 REQ-orders-filter,Customer can narrow the orders list to one status,D-0230,apps/mobile/src/screens/OrdersScreen.js; apps/mobile/src/components/ChoiceGroup.js,P1-558,IMPLEMENTED,Hindi unreviewed; five statuses only
+REQ-cart-empty,Customer can empty the whole cart after a confirmation,D-0231,apps/mobile/src/cart/add.js; apps/mobile/src/screens/CartScreen.js,P1-559; P1-560,IMPLEMENTED,Hindi unreviewed

@@ -591,3 +591,38 @@ test('with no GSTIN typed the quote has no gstin field at all', async () => {
   await press(renderer, 'placed-view');
   expect(byTestId(renderer, 'order-gstin')).toHaveLength(0);
 });
+
+const two = { addressId: 'a1', selectedCustomerType: 'TRADER', lines: [{ productId: 'p1', quantity: '1', unitCode: 'TRAY' }, { productId: 'p2', variantId: 'v1', quantity: '2', unitCode: 'BIRD' }], couponCodes: ['SAVE5'] };
+
+test('P1-559 emptying the cart asks first; keeping it saves nothing; confirming removes every line and code in one save', async () => {
+  const { st, routes } = shop();
+  st.cart = { ...two };
+  st.version = 1;
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'catalogue-cart');
+  await press(renderer, 'cart-empty-all');
+  await press(renderer, 'cart-empty-keep');
+  expect(calls(server, 'PUT /cart')).toHaveLength(0);
+  await press(renderer, 'cart-empty-all');
+  await press(renderer, 'cart-empty-confirm');
+  const puts = calls(server, 'PUT /cart');
+  expect(puts).toHaveLength(1);
+  expect(puts[0].body).toEqual({ addressId: 'a1', selectedCustomerType: 'TRADER', lines: [], couponCodes: [], expectedVersion: 1 });
+  expect(byTestId(renderer, 'cart-empty').length).toBeGreaterThan(0);
+});
+
+test('P1-560 a cart whose address is gone is emptied against the default address; a change made elsewhere is reloaded and explained', async () => {
+  const { st, routes } = shop();
+  st.cart = { ...two, addressId: 'gone', couponCodes: [] };
+  st.version = 1;
+  const { renderer, server } = await open(routes);
+  await press(renderer, 'catalogue-cart');
+  st.forceStale = true;
+  await press(renderer, 'cart-empty-all');
+  await press(renderer, 'cart-empty-confirm');
+  expect(textOf(renderer)).toContain('Your cart was changed somewhere else.');
+  await press(renderer, 'cart-empty-all');
+  await press(renderer, 'cart-empty-confirm');
+  expect(calls(server, 'PUT /cart').pop().body.addressId).toBe('a1');
+  expect(byTestId(renderer, 'cart-empty').length).toBeGreaterThan(0);
+});

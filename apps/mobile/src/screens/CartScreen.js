@@ -9,6 +9,7 @@ import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
+import { emptyCart } from '../cart/add.js';
 import { loadCart, saveCart } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
 import { refusal } from '../cart/messages.js';
@@ -40,6 +41,7 @@ export default function CartScreen({ navigation }) {
   const [cart, setCart] = useState(null);
   const [phase, setPhase] = useState('loading'); // loading | ready | failed
   const [failure, setFailure] = useState(null);
+  const [emptying, setEmptying] = useState(false); // asking before the whole cart is emptied
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null); // { kind, text }
   const [code, setCode] = useState('');
@@ -94,6 +96,22 @@ export default function CartScreen({ navigation }) {
     if (next) change({ lines: withQuantity(lines, lineKey(line), next) });
   };
   const remove = line => change({ lines: withoutLine(lines, lineKey(line)) });
+
+  async function emptyAll() {
+    if (saving || !cart) return;
+    setSaving(true);
+    setNotice(null);
+    setCodeProblem(null);
+    const out = await emptyCart(api, cart);
+    setSaving(false);
+    setEmptying(false);
+    if (out.ok) return setCart(out.cart);
+    if (out.reason) return setNotice({ kind: 'danger', text: t(`cart_err_${out.reason}`) });
+    const { key, text } = refusal(t, out.res);
+    setNotice({ kind: key === 'changed' ? 'warning' : 'danger', text });
+    if (key === 'changed') await load();
+    return undefined;
+  }
 
   async function applyCode() {
     const clean = cleanCode(code);
@@ -250,6 +268,15 @@ export default function CartScreen({ navigation }) {
 
           {block === 'noPrice' ? <Notice kind="warning" testID="cart-blocked">{t('cart_blockedNoPrice')}</Notice> : null}
           <Button label={t('cart_checkout')} onPress={() => navigation.navigate('Checkout')} disabled={saving || block !== null} testID="cart-checkout" />
+          {emptying ? (
+            <View testID="cart-empty-ask">
+              <AppText>{t('cart_emptyAsk')}</AppText>
+              <Button kind="secondary" label={t('cart_emptyConfirm')} onPress={emptyAll} busy={saving} testID="cart-empty-confirm" />
+              <Button kind="text" label={t('cart_emptyKeep')} onPress={() => setEmptying(false)} testID="cart-empty-keep" />
+            </View>
+          ) : (
+            <Button kind="text" label={t('cart_emptyAll')} onPress={() => setEmptying(true)} disabled={saving} testID="cart-empty-all" />
+          )}
         </>
       ) : null}
     </Screen>
