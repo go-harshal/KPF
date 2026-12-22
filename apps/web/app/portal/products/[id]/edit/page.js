@@ -11,7 +11,8 @@ export default async function EditProductPage({ params, searchParams }) {
   const { id } = await params;
   const { created } = await searchParams;
   const lang = await currentLanguage();
-  if (!canOpen(await currentAccess(), 'catalogue', ['write']))
+  const access = await currentAccess();
+  if (!canOpen(access, 'catalogue', ['write']))
     return (
       <div lang={lang}>
         <p role="alert" className="form-error">
@@ -21,7 +22,7 @@ export default async function EditProductPage({ params, searchParams }) {
     );
   return (
     <div lang={lang}>
-      <ProductForm lang={lang} id={id} created={created === '1'} />
+      <ProductForm lang={lang} id={id} created={created === '1'} canTax={access.role === 'SUPER_ADMIN'} />
     </div>
   );
 }

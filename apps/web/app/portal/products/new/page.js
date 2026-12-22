@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function NewProductPage() {
   const lang = await currentLanguage();
-  if (!canOpen(await currentAccess(), 'catalogue', ['write']))
+  const access = await currentAccess();
+  if (!canOpen(access, 'catalogue', ['write']))
     return (
       <div lang={lang}>
         <p role="alert" className="form-error">
@@ -19,7 +20,7 @@ export default async function NewProductPage() {
     );
   return (
     <div lang={lang}>
-      <ProductForm lang={lang} />
+      <ProductForm lang={lang} canTax={access.role === 'SUPER_ADMIN'} />
     </div>
   );
 }

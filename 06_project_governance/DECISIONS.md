@@ -1315,3 +1315,11 @@ place at a time, lowest level first.
 **Decision (mine).** Follow 10.4 and D-0006: a separate permission `actualWeight`, Super Admin only and never grantable. The portal shows "Enter actual quantity" to the Super Admin only. Changing ordered quantities and partial fulfilment stay with both.
 
 **For the owner.** If the General Manager should weigh orders at the counter, say so and the PRD line needs to change with it.
+
+## D-0312 — Tax code and GST rate are set by the Super Admin only (2026-12-23)
+
+**Found.** PRD 10.6 ("Super Admin configures product HSN/tax code and applicable tax rate") and section 25 ("Taxes: Super Admin") give this to the Super Admin. The General Manager could set both, because they are fields of the product and 6.6 lets the General Manager manage products.
+
+**Decision (mine).** The API refuses (403 TAX_NEEDS_SUPER_ADMIN) a product create or edit by anyone else that adds, changes or removes either field; editing other fields with the tax fields unchanged still works. The portal shows the two boxes read-only to others. The General Manager still creates and publishes products, but a new one cannot be published until the Super Admin has entered the tax fields.
+
+**For the owner.** 6.6 allows "permitted product management" without saying whether tax is included. If the General Manager should enter tax codes, say so and 10.6 and 25 need to change with it.

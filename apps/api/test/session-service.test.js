@@ -67,7 +67,8 @@ test('sessions: the listed form carries no token, hash or address, marks the cur
     deviceName: 'Phone one',
     lastSeenAt: '2026-12-02T00:00:00.000Z',
   });
-  const text = JSON.stringify(r);
+  // without the id, which is random hex and can contain 'aaaa' or 'cccc' by chance
+  const text = JSON.stringify({ ...r, id: undefined });
   for (const secret of ['aaaa', 'bbbb', 'cccc', 'fam', String(row.userId)]) assert.ok(!text.includes(secret), secret);
   const bare = toSessionResource({ ...row, deviceName: null, lastSeenAt: null }, new ObjectId());
   assert.equal(bare.current, false);

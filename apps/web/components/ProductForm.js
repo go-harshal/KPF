@@ -30,7 +30,7 @@ import { textIn } from './ProductsList.js';
 
 const BOXES = ['sku', 'name', 'description', 'storage', 'quality', 'categoryId', 'unitId', 'visibility', 'types', 'taxCode', 'gst'];
 
-export default function ProductForm({ lang, id = null, created = false }) {
+export default function ProductForm({ lang, id = null, created = false, canTax = false }) {
   const t = messages[lang];
   const router = useRouter();
   const isNew = id === null;
@@ -411,6 +411,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
         <p className="hint">{t.prdf_picture_save}</p>
 
         <h2>{t.prdf_s_tax}</h2>
+        {!canTax && <p className="table-note">{t.prdf_tax_super}</p>}
         <div className="form-grid form-grid--2">
           <Field id="prd-tax" label={t.prdf_tax_code} hint={t.prdf_tax_code_hint} problems={forField(problems, 'taxCode')} t={t}>
             {(a) => (
@@ -420,6 +421,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
                 inputMode="numeric"
                 maxLength={8}
                 value={form.taxCode}
+                readOnly={!canTax}
                 onChange={(e) => setField('taxCode', e.target.value)}
               />
             )}
@@ -432,6 +434,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
                 inputMode="decimal"
                 maxLength={6}
                 value={form.gst}
+                readOnly={!canTax}
                 onChange={(e) => setField('gst', e.target.value)}
               />
             )}

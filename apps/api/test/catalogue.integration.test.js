@@ -452,6 +452,15 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       assert.equal(made.json.data.unitCode, 'BIRD');
       assert.equal(made.json.data.taxCode, undefined, 'no tax code is assumed');
       assert.equal(made.json.data.variants.length, 2);
+      // PRD 10.6: tax code and rate are the Super Admin's, on a new product and on an existing one
+      for (const tax of [{ taxCode: '0105' }, { gstRateBps: 500 }]) {
+        const create = { token: as('GENERAL_MANAGER'), body: base({ sku: 'GM-TAX', ...tax }) };
+        const refused = await call('POST', '/admin/catalogue/products', create);
+        assert.deepEqual([refused.status, refused.json.code], [403, 'TAX_NEEDS_SUPER_ADMIN']);
+        const change = { token: as('GENERAL_MANAGER'), body: base(tax), headers: hdr(made) };
+        const patched = await call('PATCH', `/admin/catalogue/products/${made.json.data.id}`, change);
+        assert.deepEqual([patched.status, patched.json.code], [403, 'TAX_NEEDS_SUPER_ADMIN']);
+      }
       assert.equal((await call('POST', '/admin/catalogue/products', { token: T(), body: base() })).status, 409);
       for (const bad of [
         base({ sku: 'bad sku' }),

@@ -271,6 +271,13 @@ export function createProductService({ client, db, clock = () => new Date() }) {
     gstRateBps: v.gstRateBps ?? null,
   });
   const snap = (p) => ({ status: p.status, visibility: p.visibility, taxCodeSet: Boolean(p.taxCode), variants: p.variants.length });
+  // Tax code and GST rate are configured by the Super Admin (PRD 10.6 and 25). Others edit products but must send back the tax
+  // fields as they are: `current` is what they were (nothing for a new product).
+  const keepsTax = (actor, v, current = {}) => {
+    if (actor.role === 'SUPER_ADMIN') return;
+    if ((v.taxCode ?? null) !== (current.taxCode ?? null) || (v.gstRateBps ?? null) !== (current.gstRateBps ?? null))
+      throw new ApiError(403, 'TAX_NEEDS_SUPER_ADMIN', 'Not permitted', 'Only the Super Admin sets the tax code and the GST rate.');
+  };
   const duplicate = (err) => {
     if (err?.code === 11000) throw conflict('SKU_IN_USE', 'That SKU is already used.');
     throw err;
@@ -328,6 +335,7 @@ export function createProductService({ client, db, clock = () => new Date() }) {
     // `within(session)` lets a caller record something in the same transaction as the new product (the product import).
     async create({ body, actor, ip, requestId, within }) {
       const v = checked(rules.checkProduct(body));
+      keepsTax(actor, v);
       return runInTransaction(client, async (session) => {
         const unit = await linksOf(v, session);
         const at = clock();
@@ -360,6 +368,7 @@ export function createProductService({ client, db, clock = () => new Date() }) {
         const stored = await one(id, session);
         if (stored.status === 'ARCHIVED') throw conflict('ARCHIVED', 'An archived product cannot be edited.');
         if (stored.sku !== v.sku) throw validation([{ path: 'sku', message: 'SKU_IS_FIXED' }]);
+        keepsTax(actor, v, stored.pending?.content ?? contentOf('product', stored));
         const unit = await linksOf(v, session);
         const set = fieldsOf(v, unit);
         const meta = { ip, requestId };
