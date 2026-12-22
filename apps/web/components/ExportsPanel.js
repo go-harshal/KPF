@@ -12,6 +12,7 @@ import {
   EXPORT_TYPES,
   exportFailure,
   exportFileName,
+  exportPath,
   financialYearLabel,
   isFinal,
   lastYears,
@@ -44,6 +45,12 @@ export default function ExportsPanel({ lang }) {
   const [month, setMonth] = useState(String(now.getMonth() + 1));
   const [financialYear, setFinancialYear] = useState(financialYearLabel(fy));
   const [customerType, setCustomerType] = useState('');
+  const [audit, setAudit] = useState({ fromDay: '', toDay: '', module: '', action: '' });
+  const editAudit = (name) => (e) => {
+    const value = e.target.value;
+    setAudit((a) => ({ ...a, [name]: value }));
+    setProblems([]);
+  };
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [jobs, setJobs] = useState([]);
@@ -67,7 +74,7 @@ export default function ExportsPanel({ lang }) {
 
   function submit(e) {
     e.preventDefault();
-    const checked = buildExportRequest(type, { year, month, financialYear, customerType });
+    const checked = buildExportRequest(type, { year, month, financialYear, customerType, ...audit });
     if (checked.problems.length) return setProblems(checked.problems);
     setProblems([]);
     setMessage('');
@@ -75,7 +82,7 @@ export default function ExportsPanel({ lang }) {
     const sig = JSON.stringify(checked.body);
     if (key.current.sig !== sig) key.current = { sig, key: newKey() };
     guard(
-      () => apiSend('POST', '/admin/exports', checked.body, { idempotencyKey: key.current.key }),
+      () => apiSend('POST', exportPath(type), checked.body, { idempotencyKey: key.current.key }),
       (res) => {
         setBusy(false);
         if (res.ok) {
@@ -132,7 +139,27 @@ export default function ExportsPanel({ lang }) {
             ))}
           </select>
         </label>
-        {type === 'SALES_MONTHLY' ? (
+        {type === 'AUDIT' ? (
+          <>
+            <label>
+              {t.aud_from}
+              <input type="date" value={audit.fromDay} max={audit.toDay || undefined} onChange={editAudit('fromDay')} />
+            </label>
+            <label>
+              {t.aud_to}
+              <input type="date" value={audit.toDay} min={audit.fromDay || undefined} onChange={editAudit('toDay')} />
+            </label>
+            <label>
+              {t.aud_module}
+              <input type="text" value={audit.module} onChange={editAudit('module')} maxLength={100} />
+            </label>
+            <label>
+              {t.aud_action}
+              <input type="text" value={audit.action} onChange={editAudit('action')} maxLength={100} />
+            </label>
+            <p className="table-note">{t.xp_audit_help}</p>
+          </>
+        ) : type === 'SALES_MONTHLY' ? (
           <>
             <label>
               {t.xp_year}
@@ -169,17 +196,19 @@ export default function ExportsPanel({ lang }) {
             </select>
           </label>
         )}
-        <label>
-          {t.xp_ctype}
-          <select value={customerType} onChange={(e) => setCustomerType(e.target.value)}>
-            <option value="">{t.users_any}</option>
-            {CUSTOMER_TYPES.map((c) => (
-              <option key={c} value={c}>
-                {t[`ctype_${c}`]}
-              </option>
-            ))}
-          </select>
-        </label>
+        {type !== 'AUDIT' && (
+          <label>
+            {t.xp_ctype}
+            <select value={customerType} onChange={(e) => setCustomerType(e.target.value)}>
+              <option value="">{t.users_any}</option>
+              {CUSTOMER_TYPES.map((c) => (
+                <option key={c} value={c}>
+                  {t[`ctype_${c}`]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {problems.length > 0 && (
           <div role="alert">
             <ul className="reasons">

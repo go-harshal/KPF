@@ -3,7 +3,10 @@ const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 
 export const EXPORT_JOBS = 'exportJobs';
-export const EXPORT_TYPES_BUILT = Object.freeze(['SALES_MONTHLY', 'SALES_YEARLY']);
+export const EXPORT_TYPES_BUILT = Object.freeze(['SALES_MONTHLY', 'SALES_YEARLY', 'AUDIT']);
+// One audit file holds at most this many events and covers at most this many days (D-0248).
+export const AUDIT_EXPORT_MAX_ROWS = 10000;
+export const AUDIT_EXPORT_MAX_DAYS = 366;
 export const EXPORT_STATUSES = Object.freeze(['QUEUED', 'PROCESSING', 'READY', 'FAILED', 'EXPIRED']);
 export const MAX_OPEN_EXPORTS = 5;
 

@@ -18,6 +18,17 @@ export function createExportHandlers({ exportService, config }) {
           requestId: req.id,
         }),
     },
+    post_admin_audit_events_export: {
+      handle: ({ req, user, ip }) =>
+        exportService.createAudit({
+          actor: actorOf(user),
+          body: req.body,
+          idempotencyKey: req.get('Idempotency-Key'),
+          baseUrl: baseUrl(req),
+          ip,
+          requestId: req.id,
+        }),
+    },
     get_admin_exports_id: {
       handle: ({ req, user }) => exportService.get({ actor: actorOf(user), id: req.params.id, baseUrl: baseUrl(req) }),
     },

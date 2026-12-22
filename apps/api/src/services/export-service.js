@@ -4,11 +4,13 @@
 import crypto from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
-import { appendAuditEvent } from '../db/audit.js';
+import { appendAuditEvent, readAuditEvents } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
-import { EXPORT_JOBS, EXPORT_TYPES_BUILT, MAX_OPEN_EXPORTS } from '../db/exports.js';
+import { AUDIT_EXPORT_MAX_DAYS, AUDIT_EXPORT_MAX_ROWS, EXPORT_JOBS, MAX_OPEN_EXPORTS } from '../db/exports.js';
+import { auditWorkbook } from '../reports/audit-sheet.js';
 import { buildXlsx } from '../reports/xlsx.js';
 import { StorageError } from '../uploads/storage.js';
+import { maskIp } from './audit-read-service.js';
 
 export const EXPORT_TTL_MS = 15 * 60 * 1000;
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -59,12 +61,17 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
     watermarked: true,
   });
 
-  function checkBody(body) {
-    if (!EXPORT_TYPES_BUILT.includes(body.exportType)) throw validation('exportType', 'EXPORT_TYPE_NOT_AVAILABLE');
+  function checkShape(body, types) {
+    if (!types.includes(body.exportType)) throw validation('exportType', 'EXPORT_TYPE_NOT_AVAILABLE');
     if (body.format !== undefined && body.format !== 'XLSX') throw validation('format', 'ONLY_XLSX');
     if (body.watermark !== undefined && body.watermark !== true) throw validation('watermark', 'MUST_BE_TRUE');
     const f = body.filters;
     if (!f || typeof f !== 'object' || Array.isArray(f)) throw validation('filters', 'MUST_BE_AN_OBJECT');
+    return f;
+  }
+
+  function checkBody(body) {
+    const f = checkShape(body, Object.keys(KIND));
     const allowed = FILTER_KEYS[body.exportType];
     const filters = {};
     for (const [k, v] of Object.entries(f)) {
@@ -73,6 +80,81 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
       filters[k] = String(v);
     }
     return filters;
+  }
+
+  // The audit export (D-0248): a period is required, and module, action and person narrow it the way the screen does.
+  function auditFilters(body) {
+    const f = checkShape(body, ['AUDIT']);
+    const filters = {};
+    for (const [k, v] of Object.entries(f)) {
+      if (!['from', 'to', 'module', 'action', 'actorId'].includes(k)) throw validation(`filters.${k}`, 'FILTER_NOT_ALLOWED');
+      if (typeof v !== 'string' || v.length < 1 || v.length > 100) throw validation(`filters.${k}`, 'TEXT_LENGTH');
+      filters[k] = v;
+    }
+    for (const k of ['from', 'to'])
+      if (!/^\d{4}-\d{2}-\d{2}/.test(filters[k] ?? '') || Number.isNaN(Date.parse(filters[k])))
+        throw validation(`filters.${k}`, 'DATE_NOT_VALID');
+    const span = Date.parse(filters.to) - Date.parse(filters.from);
+    if (span < 0) throw validation('filters.from', 'AFTER_TO');
+    if (span > AUDIT_EXPORT_MAX_DAYS * 86400000) throw validation('filters.to', 'PERIOD_TOO_LONG');
+    return filters;
+  }
+
+  // Never later than the moment the export was asked for, so the file does not depend on when the worker got to it.
+  const auditQuery = (filters, askedAt) => ({
+    createdAt: { $gte: new Date(filters.from), $lte: new Date(Math.min(Date.parse(filters.to), askedAt.getTime())) },
+    ...(filters.module ? { module: filters.module } : {}),
+    ...(filters.action ? { action: filters.action } : {}),
+    ...(filters.actorId ? { actorUserId: filters.actorId } : {}),
+  });
+
+  async function fileFor(job) {
+    if (job.exportType !== 'AUDIT')
+      return workbookFor(job, await dashboard.salesFigures({ kind: KIND[job.exportType], query: job.filters, scope: null }));
+    const events = await readAuditEvents(db, { filter: auditQuery(job.filters, job.createdAt), limit: AUDIT_EXPORT_MAX_ROWS });
+    const stamp = iso(clock());
+    const who = job.requestedByName ?? 'Super Admin';
+    return auditWorkbook({
+      events,
+      banner: `CONFIDENTIAL - Kunal Poultry Farms - audit log ${job.filters.from} to ${job.filters.to} - exported by ${who} on ${stamp}`,
+      footer: `Exported by ${who} on ${stamp}`,
+      maskIp,
+    });
+  }
+
+  async function queue({ actor, exportType, filters, idem, scope, status, baseUrl, ip, requestId }) {
+    const result = await executeIdempotent(
+      { client, db },
+      {
+        scope: `${scope}:${actor.id}`,
+        key: idem,
+        requestHash: requestHash({ operationId: scope, body: { exportType, filters } }),
+      },
+      async (session) => {
+        const open = await jobs.countDocuments(
+          { requestedBy: new ObjectId(String(actor.id)), status: { $in: ['QUEUED', 'PROCESSING'] } },
+          { session },
+        );
+        if (open >= MAX_OPEN_EXPORTS)
+          throw new ApiError(409, 'EXPORT_LIMIT_REACHED', 'Too many exports', 'Wait for your earlier exports to finish.');
+        const at = clock();
+        const job = {
+          _id: new ObjectId(),
+          requestedBy: new ObjectId(String(actor.id)),
+          requestedByName: actor.fullName ?? 'Super Admin',
+          exportType,
+          filters,
+          status: 'QUEUED',
+          createdAt: at,
+          updatedAt: at,
+        };
+        await jobs.insertOne(job, { session });
+        await audit('EXPORT_REQUESTED', job, actor, { ip, requestId });
+        return { status, body: toResource(job, baseUrl) };
+      },
+      { clock },
+    );
+    return { status: result.status, data: result.body };
   }
 
   async function expireIfDue(job) {
@@ -133,38 +215,16 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
       const filters = checkBody(body);
       // Reading the figures once now refuses bad periods and filters before a job is queued.
       await dashboard.salesFigures({ kind: KIND[body.exportType], query: filters, scope: null });
-      const result = await executeIdempotent(
-        { client, db },
-        {
-          scope: `post_admin_exports:${actor.id}`,
-          key: idem,
-          requestHash: requestHash({ operationId: 'post_admin_exports', body: { exportType: body.exportType, filters } }),
-        },
-        async (session) => {
-          const open = await jobs.countDocuments(
-            { requestedBy: new ObjectId(String(actor.id)), status: { $in: ['QUEUED', 'PROCESSING'] } },
-            { session },
-          );
-          if (open >= MAX_OPEN_EXPORTS)
-            throw new ApiError(409, 'EXPORT_LIMIT_REACHED', 'Too many exports', 'Wait for your earlier exports to finish.');
-          const at = clock();
-          const job = {
-            _id: new ObjectId(),
-            requestedBy: new ObjectId(String(actor.id)),
-            requestedByName: actor.fullName ?? 'Super Admin',
-            exportType: body.exportType,
-            filters,
-            status: 'QUEUED',
-            createdAt: at,
-            updatedAt: at,
-          };
-          await jobs.insertOne(job, { session });
-          await audit('EXPORT_REQUESTED', job, actor, { ip, requestId });
-          return { status: 202, body: toResource(job, baseUrl) };
-        },
-        { clock },
-      );
-      return { status: result.status, data: result.body };
+      return queue({ actor, exportType: body.exportType, filters, idem, scope: 'post_admin_exports', status: 202, baseUrl, ip, requestId });
+    },
+
+    async createAudit({ actor, body, idempotencyKey, baseUrl, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      const filters = auditFilters(body);
+      const found = await readAuditEvents(db, { filter: auditQuery(filters, clock()), limit: AUDIT_EXPORT_MAX_ROWS + 1 });
+      if (found.length > AUDIT_EXPORT_MAX_ROWS) throw validation('filters.from', 'TOO_MANY_ROWS');
+      const scope = 'post_admin_audit_events_export';
+      return queue({ actor, exportType: 'AUDIT', filters, idem, scope, status: 200, baseUrl, ip, requestId });
     },
 
     async get({ actor, id, baseUrl }) {
@@ -211,8 +271,7 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
         );
         if (!job) break;
         try {
-          const report = await dashboard.salesFigures({ kind: KIND[job.exportType], query: job.filters, scope: null });
-          const buffer = workbookFor(job, report);
+          const buffer = await fileFor(job);
           const storageKey = await storage.put(buffer, 'assets');
           const readyAt = clock();
           await jobs.updateOne(

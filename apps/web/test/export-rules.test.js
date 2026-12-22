@@ -57,3 +57,15 @@ test('final states, safe file name and failure keys', () => {
   assert.equal(exportFailure(0), 'network');
   assert.equal(exportFailure(500), 'failed');
 });
+
+import { exportPath } from '../lib/export-rules.js';
+
+test('an audit log request covers whole India days and goes to its own operation', () => {
+  const made = buildExportRequest('AUDIT', { fromDay: '2026-12-01', toDay: '2026-12-02', module: ' customers ', action: '' });
+  assert.deepEqual(made.body.filters, { from: '2026-11-30T18:30:00.000Z', to: '2026-12-02T18:29:59.999Z', module: 'customers' });
+  assert.equal(exportPath('AUDIT'), '/admin/audit-events/export');
+  assert.equal(exportPath('SALES_YEARLY'), '/admin/exports');
+  assert.deepEqual(buildExportRequest('AUDIT', { fromDay: '2026-12-02', toDay: '2026-12-01' }).problems, ['PERIOD_NOT_VALID']);
+  assert.deepEqual(buildExportRequest('AUDIT', { fromDay: '', toDay: '2026-12-01' }).problems, ['PERIOD_NOT_VALID']);
+  assert.deepEqual(buildExportRequest('AUDIT', { fromDay: '2025-01-01', toDay: '2026-12-01' }).problems, ['PERIOD_TOO_LONG']);
+});

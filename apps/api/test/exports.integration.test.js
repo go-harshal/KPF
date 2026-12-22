@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
 import { strFromU8, unzipSync } from 'fflate';
+import { appendAuditEvent } from '../src/db/audit.js';
 import { createFileStorage } from '../src/uploads/storage.js';
 import { createExportService } from '../src/services/export-service.js';
 import { createDashboardService } from '../src/services/dashboard-service.js';
@@ -301,6 +302,53 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     const actions = (await ctx.db.collection('auditEvents').find({ targetId: made.id }).toArray()).map((e) => e.action).sort();
     assert.deepEqual(actions, ['EXPORT_DOWNLOADED', 'EXPORT_REQUESTED']);
     assert.deepEqual(await worker().processQueued(), { built: 0, failed: 0 }, 'nothing left to build');
+  });
+
+  test('the audit log export is for the Super Admin, needs a period, keeps identifying values masked, and is itself audited', async () => {
+    await jobs().deleteMany({});
+    const marker = `probe.${rand(4)}`;
+    await appendAuditEvent(ctx.db, {
+      actorRole: 'SUPER_ADMIN',
+      actorUserId: 'probe-user',
+      actorName: '=HYPERLINK("x")',
+      action: marker,
+      module: 'probe',
+      targetType: 'customer',
+      targetId: 'c1',
+      before: { mobile: '9876543210', email: 'asha@example.test' },
+      after: { nested: { gstin: '23ABCDE1234F1Z5' }, total: 5 },
+      ip: '203.0.113.9',
+      requestId: 'r1',
+      reason: 'Checking the export',
+    });
+    const period = { from: new Date(Date.now() - 3600000).toISOString(), to: new Date(Date.now() + 3600000).toISOString() };
+    const body = (filters) => ({ exportType: 'AUDIT', filters });
+    const send = (role, b, headers = idem()) => call('POST', '/admin/audit-events/export', { token: as(role), body: b, headers });
+    for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+      assert.equal((await send(role, body(period))).status, 403, role);
+    for (const bad of [
+      body({}),
+      body({ from: period.from }),
+      body({ from: period.to, to: period.from }),
+      body({ from: '2024-01-01', to: '2026-01-01' }),
+      body({ ...period, limit: '3' }),
+      { exportType: 'SALES_MONTHLY', filters: period },
+    ])
+      assert.equal((await send('SUPER_ADMIN', bad)).status, 422, JSON.stringify(bad));
+    const made = await send('SUPER_ADMIN', body({ ...period, action: marker }));
+    assert.equal(made.status, 200, JSON.stringify(made.json));
+    assert.deepEqual(await worker().processQueued(), { built: 1, failed: 0 });
+    const file = await fetchFile(made.json.data.id, T());
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('content-disposition'), /filename="kpf-audit-[0-9a-f]{6}\.xlsx"/);
+    const sheet = strFromU8(unzipSync(new Uint8Array(file.bytes))['xl/worksheets/sheet1.xml']);
+    assert.ok(sheet.includes(marker));
+    assert.ok(sheet.includes('••••3210') && sheet.includes('a•••@example.test') && sheet.includes('••••F1Z5'));
+    for (const secret of ['9876543210', 'asha@example.test', '23ABCDE1234F1Z5', '203.0.113.9'])
+      assert.equal(sheet.includes(secret), false, secret);
+    assert.equal(sheet.includes('<f>'), false, 'text is never a formula');
+    const logged = await ctx.db.collection('auditEvents').countDocuments({ action: 'EXPORT_REQUESTED', targetId: made.json.data.id });
+    assert.equal(logged, 1);
   });
 
   test('a file is removed once its time is up: status EXPIRED, download is 410, and the stored file is gone', async () => {

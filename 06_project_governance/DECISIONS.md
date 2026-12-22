@@ -729,3 +729,13 @@ PRD 18.1: Assistant Manager, Marketing and end users can create tickets. The API
   are NOT built. Attachments are not supported.
 - No order or PIN code can be chosen on the form (the API accepts both).
 
+## D-0248 — Excel export of the audit log (2026-12-22)
+
+PRD 19.2: the Super Admin can view and export audit logs. `POST /admin/audit-events/export` (already in the contract) is built:
+- Super Admin only, with a fresh authenticator code. The file is made by the worker like the sales exports and is kept 15 minutes.
+- A period (from and to, at most 366 days) is required; module, action and person are optional. At most 10,000 entries in one file.
+- Proposed, owner may change: values that identify a person or account are partly hidden in the file (mobile, e-mail, GSTIN, bank and
+  transaction numbers), secrets are never written, and network addresses are shortened as on screen.
+- Asking for an export is itself recorded in the audit log.
+- The portal offers it on the data centre screen beside the sales reports. The screen has no person filter.
+

@@ -1,6 +1,9 @@
-// Excel exports (data centre, A24): which sales report, which period, and what to send. Only the two built report types are offered;
-// the API refuses the others (EXPORT_TYPE_NOT_AVAILABLE). The server checks every value again.
-export const EXPORT_TYPES = ['SALES_MONTHLY', 'SALES_YEARLY'];
+// Excel exports (data centre, A24): which report, which period, and what to send. Only the built types are offered; the API refuses
+// the others (EXPORT_TYPE_NOT_AVAILABLE). The audit log goes through its own operation. The server checks every value again.
+import { dayStart } from './format.js';
+
+export const EXPORT_TYPES = ['SALES_MONTHLY', 'SALES_YEARLY', 'AUDIT'];
+export const exportPath = (type) => (type === 'AUDIT' ? '/admin/audit-events/export' : '/admin/exports');
 export const CUSTOMER_TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
 const FINAL = ['READY', 'FAILED', 'EXPIRED'];
 
@@ -19,9 +22,21 @@ export function currentFinancialStart(now) {
 export const lastYears = (endYear, count = 6) => Array.from({ length: count }, (_, i) => endYear - i);
 
 /** { body, problems }; a problem is a code the page turns into words. */
-export function buildExportRequest(exportType, { year, month, financialYear, customerType }) {
+export function buildExportRequest(exportType, { year, month, financialYear, customerType, fromDay, toDay, module, action }) {
   const problems = [];
   const filters = {};
+  if (exportType === 'AUDIT') {
+    // The chosen days are India days, both included.
+    const from = dayStart(fromDay ?? '');
+    const next = dayStart(toDay ?? '', 1);
+    if (!from || !next || from >= next) return { body: null, problems: ['PERIOD_NOT_VALID'] };
+    if (Date.parse(next) - Date.parse(from) > 366 * 86400000) return { body: null, problems: ['PERIOD_TOO_LONG'] };
+    filters.from = from;
+    filters.to = new Date(Date.parse(next) - 1).toISOString();
+    if (String(module ?? '').trim()) filters.module = String(module).trim();
+    if (String(action ?? '').trim()) filters.action = String(action).trim();
+    return { body: { exportType, filters, format: 'XLSX', watermark: true }, problems };
+  }
   if (!EXPORT_TYPES.includes(exportType)) problems.push('TYPE_REQUIRED');
   else if (exportType === 'SALES_MONTHLY') {
     if (!/^\d{4}$/.test(String(year ?? '')) || Number(year) < 2000 || Number(year) > 2100) problems.push('YEAR_NOT_VALID');

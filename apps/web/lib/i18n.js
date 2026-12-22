@@ -1988,6 +1988,11 @@ export const messages = {
     xp_report: 'Report',
     xp_type_SALES_MONTHLY: 'Monthly sales',
     xp_type_SALES_YEARLY: 'Yearly sales (financial year)',
+    xp_type_AUDIT: 'Audit log',
+    xp_audit_help:
+      'Both days are included; at most one year and 10,000 entries in a file. Mobile numbers, e-mail addresses and tax or bank numbers are partly hidden.',
+    xp_problem_PERIOD_NOT_VALID: 'Choose both days, the first not after the second.',
+    xp_problem_PERIOD_TOO_LONG: 'Choose at most one year.',
     xp_year: 'Year',
     xp_month: 'Month',
     xp_fy: 'Financial year (April to March)',
@@ -4460,6 +4465,11 @@ export const messages = {
     xp_report: 'रिपोर्ट',
     xp_type_SALES_MONTHLY: 'मासिक बिक्री',
     xp_type_SALES_YEARLY: 'वार्षिक बिक्री (वित्त वर्ष)',
+    xp_type_AUDIT: 'ऑडिट लॉग',
+    xp_audit_help:
+      'दोनों दिन शामिल हैं; एक फ़ाइल में अधिकतम एक वर्ष और 10,000 प्रविष्टियाँ। मोबाइल नंबर, ई-मेल पते और कर या बैंक नंबर आंशिक रूप से छिपे रहते हैं।',
+    xp_problem_PERIOD_NOT_VALID: 'दोनों दिन चुनें, पहला दूसरे के बाद न हो।',
+    xp_problem_PERIOD_TOO_LONG: 'अधिकतम एक वर्ष चुनें।',
     xp_year: 'वर्ष',
     xp_month: 'महीना',
     xp_fy: 'वित्त वर्ष (अप्रैल से मार्च)',
