@@ -1248,7 +1248,14 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         assert.ok([403, 404].includes((await call('GET', admin, { token: as('MARKETING') })).status));
         assert.equal((await call('GET', admin, { token: cust.token })).status, 403);
         const actions = (await ctx.db.collection('auditEvents').find({ targetId: account.id }).toArray()).map((a) => a.action).sort();
-        assert.deepEqual(actions, ['LEDGER_ADJUSTMENT_ADDED', 'LEDGER_OPENING_BALANCE_ADDED']);
+        // the three statements the General Manager and Super Admin opened are on record; refused and customer reads are not (PRD 19.4)
+        assert.deepEqual(actions, [
+          'LEDGER_ADJUSTMENT_ADDED',
+          'LEDGER_OPENING_BALANCE_ADDED',
+          'LEDGER_VIEWED',
+          'LEDGER_VIEWED',
+          'LEDGER_VIEWED',
+        ]);
       });
 
       test('all addresses together: only while the Super Admin has switched it on; nothing is merged (D-0293)', async () => {
@@ -1279,6 +1286,8 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         const staff = await staffAll(as('GENERAL_MANAGER'));
         assert.equal(staff.status, 200, JSON.stringify(staff.json));
         assert.ok(staff.json.data.accounts[0].customerName);
+        const looked = await ctx.db.collection('auditEvents').find({ action: 'LEDGER_VIEWED', targetId: other.id }).toArray();
+        assert.equal(looked.length, 1, 'all addresses together: recorded against the customer');
         assert.ok([403, 404].includes((await staffAll(as('MARKETING'))).status), "not this Marketing member's customer");
         assert.equal((await staffAll(T(), String(new ObjectId()))).status, 404);
         assert.equal((await staffAll(cust.token)).status, 403);

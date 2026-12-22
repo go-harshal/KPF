@@ -766,3 +766,4 @@ P1-713,PRD-8.3,onboarding,Approve a registration whose address is no longer serv
 P1-714,PRD-8.1,geography,"Remove a wrongly entered place: in use, active, wrong role, unused",passed in GitHub Actions run 51149329283,integration,PASS,apps/api/test/geography.integration.test.js
 P1-715,D-0308,geography,Product preview shows the waiting change in both languages,awaiting the CI run,e2e,NOT RUN,apps/web/test/catalogue-changes.test.js; tools/e2e/run.py (product preview)
 P1-716,D-0309,Dashboard,"Sales by variant and by pricing class add up to the totals, on screen and in the export",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js; apps/api/test/exports.integration.test.js
+P1-717,D-0310,Ledgers,Staff opening a customer statement is recorded in the audit log,awaiting the CI run,integration,NOT RUN,apps/api/test/payments.integration.test.js

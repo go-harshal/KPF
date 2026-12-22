@@ -40,7 +40,8 @@ export function createLedgerHandlers({ ledgerService }) {
         if (!found) throw notFound();
         return found;
       },
-      handle: ({ req }) => ledgerService.combinedOf({ id: req.params.id, query: req.query }),
+      handle: ({ req, user, ip }) =>
+        ledgerService.combinedOf({ id: req.params.id, query: req.query, actor: actorOf(user), ip, requestId: req.id }),
     },
     get_admin_ledgers: {
       handle: async ({ req, decision }) => ({
@@ -50,7 +51,8 @@ export function createLedgerHandlers({ ledgerService }) {
     },
     get_admin_ledgers_id_statement: {
       ...staffRecord,
-      handle: ({ req }) => ledgerService.statementOf({ id: req.params.id, query: req.query }),
+      handle: ({ req, user, ip }) =>
+        ledgerService.statementOf({ id: req.params.id, query: req.query, actor: actorOf(user), ip, requestId: req.id }),
     },
     post_admin_ledgers_id_opening_balance: {
       ...staffRecord,

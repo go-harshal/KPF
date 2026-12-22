@@ -247,6 +247,24 @@ export function createLedgerService({ client, db, clock = () => new Date(), cons
     return doc;
   }
 
+  // Staff opening a customer's money records is recorded (PRD 19.4: sensitive data access is audited). The customer's own reads are not.
+  const viewed = (targetType, targetId, { actor, ip, requestId }) =>
+    appendAuditEvent(
+      db,
+      {
+        actorUserId: String(actor.id),
+        actorRole: actor.role,
+        actorName: actor.fullName,
+        action: 'LEDGER_VIEWED',
+        module: 'ledgers',
+        targetType,
+        targetId: String(targetId),
+        ip: ip ?? null,
+        requestId,
+      },
+      { clock },
+    );
+
   async function idempotent(operationId, scopeId, idempotencyKey, fingerprint, work) {
     const key = parseIdempotencyKey(idempotencyKey);
     return executeIdempotent(
@@ -315,8 +333,10 @@ export function createLedgerService({ client, db, clock = () => new Date(), cons
       };
     },
 
-    async combinedOf({ id, query }) {
-      return combined(oidOf(id), query, { staff: true });
+    async combinedOf({ id, query, actor, ip, requestId }) {
+      const out = await combined(oidOf(id), query, { staff: true });
+      await viewed('customer', id, { actor, ip, requestId });
+      return out;
     },
 
     async list({ query, scope = null }) {
@@ -338,8 +358,11 @@ export function createLedgerService({ client, db, clock = () => new Date(), cons
       return { items: await toResources(rows, { staff: true }), nextCursor };
     },
 
-    async statementOf({ id, query }) {
-      return { status: 200, data: await statement(await accountById(id), query, { staff: true }) };
+    async statementOf({ id, query, actor, ip, requestId }) {
+      const account = await accountById(id);
+      const data = await statement(account, query, { staff: true });
+      await viewed('ledgerAccount', account._id, { actor, ip, requestId });
+      return { status: 200, data };
     },
 
     async openingBalance({ actor, id, body, idempotencyKey, ip, requestId }) {

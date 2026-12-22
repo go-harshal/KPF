@@ -1299,3 +1299,11 @@ place at a time, lowest level first.
 **Decision (mine).** Both are on screen and in the Excel export. The pricing class is that of the price rule each line was priced with; a line priced without a class, or a product without variants, is in a "Not assigned" row, so the rows add up to the total. The spreadsheet now has 12 sheets, so the writer's own limit went from 10 to 20.
 
 **Not covered.** A rule's class is read from the rule as stored now (a rule's class cannot be edited in the application). Payment and invoice figures still wait for those modules.
+
+## D-0310 — Staff opening a customer's ledger is audited (2026-12-23)
+
+**Requirement.** PRD 19.4 (audit logging) and 23.1: sensitive data access is audited. Customer records, reports, exports and the audit log already were.
+
+**Decision (mine).** A staff member opening a customer's ledger statement, or the all-addresses statement, writes LEDGER_VIEWED with who, which record and when. No amounts are stored in the entry. A customer reading their own statement, and a refused attempt, are not recorded here.
+
+**Not covered.** The list of ledger balances, and supplier and book statements, are not recorded.
