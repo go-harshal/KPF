@@ -32,7 +32,9 @@ jobs:
       - run: npm run security
       - name: Software inventory (SBOM, including build tools)
         run: |
-          npm sbom --package-lock-only --sbom-format cyclonedx > sbom-server-and-web.cdx.json
+          # --legacy-peer-deps: two lint tools in the web app name different ESLint versions, which npm sbom refuses to list otherwise.
+          # It leaves out packages installed only as peers of build tools (today: typescript, used by the web lint rules).
+          npm sbom --package-lock-only --legacy-peer-deps --sbom-format cyclonedx > sbom-server-and-web.cdx.json
           (cd apps/mobile && npm sbom --package-lock-only --sbom-format cyclonedx > ../../sbom-customer-app.cdx.json)
       - uses: actions/upload-artifact@v4
         with:

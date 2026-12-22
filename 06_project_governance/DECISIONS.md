@@ -914,6 +914,8 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Found and left.** 11 expressions slow down as the square of the input length. Each only sees text whose length is limited by the contract or written by our code, so none was changed. The secrets scan of the whole history found only the made-up connection addresses in one test file.
 
+**Fixed after the first run.** The list step failed in CI because two lint tools name different ESLint versions. The list is now made with `--legacy-peer-deps`, which leaves out packages installed only as peers of build tools (today: typescript, used by the web lint rules).
+
 **This is not a security certification.** PRD 21.3 asks for a 9/10 score with evidence; no independent assessment has been done.
 
 **For you to decide before the store release.** The app runs on Android 7 and later (the React Native default). The PRD recommends Android 14 and later, which is safer but shuts out older phones. I have left it at Android 7.
