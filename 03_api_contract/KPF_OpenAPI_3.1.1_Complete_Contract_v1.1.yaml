@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.79
+  version: 1.1.0-draft.80
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.79:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.80:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -21447,6 +21447,13 @@ components:
           type: array
           items:
             type: string
+        category: &a35
+          type: string
+          enum:
+            - ADJUSTMENT
+            - WASTAGE
+            - STOCK_ISSUE
+          description: Why the stock changes. WASTAGE and STOCK_ISSUE only remove stock. Absent means ADJUSTMENT.
       additionalProperties: false
     StockCountRequest:
       type: object
@@ -22491,16 +22498,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a42
+        challengeId: &a43
           type: string
-        methods: &a43
+        methods: &a44
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a44
+        expiresAt: &a45
           type: string
           format: date-time
       additionalProperties: false
@@ -23140,6 +23147,8 @@ components:
             - SALE_ISSUE
             - ADJUSTMENT_IN
             - ADJUSTMENT_OUT
+            - WASTAGE
+            - STOCK_ISSUE
             - COUNT_VARIANCE
         quantity:
           type: string
@@ -23797,7 +23806,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a36
+        dateRange: &a37
           type: object
           required:
             - range
@@ -25743,6 +25752,7 @@ components:
           format: date-time
         version:
           type: integer
+        category: *a35
       additionalProperties: false
     UnitResource:
       type: object
@@ -27203,7 +27213,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a35
+        routes: &a36
           type: array
           items:
             type: object
@@ -27237,7 +27247,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a35
+        routes: *a36
         expectedVersion:
           type: integer
           minimum: 0
@@ -28150,7 +28160,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a36
+        dateRange: *a37
         basis:
           type: string
           const: ORDER_DATE
@@ -28243,20 +28253,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a37
+        opened: &a38
           type: integer
           minimum: 0
-        resolved: *a37
-        openNow: *a37
-        escalatedNow: *a37
-        reopenedNow: *a37
-        awaitingFirstResponse: *a37
-        averageFirstResponseHours: &a38
+        resolved: *a38
+        openNow: *a38
+        escalatedNow: *a38
+        reopenedNow: *a38
+        awaitingFirstResponse: *a38
+        averageFirstResponseHours: &a39
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a38
+        averageResolutionHours: *a39
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -28276,7 +28286,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a37
+              count: *a38
         breakdown:
           type: array
           items:
@@ -28304,9 +28314,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a37
-              openNow: *a37
-              resolved: *a37
+              opened: *a38
+              openNow: *a38
+              resolved: *a38
       required:
         - from
         - to
@@ -28363,10 +28373,10 @@ components:
         - area
         - access
       properties:
-        area: &a39
+        area: &a40
           type: string
           maxLength: 40
-        access: &a40
+        access: &a41
           type: string
           enum:
             - VIEW_ONLY
@@ -28399,8 +28409,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a39
-              access: *a40
+              area: *a40
+              access: *a41
               setByRole:
                 type: string
                 enum:
@@ -28535,7 +28545,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a41
+        updatedAt: &a42
           type: string
           format: date-time
         updatedBy:
@@ -28560,7 +28570,7 @@ components:
           type: array
           items:
             type: string
-        at: *a41
+        at: *a42
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -28583,7 +28593,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a41
+        publishedAt: *a42
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -28700,9 +28710,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a42
-        methods: *a43
-        expiresAt: *a44
+        challengeId: *a43
+        methods: *a44
+        expiresAt: *a45
         provisioning:
           type: object
           required:
@@ -28726,9 +28736,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a42
-        methods: *a43
-        expiresAt: *a44
+        challengeId: *a43
+        methods: *a44
+        expiresAt: *a45
         recoveryCodes:
           type: array
           minItems: 10

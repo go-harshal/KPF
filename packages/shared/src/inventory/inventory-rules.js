@@ -54,6 +54,9 @@ export function checkReceipt(body, { precision, opening }) {
 }
 
 /** An adjustment: a signed, non-zero quantity within the unit's precision, a reason, and at most 5 evidence files. */
+// Why stock changes by hand (PRD 11.2, D-0287). Wastage and stock issue only take stock out; an adjustment goes either way.
+export const ADJUSTMENT_CATEGORIES = Object.freeze(['ADJUSTMENT', 'WASTAGE', 'STOCK_ISSUE']);
+
 export function checkAdjustment(body, { precision }) {
   const id = idsOf(body);
   if (id) return id;
@@ -61,6 +64,9 @@ export function checkAdjustment(body, { precision }) {
   const negative = body.quantityDelta.startsWith('-');
   const q = quantityMicro(negative ? body.quantityDelta.slice(1) : body.quantityDelta, precision);
   if (!q.ok) return bad('quantityDelta', q.reason);
+  const category = body.category ?? 'ADJUSTMENT';
+  if (!ADJUSTMENT_CATEGORIES.includes(category)) return bad('category', 'CATEGORY_NOT_VALID');
+  if (category !== 'ADJUSTMENT' && !negative) return bad('quantityDelta', 'MUST_REMOVE_STOCK');
   const reason = text(body.reason, 3, 500);
   if (!reason) return bad('reason', 'REASON_LENGTH');
   const evidence = body.evidenceAssetIds ?? [];
@@ -77,6 +83,7 @@ export function checkAdjustment(body, { precision }) {
       productId: body.productId,
       variantId: body.variantId ?? null,
       quantityDelta: normalizeDecimal(body.quantityDelta),
+      category,
       reason,
       evidenceAssetIds: evidence,
     },

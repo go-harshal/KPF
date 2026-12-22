@@ -1088,3 +1088,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** A fourth import type, LEDGER_OPENING. A row names the customer by e-mail and the delivery address by PIN code, with the address name when two share a PIN code. The balance type is written as DUE or ADVANCE, not debit or credit. The dry run creates no statement. Each address takes one opening balance, whether typed or imported; a repeated file is refused row by row. A wrong balance is put right with a correction.
 
 **Not covered.** Importing past transactions, supplier balances, customers or users; rollback of a batch (a correction is the compensating entry, PRD 19.1 step 8).
+
+## D-0287 — Wastage and stock issue are their own kinds of stock change (2026-12-22)
+
+**Requirement.** PRD 11.2 (wastage entry, stock issue/stock-out, stock adjustment) and PRD 16.2 (receipts, issues, adjustments and wastage).
+
+**Decision (mine).** The existing adjustment request takes a kind: adjustment (default), wastage or stock issue. Wastage and issue only remove stock. They follow the same rule as an adjustment: a second person approves, and stock never goes below zero. The movement list shows the kind. The dashboard figure "stock adjustments" counts all of them.
+
+**Not covered.** Separate dashboard figures for wastage and issue; stock transfer (one location only).

@@ -102,6 +102,9 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 - **Stock adjustments**: ask with a reason; another person approves. **Stock counts**: record what you find, submit, reconcile.
 - The low-stock number is in **Settings**.
 
+**Wastage and stock issue:** on **Stock → Adjustments**, choose the kind, write the amount with a minus sign and the reason. A second
+person approves it.
+
 ## Staff
 
 **Staff users** → **Invite a staff member**: name, e-mail, mobile, role. The person gets a link to set the password. Until e-mail is

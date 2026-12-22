@@ -47,7 +47,7 @@ PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Not started,Heading-level only.
 PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-11,Finished-product inventory,PRD v2.0 §11,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-11.1,Inventory model,PRD v2.0 §11.1,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
-PRD-11.2,Inventory operations,PRD v2.0 §11.2,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
+PRD-11.2,Inventory operations,PRD v2.0 §11.2,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js,P1-676; P1-677,Partial,"Opening, receipt, count, adjustment, wastage, issue; transfer not needed with one location."
 PRD-11.3,Stock deduction trigger and concurrency protection,PRD v2.0 §11.3,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-11.4,"Adjustments, alerts and approvals",PRD v2.0 §11.4,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).
 PRD-12,"Cart, order lifecycle and fulfilment",PRD v2.0 §12,,,Not started,Heading-level only. Per-requirement decomposition pending; PRD §26 ID ranges (e.g. AUTH-01..10) have no per-ID text (GAP-16).

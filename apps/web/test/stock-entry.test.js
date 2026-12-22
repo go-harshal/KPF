@@ -65,6 +65,13 @@ test('an adjustment may remove stock and must say why', () => {
   assert.deepEqual(checkAdjustmentForm({ quantityDelta: '0', reason: 'x' }, plain, 3).problems, ['QUANTITY_NOT_VALID', 'REASON_LENGTH']);
 });
 
+test('wastage and stock issue only take stock out (D-0287)', () => {
+  const form = { quantityDelta: '-1', reason: 'Spoiled', category: 'WASTAGE' };
+  assert.equal(checkAdjustmentForm(form, plain, 3).body.category, 'WASTAGE');
+  assert.deepEqual(checkAdjustmentForm({ ...form, quantityDelta: '1' }, plain, 3).problems, ['MUST_REMOVE_STOCK']);
+  assert.equal('category' in checkAdjustmentForm({ ...form, category: 'ADJUSTMENT' }, plain, 3).body, false);
+});
+
 test('location: a name and an address; confirming is a separate choice', () => {
   assert.deepEqual(checkLocationForm({ name: ' Farm ', address: ' Dewas, MP ', validated: true }).body, {
     name: 'Farm',

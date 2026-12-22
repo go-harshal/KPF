@@ -632,7 +632,7 @@ Every change of stock. Rows are only ever added.
 | productId | objectId | yes |
 | variantId | objectId or null | yes |
 | unitCode | string | yes |
-| movementType | `OPENING_BALANCE`, `RECEIPT`, `SALE_ISSUE`, `ADJUSTMENT_IN`, `ADJUSTMENT_OUT`, `COUNT_VARIANCE` | yes |
+| movementType | `OPENING_BALANCE`, `RECEIPT`, `SALE_ISSUE`, `ADJUSTMENT_IN`, `ADJUSTMENT_OUT`, `WASTAGE`, `STOCK_ISSUE`, `COUNT_VARIANCE` | yes |
 | deltaMicro | long | yes |
 | balanceAfterMicro | long | yes |
 | referenceType | string or null |  |
@@ -662,6 +662,7 @@ Corrections waiting for or given approval.
 | unitCode | string | yes |
 | deltaMicro | long | yes |
 | reason | string | yes |
+| category | `ADJUSTMENT`, `WASTAGE`, `STOCK_ISSUE` |  |
 | evidenceAssetIds | array of objectId | yes |
 | status | `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `POSTED` | yes |
 | createdBy | object | yes |

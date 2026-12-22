@@ -222,7 +222,10 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         .find({ locationCode: LOCATION_CODE, onHandMicro: { $gt: 0 } }, { projection: { _id: 0, productId: 1, variantId: 1 } })
         .toArray(),
       movements.countDocuments({ movementType: 'RECEIPT', postedAt: posted }),
-      movements.countDocuments({ movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'] }, postedAt: posted }),
+      movements.countDocuments({
+        movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'WASTAGE', 'STOCK_ISSUE', 'COUNT_VARIANCE'] },
+        postedAt: posted,
+      }),
     ]);
     const keys = new Set(stocked.map((b) => `${b.productId}:${b.variantId ?? ''}`));
     const available = published.filter((p) => {

@@ -15,7 +15,8 @@ const PAGE = 25;
 const STATUSES = ['PENDING_APPROVAL', 'POSTED', 'APPROVED', 'REJECTED', 'DRAFT'];
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
-const EMPTY = { productId: '', variantId: '', quantityDelta: '', reason: '' };
+const CATEGORIES = ['ADJUSTMENT', 'WASTAGE', 'STOCK_ISSUE'];
+const EMPTY = { productId: '', variantId: '', category: 'ADJUSTMENT', quantityDelta: '', reason: '' };
 
 export default function StockAdjustments({ lang, canCreate = false, canDecide = false }) {
   const t = messages[lang];
@@ -178,6 +179,16 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             </label>
           )}
           <label>
+            {t.sa_kind}
+            <select value={form.category} onChange={set('category')}>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {t[`sa_kind_${c}`]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             {t.sa_delta}{' '}
             {product && (
               <span className="table-note">
@@ -258,6 +269,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             <thead>
               <tr>
                 <th scope="col">{t.sr_product}</th>
+                <th scope="col">{t.sa_kind}</th>
                 <th scope="col">{t.sa_colChange}</th>
                 <th scope="col">{t.sr_reason}</th>
                 <th scope="col">{t.sa_colAskedBy}</th>
@@ -269,6 +281,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
               {rows.map((a) => (
                 <tr key={a.id}>
                   <th scope="row">{productLabel(index, a.productId, a.variantId, lang).name}</th>
+                  <td>{t[`sa_kind_${a.category ?? 'ADJUSTMENT'}`]}</td>
                   <td>
                     {quantityText(a.quantityDelta, lang)} {a.unitCode}
                   </td>
@@ -315,6 +328,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             {t.sa_approveTitle}
           </h2>
           <p>
+            {t[`sa_kind_${approving.category ?? 'ADJUSTMENT'}`]} ·{' '}
             {productLabel(index, approving.productId, approving.variantId, lang).name}: {quantityText(approving.quantityDelta, lang)}{' '}
             {approving.unitCode}
           </p>

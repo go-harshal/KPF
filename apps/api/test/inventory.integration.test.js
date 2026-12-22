@@ -472,6 +472,33 @@ describe('inventory and stock on a real replica set', { skip: URI ? false : 'MON
         ['150'],
       );
     });
+
+    test('wastage is its own kind of movement and can only take stock out (D-0287)', async () => {
+      const ask = (quantityDelta, category) =>
+        call('POST', '/admin/inventory/adjustments', {
+          token: as('SUPER_ADMIN'),
+          body: { productId: eggs.id, quantityDelta, unitCode: 'TRAY', category, reason: 'Cracked trays' },
+          headers: idem(),
+        });
+      assert.equal((await ask('2', 'WASTAGE')).status, 422);
+      assert.equal((await ask('2', 'STOCK_ISSUE')).status, 422);
+      assert.equal((await ask('-2', 'THEFT')).status, 422);
+      const made = await ask('-2', 'WASTAGE');
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      assert.equal(made.json.data.category, 'WASTAGE');
+      const r = await call('POST', `/admin/inventory/adjustments/${made.json.data.id}/approve`, {
+        token: as('GENERAL_MANAGER'),
+        body: { expectedVersion: 1 },
+        headers: idem(),
+      });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.deepEqual(
+        (await balanceOf(eggs.id)).map((b) => b.onHandQuantity),
+        ['148'],
+      );
+      const moves = await call('GET', `/admin/inventory/movements?productId=${eggs.id}`, { token: as('ASSISTANT_MANAGER') });
+      assert.equal(moves.json.items.find((m) => m.movementType === 'WASTAGE').quantity, '-2');
+    });
   });
 
   describe('reads', () => {

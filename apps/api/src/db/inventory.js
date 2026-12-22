@@ -17,6 +17,8 @@ export const MOVEMENT_TYPES = Object.freeze([
   'SALE_ISSUE',
   'ADJUSTMENT_IN',
   'ADJUSTMENT_OUT',
+  'WASTAGE',
+  'STOCK_ISSUE',
   'COUNT_VARIANCE',
 ]);
 export const ADJUSTMENT_STATUSES = Object.freeze(['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'POSTED']);
@@ -119,6 +121,8 @@ export const stockAdjustmentsSpec = spec(
     unitCode: bson('string'),
     deltaMicro: bson('long'),
     reason: bson('string', { minLength: 3, maxLength: 500 }),
+    // absent on rows made before D-0287: an adjustment
+    category: { enum: ['ADJUSTMENT', 'WASTAGE', 'STOCK_ISSUE'] },
     evidenceAssetIds: bson('array', { maxItems: 5, items: bson('objectId') }),
     status: { enum: [...ADJUSTMENT_STATUSES] },
     createdBy: actor(),

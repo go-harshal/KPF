@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.79';
+d.info.version = '1.1.0-draft.80';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3960,6 +3960,24 @@ S.ImportJobResource.properties.importType.enum = ['CUSTOMERS', 'PRODUCTS', 'PRIC
 d.paths['/admin/imports'].post.description =
   'Creates an import job for an uploaded file. The file must be an AVAILABLE upload with purpose IMPORT_FILE made by the same person and not used by another job. OPENING_STOCK, PRICES, PRODUCTS and LEDGER_OPENING (customer opening balances) can be imported; other types answer 422 IMPORT_TYPE_NOT_AVAILABLE. Nothing is read or written yet: validate next.';
 note('N70 draft.79: import type LEDGER_OPENING, the opening balance of customer delivery addresses (D-0286)');
+// ---------------------------------------------------------------- draft.80: wastage and stock issue (PRD 11.2; D-0287)
+{
+  const category = {
+    type: 'string',
+    enum: ['ADJUSTMENT', 'WASTAGE', 'STOCK_ISSUE'],
+    description: 'Why the stock changes. WASTAGE and STOCK_ISSUE only remove stock. Absent means ADJUSTMENT.',
+  };
+  S.StockAdjustmentRequest.properties.category = category;
+  S.StockAdjustmentResource.properties.category = category;
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node.enum) && node.enum.includes('ADJUSTMENT_OUT') && !node.enum.includes('WASTAGE'))
+      node.enum.splice(node.enum.indexOf('ADJUSTMENT_OUT') + 1, 0, 'WASTAGE', 'STOCK_ISSUE');
+    for (const v of Object.values(node)) walk(v);
+  };
+  walk(d);
+}
+note('N71 draft.80: wastage and stock issue are recorded as their own kinds of stock change (D-0287)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4406,7 +4424,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.79:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.80:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -59,9 +59,12 @@ export function checkOpeningForm(form, product, precision) {
 export function checkAdjustmentForm(form, product, precision) {
   const problems = [];
   common(form, product, precision, problems, 'quantityDelta');
+  const category = form.category || 'ADJUSTMENT';
+  if (category !== 'ADJUSTMENT' && !trimmed(form.quantityDelta).startsWith('-')) problems.push('MUST_REMOVE_STOCK');
   if (problems.length) return { body: null, problems: [...new Set(problems)] };
   const body = {
     productId: product.id,
+    ...(category === 'ADJUSTMENT' ? {} : { category }),
     quantityDelta: trimmed(form.quantityDelta),
     unitCode: product.unitCode,
     reason: trimmed(form.reason),
