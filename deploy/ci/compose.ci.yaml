@@ -13,3 +13,6 @@ services:
     volumes: *certs
   worker:
     volumes: *certs
+  # The build machine sometimes has its own program on 80 or 443, so CI publishes the proxy on other ports. Production keeps 80 and 443.
+  proxy:
+    ports: !override ['18080:80', '18443:443']

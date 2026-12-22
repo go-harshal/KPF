@@ -37,7 +37,8 @@ dc up -d --wait --wait-timeout 240
 
 # The certificate is Caddy's own, so its root is taken from the proxy and verified like any other.
 for _ in $(seq 1 20); do dc cp proxy:/data/caddy/pki/authorities/local/root.crt ci/certs/proxy-root.crt 2>/dev/null && break; sleep 2; done
-site() { curl -sS --cacert ci/certs/proxy-root.crt --resolve kpf.test:443:127.0.0.1 "$@"; }
+site() { curl -sS --cacert ci/certs/proxy-root.crt --resolve kpf.test:18443:127.0.0.1 "$@"; }
+base=https://kpf.test:18443
 expect() { # status, label, curl arguments
   local want=$1 label=$2 got
   shift 2
@@ -46,13 +47,13 @@ expect() { # status, label, curl arguments
   [ "$got" = "$want" ]
 }
 sleep 5
-expect 200 'API health through the proxy' https://kpf.test/api/v1/health
-expect 200 'management sign-in page' https://kpf.test/login
-expect 200 'privacy policy page' https://kpf.test/legal/privacy
-expect 200 'account deletion page' https://kpf.test/legal/account-deletion
+expect 200 'API health through the proxy' "$base/api/v1/health"
+expect 200 'management sign-in page' "$base/login"
+expect 200 'privacy policy page' "$base/legal/privacy"
+expect 200 'account deletion page' "$base/legal/account-deletion"
 # 401 (not 503) shows the web app reaches the API over the private network.
-expect 401 'wrong password, web to API' -H 'origin: https://kpf.test' -H 'content-type: application/json' \
-  --data '{"email":"nobody@kpf.test","password":"not-a-real-password"}' https://kpf.test/bff/auth/login
+expect 401 'wrong password, web to API' -H "origin: $base" -H 'content-type: application/json' \
+  --data '{"email":"nobody@kpf.test","password":"not-a-real-password"}' "$base/bff/auth/login"
 dc exec -T api node apps/api/scripts/create-bootstrap-claim.js --email owner@kpf.test --name 'CI Owner' >/dev/null
 echo 'bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
