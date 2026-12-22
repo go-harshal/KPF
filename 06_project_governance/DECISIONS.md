@@ -806,3 +806,9 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built.** Editable priorities and states, SLA targets, escalation intervals, working-hours calendar and the published ticket policy (PRD 18.3). No timer or auto-escalation runs, as 18.3 requires until a policy is published.
 
+
+## D-0258 — Eight more dashboard cards from the PRD 16.2 list (2026-12-22)
+
+**Decision (mine; extends D-0137, which the owner approved in D-0138).** Added, each needing no business value: repeat customers (two or more counted orders in the period) and orders with a coupon (Marketing too, within its own PIN codes); active customers, registrations approved and rejected (by the day of the decision, an override counted as approved), reopened tickets, average whole hours to resolve a ticket, and whole days since the oldest open ticket was created. A ticket reopened and resolved again is measured from when it was first opened. Management roles who saved their own card selection keep it and can add the new ones from the chooser.
+
+**Not built.** The other PRD 16.2 KPIs: collection, outstanding and refund figures (payments excluded for now), stock values and turnover, pricing and stock-movement counts, campaign, banner and coupon performance, first-response time and reopened-ticket rate, average approval time.

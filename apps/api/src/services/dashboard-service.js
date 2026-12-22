@@ -9,6 +9,7 @@ import { INVENTORY_BALANCES } from '../db/inventory.js';
 import { ORDERS } from '../db/orders.js';
 import { PAYMENTS } from '../db/payments.js';
 import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
+import { USERS_COLLECTION } from '../db/users.js';
 import { parseIfMatch } from '../db/version.js';
 import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
 import { KPI_LIBRARY, kpisFor } from '../reports/kpis.js';
@@ -82,6 +83,18 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         ])
         .toArray(),
     ]);
+    const counted = { ...inRange, status: { $nin: NOT_SALES } };
+    const [repeat, withCoupon] = await Promise.all([
+      orders
+        .aggregate([
+          { $match: counted },
+          { $group: { _id: '$customerUserId', n: { $sum: 1 } } },
+          { $match: { n: { $gte: 2 } } },
+          { $count: 'n' },
+        ])
+        .toArray(),
+      orders.countDocuments({ ...counted, discountPaise: { $gt: 0 } }),
+    ]);
     const by = Object.fromEntries(counts.map((c) => [c._id, c.n]));
     const s = money(sales);
     return {
@@ -91,6 +104,8 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       orders_rejected: by.REJECTED ?? 0,
       orders_cancelled: by.CANCELLED ?? 0,
       orders_completed: by.COMPLETED ?? 0,
+      repeat_customers: repeat[0]?.n ?? 0,
+      orders_with_coupon: withCoupon,
       gross_order_value: num(s.gross),
       discount_given: num(s.discount),
       net_order_value: num(s.net),
@@ -99,6 +114,21 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
   }
   async function managerFigures(range) {
     const created = { $gte: range.from, $lt: range.to };
+    const decided = (...decisions) =>
+      profiles.countDocuments({ 'approval.history': { $elemMatch: { decision: { $in: decisions }, at: created } } });
+    const [active, approved, rejected, reopened, resolution, oldest] = await Promise.all([
+      db.collection(USERS_COLLECTION).countDocuments({ principalType: 'CUSTOMER', accountStatus: 'ACTIVE' }),
+      decided('APPROVED', 'OVERRIDE_APPROVED'),
+      decided('REJECTED'),
+      tickets.countDocuments({ status: 'REOPENED' }),
+      tickets
+        .aggregate([
+          { $match: { resolvedAt: created } },
+          { $group: { _id: null, ms: { $avg: { $subtract: ['$resolvedAt', '$createdAt'] } } } },
+        ])
+        .toArray(),
+      tickets.findOne({ status: { $in: OPEN_TICKET_STATUSES } }, { sort: { createdAt: 1 }, projection: { createdAt: 1 } }),
+    ]);
     const [registrations, pending, open, escalated, opened, resolved] = await Promise.all([
       profiles.countDocuments({ 'approval.status': { $ne: 'DRAFT' }, createdAt: created }),
       profiles.countDocuments({ 'approval.status': 'PENDING' }),
@@ -114,6 +144,12 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       tickets_escalated: escalated,
       tickets_opened: opened,
       tickets_resolved: resolved,
+      active_customers: active,
+      registrations_approved: approved,
+      registrations_rejected: rejected,
+      tickets_reopened: reopened,
+      ticket_resolution_hours: resolution[0] ? Math.floor(resolution[0].ms / 3_600_000) : 0,
+      oldest_open_ticket_days: oldest ? Math.floor((clock().getTime() - oldest.createdAt.getTime()) / 86_400_000) : 0,
     };
   }
 
@@ -141,10 +177,10 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     const row = await prefs.findOne({ userId: user._id });
     const widgets = sortedWidgets(kpisFor(role), row);
     const figures = {
-      ...(widgets.some((k) => k.id.startsWith('orders_') || /_value$|_given$/.test(k.id))
-        ? await orderFigures(orderScope(scope), range)
+      ...(widgets.some((k) => /^dashboard\.(orders|sales)$/.test(k.permissionKey)) ? await orderFigures(orderScope(scope), range) : {}),
+      ...(role !== 'MARKETING' && widgets.some((k) => /^dashboard\.(customers|support)$/.test(k.permissionKey))
+        ? await managerFigures(range)
         : {}),
-      ...(role !== 'MARKETING' && widgets.some((k) => /^(new_|pending_|tickets_)/.test(k.id)) ? await managerFigures(range) : {}),
     };
     return {
       data: {

@@ -232,7 +232,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal(r.json.nextCursor, null);
       assert.ok(r.json.items.every((k) => k.roles.includes(role)));
     }
-    assert.deepEqual(counts, { SUPER_ADMIN: 16, GENERAL_MANAGER: 16, ASSISTANT_MANAGER: 16, MARKETING: 10 });
+    assert.deepEqual(counts, { SUPER_ADMIN: 24, GENERAL_MANAGER: 24, ASSISTANT_MANAGER: 24, MARKETING: 12 });
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
@@ -261,9 +261,11 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       discount_given: 10000,
       net_order_value: 290000,
       average_order_value: 145000,
+      orders_with_coupon: 1,
+      repeat_customers: 0,
     };
     for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
-    assert.equal(r.json.data.widgets.length, 16);
+    assert.equal(r.json.data.widgets.length, 24);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
     assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
@@ -284,10 +286,41 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal(kpi(after, 'tickets_open'), t0 + 1);
     assert.equal(kpi(after, 'tickets_opened') >= 1, true);
     assert.equal(kpi(after, 'new_registrations') >= 1, true);
+    assert.equal(kpi(after, 'active_customers') >= 1, true);
+    assert.equal(kpi(after, 'registrations_approved'), kpi(before, 'registrations_approved'), 'no decision was recorded');
+    // decisions are counted by the day they were made
+    const decision = (d) => ({ decision: d, actorId: new ObjectId(), actorName: 'A', actorRole: 'GENERAL_MANAGER', at: new Date() });
+    await ctx.db
+      .collection('customerProfiles')
+      .updateOne(
+        { 'approval.status': 'APPROVED' },
+        { $push: { 'approval.history': { $each: [decision('REJECTED'), decision('OVERRIDE_APPROVED')] } } },
+      );
+    const decidedNow = await dash('ASSISTANT_MANAGER', '?range=TODAY');
+    assert.equal(kpi(decidedNow, 'registrations_approved'), kpi(before, 'registrations_approved') + 1);
+    assert.equal(kpi(decidedNow, 'registrations_rejected'), kpi(before, 'registrations_rejected') + 1);
+    assert.equal(kpi(after, 'oldest_open_ticket_days'), 0, 'the only open tickets were made just now');
+    // one ticket resolved five and a half hours after it was opened counts as five whole hours
+    const tickets = ctx.db.collection('tickets');
+    await tickets.deleteMany({ status: 'RESOLVED' });
+    const now = new Date();
+    await tickets.insertOne(
+      { status: 'RESOLVED', createdAt: new Date(now.getTime() - 5.5 * 3_600_000), resolvedAt: now },
+      { bypassDocumentValidation: true },
+    );
+    await tickets.insertOne(
+      { status: 'REOPENED', createdAt: new Date(now.getTime() - 3.2 * 86_400_000), resolvedAt: null },
+      { bypassDocumentValidation: true },
+    );
+    const later = await dash('ASSISTANT_MANAGER', '?range=TODAY');
+    assert.equal(kpi(later, 'ticket_resolution_hours'), 5);
+    assert.equal(kpi(later, 'tickets_reopened'), 1);
+    assert.equal(kpi(later, 'oldest_open_ticket_days'), 3);
+    await tickets.deleteMany({ _id: { $exists: true }, title: { $exists: false } });
     const m = await dash('MARKETING');
     assert.equal(m.status, 200);
     assert.equal(
-      m.json.data.widgets.some((w) => /^(new_|pending_|tickets_)/.test(w.id)),
+      m.json.data.widgets.some((w) => /\.(customers|support)$/.test(w.permissionKey)),
       false,
     );
   });
@@ -565,7 +598,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['orders_placed'],
     );
     assert.equal(read.headers.get('etag'), '"2"');
-    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 16, 'another user keeps the defaults');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 24, 'another user keeps the defaults');
     assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
   });
 
