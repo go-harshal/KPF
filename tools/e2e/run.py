@@ -351,7 +351,74 @@ def staff_joins(browser, who, since):
     context.close()
     return found
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+def soon_and_later():
+    now = datetime.now(IST)
+    fmt = '%Y-%m-%dT%H:%M'
+    return (now + timedelta(minutes=2)).strftime(fmt), (now + timedelta(days=30)).strftime(fmt), (now + timedelta(minutes=2)).timestamp()
+
+def publish_from_list(page, watch, state, label):
+    """Publish the draft in a list: the row button, then the confirmation panel."""
+    button(page, re.compile('^Publish'))
+    page.locator('main form button[type=submit]').last.click(); settle(page)
+    step_up(page, state)
+    page.wait_for_timeout(600)
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, label)
+
+def offer_and_advert(page, watch, state):
+    starts, ends, ready = soon_and_later()
+    page.goto(f'{WEB}/portal/offers'); settle(page)
+    button(page, 'New offer')
+    page.fill('#off-name-en', 'Test ten percent'); page.fill('#off-name-hi', 'परीक्षण दस प्रतिशत')
+    page.fill('#off-code', os.environ.get('E2E_CODE', 'TEST10')); page.select_option('#off-type', value='PERCENTAGE'); page.fill('#off-value', '10')
+    page.get_by_label('Trader', exact=True).check()
+    page.get_by_label(re.compile('^455001')).check()
+    page.get_by_label(re.compile('Egg tray')).check()
+    page.fill('#off-from', starts); page.fill('#off-until', ends)
+    page.fill('#off-total', '100'); page.fill('#off-per', '1'); page.fill('#off-cap', '500'); page.select_option('#off-stack', value='EXCLUSIVE')
+    button(page, 'Save'); expect_clean(page, watch, 'offer')
+    publish_from_list(page, watch, state, 'offer publish')
+    advert(page, watch, state, starts, ends, ready)
+
+def advert(page, watch, state, starts, ends, ready):
+    page.goto(f'{WEB}/portal/advertisements'); settle(page)
+    button(page, 'Create advert')
+    page.set_input_files('#ad-picture', str(ROOT / 'apps/web/app/icon.png'))
+    page.wait_for_selector('img.banner-preview')
+    page.fill('#ad-title-en', 'Test banner'); page.fill('#ad-title-hi', 'परीक्षण बैनर')
+    page.fill('#ad-cta-en', 'See offers'); page.fill('#ad-cta-hi', 'ऑफ़र देखें')
+    page.select_option('#ad-dest-type', value='PRODUCT')
+    page.get_by_label(re.compile('Egg tray')).last.check()
+    page.get_by_label('Trader', exact=True).check()
+    page.get_by_label(re.compile('^455001')).check()
+    page.fill('#ad-from', starts); page.fill('#ad-until', ends)
+    button(page, 'Save'); expect_clean(page, watch, 'advert')
+    publish_from_list(page, watch, state, 'advert publish')
+    state['offerStarts'] = ready
+
+def answer_ticket(page, watch, state):
+    page.goto(f'{WEB}/portal/tickets'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    page.locator('main form textarea').first.fill('Reply from the end-to-end run.')
+    button(page, 'Send reply'); expect_clean(page, watch, 'ticket reply')
+
+def open_mail_link(browser, watch_label, path, fill):
+    """A customer taps the link in the mail: the public web page, with no sign-in."""
+    context = browser.new_context(viewport={'width': 390, 'height': 844})
+    page = context.new_page(); watch = Watch(page)
+    page.goto(mail_link('buyer', path, 0)); settle(page)
+    fill(page)
+    page.locator('button[type=submit], main button').first.click(); settle(page)
+    expect_clean(page, watch, watch_label)
+    print(page.locator('main, body').first.inner_text()[:200].replace('\n', ' | '))
+    context.close()
+
 def main(step):
+    if step == 'wait-offer':
+        time.sleep(max(0, json.loads(STATE.read_text()).get('offerStarts', 0) + 62 - time.time()))
+        return
     if step == 'wait-price':
         return wait_for_price(json.loads(STATE.read_text()))
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
@@ -383,6 +450,16 @@ def main(step):
                 print(f'{len(found)} problems')
                 if found:
                     raise SystemExit('pages have problems for this role')
+            if step == 'offers':
+                offer_and_advert(page, watch, state)
+            if step == 'advert':
+                advert(page, watch, state, *soon_and_later())
+            if step == 'answer-ticket':
+                answer_ticket(page, watch, state)
+            if step == 'customer-reset':
+                def fill(pg):
+                    pg.fill('#pr-password', NEW_PASSWORD); pg.fill('#pr-confirm', NEW_PASSWORD)
+                open_mail_link(browser, 'customer password reset page', '/account/reset-password', fill)
             if step == 'content':
                 content(page, watch)
             if step == 'approve-customer':

@@ -14,6 +14,9 @@ export function checkNewPassword({ password, confirm }) {
 }
 
 /** The text key for a failed public request. */
+/** The customer reset (contract: PasswordResetRequest) names the field `token`; the staff one (recovery-rules.js) names it `resetToken`. */
+export const customerResetBody = ({ token, password }) => ({ token: String(token), newPassword: String(password) });
+
 export function publicFailure(status, code) {
   if (status === 0) return 'network';
   if (status === 429) return 'slow';

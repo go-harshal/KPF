@@ -688,4 +688,8 @@ Marketing PIN assignment screen A07 with a read operation, contract draft.57 (D-
 **D-0239 (2026-12-22).** First end-to-end run on the real stack. Two launch blockers found and fixed: a product could not be published
 (no way to choose served PIN codes), and the farm location could not be saved the first time. Product pictures added to portal and app.
 The journey now runs from an empty database up to an approved order and is a CI job. It stops at "payment pending" (cash and invoices not
-built). CI result pending.
+built). CI run 51009024463 passed.
+
+**D-0240 (2026-12-22).** Third fault found end to end and fixed: a customer could not set a new password from the reset e-mail link in a
+browser. The journey now also covers coupon, advertisement, support ticket and customer password reset. CI result pending.
+

@@ -646,3 +646,9 @@ of which would have stopped the launch:
 
 Observed and left as it is: a price rule cannot be published once its start time has passed, so a price that should apply at once has to
 be given a start a few minutes ahead. This is the existing prospective-pricing rule; changing it is a business choice.
+
+## D-0240 — Customer password reset from the e-mail link was broken (2026-12-22)
+The public web page a customer reaches from the reset e-mail sent `resetToken`; the contract for the customer operation names the field
+`token` (the staff operation is the one that says `resetToken`). Every attempt was refused with 422. Pasting the link into the app
+worked. Fixed, with a test that reads the field names from the contract. Found by extending the end-to-end journey, which now also
+covers a coupon applied in the app, an advertisement on the home screen, a support ticket with a staff reply and this reset.

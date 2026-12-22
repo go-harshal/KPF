@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkNewPassword, draftPatch, publicFailure, readPublicToken, submitBody } from '../lib/public-rules.js';
+import { checkNewPassword, draftPatch, publicFailure, readPublicToken, submitBody, customerResetBody } from '../lib/public-rules.js';
 
 test('P1-561 the public pages read the token only from after "#", check the password and name what went wrong', () => {
   assert.equal(readPublicToken('#token=' + 'a'.repeat(43)), 'a'.repeat(43));
@@ -25,4 +26,14 @@ test('P1-562 only changed details are sent, and the sign-up is sent with the acc
     consent: { accepted: true, termsVersion: '2', privacyNoticeVersion: '1', language: 'hi' },
     expectedVersion: 3,
   });
+});
+
+test('the customer password reset sends the fields the contract names (the page once sent the staff field name and was refused)', async () => {
+  const contract = JSON.parse(
+    await readFile(new URL('../../../03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.json', import.meta.url), 'utf8'),
+  );
+  const schema = contract.components.schemas.PasswordResetRequest;
+  const body = customerResetBody({ token: 't'.repeat(43), password: 'p'.repeat(14) });
+  assert.deepEqual(Object.keys(body).sort(), [...schema.required].sort());
+  assert.equal(body.token, 't'.repeat(43));
 });

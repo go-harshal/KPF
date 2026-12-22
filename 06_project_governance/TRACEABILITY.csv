@@ -439,3 +439,4 @@ REQ-deployment,"Production packaging: container images, HTTPS proxy, settings te
 REQ-android-release,"Android release build with the server address, version and the owner's signing key taken from a settings file",Blueprint 10; Google Play,apps/mobile/scripts/build-release.js,P1-571; P1-572; P1-573,implemented,"No signed build has been made: there is no key and no domain yet. iOS release not covered"
 REQ-A07,"Super Admin gives, changes and ends the PIN codes of each Marketing user",Blueprint 5.3.5; screen A07,apps/web/components/PinAssignments.js,P1-574; P1-575; P1-576,implemented,"Not yet tried in a browser"
 D-0239,"Served PIN codes and pictures on the product form; location first save",PRD 6 and 11,apps/web/components/ProductForm.js,P1-577;P1-578;P1-579;P1-580,implemented,Found by the end-to-end run
+D-0240,"Customer password reset from the e-mail link",PRD 7.2,apps/web/components/PublicReset.js,P1-582;P1-583,implemented,Found by the end-to-end run

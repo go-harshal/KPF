@@ -57,6 +57,15 @@ app order
 portal approve-order
 app track
 portal tour
+portal offers
+app support
+portal answer-ticket
+app support-read
+portal wait-offer
+app offer
+app forgot
+portal customer-reset
+app signin-new
 portal staff gm
 portal staff am
 portal staff mk

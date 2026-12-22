@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { useLinkToken } from '../lib/use-link-token.js';
 import { messages } from '../lib/i18n.js';
-import { checkNewPassword, publicFailure, readPublicToken } from '../lib/public-rules.js';
+import { checkNewPassword, customerResetBody, publicFailure, readPublicToken } from '../lib/public-rules.js';
 import { call } from './public-fetch.js';
 
 export default function PublicReset({ lang }) {
@@ -30,7 +30,7 @@ export default function PublicReset({ lang }) {
     if (problem) return setError(t[`pub_chk_${problem}`]);
     setBusy(true);
     setError('');
-    const res = await call('/bff/auth/customer-reset', { body: { resetToken: token.current, newPassword: v.password } });
+    const res = await call('/bff/auth/customer-reset', { body: customerResetBody({ token: token.current, password: v.password }) });
     setBusy(false);
     if (res.ok) {
       token.current = '';

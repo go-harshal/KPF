@@ -17,7 +17,7 @@ const API = process.env.E2E_API ?? 'http://127.0.0.1:3000/api/v1';
 const MAIL = process.env.E2E_MAIL ?? 'http://127.0.0.1:8025';
 const STAGE = process.env.E2E_STAGE ?? 'register';
 const EMAIL = process.env.E2E_EMAIL ?? 'buyer@kpf.test';
-const PASSWORD = 'copper meadow window 2026 kettle';
+const PASSWORD = process.env.E2E_PASSWORD ?? 'copper meadow window 2026 kettle';
 const problems = [];
 
 /** `fetch` over node:http, so the real client code talks to the real server. */
@@ -88,11 +88,23 @@ async function start() {
   return renderer;
 }
 
-async function signIn(renderer) {
+async function signIn(renderer, password = PASSWORD) {
   await press(renderer, 'welcome-sign-in');
   await type(renderer, 'login-identifier', EMAIL);
-  await type(renderer, 'login-password', PASSWORD);
+  await type(renderer, 'login-password', password);
   await press(renderer, 'login-submit');
+}
+async function pressLabelled(renderer, label) {
+  const match = () => pressable(renderer, p => p.accessibilityLabel === label || p.label === label);
+  await until(renderer, label, () => match().length > 0);
+  await ReactTestRenderer.act(async () => match()[0].props.onPress());
+  await pause(100);
+}
+async function openEggs(renderer) {
+  await press(renderer, 'home-catalogue');
+  await until(renderer, 'the product', () => textOf(renderer).includes('Egg tray (30)'));
+  const [card] = pressable(renderer, p => String(p.testID ?? '').startsWith('product-') && String(p.accessibilityLabel ?? '').startsWith('Egg tray'));
+  await ReactTestRenderer.act(async () => card.props.onPress());
 }
 
 const mailTo = async () => {
@@ -162,6 +174,73 @@ const stages = {
     await press(renderer, 'checkout-place');
     await shown(renderer, 'placed-number');
     console.log('ORDER', textOf(renderer).slice(-400));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  // A published code and banner, in the cart and on the home screen.
+  async offer() {
+    const renderer = await start();
+    await signIn(renderer);
+    await shown(renderer, 'home-banner-image');
+    expect(textOf(renderer)).toContain('Test banner');
+    await openEggs(renderer);
+    await type(renderer, 'product-quantity', '1');
+    await press(renderer, 'product-add');
+    await press(renderer, 'product-view-cart');
+    await shown(renderer, 'cart-total');
+    await type(renderer, 'cart-code', process.env.E2E_CODE ?? 'TEST10');
+    await press(renderer, 'cart-code-apply');
+    await shown(renderer, 'cart-discount');
+    // ten percent of the subtotal, as the server priced it
+    const rupees = label => Number(textOf(renderer).match(new RegExp(`${label}\\s+−?\\s*₹([\\d,.]+)`))[1].replace(/,/g, ''));
+    expect(rupees('Coupon discount')).toBeCloseTo(rupees('Subtotal') / 10, 2);
+    expect(rupees('Total')).toBeCloseTo(rupees('Subtotal') * 0.9, 2);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  async support() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-support');
+    await press(renderer, 'support-new');
+    await type(renderer, 'supportform-title', 'Question from the end-to-end run');
+    await type(renderer, 'supportform-description', 'This is a made-up question, used only for testing.');
+    await press(renderer, 'supportform-submit');
+    await shown(renderer, 'ticket-title');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  async 'support-read'() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-support');
+    await until(renderer, 'the ticket', () => textOf(renderer).includes('Question from the end-to-end run'));
+    const [row] = pressable(renderer, p => String(p.testID ?? '').startsWith('ticket-'));
+    await ReactTestRenderer.act(async () => row.props.onPress());
+    await until(renderer, 'the reply', () => textOf(renderer).includes('Reply from the end-to-end run.'));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  // Asks for a reset link; the link is then opened in a browser (run.py customer-reset).
+  async forgot() {
+    const renderer = await start();
+    await press(renderer, 'welcome-sign-in');
+    await pressLabelled(renderer, 'Forgot password?');
+    await type(renderer, 'reset-email', EMAIL);
+    await press(renderer, 'reset-send');
+    let link;
+    for (let i = 0; i < 100 && !link; i += 1) {
+      link = (await mailTo()).map(m => m.text.match(/https?:\/\/\S+reset-password\S*/)?.[0]).find(Boolean);
+      if (!link) await pause(200);
+    }
+    expect(link).toBeTruthy();
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  async 'signin-new'() {
+    const renderer = await start();
+    await signIn(renderer, 'silver teapot mountain 2026 ribbon');
+    await shown(renderer, 'home-greeting');
     await ReactTestRenderer.act(async () => renderer.unmount());
   },
 
