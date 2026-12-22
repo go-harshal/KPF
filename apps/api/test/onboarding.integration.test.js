@@ -11,6 +11,7 @@ import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
+import { stubBreachCheck } from './helpers/breach-stub.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -60,7 +61,16 @@ describe('onboarding review and the customer own profile on a real replica set',
             }
           : null,
     };
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
+    const app = buildApp({
+      env,
+      db: ctx.db,
+      client: ctx.client,
+      geography,
+      version: 'test',
+      responseCheck: conformance.middleware,
+      log,
+      breachCheck: stubBreachCheck(['a leaked buyer passphrase 66']),
+    });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -1769,6 +1779,7 @@ describe('onboarding review and the customer own profile on a real replica set',
       const weak = await change(c.token, PASSWORD, 'password1234');
       assert.equal(weak.status, 422, JSON.stringify(weak.json));
       assert.equal(weak.json.code, 'PASSWORD_REJECTED');
+      assert.equal((await change(c.token, PASSWORD, 'a leaked buyer passphrase 66')).json.code, 'PASSWORD_REJECTED', 'breach list');
       const same = await change(c.token, PASSWORD, PASSWORD);
       assert.equal(same.status, 422);
       assert.equal(same.json.code, 'PASSWORD_REJECTED');

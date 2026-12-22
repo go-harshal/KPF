@@ -13,6 +13,7 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
 | MongoDB | Managed replica set (for example MongoDB Atlas, Mumbai) with backups switched on. Allow only the server's address. |
 | E-mail | An SMTP account and a sender address on your domain, with SPF and DKIM set up as the provider describes. |
 | Software | Docker Engine with the Compose plugin, and git. |
+| Outbound access | HTTPS to `api.pwnedpasswords.com` when `PASSWORD_BREACH_CHECK=hibp` (the breached-password check). If it cannot be reached, passwords are accepted on the other rules and the log says so. |
 
 ## First start
 

@@ -17,6 +17,7 @@ import { createBootstrapClaim } from '../src/services/bootstrap-service.js';
 import { createMfaResetService } from '../src/services/mfa-reset-service.js';
 import { hashPassword } from '../src/security/passwords.js';
 import { createCaptureTransport } from '../src/email/outbox.js';
+import { stubBreachCheck } from './helpers/breach-stub.js';
 import { purgeUnverifiedRegistrations, sendQueuedEmails } from '../src/worker/jobs.js';
 
 const URI = process.env.MONGODB_URI;
@@ -25,6 +26,8 @@ if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
 }
 
 const PASSWORD = 'correct horse battery staple 7';
+// Long enough and not obvious, but the stand-in breach service knows it.
+const LEAKED = 'a leaked but long passphrase 88';
 const DAY = 86400 * 1000;
 
 describe('accounts, sessions, MFA, bank number and purge on a real replica set', { skip: URI ? false : 'MONGODB_URI not set' }, () => {
@@ -63,7 +66,16 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
             }
           : null,
     };
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, geography, version: 'test', responseCheck: conformance.middleware, log });
+    const app = buildApp({
+      env,
+      db: ctx.db,
+      client: ctx.client,
+      geography,
+      version: 'test',
+      responseCheck: conformance.middleware,
+      log,
+      breachCheck: stubBreachCheck([LEAKED]),
+    });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -230,6 +242,14 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       assert.equal(foreign.status, 422);
     });
 
+    test('a password from a public breach list is refused at registration and no account is made', async () => {
+      const body = registration({ password: LEAKED });
+      const r = await call('POST', '/auth/customer/register', { body });
+      assert.equal(r.status, 422, JSON.stringify(r.json));
+      assert.equal(r.json.code, 'PASSWORD_REJECTED');
+      assert.equal(await users().countDocuments({ emailKey: body.email }), 0);
+    });
+
     test('forgot password answers the same for known and unknown addresses; reset signs the person out everywhere', async () => {
       const body = registration();
       await call('POST', '/auth/customer/register', { body });
@@ -251,6 +271,10 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
 
       const weak = await call('POST', '/auth/password/reset', { body: { token: resetToken, newPassword: 'short' } });
       assert.equal(weak.status, 422);
+      // A password from a public breach list is refused and the link stays usable (SEC-045).
+      const leaked = await call('POST', '/auth/password/reset', { body: { token: resetToken, newPassword: LEAKED } });
+      assert.equal(leaked.status, 422);
+      assert.equal(leaked.json.code, 'PASSWORD_REJECTED');
       const newPassword = 'another long passphrase 42';
       const done = await call('POST', '/auth/password/reset', { body: { token: resetToken, newPassword } });
       assert.equal(done.status, 200);
@@ -537,6 +561,10 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
         body: { email: adminEmail, setupToken: claim.token, newPassword: `${adminEmail.split('@')[0]}-1234`, deviceName: 'laptop' },
       });
       assert.equal(weak.status, 422, 'a weak password does not burn the one-time token');
+      const leaked = await call('POST', '/auth/admin/bootstrap/claim', {
+        body: { email: adminEmail, setupToken: claim.token, newPassword: LEAKED, deviceName: 'laptop' },
+      });
+      assert.equal(leaked.status, 422, 'nor does a breached one');
       const ok = await call('POST', '/auth/admin/bootstrap/claim', {
         body: { email: adminEmail, setupToken: claim.token, newPassword: adminPassword, deviceName: 'laptop' },
       });

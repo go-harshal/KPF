@@ -105,6 +105,7 @@ import { createPublicAccountService } from './services/public-account-service.js
 import { createSessionService } from './services/session-service.js';
 import { createScanner } from './uploads/scanner.js';
 import { createFileStorage } from './uploads/storage.js';
+import { createBreachCheck } from './security/breach-check.js';
 
 export function buildApp({
   env,
@@ -116,12 +117,13 @@ export function buildApp({
   geography, // optional stand-in for the registration check only ({ resolveServiceableAddress }); tests use it
   storage = createFileStorage({ rootDir: env.assetStorageDir }),
   scanner = createScanner(env.uploadScanner),
+  breachCheck = createBreachCheck({ mode: env.passwordBreachCheck, log }),
   version,
   responseCheck,
 }) {
   const auth = createAuthService({ db, config: env, clock, log });
   const mfa = createMfaService({ db, config: env, clock, auth });
-  const bootstrap = createBootstrapService({ db, config: env, clock, auth });
+  const bootstrap = createBootstrapService({ db, config: env, clock, auth, breachCheck });
   const outbox = createOutbox({ db, clock });
   // Nothing is served until a Super Admin (or the import tool) adds places: the master starts empty. The pending-orders guard is
   // the stand-in named in services/geography-service.js (SEC-059) until the orders module exists.
@@ -137,17 +139,26 @@ export function buildApp({
     outbox,
     log,
   });
-  const accounts = createPublicAccountService({ client, db, config: env, clock, outbox, auth, geography: geography ?? geographyService });
+  const accounts = createPublicAccountService({
+    client,
+    db,
+    config: env,
+    clock,
+    outbox,
+    auth,
+    geography: geography ?? geographyService,
+    breachCheck,
+  });
   const drafts = createDraftService({ client, db, clock, geography: geography ?? geographyService });
-  const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts });
+  const handoffs = createHandoffService({ client, db, config: env, clock, outbox, drafts, breachCheck });
   const pinAssignments = createPinAssignmentService({ client, db, clock });
   const customerSelf = createCustomerSelfService({ client, db, clock });
-  const customerPassword = createCustomerPasswordService({ db, auth, outbox, clock, log });
+  const customerPassword = createCustomerPasswordService({ db, auth, outbox, clock, log, breachCheck });
   const addressBook = createAddressService({ client, db, clock, geography: geography ?? geographyService });
   const activationIssuer = createActivationIssuer({ db, config: env, outbox, clock });
   const userAdmin = createUserAdminService({ client, db, clock, activation: activationIssuer });
-  const baseStaffInvites = createStaffInviteService({ client, db, activation: activationIssuer, clock });
-  const staffRecovery = createStaffRecoveryService({ client, db, config: env, outbox, clock });
+  const baseStaffInvites = createStaffInviteService({ client, db, activation: activationIssuer, clock, breachCheck });
+  const staffRecovery = createStaffRecoveryService({ client, db, config: env, outbox, clock, breachCheck });
   const catalogueMasters = createCatalogueMastersService({ client, db, clock });
   const productService = createProductService({ client, db, clock });
   const priceRuleService = createPriceRuleService({ client, db, clock });

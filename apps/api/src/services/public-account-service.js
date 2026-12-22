@@ -16,11 +16,21 @@ import { runInTransaction } from '../db/transaction.js';
 import { hashPassword } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { buildCustomerRecords, insertCustomerRecords } from './customer-records.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const MINUTE = 60 * 1000;
 const RESET_STATUSES = ['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED'];
 
-export function createPublicAccountService({ client, db, config, clock = () => new Date(), outbox, auth, geography }) {
+export function createPublicAccountService({
+  breachCheck = createBreachCheck(),
+  client,
+  db,
+  config,
+  clock = () => new Date(),
+  outbox,
+  auth,
+  geography,
+}) {
   const users = db.collection('users');
   const verifyTokens = db.collection('emailVerificationTokens');
   const resetTokens = db.collection('passwordResetTokens');
@@ -59,6 +69,7 @@ export function createPublicAccountService({ client, db, config, clock = () => n
         'Password not accepted',
         `Choose a longer, less common password (${pw.problems.join(', ')}).`,
       );
+    await breachCheck.assertNotBreached(body.password);
     const placeCopies = await geography.resolveServiceableAddress(body.address);
     if (placeCopies === null) throw new ApiError(422, 'PIN_NOT_SERVICEABLE', 'PIN code not served', 'We do not serve this PIN code yet.');
     const language = body.consent.language;
@@ -213,6 +224,7 @@ export function createPublicAccountService({ client, db, config, clock = () => n
         'Password not accepted',
         `Choose a longer, less common password (${pw.problems.join(', ')}).`,
       );
+    await breachCheck.assertNotBreached(newPassword);
     const t = now();
     const tok = await resetTokens.findOneAndUpdate(
       { tokenHash: sha256Hex(token), usedAt: null, expiresAt: { $gt: t } },

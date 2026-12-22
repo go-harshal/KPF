@@ -1096,3 +1096,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** The existing adjustment request takes a kind: adjustment (default), wastage or stock issue. Wastage and issue only remove stock. They follow the same rule as an adjustment: a second person approves, and stock never goes below zero. The movement list shows the kind. The dashboard figure "stock adjustments" counts all of them.
 
 **Not covered.** Separate dashboard figures for wastage and issue; stock transfer (one location only).
+
+## D-0288 — Passwords from public breach lists are refused (2026-12-22)
+
+**Requirement.** PRD 21.3 asks for a security score of 9.0 of 10 before release; the security checklist and SEC-045 listed the missing breach check as an open item. OWASP and NIST 800-63B, which D-0091 already follows, recommend it.
+
+**Decision (mine).** Every place that sets a password (registration, reset, change, assisted sign-up hand-off, staff invitation, staff recovery, Super Admin claim) also asks the Pwned Passwords range service. Only the first 5 characters of the password's SHA-1 are sent. The answer is the same `PASSWORD_REJECTED` code and on-screen words as for a common password. If the service does not answer within 2 seconds the password is accepted on the other rules, so an outage does not stop sign-up or recovery. `PASSWORD_BREACH_CHECK` is `none` by default and `hibp` in the production env example.
+
+**Not covered.** A bundled offline list; rechecking existing passwords. The privacy notice reviewer should know the server calls an outside service, although no personal data is sent.

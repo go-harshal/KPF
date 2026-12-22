@@ -11,6 +11,7 @@ import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
+import { stubBreachCheck } from './helpers/breach-stub.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -46,7 +47,15 @@ describe('staff password recovery on a real replica set', { skip: URI ? false : 
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-staff-recovery' });
     await ensureCollections(ctx.db);
     env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log });
+    const app = buildApp({
+      env,
+      db: ctx.db,
+      client: ctx.client,
+      version: 'test',
+      responseCheck: conformance.middleware,
+      log,
+      breachCheck: stubBreachCheck(['a leaked staff passphrase 55']),
+    });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -285,6 +294,7 @@ describe('staff password recovery on a real replica set', { skip: URI ? false : 
       const byName = await reset(token, 'ashaverma-2026-x');
       assert.equal(byName.status, 422);
       assert.equal(byName.json.code, 'PASSWORD_REJECTED');
+      assert.equal((await reset(token, 'a leaked staff passphrase 55')).json.code, 'PASSWORD_REJECTED', 'breach list');
       const common = await reset(token, 'kunalpoultryfarms');
       assert.equal(common.status, 422);
       assert.equal(common.json.code, 'PASSWORD_REJECTED');

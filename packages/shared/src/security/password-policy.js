@@ -1,7 +1,7 @@
 // Password rules (PRD 7.2 names Argon2id for storage but no composition rules). My proposal, approved by the owner on
 // 2026-12-08 18:25 IST: length is the rule that matters (OWASP and NIST 800-63B), no forced character classes, and a
-// refusal list for the obvious. LIMIT: there is no check against a breached-password list; that needs a service or a large
-// data file and is not built (SEC-045).
+// refusal list for the obvious. The check against public breach lists needs a
+// network call, so it is in the API (apps/api/src/security/breach-check.js, D-0288), not in this pure function.
 export const PASSWORD_MIN = 12; // customers, password reset (contract minLength 12)
 export const PASSWORD_MIN_SUPER_ADMIN = 14; // bootstrap claim (contract minLength 14)
 export const PASSWORD_MIN_MANAGEMENT = 14; // staff activation claim, every management role (D-0188; contract minLength 14)

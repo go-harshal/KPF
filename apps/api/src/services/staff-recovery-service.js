@@ -15,6 +15,7 @@ import { runInTransaction } from '../db/transaction.js';
 import { hashPassword } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { STAFF_RESET } from './staff-activation.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const MINUTE = 60 * 1000;
 
@@ -26,7 +27,7 @@ const linkInvalid = () =>
     'The link is not valid, has expired, or was already used. Ask for a new one.',
   );
 
-export function createStaffRecoveryService({ client, db, config, outbox, clock = () => new Date() }) {
+export function createStaffRecoveryService({ breachCheck = createBreachCheck(), client, db, config, outbox, clock = () => new Date() }) {
   const users = db.collection('users');
   const claims = db.collection('activationClaims');
   const sessions = db.collection('authSessions');
@@ -107,6 +108,7 @@ export function createStaffRecoveryService({ client, db, config, outbox, clock =
       const live = (t) => ({ tokenHash, purpose: STAFF_RESET, usedAt: null, expiresAt: { $gt: t } });
       // A cheap look first, so a made-up link costs one query and no password hashing.
       if (!tokenHash || !(await claims.findOne(live(clock()), { projection: { _id: 1 } }))) throw linkInvalid();
+      await breachCheck.assertNotBreached(newPassword);
       const passwordHash = await hashPassword(newPassword);
       return runInTransaction(client, async (session) => {
         const t = clock();

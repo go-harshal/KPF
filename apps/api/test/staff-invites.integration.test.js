@@ -11,6 +11,7 @@ import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
+import { stubBreachCheck } from './helpers/breach-stub.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -43,7 +44,15 @@ describe('staff invitations on a real replica set', { skip: URI ? false : 'MONGO
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-staff-invites' });
     await ensureCollections(ctx.db);
     const env = loadEnv({ NODE_ENV: 'test', TRUST_PROXY_HOPS: '1' });
-    const app = buildApp({ env, db: ctx.db, client: ctx.client, version: 'test', responseCheck: conformance.middleware, log });
+    const app = buildApp({
+      env,
+      db: ctx.db,
+      client: ctx.client,
+      version: 'test',
+      responseCheck: conformance.middleware,
+      log,
+      breachCheck: stubBreachCheck(['a leaked staff passphrase 55']),
+    });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -336,6 +345,7 @@ describe('staff invitations on a real replica set', { skip: URI ? false : 'MONGO
       const common = await claim(body.email, token, 'kunalpoultryfarms');
       assert.equal(common.status, 422);
       assert.equal(common.json.code, 'PASSWORD_REJECTED');
+      assert.equal((await claim(body.email, token, 'a leaked staff passphrase 55')).json.code, 'PASSWORD_REJECTED', 'breach list');
       assert.equal((await claims().findOne({ userId: new ObjectId(u.id) })).usedAt, null, 'a refused password leaves the link usable');
       assert.equal((await users().findOne({ _id: new ObjectId(u.id) })).accountStatus, 'PENDING_ACTIVATION');
 

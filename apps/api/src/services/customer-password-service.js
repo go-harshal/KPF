@@ -5,11 +5,19 @@
 import { ApiError, passwordPolicy } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { hashPassword, verifyPassword } from '../security/passwords.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const rejected = (problems) =>
   new ApiError(422, 'PASSWORD_REJECTED', 'Password not accepted', `Choose a longer, less common password (${problems.join(', ')}).`);
 
-export function createCustomerPasswordService({ db, auth, outbox, clock = () => new Date(), log = () => {} }) {
+export function createCustomerPasswordService({
+  breachCheck = createBreachCheck(),
+  db,
+  auth,
+  outbox,
+  clock = () => new Date(),
+  log = () => {},
+}) {
   const users = db.collection('users');
   const sessions = db.collection('authSessions');
 
@@ -28,6 +36,7 @@ export function createCustomerPasswordService({ db, auth, outbox, clock = () => 
     const check = passwordPolicy.checkPassword(next, { email: fresh.emailKey, mobileKey: fresh.mobileKey, fullName: fresh.fullName });
     if (!check.ok) throw rejected(check.problems);
     if (next === current) throw rejected(['SAME_AS_CURRENT']);
+    await breachCheck.assertNotBreached(next);
 
     const at = clock();
     await users.updateOne(

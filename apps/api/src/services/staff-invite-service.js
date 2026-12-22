@@ -21,6 +21,7 @@ import { hashPassword } from '../security/passwords.js';
 import { sha256Hex } from '../security/tokens.js';
 import { STAFF_INVITE } from './staff-activation.js';
 import { toManagementUserResource } from './user-admin-service.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const OP_CREATE = 'post_admin_users';
 const OP_RESEND = 'post_admin_users_id_activation_resend';
@@ -43,7 +44,7 @@ const maskEmail = (e) => {
 };
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 
-export function createStaffInviteService({ client, db, activation, clock = () => new Date() }) {
+export function createStaffInviteService({ breachCheck = createBreachCheck(), client, db, activation, clock = () => new Date() }) {
   const users = db.collection('users');
   const claims = db.collection('activationClaims');
 
@@ -255,6 +256,7 @@ export function createStaffInviteService({ client, db, activation, clock = () =>
       const live = (t) => ({ tokenHash, emailKey: key, purpose: STAFF_INVITE, usedAt: null, expiresAt: { $gt: t } });
       // A cheap look first, so a made-up link costs one query and no password hashing.
       if (!key || !tokenHash || !(await claims.findOne(live(clock()), { projection: { _id: 1 } }))) throw linkInvalid();
+      await breachCheck.assertNotBreached(newPassword);
       const passwordHash = await hashPassword(newPassword);
       return runInTransaction(client, async (session) => {
         const t = clock();

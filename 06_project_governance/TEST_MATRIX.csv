@@ -727,3 +727,7 @@ P1-674,PRD-19.1,Imports,An opening balance row is read in plain words and nothin
 P1-675,PRD-19.1,Imports,The web portal offers the opening balance file with its columns and words in both languages (D-0286),awaiting the CI run,unit,NOT RUN,apps/web/test/import-rules.test.js
 P1-676,PRD-11.2,Inventory,"Wastage is its own movement kind, only removes stock and needs a second person (D-0287)",awaiting the CI run,integration,NOT RUN,apps/api/test/inventory.integration.test.js
 P1-677,PRD-11.2,Inventory,The web form asks for the kind and refuses wastage that adds stock (D-0287),awaiting the CI run,unit,NOT RUN,apps/web/test/stock-entry.test.js
+P1-678,SEC-045,Passwords,Only five characters of a hash leave the server; a listed password is refused; padding rows are not matches (D-0288),awaiting the CI run,unit,NOT RUN,apps/api/test/breach-check.test.js
+P1-679,SEC-045,Passwords,An unreachable or slow breach service does not block the person and the log holds no password or hash (D-0288),awaiting the CI run,unit,NOT RUN,apps/api/test/breach-check.test.js
+P1-680,SEC-045,Passwords,Registration and reset and Super Admin claim refuse a breached password without creating an account or using up a link (D-0288),awaiting the CI run,integration,NOT RUN,apps/api/test/accounts.integration.test.js
+P1-681,SEC-045,Passwords,Staff invitation and recovery and assisted sign-up and password change refuse a breached password (D-0288),awaiting the CI run,integration,NOT RUN,apps/api/test/staff-invites.integration.test.js

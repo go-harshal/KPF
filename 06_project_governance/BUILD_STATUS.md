@@ -784,3 +784,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0286 (2026-12-22).** Customer opening balances can be imported (PRD 19.1); contract draft.79. The end-to-end journey, with new statement steps, passed on the D-0285 code. CI result pending.
 
 **D-0287 (2026-12-22).** Wastage and stock issue can be recorded (PRD 11.2); contract draft.80. CI result pending.
+
+**D-0288 (2026-12-22).** Passwords from public breach lists are refused at every place a password is set (SEC-045), switched by `PASSWORD_BREACH_CHECK`. Security self-score 8.15 against the 9.0 gate. CI result pending.

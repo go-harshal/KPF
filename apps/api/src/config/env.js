@@ -191,6 +191,9 @@ export function loadEnv(source = process.env) {
     if (!/^\d+$/.test(String(clamdPortRaw)) || clamdPort < 1 || clamdPort > 65535)
       errors.push('CLAMD_PORT must be an integer from 1 to 65535');
   }
+  // Refuse passwords found in public breach lists (D-0288). `hibp` calls api.pwnedpasswords.com with 5 characters of a hash.
+  const passwordBreachCheck = source.PASSWORD_BREACH_CHECK ?? 'none';
+  if (!['none', 'hibp'].includes(passwordBreachCheck)) errors.push('PASSWORD_BREACH_CHECK must be none or hibp');
   if (errors.length) throw new Error('Invalid environment:\n- ' + errors.join('\n- '));
   return Object.freeze({
     nodeEnv,
@@ -211,6 +214,7 @@ export function loadEnv(source = process.env) {
     emailFromAddress,
     smtp,
     razorpay,
+    passwordBreachCheck,
     grievance,
     privacyRequestDueDays,
     trustProxyHops,

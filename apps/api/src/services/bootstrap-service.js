@@ -10,6 +10,7 @@ import { ApiError, passwordPolicy, uniquenessKeys } from '@kpf/shared';
 import { hashPassword } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { toUserResource } from './auth-service.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const SECOND = 1000;
 export const claimInvalid = () =>
@@ -33,7 +34,7 @@ export async function createBootstrapClaim({ db, config, email, fullName, clock 
   return { token, expiresAt: new Date(t.getTime() + config.sessions.bootstrapClaimSeconds * SECOND) };
 }
 
-export function createBootstrapService({ db, clock = () => new Date(), auth }) {
+export function createBootstrapService({ breachCheck = createBreachCheck(), db, clock = () => new Date(), auth }) {
   const claims = db.collection('activationClaims');
   const users = db.collection('users');
 
@@ -50,6 +51,7 @@ export function createBootstrapService({ db, clock = () => new Date(), auth }) {
         'Password not accepted',
         `Choose a longer, less common password (${checked.problems.join(', ')}).`,
       );
+    await breachCheck.assertNotBreached(newPassword);
     // One answer for every claim problem, so the response does not say which part was wrong.
     // Mark the claim used first, atomically: a second request with the same token finds nothing.
     const row = emailKey

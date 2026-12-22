@@ -20,6 +20,7 @@ import { hashPassword } from '../security/passwords.js';
 import { randomToken, sha256Hex } from '../security/tokens.js';
 import { buildConsentRecord } from './customer-records.js';
 import { toOnboardingResource } from './onboarding-service.js';
+import { createBreachCheck } from '../security/breach-check.js';
 
 const HEX24 = /^[0-9a-f]{24}$/i;
 const objectIdOf = (v) => (typeof v === 'string' && HEX24.test(v) ? new ObjectId(v) : null);
@@ -30,7 +31,7 @@ const sessionEnded = () =>
 const iso = (d) => (d ? d.toISOString() : undefined);
 const present = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined && v !== null));
 
-export function createHandoffService({ client, db, config, clock = () => new Date(), outbox, drafts }) {
+export function createHandoffService({ breachCheck = createBreachCheck(), client, db, config, clock = () => new Date(), outbox, drafts }) {
   const users = db.collection('users');
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
@@ -376,6 +377,7 @@ export function createHandoffService({ client, db, config, clock = () => new Dat
           'Password not accepted',
           `Choose a longer, less common password (${pw.problems.join(', ')}).`,
         );
+      await breachCheck.assertNotBreached(body.password);
       const passwordHash = await hashPassword(body.password); // slow on purpose: kept outside the transaction
       const t = now();
       return runInTransaction(client, async (session) => {
