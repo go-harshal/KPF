@@ -319,7 +319,9 @@ export function createExportService({
         { name: 'By PIN code', widths: [24, 10, 16, 16, 16], rows: split('PIN_CODE', 'PIN code') },
         ...[
           ['PRODUCT', 'Product'],
+          ['VARIANT', 'Variant'],
           ['CATEGORY', 'Category'],
+          ['PRICING_CLASS', 'Pricing class'],
           ['CUSTOMER', 'Customer'],
           ['DISTRICT', 'District'],
           ['TALUKA', 'Taluka'],

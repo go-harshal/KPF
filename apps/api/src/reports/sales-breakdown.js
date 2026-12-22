@@ -1,8 +1,10 @@
-// The further dimensions of the sales reports (PRD 16.4; D-0260): product, category, customer, Taluka, District, the Marketing member
-// who onboarded the customer and that member's reporting manager. Orders are the ones the report already counts (same filter).
-// A product line carries its own amounts; category, Taluka and District are read from the product and the saved address as they are
-// now. One farm and no branches or warehouses, so those dimensions are not shown.
-import { CATEGORIES, PRODUCTS } from '../db/catalogue.js';
+// The further dimensions of the sales reports (PRD 16.2 and 16.4; D-0260, D-0309): product, variant, category, pricing class, customer,
+// Taluka, District, the Marketing member who onboarded the customer and that member's reporting manager. Orders are the ones the report
+// already counts (same filter). A product line carries its own amounts; category, Taluka and District are read from the product and the
+// saved address as they are now; the pricing class is that of the price rule the line was priced with. One farm and no branches or
+// warehouses, so those dimensions are not shown.
+import { ObjectId } from 'mongodb';
+import { CATEGORIES, PRICE_RULES, PRICING_CLASSES, PRODUCTS } from '../db/catalogue.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
 import { USERS_COLLECTION } from '../db/users.js';
 
@@ -64,26 +66,74 @@ const byId = async (db, collection, ids, projection, field = '_id') =>
     ).map((d) => [String(d[field]), d]),
   );
 
-// Sales per category. The category of each product is read once and handed to the database as two matching lists; asking the
-// database to look the product up for every order line made the yearly report several times slower (load test, D-0272).
-async function byCategory(db, orders, perOrder, productRows) {
-  const productIds = productRows.map((r) => r._id);
-  const products = await byId(db, PRODUCTS, productIds, { categoryId: 1 });
-  const categoryIds = productIds.map((id) => products.get(String(id))?.categoryId ?? null);
-  const categoryOfLine = {
+// Sales per category or pricing class: rows grouped by order and `_id.p` are regrouped by what `p` belongs to. The mapping is read
+// once and handed to the database as two matching lists; asking the database to look it up for every order line made the yearly report
+// several times slower (load test, D-0272). An order with two such lines is one order of the group.
+async function byMapped(orders, perOrder, keys, values) {
+  const valueOfLine = {
     $let: {
-      vars: { i: { $indexOfArray: [{ $literal: productIds }, '$_id.p'] } },
-      in: { $cond: [{ $lt: ['$$i', 0] }, null, { $arrayElemAt: [{ $literal: categoryIds }, '$$i'] }] },
+      vars: { i: { $indexOfArray: [{ $literal: keys }, '$_id.p'] } },
+      in: { $cond: [{ $lt: ['$$i', 0] }, null, { $arrayElemAt: [{ $literal: values }, '$$i'] }] },
     },
   };
   return orders
     .aggregate([
       ...perOrder,
-      { $group: { _id: { o: '$_id.o', c: categoryOfLine }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
+      { $group: { _id: { o: '$_id.o', c: valueOfLine }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
       { $group: { _id: '$_id.c', orders: { $sum: 1 }, gross: { $sum: '$gross' }, discount: { $sum: '$discount' } } },
     ])
     .toArray();
 }
+
+async function byCategory(db, orders, perOrder, productRows) {
+  const productIds = productRows.map((r) => r._id);
+  const products = await byId(db, PRODUCTS, productIds, { categoryId: 1 });
+  return byMapped(
+    orders,
+    perOrder,
+    productIds,
+    productIds.map((id) => products.get(String(id))?.categoryId ?? null),
+  );
+}
+
+async function byPricingClass(db, orders, filter) {
+  const perRule = [{ $match: filter }, { $unwind: '$lines' }, { $group: { _id: { o: '$_id', p: '$lines.priceRuleId' }, ...lineSums } }];
+  const ruleIds = await orders.distinct('lines.priceRuleId', filter);
+  const rules = await byId(
+    db,
+    PRICE_RULES,
+    ruleIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)),
+    { pricingClassId: 1 },
+  );
+  const classIds = ruleIds.map((id) => rules.get(String(id))?.pricingClassId ?? null);
+  return byMapped(orders, perRule, ruleIds, classIds);
+}
+
+const byVariant = (orders, filter) =>
+  orders
+    .aggregate([
+      { $match: filter },
+      { $unwind: '$lines' },
+      {
+        $group: {
+          _id: { o: '$_id', v: { $ifNull: ['$lines.variantId', null] } },
+          product: { $first: '$lines.productName' },
+          variant: { $first: '$lines.variantName' },
+          ...lineSums,
+        },
+      },
+      {
+        $group: {
+          _id: '$_id.v',
+          product: { $first: '$product' },
+          variant: { $first: '$variant' },
+          orders: { $sum: 1 },
+          gross: { $sum: '$gross' },
+          discount: { $sum: '$discount' },
+        },
+      },
+    ])
+    .toArray();
 
 export async function salesBreakdown(db, orders, filter) {
   // One row per order and product, so an order with two lines of a product is one order of it.
@@ -111,7 +161,17 @@ export async function salesBreakdown(db, orders, filter) {
     orders.aggregate([{ $match: filter }, { $group: { _id: '$addressId', ...orderSums } }]).toArray(),
     orders.aggregate([{ $match: filter }, { $group: { _id: '$onboardedBy', ...orderSums } }]).toArray(),
   ]);
-  const categoryRows = await byCategory(db, orders, perOrder, productRows);
+  const [categoryRows, variantRows, classRows] = await Promise.all([
+    byCategory(db, orders, perOrder, productRows),
+    byVariant(orders, filter),
+    byPricingClass(db, orders, filter),
+  ]);
+  const classes = await byId(
+    db,
+    PRICING_CLASSES,
+    classRows.map((r) => r._id),
+    { name: 1 },
+  );
 
   const [categories, profiles, addresses, onboarders] = await Promise.all([
     byId(
@@ -148,10 +208,18 @@ export async function salesBreakdown(db, orders, filter) {
   );
 
   const dims = Object.fromEntries(
-    ['PRODUCT', 'CATEGORY', 'CUSTOMER', 'DISTRICT', 'TALUKA', 'MARKETING_MEMBER', 'MANAGER'].map((d) => [d, new Map()]),
+    ['PRODUCT', 'VARIANT', 'CATEGORY', 'PRICING_CLASS', 'CUSTOMER', 'DISTRICT', 'TALUKA', 'MARKETING_MEMBER', 'MANAGER'].map((d) => [
+      d,
+      new Map(),
+    ]),
   );
   // An empty key means "none": the screen and the spreadsheet say so in words.
   for (const r of productRows) add(dims.PRODUCT, String(r._id), r.name?.en ?? '', r);
+  for (const r of variantRows) {
+    const key = r._id ? [r.product?.en, r.variant?.en].filter(Boolean).join(' - ') : '';
+    add(dims.VARIANT, String(r._id ?? 'NONE'), key, r);
+  }
+  for (const r of classRows) add(dims.PRICING_CLASS, String(r._id ?? 'NONE'), classes.get(String(r._id))?.name?.en ?? '', r);
   for (const r of categoryRows) add(dims.CATEGORY, String(r._id ?? 'NONE'), categories.get(String(r._id))?.name?.en ?? '', r);
   for (const r of customerRows) {
     const p = profiles.get(String(r._id));

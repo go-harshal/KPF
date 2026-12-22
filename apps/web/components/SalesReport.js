@@ -9,7 +9,7 @@ import { formatPaise } from '../lib/format.js';
 import { buildExportRequest, currentFinancialStart, CUSTOMER_TYPES, financialYearLabel, lastYears } from '../lib/export-rules.js';
 import { messages } from '../lib/i18n.js';
 
-const MORE = ['PRODUCT', 'CATEGORY', 'CUSTOMER', 'DISTRICT', 'TALUKA', 'MARKETING_MEMBER', 'MANAGER'];
+const MORE = ['PRODUCT', 'VARIANT', 'CATEGORY', 'PRICING_CLASS', 'CUSTOMER', 'DISTRICT', 'TALUKA', 'MARKETING_MEMBER', 'MANAGER'];
 
 export default function SalesReport({ lang }) {
   const t = messages[lang];

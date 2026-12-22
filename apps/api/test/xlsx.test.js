@@ -39,7 +39,7 @@ test('a workbook is a zip with the parts Excel needs, and text is escaped and ne
   assert.equal(files['xl/worksheets/sheet1.xml'].includes('<f>'), false, 'no formulas are ever written');
 });
 
-test('between 1 and 10 sheets', () => {
+test('between 1 and 20 sheets', () => {
   assert.throws(() => buildXlsx([]), RangeError);
-  assert.throws(() => buildXlsx(Array.from({ length: 11 }, (_, i) => ({ name: `s${i}`, rows: [] }))), RangeError);
+  assert.throws(() => buildXlsx(Array.from({ length: 21 }, (_, i) => ({ name: `s${i}`, rows: [] }))), RangeError);
 });

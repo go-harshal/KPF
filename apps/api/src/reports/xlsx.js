@@ -34,7 +34,7 @@ function cellXml(cell, r, c) {
  * options: { title, header, footer } (header and footer print on every page)
  */
 export function buildXlsx(sheets, { title = '', header = '', footer = '' } = {}) {
-  if (sheets.length === 0 || sheets.length > 10) throw new RangeError('between 1 and 10 sheets');
+  if (sheets.length === 0 || sheets.length > 20) throw new RangeError('between 1 and 20 sheets');
   const files = {};
   files['[Content_Types].xml'] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets

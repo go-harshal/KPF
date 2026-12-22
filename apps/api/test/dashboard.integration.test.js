@@ -821,13 +821,25 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     await raw('products', { _id: birds, categoryId, code: `B${birds}`, sku: `B${birds}`, slug: `b${birds}`, name: { en: 'Birds' } });
     await raw('customerProfiles', { userId: buyer, fullName: 'Asha', businessName: 'Asha Stores' });
     await raw('customerAddresses', { _id: addressId, customerUserId: buyer, talukaName: 'Tal', districtName: 'Dist' });
-    const line = (productId, en, lineTotalPaise, discountPaise = 0) => ({ productId, productName: { en }, lineTotalPaise, discountPaise });
+    const [large, retail, classRule, plainRule] = Array.from({ length: 4 }, () => new ObjectId());
+    await raw('pricingClasses', { _id: retail, code: `R${retail}`.slice(0, 40), name: { en: 'Retail' } });
+    await raw('priceRules', { _id: classRule, pricingClassId: retail });
+    await raw('priceRules', { _id: plainRule, pricingClassId: null });
+    const line = (productId, en, lineTotalPaise, discountPaise = 0, more = {}) => ({
+      productId,
+      productName: { en },
+      lineTotalPaise,
+      discountPaise,
+      priceRuleId: String(plainRule),
+      ...more,
+    });
+    const inClass = { variantId: large, variantName: { en: 'Large' }, priceRuleId: String(classRule) };
     const shared = { createdAt: at, customerUserId: buyer, addressId };
     // two lines of one product in an order still count as one order of it
     await seed({
       ...shared,
       onboardedBy: member,
-      lines: [line(eggs, 'Eggs', 60000, 10000), line(eggs, 'Eggs', 10000), line(birds, 'Birds', 30000)],
+      lines: [line(eggs, 'Eggs', 60000, 10000, inClass), line(eggs, 'Eggs', 10000, 0, inClass), line(birds, 'Birds', 30000)],
       subtotalPaise: 100000,
       discountPaise: 10000,
       totalPaise: 90000,
@@ -840,6 +852,14 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.deepEqual(rows('PRODUCT'), [
       ['Eggs', 2, 75000, 65000],
       ['Birds', 1, 30000, 30000],
+    ]);
+    assert.deepEqual(rows('VARIANT'), [
+      ['Eggs - Large', 1, 70000, 60000],
+      ['', 2, 35000, 35000],
+    ]);
+    assert.deepEqual(rows('PRICING_CLASS'), [
+      ['Retail', 1, 70000, 60000],
+      ['', 2, 35000, 35000],
     ]);
     assert.deepEqual(rows('CATEGORY'), [['Eggs and birds', 2, 105000, 95000]]);
     assert.deepEqual(rows('CUSTOMER'), [['Asha Stores - Asha', 2, 105000, 95000]]);

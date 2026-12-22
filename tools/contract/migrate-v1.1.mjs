@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.92';
+d.info.version = '1.1.0-draft.93';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4316,6 +4316,9 @@ note('N82 draft.91: approval is refused when no address of the customer is in a 
 }
 note('N83 draft.92: new operation post_admin_geo_nodes_id_remove (D-0305)');
 
+// N84 draft.93 (D-0309): sales breakdown also by variant and by pricing class (PRD 16.2)
+note('N84 draft.93: sales report breakdown by variant and by pricing class (D-0309)');
+
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4710,7 +4713,9 @@ salesRow.properties.dimension.enum = [
   'CUSTOMER_TYPE',
   'PIN_CODE',
   'PRODUCT',
+  'VARIANT',
   'CATEGORY',
+  'PRICING_CLASS',
   'CUSTOMER',
   'DISTRICT',
   'TALUKA',
@@ -4762,7 +4767,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.92:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.93:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

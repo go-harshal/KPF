@@ -1291,3 +1291,11 @@ place at a time, lowest level first.
 **Decision (mine).** The product page in the portal has "Preview as a customer": pictures, name, code and unit, description, storage and quality notes and variant names, in English and Hindi, including a change that is waiting to be published. No price is shown, because it depends on the customer's type and PIN code.
 
 **Not covered.** It follows the app's product page in content, not in looks. Categories and advertisements have no separate preview. The new Hindi wording needs the owner's review.
+
+## D-0309 — Sales by variant and by pricing class (2026-12-23)
+
+**Requirement.** PRD 16.2: sales by product, category, variant, user type, customer, PIN code, Taluka, District and pricing class. Variant and pricing class were missing from the report.
+
+**Decision (mine).** Both are on screen and in the Excel export. The pricing class is that of the price rule each line was priced with; a line priced without a class, or a product without variants, is in a "Not assigned" row, so the rows add up to the total. The spreadsheet now has 12 sheets, so the writer's own limit went from 10 to 20.
+
+**Not covered.** A rule's class is read from the rule as stored now (a rule's class cannot be edited in the application). Payment and invoice figures still wait for those modules.
