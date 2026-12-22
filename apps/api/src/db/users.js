@@ -58,6 +58,8 @@ export const usersSpec = Object.freeze({
         deactivatedByAreaId: nullable('objectId'),
         // Staff invited by e-mail start as PENDING_ACTIVATION with no password; the activation link sets it (D-0188).
         activatedAt: nullable('date'),
+        // A deleted staff account: identifying data erased, the row kept as an archival identity (D-0265).
+        deletedAt: nullable('date'),
       },
     },
   },

@@ -739,8 +739,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0261 (2026-12-22).** Files on support tickets: portal view and upload, photos from the customer app. Contract draft.67. CI run 51044020910 passed.
 
-**D-0262 (2026-12-22).** Support ticket report in the portal. Contract draft.68, 266 operations. CI result pending.
+**D-0262 (2026-12-22).** Support ticket report in the portal. Contract draft.68, 266 operations. CI run 51045736284 passed.
 
 **D-0263 (2026-12-22).** Product import from CSV, and a column guide for all import files. CI result pending.
 
 **D-0264 (2026-12-22).** Eight more dashboard figures. CI result pending.
+
+**D-0265 (2026-12-22).** Delete a staff account (contract 1.1.0-draft.69). CI result pending.

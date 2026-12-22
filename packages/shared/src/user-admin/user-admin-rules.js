@@ -68,6 +68,16 @@ export function statusChangeProblem({ action, targetRole, targetStatus, isSelf }
   return 'UNKNOWN_ACTION';
 }
 
+/** The name an erased staff account is left with (D-0265). It is what reports show for that person afterwards. */
+export const DELETED_STAFF_NAME = 'Deleted staff account';
+
+/** Why a staff account may not be deleted, or null. Deletion is permanent, so it must be deactivated first (D-0265). */
+export function deletionProblem({ targetRole, targetStatus, isSelf }) {
+  if (isSelf) return 'SELF_ACTION';
+  if (targetRole === 'SUPER_ADMIN') return 'SUPER_ADMIN_ROLE_IS_FIXED';
+  return targetStatus === 'DEACTIVATED' ? null : 'NOT_DEACTIVATED';
+}
+
 // ---- creating staff by invitation (D-0188) ------------------------------------------------------------------------------------------
 
 /** How long an e-mailed activation link works. The PRD says "expiring" and gives no figure; 24 hours is my proposal (D-0188). */

@@ -613,6 +613,54 @@ describe('staff invitations on a real replica set', { skip: URI ? false : 'MONGO
     });
 
     // Must stay the LAST test of this suite: it judges all the responses before it.
+    test('deleting a staff account needs a deactivated account, erases who they were and keeps the history (D-0265)', async () => {
+      const body = person({ role: 'MARKETING' });
+      const u = (await invite(body)).json.data;
+      await claim(body.email, await lastToken(body.email));
+      const _id = new ObjectId(u.id);
+      const login = await call('POST', '/auth/admin/login', { body: { email: body.email, password: NEW_PASSWORD, deviceName: 'phone' } });
+      assert.equal(login.status, 200, JSON.stringify(login.json));
+      const remove = (who, id, extra = { reason: 'left the company', confirmed: true }) =>
+        call('POST', `/admin/users/${id}/delete`, { token: staff[who].token, body: extra });
+
+      const early = await remove('SUPER_ADMIN', u.id);
+      assert.equal(early.status, 409, JSON.stringify(early.json));
+      assert.equal(early.json.code, 'STATUS_NOT_ALLOWED');
+      const got = await call('GET', `/admin/users/${u.id}`, { token: staff.SUPER_ADMIN.token });
+      const off = await call('POST', `/admin/users/${u.id}/deactivate`, {
+        token: staff.SUPER_ADMIN.token,
+        headers: { 'If-Match': got.headers.get('etag') },
+        body: { expectedVersion: got.json.data.version, reason: 'left the company' },
+      });
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+      assert.equal((await remove('GENERAL_MANAGER', u.id)).status, 403, 'only Super Admin deletes');
+      assert.equal((await remove('SUPER_ADMIN', u.id, { reason: 'left the company', confirmed: false })).status, 422);
+      assert.equal((await remove('SUPER_ADMIN', staff.SUPER_ADMIN.id)).status, 409, 'never the Super Admin account');
+
+      const gone = await remove('SUPER_ADMIN', u.id);
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      assert.equal(gone.json.data.id, u.id);
+      const row = await users().findOne({ _id });
+      assert.equal(row.accountStatus, 'DELETED');
+      assert.equal(row.fullName, 'Deleted staff account');
+      for (const key of ['email', 'emailKey', 'mobile', 'mobileKey']) assert.equal(row[key], undefined, key);
+      assert.equal(row.passwordHash, null);
+      for (const name of ['authSessions', 'activationClaims', 'mfaFactors'])
+        assert.equal(await ctx.db.collection(name).countDocuments({ userId: _id }), 0, name);
+      assert.equal(await ctx.db.collection('emailOutbox').countDocuments({ to: body.email }), 0);
+
+      assert.equal((await call('GET', `/admin/users/${u.id}`, { token: staff.SUPER_ADMIN.token })).status, 404);
+      const list = await call('GET', '/admin/users?limit=100', { token: staff.SUPER_ADMIN.token });
+      assert.ok(!list.json.items.some((x) => x.id === u.id));
+      assert.equal((await remove('SUPER_ADMIN', u.id)).status, 404);
+      const audit = await ctx.db.collection('auditEvents').findOne({ action: 'user.delete', targetId: u.id });
+      assert.equal(audit.reason, 'left the company');
+      assert.ok(!JSON.stringify(audit).includes(body.email), 'the event does not keep what was erased');
+      const again = await call('POST', '/auth/admin/login', { body: { email: body.email, password: NEW_PASSWORD, deviceName: 'phone' } });
+      assert.equal(again.status, 401);
+      assert.equal((await invite(body)).status, 201, 'the address and number are free again');
+    });
+
     test('every answer of this suite matched the contract, and no log line holds a password or token', async () => {
       assert.ok(conformance.stats.checked > 60, `only ${conformance.stats.checked} responses were checked`);
       const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

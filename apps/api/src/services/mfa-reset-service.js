@@ -93,7 +93,7 @@ export function createMfaResetService({ client, db, clock = () => new Date(), ou
       { client, db },
       { scope: `${OPERATION_ID}:${actor.id}:${id}`, key: idem, requestHash: fingerprint },
       async (session) => {
-        const target = await users.findOne({ _id, principalType: 'MANAGEMENT' }, { session });
+        const target = await users.findOne({ _id, principalType: 'MANAGEMENT', accountStatus: { $ne: 'DELETED' } }, { session });
         if (!target) throw notFound();
         if (String(target._id) === String(actor.id))
           throw new ApiError(

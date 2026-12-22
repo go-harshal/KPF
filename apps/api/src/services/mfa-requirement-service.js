@@ -69,7 +69,7 @@ export function createMfaRequirementService({ client, db, clock = () => new Date
       { client, db },
       { scope: `${OPERATION_ID}:${actor.id}:${id}`, key: idem, requestHash: fingerprint },
       async (session) => {
-        const target = await users.findOne({ _id, principalType: 'MANAGEMENT' }, { session });
+        const target = await users.findOne({ _id, principalType: 'MANAGEMENT', accountStatus: { $ne: 'DELETED' } }, { session });
         if (!target) throw notFound();
         if (rules.MFA_MANDATORY_ROLES.includes(target.managementRole))
           throw new ApiError(

@@ -1,5 +1,9 @@
-// Management-user administration and "who am I" (D-0110): GET /me, GET /admin/users, GET /admin/users/{id}, PATCH, deactivate and
-// reactivate. Create is staff-invite-service.js (D-0188); delete is not built (the contract gives no erasure rule).
+// Management-user administration and "who am I" (D-0110): GET /me, GET /admin/users, GET /admin/users/{id}, PATCH, deactivate,
+// reactivate and delete. Create is staff-invite-service.js (D-0188).
+//
+//  - Delete (PRD 7.6, D-0265) is permanent and only for an account that was deactivated first: the identifying data and every sign-in
+//    secret are erased and the row stays as an archival identity (status DELETED) that no staff operation can see again. Names already
+//    written into audit events and business records are those records and stay.
 //
 //  - Only MANAGEMENT users are reached here; a customer id is a 404.
 //  - The router has already applied the role matrix, including "a General Manager only acts on users below General Manager"
@@ -92,7 +96,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
   };
   const managementUser = async (id, session) => {
     const _id = oidOf(id);
-    return _id ? users.findOne({ _id, principalType: 'MANAGEMENT' }, { session }) : null;
+    return _id ? users.findOne({ _id, principalType: 'MANAGEMENT', accountStatus: { $ne: 'DELETED' } }, { session }) : null;
   };
 
   // Compare-and-set on the version, treating a missing version as 1. Writes the next version explicitly.
@@ -233,7 +237,7 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
     // GET /admin/users?role=&status=&pinCodeId=&limit=&cursor=
     async list({ query = {}, viewer = null }) {
       const limit = parseLimit(query.limit);
-      const filter = { principalType: 'MANAGEMENT' };
+      const filter = { principalType: 'MANAGEMENT', accountStatus: { $ne: 'DELETED' } };
       if (query.role !== undefined) {
         if (!rules.MANAGEMENT_ROLES.includes(query.role)) throw validation([{ path: 'role', message: 'ROLE_NOT_VALID' }]);
         filter.managementRole = query.role;
@@ -351,6 +355,84 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
         }
         await audit('user.update', actor, target, before, after, null, { ip, requestId }, session);
         return { status: 200, data: (await resourcesFor([updated], { viewer: actor }))[0], version: versionOf(updated) };
+      });
+    },
+
+    // POST /admin/users/{id}/delete
+    async erase({ id, body, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const target = await managementUser(id, session);
+        if (!target) throw notFound();
+        const problem = rules.deletionProblem({
+          targetRole: target.managementRole,
+          targetStatus: target.accountStatus,
+          isSelf: String(target._id) === String(actor.id),
+        });
+        if (problem) {
+          const [code, detail] = {
+            SELF_ACTION: ['SELF_ACTION_REFUSED', 'You cannot delete your own account.'],
+            SUPER_ADMIN_ROLE_IS_FIXED: ['SUPER_ADMIN_PROTECTED', 'The Super Admin account cannot be deleted.'],
+            NOT_DEACTIVATED: ['STATUS_NOT_ALLOWED', 'Deactivate the account first.'],
+          }[problem];
+          throw new ApiError(409, code, 'Not allowed', detail);
+        }
+        const at = clock();
+        const userId = target._id;
+        const gone = await users.updateOne(
+          { _id: userId, accountStatus: 'DEACTIVATED' },
+          {
+            $set: {
+              accountStatus: 'DELETED',
+              fullName: rules.DELETED_STAFF_NAME,
+              passwordHash: null,
+              reportsToUserId: null,
+              deactivationReason: null,
+              deletedAt: at,
+              version: versionOf(target) + 1,
+              updatedAt: at,
+            },
+            $unset: { email: '', emailKey: '', mobile: '', mobileKey: '', language: '', pendingRegistration: '' },
+            $inc: { authVersion: 1 },
+          },
+          { session },
+        );
+        if (gone.modifiedCount !== 1) throw stale();
+        for (const name of [
+          'authSessions',
+          'mfaFactors',
+          'mfaRecoveryCodes',
+          'mfaChallenges',
+          'activationClaims',
+          'emailVerificationTokens',
+          'passwordResetTokens',
+          'dashboardPreferences',
+        ])
+          await db.collection(name).deleteMany({ userId }, { session });
+        await db.collection('notifications').deleteMany({ staffUserId: userId }, { session });
+        // Queued or kept e-mail addressed to the person, so the address does not linger until the queue's own clean-up.
+        if (target.email) await db.collection('emailOutbox').deleteMany({ to: target.email }, { session });
+        await assignments.updateOne(
+          { marketingUserId: userId, active: true },
+          { $set: { active: false, updatedAt: at }, $inc: { version: 1 } },
+          { session },
+        );
+        const reports = await users.updateMany(
+          { principalType: 'MANAGEMENT', reportsToUserId: userId },
+          [{ $set: { reportsToUserId: null, version: { $add: [{ $ifNull: ['$version', 1] }, 1] }, updatedAt: at } }],
+          { session },
+        );
+        // The audit event deliberately holds no name, address or number: it must not keep what was just erased.
+        await audit(
+          'user.delete',
+          actor,
+          target,
+          { status: target.accountStatus, role: target.managementRole },
+          { status: 'DELETED', reportingLinesCleared: reports.modifiedCount },
+          body.reason,
+          { ip, requestId },
+          session,
+        );
+        return { status: 200, data: { id: String(userId), deletedAt: at.toISOString() } };
       });
     },
 

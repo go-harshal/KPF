@@ -359,3 +359,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 ## draft.68 (D-0262: support ticket report)
 
 - New operation `GET /admin/reports/tickets` (`get_admin_reports_tickets`), 266 operations.
+
+## draft.69 (D-0265: delete a staff account)
+
+- `POST /admin/users/{id}/delete` answers `DeletedUserResourceEnvelope` (`id`, `deletedAt`) instead of the user record, which no longer exists after deletion.

@@ -863,3 +863,13 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built.** Figures that need payments, ledgers or invoices; approval and conversion rates; order frequency; units per order.
 
+## D-0265 — Deleting a staff account (2026-12-22)
+
+**Gap.** PRD 7.6 asks for permanent deletion with a reason; the operation was in the contract with no handler.
+
+**Decision (mine).** (1) Super Admin only, with fresh re-authentication (already in the policy). (2) The account must be deactivated first, so a permanent step is never the first one. The Super Admin account and your own are refused. (3) Erased: name (replaced by "Deleted staff account"), e-mail, mobile, password, language, two-step verification, sessions, links, notices, dashboard choice and queued mail to the address. The Marketing PIN assignment is switched off and reporting lines to the person are cleared. (4) The row stays with status DELETED and its role, so old records still point at something; no staff operation returns it. (5) Names already written into audit events, orders and tickets stay: they are the record of who did it, and audit events cannot be edited. The deletion event itself holds no name, address or number. (6) The address and mobile can be used again. (7) The answer is `{id, deletedAt}` (contract draft.69).
+
+**Not covered.** Customer accounts. A customer's deletion request is still handled by hand (D-0128).
+
+**For counsel.** Whether keeping staff names in history is acceptable.
+

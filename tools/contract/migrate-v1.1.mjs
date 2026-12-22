@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.68';
+d.info.version = '1.1.0-draft.69';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3528,6 +3528,24 @@ note(`M01 x-permission-action on all operations; x-idempotency-required on ${nId
   added.push('get_admin_reports_tickets');
 }
 note('N57 draft.68: new operation get_admin_reports_tickets, support ticket analytics (D-0262)');
+// Deleting a staff account (PRD 7.6, D-0265). Deletion is not a status (see AccountStatus), and the account's name and e-mail are
+// erased, so the answer cannot be a UserResource: it says which account was deleted and when.
+{
+  S.DeletedUserResource = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'deletedAt'],
+    properties: { id: { type: 'string' }, deletedAt: { type: 'string', format: 'date-time' } },
+  };
+  const op = d.paths['/admin/users/{id}/delete'].post;
+  envelope('DeletedUserResource');
+  op.responses['200'].content['application/json'].schema = ref('DeletedUserResourceEnvelope');
+  op.description =
+    'Permanently deletes a management (staff) account that was deactivated first: the name, e-mail address, mobile number, password and ' +
+    'two-step verification are erased and the account can never be used or read again. Audit events and business records stay. ' +
+    'Super Admin only; the one Super Admin and your own account are refused.';
+}
+note('N58 draft.69: staff account deletion answers the id and time of deletion (D-0265)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -3974,7 +3992,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.68:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.69:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

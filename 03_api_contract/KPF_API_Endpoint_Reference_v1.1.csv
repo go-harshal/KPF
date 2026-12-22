@@ -42,7 +42,7 @@ PATCH,/admin/users/{id},patch_admin_users_id,User administration,Update allowed 
 GET,/admin/users/{id},get_admin_users_id,User administration,Get  admin users record,,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/users/{id}/deactivate,post_admin_users_id_deactivate,User administration,"Deactivate account, revoke sessions, lock assigned actions",UserStatusChangeRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 POST,/admin/users/{id}/reactivate,post_admin_users_id_reactivate,User administration,Reactivate account,UserStatusChangeRequest,UserResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
-POST,/admin/users/{id}/delete,post_admin_users_id_delete,User administration,Controlled deletion/anonymisation workflow,AdminDeleteRequest,UserResourceEnvelope,Admin session cookie,SUPER_ADMIN
+POST,/admin/users/{id}/delete,post_admin_users_id_delete,User administration,Controlled deletion/anonymisation workflow,AdminDeleteRequest,DeletedUserResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/geo/nodes,get_admin_geo_nodes,Geography administration,Search location master,,GeoNodeResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/geo/nodes,post_admin_geo_nodes,Geography administration,Create geo node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN
 PATCH,/admin/geo/nodes/{id},patch_admin_geo_nodes_id,Geography administration,Update/activate/deactivate node,GeoNodeRequest,GeoNodeResourceEnvelope,Admin session cookie,SUPER_ADMIN

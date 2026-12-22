@@ -409,6 +409,34 @@ def account(page, watch, state):
     page.get_by_role('link', name='Signed-in devices').click()
     page.wait_for_selector('text=This device'); settle(page)
     expect_clean(page, watch, 'signed-in devices')
+    staff_delete(page, watch, state)
+
+def staff_delete(page, watch, state):
+    """PRD 7.6: a staff account is deactivated and then deleted for good."""
+    name = 'Temp Person'
+    page.goto(f'{WEB}/portal/users/new'); settle(page)
+    page.fill('#sf-name', name); page.fill('#sf-email', 'temp.person@kpf.test'); page.fill('#sf-email-again', 'temp.person@kpf.test')
+    page.fill('#sf-mobile', '9000011199'); page.select_option('#sf-role', value='ASSISTANT_MANAGER')
+    page.locator('main form button[type=submit]').click(); settle(page)
+    step_up(page, state)
+    page.goto(f'{WEB}/portal/users'); settle(page)
+    page.get_by_role('link', name=name).click(); settle(page)
+    button(page, 'Deactivate')
+    form = page.locator('form[aria-labelledby=ud-act-h]')
+    form.locator('textarea').fill('Added by mistake')
+    form.locator('button[type=submit]').click(); settle(page)
+    step_up(page, state)
+    button(page, 'Delete account')
+    form = page.locator('form[aria-labelledby=ud-del-h]')
+    form.locator('textarea').fill('Added by mistake')
+    form.get_by_role('checkbox').check()
+    form.locator('button[type=submit]').click(); settle(page)
+    step_up(page, state)
+    page.wait_for_selector('text=The account was deleted.')
+    page.goto(f'{WEB}/portal/users'); settle(page)
+    assert page.get_by_role('link', name=name).count() == 0, 'the deleted account is still listed'
+    watch.problems = [p for p in watch.problems if 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 POST' not in p]
+    expect_clean(page, watch, 'delete a staff account')
 
 def assisted(browser, page, watch, state):
     """PRD 7.3: staff write a draft, the customer opens the one-time link on their own phone, confirms the email and submits; staff approve."""

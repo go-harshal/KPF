@@ -1,7 +1,8 @@
 'use client';
 // One staff account (screen A03, detail). Everyone who may open the Staff users list sees the facts. Super Admin and General Manager may also
 // edit the name, mobile, role and reporting line of people BELOW their own role, and deactivate or reactivate them. Only Super Admin may
-// reset someone's two-step verification. The API checks every one of these again; the page only hides what would be refused.
+// reset someone's two-step verification, and delete an account that is already deactivated (permanent, D-0265). The API checks every one of
+// these again; the page only hides what would be refused.
 // The saved mobile number is never returned, so its box starts empty and an empty box keeps the saved number.
 // A person invited but not yet active (PENDING_ACTIVATION) shows when the e-mailed link ends; "Send a new link" replaces it (D-0188).
 // Super Admin alone is told whether an Assistant Manager or Marketing user must use two-step verification, and may switch that on or off (D-0190).
@@ -18,13 +19,22 @@ const STATUS_TONE = { ACTIVE: 'success', SUSPENDED: 'warning', DEACTIVATED: 'dan
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function UserDetail({ lang, id, actorRole, canWrite = false, canResetMfa = false, canSwitchMfa = false }) {
+export default function UserDetail({
+  lang,
+  id,
+  actorRole,
+  canWrite = false,
+  canResetMfa = false,
+  canSwitchMfa = false,
+  canDelete = false,
+}) {
   const t = messages[lang];
   const [u, setU] = useState(null);
   const [etag, setEtag] = useState(null);
-  const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
+  const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed | deleted
   const [staff, setStaff] = useState([]);
-  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | mfaOn | mfaOff | resend
+  const [mode, setMode] = useState(null); // null | edit | deactivate | reactivate | mfa | mfaOn | mfaOff | resend | remove
+  const [sure, setSure] = useState(false);
   const [form, setForm] = useState(startForm(null));
   const [reason, setReason] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -68,6 +78,7 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     setForm(startForm(u));
     setReason('');
     setNewEmail('');
+    setSure(false);
     setProblems([]);
     setResult('');
     setMode(next);
@@ -165,6 +176,22 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
     const done = (res) => finish(res, mode === 'reactivate' && res.data?.status === 'PENDING_ACTIVATION' ? 'reactivatePending' : mode);
     if (mode === 'reactivate') guard(send, done);
     else done(await send());
+  }
+
+  // Permanent. The account is gone afterwards, so the page says so instead of reading it again.
+  async function remove(e) {
+    e.preventDefault();
+    const text = reason.trim();
+    if (text.length < 5 || text.length > 500) return setProblems(['DELETE_REASON_LENGTH']);
+    if (!sure) return setProblems(['NOT_CONFIRMED']);
+    setBusy(true);
+    const send = () => apiSend('POST', `/admin/users/${encodeURIComponent(id)}/delete`, { reason: text, confirmed: true });
+    guard(send, (res) => {
+      if (!res.ok) return finish(res, 'deleted');
+      setBusy(false);
+      setMode(null);
+      setState('deleted');
+    });
   }
 
   async function resetMfa(e) {
@@ -295,6 +322,11 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
           {t.errDown}
         </p>
       )}
+      {state === 'deleted' && (
+        <p role="status" className="table-note">
+          {t.ud_msg_deleted}
+        </p>
+      )}
       {state === 'ready' && u && (
         <>
           <dl className="facts">
@@ -341,6 +373,11 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
               {may && u.status === 'DEACTIVATED' && (
                 <button type="button" className="button--secondary" onClick={() => begin('reactivate')}>
                   {t.ud_reactivate}
+                </button>
+              )}
+              {may && canDelete && u.status === 'DEACTIVATED' && (
+                <button type="button" className="button--secondary" onClick={() => begin('remove')}>
+                  {t.ud_delete}
                 </button>
               )}
               {canResetMfa && u.managementRole && u.managementRole !== 'SUPER_ADMIN' && (
@@ -414,6 +451,45 @@ export default function UserDetail({ lang, id, actorRole, canWrite = false, canR
           )}
           {mode === 'deactivate' && reasonForm(changeStatus, t.ud_deactivateTitle, t.ud_deactivateGo)}
           {mode === 'reactivate' && reasonForm(changeStatus, t.ud_reactivateTitle, t.ud_reactivateGo)}
+          {mode === 'remove' && (
+            <form className="panel" onSubmit={remove} noValidate aria-labelledby="ud-del-h">
+              <h2 id="ud-del-h" tabIndex={-1} ref={panel}>
+                {t.ud_deleteTitle}
+              </h2>
+              <p>{t.ud_help_delete}</p>
+              <label>
+                {t.ud_reason}
+                <textarea
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setProblems([]);
+                  }}
+                  rows={3}
+                  maxLength={500}
+                />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={sure}
+                  onChange={(e) => {
+                    setSure(e.target.checked);
+                    setProblems([]);
+                  }}
+                />
+                {t.ud_deleteSure}
+              </label>
+              <div className="actions">
+                <button type="submit" disabled={busy} aria-disabled={busy}>
+                  {busy ? t.users_loading : t.ud_deleteGo}
+                </button>
+                <button type="button" className="button--secondary" onClick={close} disabled={busy}>
+                  {t.od_cancel}
+                </button>
+              </div>
+            </form>
+          )}
           {mode === 'mfa' && reasonForm(resetMfa, t.ud_mfaTitle, t.ud_mfaGo)}
           {mode === 'mfaOn' && reasonForm(changeRule, t.mq_goOn, t.mq_goOn)}
           {mode === 'mfaOff' && reasonForm(changeRule, t.mq_goOff, t.mq_goOff)}

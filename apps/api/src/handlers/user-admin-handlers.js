@@ -44,6 +44,11 @@ export function createUserAdminHandlers({ userAdmin, staffInvites }) {
     patch_admin_users_id: change('patch'),
     post_admin_users_id_deactivate: change('deactivate'),
     post_admin_users_id_reactivate: change('reactivate'),
+    post_admin_users_id_delete: {
+      ...targeted,
+      handle: async ({ req, user, ip }) =>
+        userAdmin.erase({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id }),
+    },
     // A General Manager may only create the roles below General Manager, so the engine is shown the role being asked for (D-0188).
     // A body with no usable role is shown none, which the engine refuses for a General Manager; the service then judges Super Admin's body.
     post_admin_users: {
