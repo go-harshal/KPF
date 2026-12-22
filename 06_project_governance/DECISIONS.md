@@ -1128,3 +1128,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** Added: repeat-customer rate, orders per customer, products per order (product lines, because kilograms, birds and trays cannot be added up), low-stock items (same rule as the waiting-work list), open stock problems, stock count differences, and tickets resolved on time (against the resolution target and working hours set now, not those in force when the ticket was raised). The saved card choice may now hold 60 cards, not 40.
 
 **Not covered.** Figures that need payments or invoices (collected and invoiced values, payment success and failure, refunds, fees, settlement mismatches, cash requests); trend and chart views per figure. The new Hindi names are unreviewed.
+
+## D-0292 — Customers edit their additional information; tracking sheet corrected (2026-12-22)
+
+**Requirement.** PRD 7.1 (optional additional information) and 7.5 (customers may edit everything except mobile, e-mail and business name).
+
+**Decision (mine).** The field on the personal page can now be written, changed and emptied; this replaces the read-only note of D-0225. The label is now "Additional information" (new Hindi words unreviewed). The tracking sheet was rewritten: each operation row says whether a successful response was checked against the contract in a test run (operations without a handler are those waiting for payments, invoices, refunds or cash approval, plus two left out on purpose), and each PRD section row has an honest status.
+
+**Not covered.** The optional profile photograph has no screen.

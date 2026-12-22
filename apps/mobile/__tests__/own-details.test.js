@@ -73,10 +73,14 @@ test('a customer who gave neither sees empty fields and can add a GSTIN', async 
   expect(calls(server, 'PATCH /customers/me')[0].body).toEqual({ fullName: 'Asha Sharma', gstin: '27AAPFU0939F1ZV' });
 });
 
-test('P1-550 the note given at sign-up is shown read-only on the personal page, and nothing shows when there is none', async () => {
-  const withNote = await open({ additionalInformation: 'Weekly buyer for the Dewas market' });
-  expect(textOf(withNote.renderer)).toContain('Weekly buyer for the Dewas market');
-  expect(byTestId(withNote.renderer, 'personal-note')).not.toHaveLength(0);
+test('P1-550 the additional information is shown, can be changed and emptied, and is sent only when changed (PRD 7.1, 7.5)', async () => {
+  const { renderer, server } = await open({ additionalInformation: 'Weekly buyer for the Dewas market' });
+  expect(value(renderer, 'personal-note')).toBe('Weekly buyer for the Dewas market');
+  await press(renderer, 'personal-save');
+  expect(calls(server, 'PATCH /customers/me')[0].body).toEqual({ fullName: 'Asha Sharma' });
+  await type(renderer, 'personal-note', '');
+  await press(renderer, 'personal-save');
+  expect(calls(server, 'PATCH /customers/me')[1].body).toEqual({ fullName: 'Asha Sharma', additionalInformation: '' });
   const without = await open({});
-  expect(byTestId(without.renderer, 'personal-note')).toHaveLength(0);
+  expect(value(without.renderer, 'personal-note')).toBe('');
 });

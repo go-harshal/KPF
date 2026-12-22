@@ -16,7 +16,8 @@ import { usePreferences } from '../i18n/LanguageProvider.js';
 /**
  * M25, personal details. A customer may change their own name here. The mobile number, e-mail and business name are shown but cannot
  * be changed in the app (PRD 7.5: those use the farm's controlled process). The alternate mobile and GSTIN are shown and can be
- * changed (D-0215); once given they cannot be emptied, because the server has no way to clear them.
+ * changed (D-0215); once given they cannot be emptied, because the server has no way to clear them. The optional additional
+ * information can be written, changed and emptied (PRD 7.1, 7.5).
  */
 export default function PersonalScreen({ navigation }) {
   const { t } = usePreferences();
@@ -25,6 +26,7 @@ export default function PersonalScreen({ navigation }) {
   const [name, setName] = useState('');
   const [alt, setAlt] = useState('');
   const [gstin, setGstin] = useState('');
+  const [note, setNote] = useState('');
   const [detailErrors, setDetailErrors] = useState({});
   const [error, setError] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -41,6 +43,7 @@ export default function PersonalScreen({ navigation }) {
           setName(res.data.fullName);
           setAlt(altMobileForForm(res.data.alternateMobile));
           setGstin(res.data.gstin ?? '');
+          setNote(res.data.additionalInformation ?? '');
         } else setProblem(accountFailure(res.status, res.code));
       });
       return () => {
@@ -59,13 +62,14 @@ export default function PersonalScreen({ navigation }) {
     if (bad || Object.keys(detailBad).length > 0) return;
     setBusy(true);
     setProblem(null);
-    const res = await saveDetails(api, ownDetailsBody({ fullName: name.trim().replace(/\s+/g, ' '), alternateMobile: alt, gstin }, me ?? {}));
+    const res = await saveDetails(api, ownDetailsBody({ fullName: name.trim().replace(/\s+/g, ' '), alternateMobile: alt, gstin, note }, me ?? {}));
     setBusy(false);
     if (res.ok) {
       setMe(res.data);
       setName(res.data.fullName);
       setAlt(altMobileForForm(res.data.alternateMobile));
       setGstin(res.data.gstin ?? '');
+      setNote(res.data.additionalInformation ?? '');
       setSaved(true);
     } else setProblem(accountFailure(res.status, res.code));
   };
@@ -97,6 +101,7 @@ export default function PersonalScreen({ navigation }) {
           <TextField testID="personal-name" label={t('fullName')} value={name} onChangeText={v => { setName(v); setSaved(false); setError(null); }} error={error ?? undefined} maxLength={120} autoComplete="name" />
           <TextField testID="personal-alt" label={t('alternateMobile')} optional prefix={t('mobilePrefix')} value={alt} onChangeText={v => { setAlt(v.replace(/[^0-9]/g, '')); setSaved(false); setDetailErrors(e => ({ ...e, alternateMobile: null })); }} error={detailErrors.alternateMobile ?? undefined} keyboardType="number-pad" maxLength={10} />
           <TextField testID="personal-gstin" label={t('gstin')} optional value={gstin} onChangeText={v => { setGstin(v.toUpperCase()); setSaved(false); setDetailErrors(e => ({ ...e, gstin: null })); }} error={detailErrors.gstin ?? undefined} autoCapitalize="characters" autoCorrect={false} maxLength={15} />
+          <TextField testID="personal-note" label={t('acc_note')} optional value={note} onChangeText={v => { setNote(v); setSaved(false); }} multiline maxLength={1000} />
           {fixed.map(([label, value]) => (
             <View key={label} style={styles.fixed}>
               <AppText variant="small" tone="muted">
@@ -105,14 +110,6 @@ export default function PersonalScreen({ navigation }) {
               <AppText>{value}</AppText>
             </View>
           ))}
-          {typeof me.additionalInformation === 'string' && me.additionalInformation.trim() ? (
-            <View style={styles.fixed} testID="personal-note">
-              <AppText variant="small" tone="muted">
-                {t('acc_note')}
-              </AppText>
-              <AppText selectable>{me.additionalInformation}</AppText>
-            </View>
-          ) : null}
           <AppText variant="small" tone="muted" testID="personal-locked">
             {t('acc_lockedNote')}
           </AppText>

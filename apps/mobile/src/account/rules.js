@@ -94,11 +94,13 @@ export function checkOwnDetails({ alternateMobile, gstin }, current = {}) {
 }
 
 /** The PATCH /customers/me body: the name, and each optional detail only when it was filled and differs from what is stored. */
-export function ownDetailsBody({ fullName, alternateMobile, gstin }, current = {}) {
+export function ownDetailsBody({ fullName, alternateMobile, gstin, note }, current = {}) {
   const body = { fullName };
   const alt = String(alternateMobile ?? '').replace(/[\s-]+/g, '');
   const g = String(gstin ?? '').trim().toUpperCase();
   if (alt !== '' && alt.replace(/^\+91/, '') !== altMobileForForm(current.alternateMobile)) body.alternateMobile = alt;
   if (g !== '' && g !== (current.gstin ?? '')) body.gstin = g;
+  // Additional information may be emptied again; it is sent only when it was changed.
+  if (note !== undefined && note.trim() !== (current.additionalInformation ?? '')) body.additionalInformation = note.trim();
   return body;
 }

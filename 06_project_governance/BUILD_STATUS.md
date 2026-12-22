@@ -794,3 +794,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0290 fix (2026-12-22).** The end-to-end run showed that the Excel download of a business statement never finished: the worker built its export service without the statements. The export service now builds these itself. API tests had passed because they passed it in by hand; they now build it as the worker does. CI result pending.
 
 **D-0291 (2026-12-22).** Seven more dashboard figures (PRD 16.2). The full end-to-end journey passed on the D-0290 code. CI result pending.
+
+**D-0292 (2026-12-22).** Customers can edit their additional information in the app. TRACEABILITY.csv rewritten from evidence: see its status column for what is built, partial, not built or blocked. CI result pending.
