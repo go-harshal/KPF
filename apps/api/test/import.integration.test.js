@@ -600,4 +600,51 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal(second.errors[0].code, 'OPENING_BALANCE_EXISTS');
     assert.equal((await audit('LEDGER_OPENING_BALANCE_ADDED')).length, 2);
   });
+
+  test('supplier opening balances: a dry run adds no supplier, and each balance is entered once (D-0298)', async () => {
+    const csv = [
+      'supplier,amount,balance_type,as_of_date,note',
+      'Sample Feed Mill,12000.50,owed,2026-01-31,From the old book',
+      'Sample Hatchery,300,ADVANCE,2026-01-31,',
+      'sample feed mill,5,OWED,2026-01-31,',
+      'X,5,OWED,2026-01-31,',
+      'Sample Vet,"1,500",OWED,2026-01-31,',
+      'Sample Vet,5,DUE,2026-01-31,',
+      'Sample Vet,5,OWED,2999-01-01,',
+    ].join('\r\n');
+    const mapping = { supplier: 'supplier', amount: 'amount', balanceType: 'balance_type', asOfDate: 'as_of_date', note: 'note' };
+    const make = async (text) =>
+      call('POST', '/admin/imports', {
+        token: SA(),
+        body: { importType: 'SUPPLIER_OPENING', fileAssetId: await file(text) },
+        headers: idem(),
+      });
+    const before = await ctx.db.collection('bookAccounts').countDocuments({});
+    const created = await make(csv);
+    assert.equal(created.status, 202, JSON.stringify(created.json));
+    const id = created.json.data.id;
+    const v = (await validate(id, { mapping })).json.data;
+    assert.equal(v.status, 'VALIDATED', JSON.stringify(v));
+    assert.deepEqual([v.rowCount, v.validRows, v.rejectedRows], [7, 2, 5]);
+    assert.deepEqual(Object.fromEntries(v.errors.map((e) => [e.line, e.code])), {
+      4: 'DUPLICATE_IN_FILE',
+      5: 'NAME_LENGTH',
+      6: 'AMOUNT_NOT_VALID',
+      7: 'BALANCE_TYPE_NOT_VALID',
+      8: 'DATE_IN_THE_FUTURE',
+    });
+    assert.equal(await ctx.db.collection('bookAccounts').countDocuments({}), before, 'a dry run adds no supplier');
+    const done = await commit(id, { validationToken: v.validationToken, confirmed: true });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.deepEqual([done.json.data.committedRows, done.json.data.rejectedRows], [2, 5]);
+    const mill = await ctx.db.collection('bookAccounts').findOne({ nameKey: 'sample feed mill' });
+    const entries = await ctx.db.collection('bookEntries').find({ accountId: mill._id }).toArray();
+    assert.deepEqual(
+      entries.map((e) => [e.entryType, e.side, Number(e.amountPaise), e.description]),
+      [['OPENING_BALANCE', 'CREDIT', 1200050, 'From the old book']],
+    );
+    const again = (await make('supplier,amount,balance_type,as_of_date\nSample Hatchery,9,OWED,2026-01-31\n')).json.data;
+    const second = (await validate(again.id, { mapping: { ...mapping, note: undefined } })).json.data;
+    assert.equal(second.errors[0].code, 'OPENING_BALANCE_EXISTS');
+  });
 });

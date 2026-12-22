@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.86';
+d.info.version = '1.1.0-draft.87';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4184,6 +4184,19 @@ S.ProductMutationRequest.properties.orderable = {
 S.ProductResource.properties.orderable = { type: 'boolean' };
 S.CartLineResource.properties.orderable = { type: 'boolean', description: 'Present and false when this line can no longer be ordered.' };
 note('N77 draft.86: ProductResource, ProductMutationRequest and CartLineResource carry orderable (D-0297)');
+// ---------------------------------------------------------------- draft.87: supplier opening balance import (PRD 19.1; D-0298)
+{
+  const types = ['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK', 'LEDGER_OPENING', 'SUPPLIER_OPENING'];
+  S.ImportJobResource.properties.importType.enum = types;
+  const ref = d.paths['/admin/imports'].post.requestBody.content['application/json'].schema;
+  const target = ref.$ref ? S[ref.$ref.split('/').pop()] : ref;
+  target.properties.importType.enum = types;
+  d.paths['/admin/imports'].post.description = d.paths['/admin/imports'].post.description.replace(
+    'and LEDGER_OPENING (customer opening balances)',
+    'LEDGER_OPENING (customer opening balances) and SUPPLIER_OPENING (supplier historical opening balances)',
+  );
+}
+note('N78 draft.87: import type SUPPLIER_OPENING, supplier historical opening balances (D-0298)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4630,7 +4643,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.86:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.87:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -205,6 +205,7 @@ export function buildApp({
     clock,
   });
   const importService = createImportService({
+    books: bookService,
     client,
     db,
     storage,

@@ -4,8 +4,8 @@ const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 
 export const IMPORT_JOBS = 'importJobs';
-export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK', 'LEDGER_OPENING']);
-export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK', 'PRODUCTS', 'LEDGER_OPENING']);
+export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK', 'LEDGER_OPENING', 'SUPPLIER_OPENING']);
+export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK', 'PRODUCTS', 'LEDGER_OPENING', 'SUPPLIER_OPENING']);
 export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'FAILED']);
 
 export const importJobsSpec = Object.freeze({

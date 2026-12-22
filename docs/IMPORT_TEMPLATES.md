@@ -64,6 +64,19 @@ The farm location must be marked validated first (Inventory page).
 
 An entered balance cannot be edited or removed; put a mistake right with a correction on the Ledgers page.
 
+## Supplier opening balances (once per supplier)
+
+| Column | Needed | What to write |
+|---|---|---|
+| supplier | yes | Supplier name, 2 to 80 characters. A new name adds a supplier statement; a name already on the Ledgers page is reused |
+| amount | yes | Rupees, such as 1500 or 1500.50; no commas or minus sign |
+| balance_type | yes | OWED (you owe the supplier) or ADVANCE (the supplier holds your money) |
+| as_of_date | yes | YYYY-MM-DD, not in the future |
+| note | no | 3 to 500 characters |
+
+An entered balance cannot be edited or removed; put a mistake right with a correction on the Ledgers page. A name is matched
+without regard to capital letters, so check spellings: "Feed Mill" and "Feed Mills" become two suppliers.
+
 ## Not built
 
-Imports of customers, users and supplier opening balances; rollback of a batch.
+Imports of customers and users; rollback of a batch.

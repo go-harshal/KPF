@@ -186,6 +186,46 @@ export function createBookService({ client, db, clock = () => new Date() }) {
       }
     },
 
+    /** Which of these supplier names already have an opening balance, and how many more statements could be added. */
+    async supplierState(names) {
+      const rows = await accounts.find({ kind: 'SUPPLIER', nameKey: { $in: names.map((n) => n.toLowerCase()) } }).toArray();
+      const opened = new Set(
+        (
+          await entries
+            .find({ accountId: { $in: rows.map((r) => r._id) }, entryType: 'OPENING_BALANCE' }, { projection: { accountId: 1 } })
+            .toArray()
+        ).map((e) => String(e.accountId)),
+      );
+      return {
+        existing: new Set(rows.map((r) => r.nameKey)),
+        opened: new Set(rows.filter((r) => opened.has(String(r._id))).map((r) => r.nameKey)),
+        room: Math.max(0, MAX_BOOK_ACCOUNTS - (await accounts.countDocuments({}))),
+      };
+    },
+
+    /** One supplier's opening balance from a file (D-0298): the statement is added when there is none with this name. */
+    async importSupplierOpening({ actor, name, amountPaise, side, effectiveDate, note, key, ip, requestId }) {
+      const find = () => accounts.findOne({ kind: 'SUPPLIER', nameKey: name.toLowerCase() });
+      let account = await find();
+      if (!account) {
+        try {
+          await this.create({ actor, body: { kind: 'SUPPLIER', name }, idempotencyKey: `${key}-name`, ip, requestId });
+        } catch (err) {
+          // added by somebody else since the file was checked
+          if (!(err instanceof ApiError) || err.code !== 'STATEMENT_EXISTS') throw err;
+        }
+        account = await find();
+      }
+      await this.addEntry({
+        actor,
+        id: String(account._id),
+        body: { entryType: 'OPENING_BALANCE', side, amountPaise, effectiveDate, note },
+        idempotencyKey: key,
+        ip,
+        requestId,
+      });
+    },
+
     // The latest entries, oldest of them first. `nextCursor` asks for the older ones.
     async statement({ id, query }) {
       const account = await accountById(id);

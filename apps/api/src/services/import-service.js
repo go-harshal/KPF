@@ -1,6 +1,6 @@
 // Data imports (D-0186; PRD 19.1). Super Admin only. Three steps: create a job for an uploaded file, validate it (a dry run that
 // writes nothing), commit it (posts the valid rows, needs a recent second check and the token the validation returned).
-// OPENING_STOCK (D-0186), PRICES (D-0254), PRODUCTS (D-0263) and LEDGER_OPENING (customer opening balances, D-0286) are built. Rows are posted through the inventory, price rule or
+// OPENING_STOCK (D-0186), PRICES (D-0254), PRODUCTS (D-0263) and LEDGER_OPENING (customer opening balances, D-0286) and SUPPLIER_OPENING (D-0298) are built. Rows are posted through the inventory, price rule or
 // product service, one at a time. Stock and prices have an idempotency key made from the job and the file line; a product's SKU is
 // recorded on the job in the same transaction that creates it. So a retry or a second commit never posts a row twice.
 // Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
@@ -19,6 +19,7 @@ import { checkMapping, checkRow, OPENING_STOCK_MAX_ROWS, readRow } from '../impo
 import { CUSTOMER_ADDRESSES } from '../db/customers.js';
 import { LEDGER_ACCOUNTS, LEDGER_ENTRIES } from '../db/ledgers.js';
 import { checkLedgerRow, LEDGER_FIELDS, LEDGER_REQUIRED_FIELDS, readLedgerRow } from '../imports/ledger-import-rules.js';
+import { checkSupplierRow, readSupplierRow, SUPPLIER_FIELDS, SUPPLIER_REQUIRED_FIELDS } from '../imports/supplier-import-rules.js';
 import { ledgerAccountOf } from './ledger-posting.js';
 import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, readPriceRow } from '../imports/price-import-rules.js';
 import { parseLimit } from './session-service.js';
@@ -33,7 +34,17 @@ const validation = (errors) =>
 const oidOf = (v) => (typeof v === 'string' && /^[a-f0-9]{24}$/.test(v) ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createImportService({ client, db, storage, inventory, priceRules, productService, ledger, clock = () => new Date() }) {
+export function createImportService({
+  client,
+  db,
+  storage,
+  inventory,
+  priceRules,
+  productService,
+  ledger,
+  books,
+  clock = () => new Date(),
+}) {
   const jobs = db.collection(IMPORT_JOBS);
   const assets = db.collection('fileAssets');
   const products = db.collection(PRODUCTS);
@@ -284,6 +295,40 @@ export function createImportService({ client, db, storage, inventory, priceRules
     return valid;
   }
 
+  // Each row is the opening balance of one supplier. A dry run adds no supplier.
+  async function checkSuppliers(records, reject) {
+    const now = clock();
+    const passed = [];
+    for (const r of records) {
+      const res = checkSupplierRow(r, now);
+      if (res.ok) passed.push({ ...r, ...res.value });
+      else reject(r.line, res.field, res.code);
+    }
+    const state = await books.supplierState(passed.map((r) => r.supplier));
+    const seen = new Set();
+    const valid = [];
+    let room = state.room;
+    for (const r of passed) {
+      const nameKey = r.supplier.toLowerCase();
+      if (seen.has(nameKey)) reject(r.line, 'supplier', 'DUPLICATE_IN_FILE');
+      else if (state.opened.has(nameKey)) reject(r.line, 'supplier', 'OPENING_BALANCE_EXISTS');
+      else if (!state.existing.has(nameKey) && room < 1) reject(r.line, 'supplier', 'STATEMENT_LIMIT_REACHED');
+      else {
+        if (!state.existing.has(nameKey)) room -= 1;
+        valid.push({
+          line: r.line,
+          supplier: r.supplier,
+          amountPaise: r.paise,
+          side: r.side,
+          effectiveDate: r.asOfDate,
+          note: r.note,
+        });
+      }
+      seen.add(nameKey);
+    }
+    return valid;
+  }
+
   async function postLedgerRow(r, { job, key, reason, actor, ip, requestId }) {
     const address = await db
       .collection(CUSTOMER_ADDRESSES)
@@ -456,10 +501,12 @@ export function createImportService({ client, db, storage, inventory, priceRules
         const isPrices = claimed.importType === 'PRICES';
         const isProducts = claimed.importType === 'PRODUCTS';
         const isLedger = claimed.importType === 'LEDGER_OPENING';
+        const isSupplier = claimed.importType === 'SUPPLIER_OPENING';
         let mapped;
         if (isPrices) mapped = checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS);
         else if (isProducts) mapped = checkMapping(body.mapping, head.cells, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS);
         else if (isLedger) mapped = checkMapping(body.mapping, head.cells, LEDGER_FIELDS, LEDGER_REQUIRED_FIELDS);
+        else if (isSupplier) mapped = checkMapping(body.mapping, head.cells, SUPPLIER_FIELDS, SUPPLIER_REQUIRED_FIELDS);
         else mapped = checkMapping(body.mapping, head.cells);
         if (!mapped.ok) {
           await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
@@ -475,6 +522,7 @@ export function createImportService({ client, db, storage, inventory, priceRules
         if (isPrices) read = readPriceRow;
         else if (isProducts) read = readProductRow;
         else if (isLedger) read = readLedgerRow;
+        else if (isSupplier) read = readSupplierRow;
         const rowTexts = body_.map((r) => ({ line: r.line, ...read(r.cells, mapped.columns) }));
         let valid = [];
         if (isPrices) {
@@ -485,6 +533,9 @@ export function createImportService({ client, db, storage, inventory, priceRules
           errors.sort((x, y) => x.line - y.line);
         } else if (isLedger) {
           valid = await checkLedgers(rowTexts, reject);
+          errors.sort((x, y) => x.line - y.line);
+        } else if (isSupplier) {
+          valid = await checkSuppliers(rowTexts, reject);
           errors.sort((x, y) => x.line - y.line);
         } else {
           const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
@@ -574,7 +625,12 @@ export function createImportService({ client, db, storage, inventory, priceRules
         { returnDocument: 'after' },
       );
       if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
-      const names = { PRICES: 'Price import', PRODUCTS: 'Product import', LEDGER_OPENING: 'Opening balance import' };
+      const names = {
+        PRICES: 'Price import',
+        PRODUCTS: 'Product import',
+        LEDGER_OPENING: 'Opening balance import',
+        SUPPLIER_OPENING: 'Supplier opening balance import',
+      };
       const label = names[job.importType] ?? 'Opening stock import';
       const reason = body.reason?.trim() ?? `${label} ${job._id}`;
       const errors = [...(job.errors ?? [])];
@@ -588,6 +644,18 @@ export function createImportService({ client, db, storage, inventory, priceRules
           const key = `imp-${job._id}-${r.line}`;
           try {
             if (claimed.importType === 'LEDGER_OPENING') await postLedgerRow(r, { job, key, reason, actor, ip, requestId });
+            else if (claimed.importType === 'SUPPLIER_OPENING')
+              await books.importSupplierOpening({
+                actor,
+                name: r.supplier,
+                amountPaise: r.amountPaise,
+                side: r.side,
+                effectiveDate: r.effectiveDate,
+                note: r.note || `${reason} (line ${r.line})`.slice(0, 500),
+                key,
+                ip,
+                requestId,
+              });
             else if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
             else if (isProducts) {
               if (!posted.has(r.sku))
@@ -621,7 +689,8 @@ export function createImportService({ client, db, storage, inventory, priceRules
             // a blocked publish carries its reason; the code alone would not say what to fix
             const code = err.meta?.errors?.[0]?.message;
             if (errors.length < MAX_ERRORS) {
-              const field = claimed.importType === 'LEDGER_OPENING' ? 'email' : isPrices ? 'price' : 'sku';
+              const fields = { LEDGER_OPENING: 'email', SUPPLIER_OPENING: 'supplier', PRICES: 'price' };
+              const field = fields[claimed.importType] ?? 'sku';
               errors.push({ line: r.line, field, code: (isPrices || isProducts) && code ? code : err.code });
             }
           }

@@ -1178,3 +1178,14 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** A product carries a yes/no setting, yes unless changed. When no, it is still shown, the app says it is not taking orders and offers no add button, and a cart, quote, order or customer edit holding it is refused. Staff can still approve and correct orders already placed. On a published product the change waits to be published, like any other change.
 
 **Not covered.** One setting per product, not one per PIN code or customer type (those are covered by who is served and by which prices are published). The product import file has no column for it; importing does not change it.
+
+## D-0298 — Supplier historical opening balances can be imported (2026-12-22)
+
+**Requirement.** PRD 19.1: supplier data import is restricted to historical or opening balance records; there is no supplier master.
+
+**Decision (mine).** A fifth import type, SUPPLIER_OPENING, with the same preview-then-confirm path as the other imports. A row is a
+supplier name, an amount, OWED or ADVANCE, a date and an optional note. A name not yet on the Ledgers page adds a supplier
+statement; an existing one is reused, matched without regard to case. One opening balance per supplier. The dry run adds nothing.
+The statement limit of 200 applies.
+
+**Not covered.** No supplier contact details, purchases or purchase orders (none are in Release 1). No batch rollback.

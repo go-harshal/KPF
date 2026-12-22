@@ -105,3 +105,15 @@ test('the opening balance file has its own columns, template and required fields
       assert.ok(messages[lang][key], key);
   }
 });
+
+test('the supplier opening balance file has its own columns, template and words (D-0298)', () => {
+  const { fields, template } = IMPORT_KINDS.SUPPLIER_OPENING;
+  const guess = guessMapping(headingsOf(template), fields);
+  assert.equal(Object.keys(guess).length, fields.length);
+  assert.deepEqual(buildValidateRequest(guess, fields).body.mapping, guess);
+  for (const lang of ['en', 'hi']) {
+    for (const f of fields) assert.ok(messages[lang][`im_field_${f.id}`], f.id);
+    for (const k of ['im_intro', 'im_confirm', 'im_msg_posted', 'im_rejected_note']) assert.ok(messages[lang][`${k}_supplier_opening`], k);
+    assert.ok(messages[lang].im_kind_SUPPLIER_OPENING);
+  }
+});

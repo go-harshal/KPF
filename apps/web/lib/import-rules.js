@@ -45,6 +45,15 @@ const LEDGER_FIELDS = Object.freeze(
     ['note', false],
   ].map(([id, required]) => Object.freeze({ id, required })),
 );
+const SUPPLIER_FIELDS = Object.freeze(
+  [
+    ['supplier', true],
+    ['amount', true],
+    ['balanceType', true],
+    ['asOfDate', true],
+    ['note', false],
+  ].map(([id, required]) => Object.freeze({ id, required })),
+);
 // The templates have the headings only. No sample rows: nothing here may be taken for real stock or a real price.
 export const TEMPLATE_HEADINGS = Object.freeze(['sku', 'variant_code', 'quantity']);
 export const TEMPLATE_CSV = `${TEMPLATE_HEADINGS.join(',')}\r\n`;
@@ -66,6 +75,11 @@ export const IMPORT_KINDS = Object.freeze({
     fields: LEDGER_FIELDS,
     template: 'email,pin_code,address_label,amount,balance_type,as_of_date,note\r\n',
     fileName: 'opening-balance-template.csv',
+  },
+  SUPPLIER_OPENING: {
+    fields: SUPPLIER_FIELDS,
+    template: 'supplier,amount,balance_type,as_of_date,note\r\n',
+    fileName: 'supplier-balance-template.csv',
   },
 });
 
@@ -89,6 +103,7 @@ const GUESS = {
   pinCodes: ['pin_codes'],
   taxCode: ['tax_code', 'hsn', 'hsn_code'],
   gstPercent: ['gst_percent', 'gst'],
+  supplier: ['supplier', 'supplier_name', 'name'],
   email: ['email', 'e-mail'],
   addressLabel: ['address_label', 'address', 'label'],
   amount: ['amount', 'amount_rupees', 'balance'],

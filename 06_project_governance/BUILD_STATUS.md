@@ -806,3 +806,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-22: In-app notices can be switched on in one step with the suggested wording (D-0296). Before this a new installation sent no notice until each text was saved and published by hand. CI result pending.
 
 2026-12-22: Products have a can-be-ordered setting separate from visibility (D-0297, contract draft.86). The portal's unread-inbox link got an accessible name that matches its visible words; the end-to-end run found it once staff notices existed. CI result pending.
+
+2026-12-23: Supplier historical opening balances can be imported from a file (PRD 19.1, D-0298, contract draft.87). CI result pending.
