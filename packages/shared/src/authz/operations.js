@@ -636,6 +636,7 @@ export const OPERATIONS = Object.freeze({
   post_admin_ads: { m: 'POST', p: '/admin/ads', kind: 'management', fn: 'advertisements', level: 'create' },
   patch_admin_ads_id: { m: 'PATCH', p: '/admin/ads/{id}', kind: 'management', fn: 'advertisements', level: 'write' },
   post_admin_ads_id_publish: { m: 'POST', p: '/admin/ads/{id}/publish', kind: 'management', fn: 'advertisements', level: 'write' },
+  get_contact: { m: 'GET', p: '/contact', kind: 'public', principals: ['anonymous', 'management', 'customer', 'handoff'] },
   get_cms_key: { m: 'GET', p: '/cms/{key}', kind: 'public', principals: ['anonymous', 'management', 'customer', 'handoff'] },
   post_admin_cms_key_draft: { m: 'POST', p: '/admin/cms/{key}/draft', kind: 'management', fn: 'cms', level: 'write' },
   post_admin_cms_key_publish: { m: 'POST', p: '/admin/cms/{key}/publish', kind: 'management', fn: 'cms', level: 'write' },

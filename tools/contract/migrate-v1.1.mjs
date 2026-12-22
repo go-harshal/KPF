@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.57';
+d.info.version = '1.1.0-draft.58';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,47 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.58: the WhatsApp click-to-chat destination (PRD 17.4; D-0243)
+// The Super Admin configures one business WhatsApp number in the portal; the app needs to read it. Nothing could: settings are
+// management-only. The number is public by nature (it is what a customer is asked to message), so the read is public.
+defs({
+  AppContactResource: {
+    type: 'object',
+    required: ['whatsapp'],
+    properties: {
+      whatsapp: {
+        type: ['object', 'null'],
+        required: ['number', 'message'],
+        properties: {
+          number: { type: 'string', pattern: '^\\+[1-9][0-9]{9,14}$', description: 'International form, with + and the country code.' },
+          message: {
+            type: 'object',
+            required: ['en'],
+            properties: { en: { type: 'string' }, hi: { type: 'string' } },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+        description: 'null while no number has been saved: the app shows no WhatsApp button.',
+      },
+    },
+    additionalProperties: false,
+  },
+});
+envelope('AppContactResource');
+add({
+  method: 'get',
+  path: '/contact',
+  id: 'get_contact',
+  tag: 'Catalogue',
+  summary: 'Read the business contact channel',
+  desc: 'Public. The WhatsApp click-to-chat number and the one-line message a chat starts with (setting WHATSAPP_CONTACT, set by the Super Admin). Limit: 600 requests per minute per address.',
+  sec: 'pub',
+  res: 'AppContactResource',
+});
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' WHATSAPP_CONTACT: { number: "+<country code><number>", message: { en, hi? } }, one line of at most 200 characters each (Super Admin only; PRD 17.4).';
+note('N47 draft.58: GET /contact (public) and the WHATSAPP_CONTACT setting (D-0243)');
 // ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
 // D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
 // so access that had ended could not be given back without inventing an end date.
@@ -3667,7 +3708,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.57:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.58:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

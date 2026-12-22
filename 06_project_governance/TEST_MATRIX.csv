@@ -638,3 +638,7 @@ P1-585,D-0241,Management web,"Every literal portal change sends the Idempotency-
 P1-586,D-0241,End to end,"Staff start a sign-up, the customer finishes it from the one-time link, the person who filled it in cannot approve it and a General Manager can",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh
 P1-587,D-0242,Customer app,"Contact and complaints opens from the account page and says plainly when nothing is published",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/account-screens.test.js
 P1-588,D-0242,End to end,"A contact text published in the portal appears on the public contact page",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh
+P1-589,D-0243,API,"Only the Super Admin saves the WhatsApp number; bad values are refused; anyone reads it and gets null before it is saved",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
+P1-590,D-0243,Management web,"The WhatsApp form adds +91 to a ten-digit mobile and requires an English first line",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-591,D-0243,Customer app,"The button appears only when a number is set, on the welcome screen and the header, and opens WhatsApp with the first line in the chosen language",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/whatsapp.test.js
+P1-592,D-0243,End to end,"A number saved in the portal is what the public contact read returns",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh

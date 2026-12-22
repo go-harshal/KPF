@@ -6,6 +6,10 @@ export function createSettingsHandlers({ settings }) {
   const actorOf = (user, principal) => ({ id: user._id, role: principal.role, fullName: user.fullName });
   const withEtag = (r) => ({ status: r.status, data: r.data, headers: { ETag: etagFor(r.version) } });
   return {
+    get_contact: {
+      rateLimit: (_req, { ip }) => ({ ip }),
+      handle: async () => ({ status: 200, data: await settings.publicContact(), headers: { 'Cache-Control': 'public, max-age=60' } }),
+    },
     get_admin_settings: {
       handle: async ({ principal }) => ({ status: 200, page: await settings.list({ role: principal.role }) }),
     },

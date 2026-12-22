@@ -1,14 +1,18 @@
+import ContactSetting from '../../../components/ContactSetting.js';
 import SettingsForm from '../../../components/SettingsForm.js';
 import { currentLanguage } from '../../../lib/server-lang.js';
+import { currentRole } from '../../../lib/server-session.js';
 
 export const metadata = { title: 'Settings | KPF Management Portal' };
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
   const lang = await currentLanguage();
+  const role = await currentRole();
   return (
     <div lang={lang}>
       <SettingsForm lang={lang} />
+      {role === 'SUPER_ADMIN' && <ContactSetting lang={lang} />}
     </div>
   );
 }

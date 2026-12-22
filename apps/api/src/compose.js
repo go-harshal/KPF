@@ -58,7 +58,7 @@ import { createNotificationConfigHandlers, createNotificationHandlers } from './
 import { createNotificationConfigService } from './services/notification-config-service.js';
 import { createDashboardService } from './services/dashboard-service.js';
 import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
-import { createSettingsService } from './services/settings-service.js';
+import { CONTACT_READ_POLICY, createSettingsService } from './services/settings-service.js';
 import { createSettingsHandlers } from './handlers/settings-handlers.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
@@ -252,6 +252,7 @@ export function buildApp({
       ...uploadPolicy.UPLOAD_ATTEMPT_POLICY,
       ...geographyRules.GEO_LOOKUP_POLICY,
       ...CMS_READ_POLICY,
+      ...CONTACT_READ_POLICY,
       ...handoffRules.HANDOFF_ATTEMPT_POLICY,
     },
     secret: env.sessionHmacSecret,

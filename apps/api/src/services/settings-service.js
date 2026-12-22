@@ -7,6 +7,9 @@ import { SETTINGS } from '../db/settings.js';
 import { parseIfMatch } from '../db/version.js';
 
 export const LOW_STOCK_MAX = 1_000_000;
+export const CONTACT_READ_POLICY = Object.freeze({
+  get_contact: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
+});
 const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 // A value check returns the cleaned value or throws a message code.
 const KEYS = Object.freeze({
@@ -20,7 +23,29 @@ const KEYS = Object.freeze({
       return { quantity: q };
     },
   }),
+  // PRD 17.4: the business WhatsApp number the app's button opens, and the first line of the chat.
+  WHATSAPP_CONTACT: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'message,number') throw 'FIELDS_NOT_ALLOWED';
+      const number = typeof value.number === 'string' ? value.number.replace(/[\s-]/g, '') : '';
+      if (!WHATSAPP_NUMBER.test(number)) throw 'NUMBER_NOT_VALID';
+      const m = value.message;
+      if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'en' && k !== 'hi'))
+        throw 'MESSAGE_NOT_VALID';
+      const message = {};
+      for (const lang of ['en', 'hi']) {
+        const text = m[lang] === undefined ? '' : m[lang];
+        // eslint-disable-next-line no-control-regex -- a control character in the line is what is refused
+        if (typeof text !== 'string' || text.length > 200 || /[\u0000-\u001F\u007F]/.test(text)) throw 'MESSAGE_NOT_VALID';
+        if (text.trim() !== '') message[lang] = text.trim();
+      }
+      if (!message.en) throw 'MESSAGE_NOT_VALID';
+      return { number, message };
+    },
+  }),
 });
+const WHATSAPP_NUMBER = /^\+[1-9][0-9]{9,14}$/;
 const validation = (path, message) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
     meta: { errors: [{ path, message }] },
@@ -43,6 +68,13 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     async lowStockThreshold() {
       const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
       return row ? row.value.quantity : null;
+    },
+    /** What the public app may know: the WhatsApp destination, or null while none is saved. */
+    async publicContact() {
+      const row = await rows.findOne({ key: 'WHATSAPP_CONTACT' });
+      if (!row) return { whatsapp: null };
+      const { number, message } = row.value;
+      return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } } };
     },
     async list({ role }) {
       const mine = Object.keys(KEYS).filter((k) => allowed(k, role));

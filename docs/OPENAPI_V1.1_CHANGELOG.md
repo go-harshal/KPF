@@ -304,6 +304,10 @@ SMS removed from all enums (D-0041). Audit log Super Admin only, confirmed (alre
 ## draft.55 (D-0216: correct the e-mail of a staff account that has not activated)
 - New `POST /admin/users/{id}/email` (`post_admin_users_id_email`, needs a recent second step and an Idempotency-Key) and `StaffEmailChangeRequest`; operations 260 to 261. Only for a status PENDING_ACTIVATION account; the new link goes to the new address.
 
+## draft.58 (D-0243: the WhatsApp button)
+New public `GET /contact` (the click-to-chat number and first message, or `null`) and the `WHATSAPP_CONTACT` setting (Super Admin).
+263 operations.
+
 ## draft.57 (D-0237: read the Marketing PIN assignments)
 New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `limit`, `cursor`), each entry with the PIN codes, period and state. `MarketingPinAssignmentRequest.effectiveTo` may now be `null`, which removes the end date; left out keeps the stored one as before. 262 operations.
 

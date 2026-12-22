@@ -8,6 +8,9 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
+// What a screen sends of its own accord. The WhatsApp button's read of the public contact setting is on every screen and is left out.
+const sent = server => server.calls.filter(c => c.key !== 'GET /contact');
+
 test('a build with no server address says so and offers nothing that needs a server', async () => {
   const { renderer, server } = await renderApp({ baseUrl: null });
   expect(textOf(renderer)).toContain('Not connected to a server');
@@ -19,7 +22,7 @@ test('with a server and nothing saved, the welcome screen shows, and it makes no
   const { renderer, server } = await renderApp();
   expect(textOf(renderer)).toContain('Order poultry products');
   expect(byTestId(renderer, 'welcome-sign-in').length).toBeGreaterThan(0);
-  expect(server.calls).toHaveLength(0);
+  expect(sent(server)).toHaveLength(0);
 });
 
 test('the language switch changes the words on screen at once', async () => {
@@ -57,7 +60,7 @@ test('sign-in: the form is checked first, then a wrong password gives the one pl
   await press(renderer, 'welcome-sign-in');
   await press(renderer, 'login-submit');
   expect(textOf(renderer)).toContain('Enter your email address or mobile number.');
-  expect(server.calls).toHaveLength(0);
+  expect(sent(server)).toHaveLength(0);
   await type(renderer, 'login-identifier', 'asha@example.in');
   await type(renderer, 'login-password', 'wrong-password');
   await press(renderer, 'login-submit');

@@ -257,6 +257,17 @@ def content(page, watch):
     if 'END-TO-END TEST TEXT for contact' not in page.locator('body').inner_text():
         raise SystemExit('the published contact text is not on the public page')
     print('public contact page: ok')
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    form = page.locator('form[aria-labelledby=wa-h]')
+    form.locator('input[name=number]').fill('98765 43210')
+    form.locator('input[name=en]').fill('END-TO-END TEST. Hello.')
+    form.locator('button[type=submit]').click(); settle(page)
+    watch.problems = [p for p in watch.problems if '404' not in p]  # a setting that was never saved answers 404
+    expect_clean(page, watch, 'whatsapp setting')
+    shown = json.load(urllib.request.urlopen(f'{API}/contact'))['data']['whatsapp']
+    if shown != {'number': '+919876543210', 'message': {'en': 'END-TO-END TEST. Hello.'}}:
+        raise SystemExit(f'the app would not get the saved number: {shown}')
+    print('public WhatsApp contact: ok')
 
 def approve_customer(page, watch, state):
     page.goto(f'{WEB}/portal/onboarding'); settle(page)
@@ -503,7 +514,7 @@ def main(step):
                 since = len(mails())
                 invite(page, watch, state, who)
                 found = staff_joins(browser, who, since, state)
-                found = [f for f in found if 'LOW_STOCK_THRESHOLD' not in f and 'Failed to load' not in f]
+                found = [f for f in found if '404 GET /bff/api/admin/settings/' not in f and 'Failed to load' not in f]
                 print(f'{len(found)} problems')
                 if found:
                     raise SystemExit('pages have problems for this role')
@@ -534,7 +545,7 @@ def main(step):
             if step in ('setup', 'tour'):
                 found = tour(page, watch)
                 # A setting that was never saved answers 404, which the screen treats as "not set".
-                found = [f for f in found if '404' not in f or ('LOW_STOCK_THRESHOLD' not in f and 'Failed to load' not in f)]
+                found = [f for f in found if '404' not in f or ('/admin/settings/' not in f and 'Failed to load' not in f)]
                 print(f'{len(found)} problems')
                 if found:
                     raise SystemExit('pages have problems')

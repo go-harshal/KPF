@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.57
+  version: 1.1.0-draft.58
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.57:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.58:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18264,6 +18264,45 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /contact:
+    get:
+      tags:
+        - Catalogue
+      operationId: get_contact
+      summary: Read the business contact channel
+      description: "Public. The WhatsApp click-to-chat number and the one-line message a chat starts with (setting WHATSAPP_CONTACT, set by the Super Admin). Limit: 600 requests per minute per address."
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppContactResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a14
+      x-permission-action: public:contact:list
+      x-record-scope: public
+      x-authz-kind: public
+      x-authz-principals:
+        - anonymous
+        - management
+        - customer
+        - handoff
   /admin/users/{id}/email:
     post:
       tags:
@@ -26267,6 +26306,47 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    AppContactResource:
+      type: object
+      required:
+        - whatsapp
+      properties:
+        whatsapp:
+          type:
+            - object
+            - "null"
+          required:
+            - number
+            - message
+          properties:
+            number:
+              type: string
+              pattern: ^\+[1-9][0-9]{9,14}$
+              description: International form, with + and the country code.
+            message:
+              type: object
+              required:
+                - en
+              properties:
+                en:
+                  type: string
+                hi:
+                  type: string
+              additionalProperties: false
+          additionalProperties: false
+          description: "null while no number has been saved: the app shows no WhatsApp button."
+      additionalProperties: false
+    AppContactResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/AppContactResource"
         requestId:
           type: string
       additionalProperties: false

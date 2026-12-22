@@ -677,3 +677,13 @@ published text, `contact`, written in the portal (Content) like the Terms: shown
   checklist, confirmed by public reports on 22 December 2026). What exactly must be displayed is for the owner's adviser to confirm.
 - Chosen over settings-file values: the text can be bilingual, versioned and changed without a new deployment.
 - The app's Hindi title and "not published yet" line are not yet reviewed.
+
+## D-0243 — The WhatsApp button (2026-12-22)
+PRD 17.4 (a WhatsApp click-to-chat button at the top of all app screens, number set by the Super Admin in the web portal) was not built.
+- Setting `WHATSAPP_CONTACT` (number with country code; one first-message line in English, Hindi optional). Super Admin only.
+- Public `GET /contact` (contract draft.58) so the app can read it, also before sign-in. It returns only the number and the line.
+- The app shows the button in the header and on the brand bar of the other screens, and only once a number is saved.
+- The button says "WhatsApp" in words. PRD 17.4 asks for the logo: **the official WhatsApp mark is not included**; the owner should take
+  it from WhatsApp's brand resources under their terms, then it can replace the text.
+- "All screens": screens that show neither the header nor the brand bar do not show the button.
+- Hindi text is not yet reviewed.

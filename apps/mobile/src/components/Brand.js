@@ -4,8 +4,9 @@ import { useHeaderShown } from '../navigation/ChromeContext.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 import LanguageSwitch from './LanguageSwitch.js';
+import WhatsAppButton from './WhatsAppButton.js';
 
-/** The KPF mark with the farm name, and the language switch on the right when `withLanguage` is set. */
+/** The KPF mark with the farm name, the WhatsApp button, and the language switch on the right when `withLanguage` is set. */
 export default function Brand({ withLanguage = true }) {
   const { colors, layout } = useTheme();
   const { t } = usePreferences();
@@ -25,7 +26,10 @@ export default function Brand({ withLanguage = true }) {
           </AppText>
         </View>
       </View>
-      {withLanguage ? <LanguageSwitch /> : null}
+      <View style={styles.right}>
+        <WhatsAppButton />
+        {withLanguage ? <LanguageSwitch /> : null}
+      </View>
     </View>
   );
 }
@@ -33,6 +37,7 @@ export default function Brand({ withLanguage = true }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   left: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   mark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   name: { fontWeight: '700' },
 });

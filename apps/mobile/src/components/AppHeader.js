@@ -11,11 +11,11 @@ import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 import LanguageSwitch from './LanguageSwitch.js';
+import WhatsAppButton from './WhatsAppButton.js';
 
 /**
  * The persistent header of an approved customer (Blueprint 7.2): the KPF mark with the farm name, the language switch, the cart with the
- * number of lines in it, and the pickup address in use with a way to choose another saved one. The WhatsApp button is not here yet (its
- * number has not been given). The address cannot be changed on the cart and checkout pages, which hold their own copy of the cart.
+ * number of lines in it, the pickup address in use with a way to choose another saved one, and the WhatsApp button. The address cannot be changed on the cart and checkout pages, which hold their own copy of the cart.
  */
 export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOpenNotices }) {
   const { t } = usePreferences();
@@ -155,6 +155,7 @@ export default function AppHeader({ routeName, onOpenCart, onOpenAddresses, onOp
         ) : null}
 
           </View>
+          <WhatsAppButton />
           <Pressable
             testID="header-notices"
             accessibilityRole="button"

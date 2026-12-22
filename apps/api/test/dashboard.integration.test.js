@@ -399,6 +399,30 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     assert.equal(audit.length, 2);
   });
 
+  test('WhatsApp destination: Super Admin saves it, anyone can read it, nothing is shown before (PRD 17.4)', async () => {
+    const save = (role, value, headers = {}) =>
+      call('PATCH', '/admin/settings/WHATSAPP_CONTACT', { token: as(role), body: { value }, headers });
+    assert.deepEqual((await call('GET', '/contact')).json.data, { whatsapp: null });
+    const good = { number: '+91 98765-43210', message: { en: 'Hello', hi: '' } };
+    assert.equal((await save('GENERAL_MANAGER', good)).status, 404, 'the General Manager cannot reach this setting');
+    for (const value of [
+      { number: '9876543210', message: { en: 'Hi' } },
+      { number: '+91987', message: { en: 'Hi' } },
+      { number: '+919876543210', message: { en: '  ' } },
+      { number: '+919876543210', message: { en: 'two\nlines' } },
+      { number: '+919876543210', message: { en: 'x'.repeat(201) } },
+      { number: '+919876543210', message: { en: 'Hi', fr: 'Salut' } },
+      { number: '+919876543210' },
+    ])
+      assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
+    const first = await save('SUPER_ADMIN', good);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    const read = await call('GET', '/contact');
+    assert.deepEqual(read.json.data, { whatsapp: { number: '+919876543210', message: { en: 'Hello' } } });
+    const listed = await call('GET', '/admin/settings', { token: as('GENERAL_MANAGER') });
+    assert.ok(!listed.json.items.some((i) => i.key === 'WHATSAPP_CONTACT'));
+  });
+
   test('Marketing sees only orders onboarded by them in their assigned PIN codes', async () => {
     await orders().deleteMany({});
     await seed({ onboardedBy: new ObjectId(staff.MARKETING.id) });

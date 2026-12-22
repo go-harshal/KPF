@@ -698,3 +698,5 @@ browser. The journey now also covers coupon, advertisement, support ticket and c
 an assisted sign-up was always refused, and the refusal shown to a person approving their own draft did not say why. CI result pending.
 
 **D-0242 (2026-12-22).** Contact and complaints page added to the app and website; the text is written in the portal. CI result pending.
+
+**D-0243 (2026-12-22).** WhatsApp button (PRD 17.4) built: Super Admin setting, public read, app button. Contract draft.58. CI result pending.
