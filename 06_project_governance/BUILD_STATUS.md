@@ -849,3 +849,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Stock adjustments now carry photographs, checked by the server, with a Super Admin switch that requires one (D-0313; contract draft.95). CI result pending.
 
 2026-12-23: Advertisements have a customer preview (D-0314). CI result pending.
+
+2026-12-23: An offer can be given from the customer's page (D-0315). Local browser journey passed. CI result pending.

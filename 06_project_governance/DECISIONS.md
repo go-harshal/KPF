@@ -1339,3 +1339,11 @@ place at a time, lowest level first.
 **Decision (mine).** The advertisement details panel has "Preview as a customer": the picture, title, description and button label in English and in Hindi, with the same language fallback the app uses. It is not pixel-exact to any phone.
 
 **Not covered.** A preview from inside the edit form before saving (save as draft, then preview).
+
+## D-0315 — Giving an offer from the customer's page (2026-12-23)
+
+**Found.** PRD 15.1 says Marketing assigns existing offers "from the customer profile". The portal could only do it from the Offers page.
+
+**Decision (mine).** An ACTIVE customer's page has "Give an offer": the published offers that have not ended, for anyone who may assign offers. The API rules are unchanged (Marketing only to their own customers).
+
+**Not covered.** The page does not list the offers the customer already holds (there is no operation for that); the Offers page shows who holds each offer. A repeat gives nothing twice.

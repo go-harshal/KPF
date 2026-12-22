@@ -10,12 +10,21 @@ import { customerPatch, reasonProblem, statusActions } from '../lib/customer-rul
 import CustomerAccountDetails from './CustomerAccountDetails.js';
 import CustomerClassification from './CustomerClassification.js';
 import CustomerDelete from './CustomerDelete.js';
+import CustomerOffers from './CustomerOffers.js';
 import useStepUp from './use-step-up.js';
 import { messages } from '../lib/i18n.js';
 
 const EMPTY = { fullName: '', alternateMobile: '', gstin: '', additionalInformation: '' };
 
-export default function CustomerDetail({ lang, id, canWrite = false, canClassify = false, canDelete = false, isSuper = false }) {
+export default function CustomerDetail({
+  lang,
+  id,
+  canWrite = false,
+  canClassify = false,
+  canDelete = false,
+  canAssign = false,
+  isSuper = false,
+}) {
   const t = messages[lang];
   const [c, setC] = useState(null);
   const [etag, setEtag] = useState(null);
@@ -251,6 +260,7 @@ export default function CustomerDetail({ lang, id, canWrite = false, canClassify
               }}
             />
           )}
+          {canAssign && c.status === 'ACTIVE' && <CustomerOffers lang={lang} customerId={id} />}
           {canDelete && (c.status === 'DEACTIVATED' || c.status === 'REJECTED') && (
             <CustomerDelete lang={lang} id={id} onDeleted={() => setState('deleted')} />
           )}
