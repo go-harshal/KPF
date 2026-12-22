@@ -4,14 +4,28 @@
 // served PIN code are chosen. The product's resource has no GST-rate field in the contract, so the rate is stored but not shown.
 //  - Super Admin and General Manager write, Assistant Manager reads (the engine decides before this runs).
 //  - Every change is compare-and-set on `version` (If-Match, or the version in the body for variants, unpublish and archive).
-//  - A published product may still be edited (no separate draft layer yet, D-0112), but never into a state that could not be
-//    published. An archived product cannot be edited.
+//  - A change to a published product waits as a draft (`pending`) until it is published, now or at a set time (PRD 9.4; D-0275).
+//    Customers go on seeing the live fields. A waiting change may never be one that could not be published. Every publish is kept
+//    in the version history, and the Super Admin can bring an earlier version back. An archived product cannot be edited.
 import { ObjectId } from 'mongodb';
 import { ApiError, catalogueRules, productRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CATEGORIES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
+import {
+  actorDoc,
+  auditValues,
+  changedFields,
+  contentOf,
+  findVersion,
+  keepLive,
+  recordVersion,
+  sameContent,
+  scheduler,
+  versionPage,
+  waitingOf,
+} from './catalogue-publishing.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 
@@ -21,10 +35,9 @@ const validation = (errors) =>
 const conflict = (code, detail, meta) => new ApiError(409, code, 'Not allowed', detail, meta ? { meta } : undefined);
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 
-export function toProductResource(p) {
+/** The fields of a product's content as the API shows them: the live fields of a record, or a waiting or earlier version. */
+export function productContentResource(p) {
   return {
-    id: String(p._id),
-    sku: p.sku,
     name: p.name,
     ...(p.description ? { description: p.description } : {}),
     ...(p.storageInstructions ? { storageInstructions: p.storageInstructions } : {}),
@@ -41,15 +54,31 @@ export function toProductResource(p) {
       isActive: v.isActive !== false,
     })),
     visibility: p.visibility,
-    status: p.status,
     serviceability: { pinCodeIds: p.serviceability.pinCodeIds.map(String), customerTypes: [...p.serviceability.customerTypes] },
     imageAssetIds: p.imageAssetIds.map(String),
     ...(p.taxCode ? { taxCode: p.taxCode } : {}),
     ...(p.gstRateBps !== null && p.gstRateBps !== undefined ? { gstRateBps: p.gstRateBps } : {}),
-    ...(p.publishedAt ? { publishedAt: p.publishedAt.toISOString() } : {}),
-    version: p.version,
   };
 }
+
+/** `full` adds the whole waiting content (one record); a list carries only that something is waiting. */
+export function toProductResource(p, { full = false } = {}) {
+  return {
+    id: String(p._id),
+    sku: p.sku,
+    ...productContentResource(p),
+    status: p.status,
+    ...(p.publishedAt ? { publishedAt: p.publishedAt.toISOString() } : {}),
+    version: p.version,
+    ...waitingOf('product', p, full ? productContentResource : undefined),
+  };
+}
+
+// A variant made since that version is kept, switched off: prices and past orders name it, so none is ever removed.
+const restoredVariants = (old, current) => [
+  ...old.map((v) => ({ ...v })),
+  ...current.filter((c) => !old.some((o) => String(o._id) === String(c._id))).map((c) => ({ ...c, isActive: false })),
+];
 
 export function createProductService({ client, db, clock = () => new Date() }) {
   const products = db.collection(PRODUCTS);
@@ -91,11 +120,116 @@ export function createProductService({ client, db, clock = () => new Date() }) {
     if (!row) throw notFound();
     return row;
   };
-  const contextOf = async (product, session) => {
-    const category = await categories.findOne({ _id: product.categoryId }, { session, projection: { status: 1 } });
-    const unit = await units.findOne({ _id: product.unitId }, { session, projection: { isActive: 1 } });
-    return { categoryStatus: category?.status ?? null, unitActive: unit?.isActive === true };
-  };
+  const answer = (row) => ({ status: 200, data: toProductResource(row, { full: true }), version: row.version });
+  const save = (stored, expected, set, session) =>
+    updateVersioned(products, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
+  const blocked = (problems, detail = 'This product cannot be published yet.') =>
+    conflict('PUBLISH_BLOCKED', detail, { errors: problems.map((m) => ({ path: 'product', message: m })) });
+
+  // Why this content cannot go live now: what publishing needs, and whether what it points to is still usable.
+  async function problemsOf(content, session) {
+    const category = await categories.findOne({ _id: content.categoryId }, { session, projection: { status: 1 } });
+    const unit = await units.findOne({ _id: content.unitId }, { session, projection: { isActive: 1 } });
+    const problems = rules.publishProblems(content, {
+      categoryStatus: category?.status ?? null,
+      unitActive: unit?.isActive === true,
+    });
+    const pins = content.serviceability.pinCodeIds;
+    if (pins.length > 0 && (await geo.countDocuments({ _id: { $in: pins }, type: 'PIN_CODE', active: true }, { session })) !== pins.length)
+      problems.push('PIN_CODE_NOT_ACTIVE');
+    const images = content.imageAssetIds;
+    if (
+      images.length > 0 &&
+      (await assets.countDocuments({ _id: { $in: images }, purpose: 'PRODUCT_IMAGE', status: 'AVAILABLE' }, { session })) !== images.length
+    )
+      problems.push('IMAGE_NOT_AVAILABLE');
+    return problems;
+  }
+
+  // Saving a change to a published product. It waits, unless it is back to what is live. A change to what is waiting withdraws a
+  // set time, so that only what somebody chose to publish ever goes live; saving with nothing changed leaves the time as it was.
+  async function hold({ stored, expected, before, after, action, actor, reason, restoredFrom = null, meta }, session) {
+    const fields = changedFields('product', before, after);
+    const waiting = sameContent('product', contentOf('product', stored), after)
+      ? null
+      : { content: after, at: clock(), by: actorDoc(actor), restoredFrom };
+    const set = fields.length > 0 ? { pending: waiting, schedule: null, scheduleProblems: null } : {};
+    const updated = await save(stored, expected, set, session);
+    await audit(
+      action,
+      stored._id,
+      auditValues('product', before, fields),
+      { ...auditValues('product', after, fields), ...(restoredFrom ? { restoredFrom } : {}) },
+      actor,
+      reason,
+      meta,
+      session,
+    );
+    return answer(updated);
+  }
+
+  // A draft that is edited directly. A changed draft loses a set time for the same reason.
+  async function edit({ stored, expected, after, action, actor, reason, restoredFrom = null, meta }, session) {
+    const before = contentOf('product', stored);
+    const fields = changedFields('product', before, after);
+    const set = fields.length > 0 ? { ...after, schedule: null, scheduleProblems: null } : after;
+    const updated = await save(stored, expected, set, session);
+    await audit(
+      action,
+      stored._id,
+      { ...snap(stored), changed: auditValues('product', before, fields) },
+      { ...snap(updated), changed: auditValues('product', after, fields), ...(restoredFrom ? { restoredFrom } : {}) },
+      actor,
+      reason,
+      meta,
+      session,
+    );
+    return answer(updated);
+  }
+
+  // Makes the content live: the draft of a new product, or what was waiting on a published one. Records the version.
+  async function goLive({ stored, expected, actor, via, reason, meta }, session) {
+    const at = clock();
+    const waiting = stored.status === 'PUBLISHED' ? stored.pending : null;
+    const content = waiting ? waiting.content : contentOf('product', stored);
+    await keepLive(db, 'product', stored, at, session);
+    const set = {
+      ...(waiting ? content : {}),
+      status: 'PUBLISHED',
+      publishedAt: at,
+      pending: null,
+      schedule: null,
+      scheduleProblems: null,
+    };
+    const updated = await save(stored, expected, set, session);
+    await recordVersion(
+      db,
+      {
+        type: 'product',
+        targetId: stored._id,
+        content,
+        publishedAt: at,
+        publishedBy: actorDoc(actor),
+        via,
+        restoredFrom: waiting?.restoredFrom ?? null,
+        at,
+      },
+      session,
+    );
+    const live = contentOf('product', stored);
+    const fields = waiting ? changedFields('product', live, content) : [];
+    await audit(
+      'catalogue.product.publish',
+      stored._id,
+      { ...snap(stored), changed: auditValues('product', live, fields) },
+      { ...snap(updated), changed: auditValues('product', content, fields), publishedVia: via },
+      actor,
+      reason,
+      meta,
+      session,
+    );
+    return updated;
+  }
 
   // The category, unit, PIN codes and images a product names must exist and be usable. Returns the unit's code (copied in).
   async function linksOf(v, session) {
@@ -140,22 +274,17 @@ export function createProductService({ client, db, clock = () => new Date() }) {
     throw err;
   };
 
-  async function lifecycle({ id, body, actor, ip, requestId, to, from, action, needsReady }) {
+  async function lifecycle({ id, body, actor, ip, requestId, to, from, action }) {
     return runInTransaction(client, async (session) => {
       const stored = await one(id, session);
       if (!from.includes(stored.status)) throw conflict('STATUS_NOT_ALLOWED', `A ${stored.status} product cannot be moved this way.`);
-      if (needsReady) {
-        const problems = rules.publishProblems(stored, await contextOf(stored, session));
-        if (problems.length > 0)
-          throw conflict('PUBLISH_BLOCKED', 'This product cannot be published yet.', {
-            errors: problems.map((m) => ({ path: 'product', message: m })),
-          });
-      }
-      const set = { status: to };
-      if (to === 'PUBLISHED') set.publishedAt = clock();
-      const updated = await updateVersioned(products, { _id: stored._id }, body.expected, { $set: set }, { session, now: clock });
+      await keepLive(db, 'product', stored, clock(), session);
+      // Taking a product down keeps the newest work: what was waiting becomes the draft. Archiving drops it.
+      const keep = to === 'DRAFT' && stored.pending ? stored.pending.content : {};
+      const set = { ...keep, status: to, pending: null, schedule: null, scheduleProblems: null };
+      const updated = await save(stored, body.expected, set, session);
       await audit(action, stored._id, snap(stored), snap(updated), actor, body.reason, { ip, requestId }, session);
-      return { status: 200, data: toProductResource(updated), version: updated.version };
+      return answer(updated);
     });
   }
 
@@ -187,12 +316,11 @@ export function createProductService({ client, db, clock = () => new Date() }) {
         .toArray();
       const more = rows.length > limit;
       const shown = more ? rows.slice(0, limit) : rows;
-      return { items: shown.map(toProductResource), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
+      return { items: shown.map((p) => toProductResource(p)), nextCursor: more ? encodeCursor(shown[shown.length - 1]) : null };
     },
 
     async get({ id }) {
-      const p = await one(id);
-      return { status: 200, data: toProductResource(p), version: p.version };
+      return answer(await one(id));
     },
 
     // `within(session)` lets a caller record something in the same transaction as the new product (the product import).
@@ -232,18 +360,17 @@ export function createProductService({ client, db, clock = () => new Date() }) {
         if (stored.sku !== v.sku) throw validation([{ path: 'sku', message: 'SKU_IS_FIXED' }]);
         const unit = await linksOf(v, session);
         const set = fieldsOf(v, unit);
-        if (stored.status === 'PUBLISHED') {
-          const after = { ...stored, ...set };
-          const category = await categories.findOne({ _id: set.categoryId }, { session, projection: { status: 1 } });
-          const problems = rules.publishProblems(after, { categoryStatus: category?.status ?? null, unitActive: true });
-          if (problems.length > 0)
-            throw conflict('PUBLISH_BLOCKED', 'A published product must keep what publishing needs.', {
-              errors: problems.map((m) => ({ path: 'product', message: m })),
-            });
+        const meta = { ip, requestId };
+        if (stored.status !== 'PUBLISHED') {
+          const after = { ...contentOf('product', stored), ...set };
+          return edit({ stored, expected, after, action: 'catalogue.product.update', actor, meta }, session);
         }
-        const updated = await updateVersioned(products, { _id: stored._id }, expected, { $set: set }, { session, now: clock });
-        await audit('catalogue.product.update', stored._id, snap(stored), snap(updated), actor, null, { ip, requestId }, session);
-        return { status: 200, data: toProductResource(updated), version: updated.version };
+        const before = stored.pending?.content ?? contentOf('product', stored);
+        const after = { ...before, ...set };
+        const category = await categories.findOne({ _id: set.categoryId }, { session, projection: { status: 1 } });
+        const problems = rules.publishProblems(after, { categoryStatus: category?.status ?? null, unitActive: true });
+        if (problems.length > 0) throw blocked(problems, 'A published product must keep what publishing needs.');
+        return hold({ stored, expected, before, after, action: 'catalogue.product.draft', actor, meta }, session);
       });
     },
 
@@ -255,39 +382,167 @@ export function createProductService({ client, db, clock = () => new Date() }) {
       return runInTransaction(client, async (session) => {
         const stored = await one(id, session);
         if (stored.status === 'ARCHIVED') throw conflict('ARCHIVED', 'An archived product cannot be edited.');
-        const merged = rules.mergeVariants(stored.variants, incoming, () => new ObjectId());
+        const published = stored.status === 'PUBLISHED';
+        const before = published && stored.pending ? stored.pending.content : contentOf('product', stored);
+        const merged = rules.mergeVariants(before.variants, incoming, () => new ObjectId());
         if (merged === null) throw validation([{ path: 'variants', message: 'VARIANT_COUNT' }]);
-        if (stored.status === 'PUBLISHED' && merged.length > 0 && !merged.some((x) => x.isActive))
+        if (published && merged.length > 0 && !merged.some((x) => x.isActive))
           throw conflict('PUBLISH_BLOCKED', 'A published product must keep one active variant.', {
             errors: [{ path: 'variants', message: 'NO_ACTIVE_VARIANT' }],
           });
-        const updated = await updateVersioned(
-          products,
-          { _id: stored._id },
-          body.expectedVersion,
-          { $set: { variants: merged } },
-          { session, now: clock },
-        );
-        await audit('catalogue.product.variants', stored._id, snap(stored), snap(updated), actor, null, { ip, requestId }, session);
-        return { status: 200, data: toProductResource(updated), version: updated.version };
+        const change = {
+          stored,
+          expected: body.expectedVersion,
+          after: { ...before, variants: merged },
+          action: 'catalogue.product.variants',
+          actor,
+          meta: { ip, requestId },
+        };
+        return published ? hold({ ...change, before }, session) : edit(change, session);
       });
     },
 
-    publish({ id, body, expected, actor, ip, requestId }) {
-      checked(catalogueRules.checkPublish(body));
+    // POST .../publish: now, or at a set time. A published product needs something waiting.
+    async publish({ id, body, expected, actor, ip, requestId }) {
+      const { at } = checked(catalogueRules.checkScheduledPublish(body, clock()));
       sameVersion(body, expected);
-      return lifecycle({
-        id,
-        body: { expected, reason: body.reason },
-        actor,
-        ip,
-        requestId,
-        to: 'PUBLISHED',
-        from: ['DRAFT'],
-        action: 'catalogue.product.publish',
-        needsReady: true,
+      return runInTransaction(client, async (session) => {
+        const stored = await one(id, session);
+        const waiting = stored.status === 'PUBLISHED' ? stored.pending : null;
+        if (stored.status !== 'DRAFT' && !waiting)
+          throw conflict(
+            'STATUS_NOT_ALLOWED',
+            stored.status === 'PUBLISHED' ? 'Nothing is waiting to be published.' : `A ${stored.status} product cannot be moved this way.`,
+          );
+        const problems = await problemsOf(waiting ? waiting.content : contentOf('product', stored), session);
+        if (problems.length > 0) throw blocked(problems);
+        const meta = { ip, requestId };
+        if (!at) return answer(await goLive({ stored, expected, actor, via: 'NOW', reason: body.reason, meta }, session));
+        const updated = await save(stored, expected, { schedule: { at, by: actorDoc(actor) }, scheduleProblems: null }, session);
+        await audit(
+          'catalogue.product.schedule',
+          stored._id,
+          { scheduledPublishAt: stored.schedule?.at.toISOString() ?? null },
+          { scheduledPublishAt: at.toISOString() },
+          actor,
+          body.reason,
+          meta,
+          session,
+        );
+        return answer(updated);
       });
     },
+
+    // POST .../discard: drop the set time, or the waiting changes (and the time with them).
+    async discard({ id, body, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await one(id, session);
+        const meta = { ip, requestId };
+        if (body.target === 'SCHEDULE') {
+          if (!stored.schedule && !stored.scheduleProblems) throw conflict('NOTHING_SCHEDULED', 'No time is set for this product.');
+          const updated = await save(stored, body.expectedVersion, { schedule: null, scheduleProblems: null }, session);
+          await audit(
+            'catalogue.product.unschedule',
+            stored._id,
+            { scheduledPublishAt: stored.schedule?.at.toISOString() ?? null },
+            { scheduledPublishAt: null },
+            actor,
+            null,
+            meta,
+            session,
+          );
+          return answer(updated);
+        }
+        if (!stored.pending) throw conflict('NO_PENDING_CHANGES', 'There are no waiting changes to discard.');
+        const live = contentOf('product', stored);
+        const fields = changedFields('product', live, stored.pending.content);
+        const updated = await save(stored, body.expectedVersion, { pending: null, schedule: null, scheduleProblems: null }, session);
+        await audit(
+          'catalogue.product.discard',
+          stored._id,
+          auditValues('product', stored.pending.content, fields),
+          auditValues('product', live, fields),
+          actor,
+          null,
+          meta,
+          session,
+        );
+        return answer(updated);
+      });
+    },
+
+    async history({ id, query = {} }) {
+      const stored = await one(id);
+      return versionPage(db, 'product', stored, {
+        limit: parseLimit(query.limit),
+        cursor: query.cursor,
+        present: productContentResource,
+      });
+    },
+
+    // POST .../restore (Super Admin): an earlier version becomes the waiting change of a published product, or the draft itself.
+    // Nothing goes live until it is published.
+    async restore({ id, body, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await one(id, session);
+        if (stored.status === 'ARCHIVED') throw conflict('ARCHIVED', 'An archived product cannot be edited.');
+        const row = await findVersion(db, 'product', stored._id, body.versionNo, session);
+        const published = stored.status === 'PUBLISHED';
+        const before = published && stored.pending ? stored.pending.content : contentOf('product', stored);
+        const after = { ...row.content, variants: restoredVariants(row.content.variants, before.variants) };
+        if (sameContent('product', before, after)) throw conflict('NOTHING_TO_CHANGE', 'That version is what is already there.');
+        const change = {
+          stored,
+          expected: body.expectedVersion,
+          after,
+          action: 'catalogue.product.restore',
+          actor,
+          reason: body.reason,
+          restoredFrom: row.number,
+          meta: { ip, requestId },
+        };
+        return published ? hold({ ...change, before }, session) : edit(change, session);
+      });
+    },
+
+    /** The worker: publishes one product whose set time has come, on the authority of the person who set it. */
+    async publishDue({ id }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await products.findOne({ _id: id }, { session });
+        if (!stored?.schedule || stored.schedule.at > clock()) return 'skipped';
+        const at = clock();
+        const meta = { ip: null, requestId: `job-schedule-${at.toISOString()}` };
+        if (stored.status === 'ARCHIVED' || (stored.status === 'PUBLISHED' && !stored.pending)) {
+          await save(stored, stored.version, { schedule: null }, session);
+          return 'skipped';
+        }
+        const actor = await scheduler(db, stored.schedule.by);
+        const content = stored.status === 'PUBLISHED' ? stored.pending.content : contentOf('product', stored);
+        const problems = actor ? await problemsOf(content, session) : ['SCHEDULER_NOT_ALLOWED'];
+        if (problems.length > 0) {
+          await save(stored, stored.version, { schedule: null, scheduleProblems: { codes: problems, at } }, session);
+          await appendAuditEvent(
+            db,
+            {
+              actorUserId: null,
+              actorRole: 'SYSTEM',
+              action: 'catalogue.product.scheduleFailed',
+              module: 'catalogue',
+              targetType: 'product',
+              targetId: String(stored._id),
+              before: { scheduledPublishAt: stored.schedule.at.toISOString(), scheduledBy: stored.schedule.by.id },
+              after: { codes: problems },
+              requestId: meta.requestId,
+            },
+            { session, clock },
+          );
+          return 'failed';
+        }
+        await goLive({ stored, expected: stored.version, actor, via: 'SCHEDULE', reason: null, meta }, session);
+        return 'published';
+      });
+    },
+
     unpublish({ id, body, actor, ip, requestId }) {
       return lifecycle({
         id,

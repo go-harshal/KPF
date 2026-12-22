@@ -6,6 +6,7 @@
 //  - A product is sold only in the PIN codes ticked here; without one it cannot be published.
 //  - Variants are saved in their own section: new codes are added, existing ones updated, none removed (switch off instead).
 // Every save carries the version read with the page (If-Match, or expectedVersion for variants); a change by someone else gives "changed".
+// On a published product a save does not go live: it waits for Publish, and the boxes show what is waiting (D-0275).
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import {
   serverProblems,
   variantsToRows,
 } from '../lib/catalogue-form.js';
+import { asEdited } from '../lib/catalogue-changes.js';
 import { messages } from '../lib/i18n.js';
 import { Field, FormProblems, failureText, forField, reasonText } from './CatalogueUi.js';
 import PictureUpload from './PictureUpload.js';
@@ -68,8 +70,9 @@ export default function ProductForm({ lang, id = null, created = false }) {
     if (p) {
       setProduct(p.data);
       setEtag(p.etag);
-      setForm(productToForm(p.data));
-      setRows(variantsToRows(p.data.variants));
+      // The boxes start from the changes that are waiting, if there are any: that is what the next save builds on.
+      setForm(productToForm(asEdited(p.data)));
+      setRows(variantsToRows(asEdited(p.data).variants));
     }
     setState('ready');
   }, [id, isNew]);
@@ -115,8 +118,9 @@ export default function ProductForm({ lang, id = null, created = false }) {
       }
       setProduct(res.data);
       setEtag(res.etag);
-      setForm(productToForm(res.data));
-      setMessage({ good: true, text: t.prdf_saved });
+      setForm(productToForm(asEdited(res.data)));
+      setRows(variantsToRows(asEdited(res.data).variants));
+      setMessage({ good: true, text: res.data.pendingChanges ? t.prdf_savedWaiting : t.prdf_saved });
     } else if (res.status === 409 && res.code === 'PUBLISH_BLOCKED') {
       setBlocked(res.errors.map((x) => x.message));
       setMessage({ good: false, text: failureText(t, res) });
@@ -141,8 +145,8 @@ export default function ProductForm({ lang, id = null, created = false }) {
     if (res.ok) {
       setProduct(res.data);
       setEtag(res.etag);
-      setRows(variantsToRows(res.data.variants));
-      setVMessage({ good: true, text: t.prdf_v_saved });
+      setRows(variantsToRows(asEdited(res.data).variants));
+      setVMessage({ good: true, text: res.data.pendingChanges ? t.prdf_savedWaiting : t.prdf_v_saved });
     } else if (res.status === 422 && res.errors?.length > 0)
       setVProblems(serverProblems(res.errors).map((p) => ({ ...p, field: 'variants' })));
     else setVMessage({ good: false, text: failureText(t, res), stale: res.status === 412 || res.status === 428 });
@@ -182,6 +186,12 @@ export default function ProductForm({ lang, id = null, created = false }) {
       </p>
       <h1 id="prdf-h">{isNew ? t.prdf_new_title : `${t.prdf_edit_title}: ${textIn(product.name, lang)}`}</h1>
       <p>{isNew ? t.prdf_intro_new : t.prdf_intro_edit}</p>
+      {!isNew && product.status === 'PUBLISHED' && (
+        <p role="status" className="hint">
+          {t.cv_editNote}
+          {product.scheduledPublishAt ? ` ${t.cv_editDropsTime}` : ''}
+        </p>
+      )}
       <div ref={note} tabIndex={-1} role={message?.good ? 'status' : 'alert'} hidden={!message}>
         {message && <p className={message.good ? '' : 'form-error'}>{message.text}</p>}
         {blocked.length > 0 && (

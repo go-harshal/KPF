@@ -325,3 +325,29 @@ export async function sweepCouponExpiry({ db, notifier, clock = () => new Date()
   }
   return { notified };
 }
+
+// Publishes the products and categories whose set time has come (PRD 9.4; D-0275). Each is its own transaction, taken on the
+// authority of the person who set the time; one that cannot go live keeps the reasons and loses its time, so it is not retried.
+export async function publishScheduled({ db, masters, products, clock = () => new Date(), batchSize = 50, onError = () => {} }) {
+  const due = (collection) =>
+    db
+      .collection(collection)
+      .find({ 'schedule.at': { $lte: clock() } }, { projection: { _id: 1 } })
+      .sort({ 'schedule.at': 1 })
+      .limit(batchSize)
+      .toArray();
+  const result = { published: 0, failed: 0, errors: 0 };
+  const run = async (work) => {
+    try {
+      const outcome = await work();
+      if (outcome === 'published') result.published += 1;
+      if (outcome === 'failed') result.failed += 1;
+    } catch (err) {
+      result.errors += 1; // left as it is, and tried again at the next run
+      onError(err);
+    }
+  };
+  for (const c of await due('categories')) await run(() => masters.publishCategoryDue({ id: c._id }));
+  for (const p of await due('products')) await run(() => products.publishDue({ id: p._id }));
+  return result;
+}

@@ -1,20 +1,23 @@
 'use client';
 // Categories (catalogue masters, next to screen A08): the list, create, edit, publish and archive.
+// A change to a published category waits until it is published; that, a set time and earlier versions are in CatalogueChanges (D-0275).
 // A new category is a DRAFT; customers see it only once it is published. Status moves only by Publish and Archive, never by Edit.
 // Every change carries the version read with the list (If-Match); someone else changing it first gives a "changed" message.
 // Archiving is Super Admin only and needs a fresh authenticator code (step-up).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, query } from '../lib/api-client.js';
+import { asEdited } from '../lib/catalogue-changes.js';
 import { categoryToForm, checkCategoryForm, emptyCategory, quoted, serverProblems } from '../lib/catalogue-form.js';
 import { messages } from '../lib/i18n.js';
-import { CatalogueNav, Field, FormProblems, failureText, forField } from './CatalogueUi.js';
+import CatalogueChanges from './CatalogueChanges.js';
+import { CatalogueNav, Field, FormProblems, WaitingMarks, failureText, forField } from './CatalogueUi.js';
 import { textIn } from './ProductsList.js';
 import useStepUp from './use-step-up.js';
 
 const PAGE = 100;
 const BOXES = ['code', 'name', 'description', 'parentId', 'sortOrder'];
 
-export default function CategoriesAdmin({ lang, canWrite = false, canArchive = false }) {
+export default function CategoriesAdmin({ lang, canWrite = false, canArchive = false, canRestore = false }) {
   const t = messages[lang];
   const [rows, setRows] = useState([]);
   const [next, setNext] = useState(null);
@@ -23,9 +26,11 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
   const [problems, setProblems] = useState([]);
   const [message, setMessage] = useState(null); // { good, text }
   const [archiving, setArchiving] = useState(null); // { row, reason }
+  const [shownId, setShownId] = useState(null); // the category whose changes and versions are open
   const [busy, setBusy] = useState(false);
   const note = useRef(null);
   const panel = useRef(null);
+  const changes = useRef(null);
   const { guard, panel: stepUp } = useStepUp(lang);
 
   const load = useCallback(async (cursor) => {
@@ -51,18 +56,30 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
   useEffect(() => {
     if (message) note.current?.focus();
   }, [message]);
+  useEffect(() => {
+    if (shownId) changes.current?.focus();
+  }, [shownId]);
+
+  // After an action in the changes panel, only that category is read again, so pages already loaded stay.
+  const refresh = useCallback(async (id) => {
+    const res = await apiGet(`/admin/catalogue/categories/${encodeURIComponent(id)}`);
+    if (res.ok) setRows((prev) => prev.map((r) => (r.id === id ? res.data : r)));
+  }, []);
 
   const nameOf = (id) => {
     const c = rows.find((r) => r.id === id);
     return c ? textIn(c.name, lang) : '-';
   };
+  const shown = rows.find((r) => r.id === shownId) ?? null;
   const parents = rows.filter((r) => !r.parentId && r.status !== 'INACTIVE' && r.id !== editing?.id);
 
   function openForm(row) {
     setMessage(null);
     setProblems([]);
     setArchiving(null);
-    setEditing(row ? { id: row.id, version: row.version, form: categoryToForm(row) } : { id: null, version: null, form: emptyCategory() });
+    setEditing(
+      row ? { id: row.id, version: row.version, form: categoryToForm(asEdited(row)) } : { id: null, version: null, form: emptyCategory() },
+    );
   }
   const setField = (name, value) => {
     setEditing((e) => ({ ...e, form: { ...e.form, [name]: value } }));
@@ -102,7 +119,8 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
           ifMatch: quoted(editing.version),
         });
     setBusy(false);
-    if (report(res, created ? t.catg_created : t.catg_updated)) {
+    const saved = created ? t.catg_created : res.data?.pendingChanges ? t.catg_updatedWaiting : t.catg_updated;
+    if (report(res, saved)) {
       setEditing(null);
       await load(null);
     }
@@ -324,6 +342,29 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
         </form>
       )}
 
+      {shown && (
+        <section aria-labelledby="catg-changes-h">
+          <h2 id="catg-changes-h" ref={changes} tabIndex={-1}>
+            {t.cv_openChanges}: {textIn(shown.name, lang)}
+          </h2>
+          <CatalogueChanges
+            key={shown.id}
+            lang={lang}
+            kind="categories"
+            record={shown}
+            canWrite={canWrite}
+            canRestore={canRestore}
+            onChanged={() => refresh(shown.id)}
+            headingLevel={3}
+          />
+          <p>
+            <button type="button" className="button--secondary" onClick={() => setShownId(null)}>
+              {t.cv_closeChanges}
+            </button>
+          </p>
+        </section>
+      )}
+
       {state === 'ready' && rows.length === 0 && <p>{t.catg_none}</p>}
       {rows.length > 0 && (
         <div className="table-wrap" tabIndex={0} role="region" aria-label={t.catg_title}>
@@ -335,7 +376,7 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
                 <th scope="col">{t.catg_col_parent}</th>
                 <th scope="col">{t.catg_col_order}</th>
                 <th scope="col">{t.catg_col_status}</th>
-                {(canWrite || canArchive) && <th scope="col">{t.catg_col_actions}</th>}
+                <th scope="col">{t.catg_col_actions}</th>
               </tr>
             </thead>
             <tbody>
@@ -345,37 +386,41 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
                   <td>{textIn(r.name, lang)}</td>
                   <td>{r.parentId ? nameOf(r.parentId) : '-'}</td>
                   <td>{r.sortOrder}</td>
-                  <td>{t[`catg_status_${r.status}`] ?? r.status}</td>
-                  {(canWrite || canArchive) && (
-                    <td>
-                      <div className="row-actions">
-                        {canWrite && r.status !== 'INACTIVE' && (
-                          <button type="button" className="button--secondary" onClick={() => openForm(r)}>
-                            {t.cf_edit}
-                          </button>
-                        )}
-                        {canWrite && r.status === 'DRAFT' && (
-                          <button type="button" className="button--secondary" disabled={busy} onClick={() => publish(r)}>
-                            {t.catg_publish}
-                          </button>
-                        )}
-                        {canArchive && r.status !== 'INACTIVE' && (
-                          <button
-                            type="button"
-                            className="button--secondary"
-                            onClick={() => {
-                              setEditing(null);
-                              setMessage(null);
-                              setProblems([]);
-                              setArchiving({ row: r, reason: '' });
-                            }}
-                          >
-                            {t.catg_archive}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  )}
+                  <td>
+                    {t[`catg_status_${r.status}`] ?? r.status}
+                    <WaitingMarks lang={lang} record={r} />
+                  </td>
+                  <td>
+                    <div className="row-actions">
+                      <button type="button" className="button--secondary" onClick={() => setShownId(r.id)}>
+                        {t.cv_openChanges}
+                      </button>
+                      {canWrite && r.status !== 'INACTIVE' && (
+                        <button type="button" className="button--secondary" onClick={() => openForm(r)}>
+                          {t.cf_edit}
+                        </button>
+                      )}
+                      {canWrite && r.status === 'DRAFT' && (
+                        <button type="button" className="button--secondary" disabled={busy} onClick={() => publish(r)}>
+                          {t.catg_publish}
+                        </button>
+                      )}
+                      {canArchive && r.status !== 'INACTIVE' && (
+                        <button
+                          type="button"
+                          className="button--secondary"
+                          onClick={() => {
+                            setEditing(null);
+                            setMessage(null);
+                            setProblems([]);
+                            setArchiving({ row: r, reason: '' });
+                          }}
+                        >
+                          {t.catg_archive}
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

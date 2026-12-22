@@ -1,4 +1,5 @@
-// Worker process: sends queued email and purges unverified registrations and abandoned drafts. Run: npm run -w apps/api worker
+// Worker process: sends queued email, publishes what was set for a time, and purges unverified registrations and abandoned drafts.
+// Run: npm run -w apps/api worker
 import { uploadPolicy } from '@kpf/shared';
 import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
@@ -11,7 +12,10 @@ import { createInAppNotifier } from '../notifications/in-app-notifier.js';
 import { createSettingsService } from '../services/settings-service.js';
 import { createDashboardService } from '../services/dashboard-service.js';
 import { createFileStorage } from '../uploads/storage.js';
+import { createCatalogueMastersService } from '../services/catalogue-masters-service.js';
+import { createProductService } from '../services/product-service.js';
 import {
+  publishScheduled,
   purgeAbandonedDrafts,
   purgeAbandonedUploads,
   purgeUnverifiedRegistrations,
@@ -41,7 +45,7 @@ if (env.emailTransport === 'smtp') {
   }
   transport = createCaptureTransport();
 }
-const { db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-worker' });
+const { client, db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-worker' });
 await ensureCollections(db);
 
 // The worker must see the same private directory as the API (a shared volume), because it deletes abandoned files.
@@ -56,6 +60,8 @@ const exportService = createExportService({
 
 const notifier = createInAppNotifier({ db, log });
 const settings = createSettingsService({ db });
+const masters = createCatalogueMastersService({ client, db });
+const products = createProductService({ client, db });
 
 const running = new Set();
 const every = (ms, name, job) =>
@@ -74,6 +80,14 @@ const every = (ms, name, job) =>
 
 const timers = [
   every(15_000, 'email', () => sendQueuedEmails({ db, transport })),
+  every(30_000, 'scheduled-publishing', () =>
+    publishScheduled({
+      db,
+      masters,
+      products,
+      onError: (err) => log('error', { message: 'a timed publication failed', code: err?.code ?? err?.name }),
+    }),
+  ),
   every(10_000, 'exports', () => exportService.processQueued()),
   every(60_000, 'export-expiry', () => exportService.sweepExpired()),
   every(5 * 60 * 1000, 'low-stock', async () => sweepLowStock({ db, notifier, threshold: await settings.lowStockThreshold() })),

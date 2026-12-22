@@ -15,6 +15,7 @@ export default async function CategoriesPage() {
         lang={lang}
         canWrite={canOpen(access, 'catalogue', ['write'])}
         canArchive={canOpen(access, 'catalogue', ['delete'])}
+        canRestore={canOpen(access, 'catalogue', ['override'])}
       />
     </div>
   );

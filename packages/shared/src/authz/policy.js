@@ -70,7 +70,7 @@ export const POLICY = Object.freeze({
     SUPER_ADMIN: [g(['create', 'write'], 'ALL', INT, '6.5 "cannot modify area master records"; Super Admin alone edits Area/PIN master')],
   },
   catalogue: {
-    SUPER_ADMIN: [g(['read', 'create', 'write', 'delete'], 'ALL', PRD, '6.6 catalogue row')],
+    SUPER_ADMIN: [g(['read', 'create', 'write', 'delete', 'override'], 'ALL', PRD, '6.6 catalogue row; 9.4 restore (D-0275)')],
     GENERAL_MANAGER: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 catalogue row; price is the separate basePrice function')],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 catalogue row')],
   },

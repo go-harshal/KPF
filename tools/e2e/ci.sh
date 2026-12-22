@@ -49,6 +49,7 @@ portal seed
 portal publish
 portal live
 portal money
+portal drafts
 portal content
 app register
 portal approve-customer
@@ -73,5 +74,6 @@ portal staff gm
 portal staff am
 portal staff mk
 portal account
+portal drafts-check
 portal public-pages
 echo "End-to-end journey passed."

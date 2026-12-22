@@ -2,15 +2,16 @@
 // One product (screen A08, detail), with publish and unpublish. Publishing sends the version read with the page (If-Match) and is
 // refused by the server, with reasons, until the owner's data is in (tax code, GST rate), the category is published, the unit is
 // active, a customer type and a served PIN code are chosen. The page lists those reasons in plain words; it never assumes a value.
-// Editing the product, its variants and its images comes later.
+// Changes waiting to be published, the time set for them and earlier versions are in CatalogueChanges (D-0275).
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import CatalogueChanges from './CatalogueChanges.js';
 import { textIn } from './ProductsList.js';
 import useStepUp from './use-step-up.js';
 
-export default function ProductDetail({ lang, id, canWrite = false, canArchive = false }) {
+export default function ProductDetail({ lang, id, canWrite = false, canArchive = false, canRestore = false }) {
   const t = messages[lang];
   const [product, setProduct] = useState(null);
   const [etag, setEtag] = useState(null);
@@ -166,6 +167,8 @@ export default function ProductDetail({ lang, id, canWrite = false, canArchive =
             {fact(t.prdd_pins, pins.length)}
             {fact(t.prd_published, p.publishedAt ? formatWhen(p.publishedAt, lang) : '-')}
           </dl>
+
+          <CatalogueChanges lang={lang} kind="products" record={p} canWrite={canWrite} canRestore={canRestore} onChanged={read} />
 
           <h2>{t.prdd_texts}</h2>
           <dl className="facts">

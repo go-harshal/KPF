@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 11, customer 54, management 177, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 11, customer 54, management 183, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -38,7 +38,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | areaPin | GM | read | ALL |  | OWNER | Owner parity ruling (2026-12-08): Assistant Manager and General Manager read equal data in every respect; 6.6 area/PIN row amended |
 | areaPin | AM | read | ALL |  | PRD | 6.6 area/PIN row |
 | pinAssignments | SA | create,write | ALL |  | PRD-INTERPRETED | 6.5 "cannot modify area master records"; Super Admin alone edits Area/PIN master |
-| catalogue | SA | read,create,write,delete | ALL |  | PRD | 6.6 catalogue row |
+| catalogue | SA | read,create,write,delete,override | ALL |  | PRD | 6.6 catalogue row; 9.4 restore (D-0275) |
 | catalogue | GM | read,create,write | ALL |  | PRD | 6.6 catalogue row; price is the separate basePrice function |
 | catalogue | AM | read | ALL |  | PRD | 6.6 catalogue row |
 | basePrice | SA | read,create,write,decide | ALL |  | OWNER | Q-02 (2026-12-08): Super Admin creates, edits and publishes base prices (publish is the decide level). PRD 6.3, 6.6, 10.1 amended by the owner |
@@ -494,6 +494,12 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_audit_events | management | auditLog.read | SA GM AM |  |
 | post_admin_catalogue_categories_id_archive | management | catalogue.delete | SA | step-up |
 | post_admin_catalogue_products_id_archive | management | catalogue.delete | SA | step-up |
+| post_admin_catalogue_categories_id_discard | management | catalogue.write | SA GM |  |
+| get_admin_catalogue_categories_id_history | management | catalogue.read | SA GM AM |  |
+| post_admin_catalogue_categories_id_restore | management | catalogue.override | SA |  |
+| post_admin_catalogue_products_id_discard | management | catalogue.write | SA GM |  |
+| get_admin_catalogue_products_id_history | management | catalogue.read | SA GM AM |  |
+| post_admin_catalogue_products_id_restore | management | catalogue.override | SA |  |
 | get_admin_catalogue_units | management | catalogue.read | SA GM AM |  |
 | post_admin_catalogue_units | management | catalogue.create | SA GM |  |
 | patch_admin_catalogue_units_id | management | catalogue.write | SA GM |  |

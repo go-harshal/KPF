@@ -287,6 +287,13 @@ a {
   display: block;
   color: var(--kpf-danger);
 }
+.sub-line {
+  display: block;
+  font-size: 0.875rem;
+}
+.catalogue-changes > .panel {
+  margin-bottom: 0.75rem;
+}
 .table-note {
   min-height: 1.5rem;
 }

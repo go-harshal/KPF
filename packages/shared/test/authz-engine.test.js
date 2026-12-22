@@ -225,6 +225,15 @@ test('6.6 catalogue, coupons, advertisements, CMS, area/PIN', () => {
   no(az.authorize(AM, 'post_admin_catalogue_products'), 'NO_GRANT');
   ok(az.authorize(AM, 'get_admin_catalogue_products'));
   no(az.authorize(MK, 'get_admin_catalogue_products'), 'NO_GRANT');
+  // Waiting changes and earlier versions (D-0275): the writers discard, every reader sees history, only the Super Admin restores.
+  for (const kind of ['products', 'categories']) {
+    ok(az.authorize(GM, `post_admin_catalogue_${kind}_id_discard`, { resource: {} }));
+    no(az.authorize(AM, `post_admin_catalogue_${kind}_id_discard`, { resource: {} }), 'NO_GRANT');
+    ok(az.authorize(AM, `get_admin_catalogue_${kind}_id_history`, { resource: {} }));
+    no(az.authorize(MK, `get_admin_catalogue_${kind}_id_history`, { resource: {} }), 'NO_GRANT');
+    ok(az.authorize(SA, `post_admin_catalogue_${kind}_id_restore`, { resource: {} }));
+    no(az.authorize(GM, `post_admin_catalogue_${kind}_id_restore`, { resource: {} }), 'NO_GRANT');
+  }
 
   ok(az.authorize(GM, 'post_admin_coupons'));
   no(az.authorize(MK, 'post_admin_coupons'), 'NO_GRANT');

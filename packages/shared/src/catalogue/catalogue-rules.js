@@ -98,7 +98,23 @@ export const categoryActivityProblem = (status, isActive) =>
 /** parent depth: 1 for a top-level category. */
 export const depthProblem = (parentDepth) => (parentDepth + 1 > MAX_CATEGORY_DEPTH ? 'TOO_DEEP' : null);
 
-/** Publish request: only "now" is built. Scheduling needs a worker and is a recorded gap. */
+export const MAX_SCHEDULE_DAYS = 365;
+/**
+ * Publishing a product or category (PRD 9.4; D-0275): now, or at a time from one minute to a year ahead. Exactly one of the two.
+ * The value is { at }, where `at` is null for "now".
+ */
+export function checkScheduledPublish(body, now) {
+  if (body.publishAt === undefined)
+    return body.publishNow === true ? { ok: true, value: { at: null } } : bad('publishNow', 'PUBLISH_NOW_REQUIRED');
+  if (body.publishNow === true) return bad('publishAt', 'NOT_WITH_PUBLISH_NOW');
+  const at = typeof body.publishAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(body.publishAt) ? new Date(body.publishAt) : null;
+  if (!at || Number.isNaN(at.getTime())) return bad('publishAt', 'DATE_NOT_VALID');
+  if (at.getTime() < now.getTime() + 60_000 || at.getTime() > now.getTime() + MAX_SCHEDULE_DAYS * 86_400_000)
+    return bad('publishAt', 'MUST_BE_IN_THE_NEXT_YEAR');
+  return { ok: true, value: { at } };
+}
+
+/** Publish request for a price rule: "now" only; a rule is scheduled by its own start date (effectiveFrom). */
 export function checkPublish(body) {
   if (body.publishAt !== undefined) return bad('publishAt', 'SCHEDULING_NOT_BUILT');
   if (body.publishNow !== true) return bad('publishNow', 'PUBLISH_NOW_REQUIRED');

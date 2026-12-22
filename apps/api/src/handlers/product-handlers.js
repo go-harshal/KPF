@@ -19,5 +19,10 @@ export function createProductHandlers({ productService }) {
     post_admin_catalogue_products_id_publish: run('publish', { ifMatch: true }),
     post_admin_catalogue_products_id_unpublish: run('unpublish'),
     post_admin_catalogue_products_id_archive: run('archive'),
+    post_admin_catalogue_products_id_discard: run('discard'),
+    post_admin_catalogue_products_id_restore: run('restore'),
+    get_admin_catalogue_products_id_history: {
+      handle: async ({ req }) => ({ status: 200, page: await productService.history({ id: req.params.id, query: req.query }) }),
+    },
   };
 }

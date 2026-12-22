@@ -59,4 +59,18 @@ test('category status moves only by publish and archive; depth is two; publish m
   assert.equal(r.checkPublish({ publishNow: true }).ok, true);
   assert.equal(r.checkPublish({}).reason, 'PUBLISH_NOW_REQUIRED');
   assert.equal(r.checkPublish({ publishAt: '2030-01-01T00:00:00Z', publishNow: true }).reason, 'SCHEDULING_NOT_BUILT');
+  // Products and categories can also be set for a time: one minute to a year ahead (D-0275).
+  const now = new Date('2026-12-22T00:00:00Z');
+  const at = (body) => r.checkScheduledPublish(body, now);
+  assert.deepEqual(at({ publishNow: true }).value, { at: null });
+  assert.equal(at({ publishAt: '2026-12-22T00:01:00Z' }).value.at.toISOString(), '2026-12-22T00:01:00.000Z');
+  assert.equal(at({ publishAt: '2027-12-22T00:00:00Z' }).ok, true);
+  for (const [body, reason] of [
+    [{}, 'PUBLISH_NOW_REQUIRED'],
+    [{ publishAt: '2027-01-01T00:00:00Z', publishNow: true }, 'NOT_WITH_PUBLISH_NOW'],
+    [{ publishAt: 'soon' }, 'DATE_NOT_VALID'],
+    [{ publishAt: '2026-12-22T00:00:59Z' }, 'MUST_BE_IN_THE_NEXT_YEAR'],
+    [{ publishAt: '2027-12-22T00:00:01Z' }, 'MUST_BE_IN_THE_NEXT_YEAR'],
+  ])
+    assert.equal(at(body).reason, reason, JSON.stringify(body));
 });

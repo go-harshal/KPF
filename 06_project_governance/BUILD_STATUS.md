@@ -761,6 +761,8 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0272 (2026-12-22).** A load test for 100 concurrent users (PRD 22, 23.1): `npm run loadtest`, described in `docs/PERFORMANCE_TEST.md` and in the deployment guide. With 20,500 orders on the development machine no request failed and every target was met, after one fix that made the yearly sales report faster. It has to be run again on the real server.
 
-**D-0273 (2026-12-22).** Automated accessibility checks (PRD 23.1) on the portal and signed-out web pages in light and dark, part of the browser journey. The first run found no failures. Keyboard and screen-reader checks by a person are still open. CI result pending.
+**D-0273 (2026-12-22).** Automated accessibility checks (PRD 23.1) on the portal and signed-out web pages in light and dark, part of the browser journey. The first run found no failures. Keyboard and screen-reader checks by a person are still open. CI run 51066994208 passed.
 
-**D-0274 (2026-12-22).** Accessibility checks on every customer-app screen the tests open, and picture descriptions fixed. App tests 253/253 locally. A try with a screen reader on a real phone is still open. CI result pending.
+**D-0274 (2026-12-22).** Accessibility checks on every customer-app screen the tests open, and picture descriptions fixed. App tests 253/253 locally. A try with a screen reader on a real phone is still open. In CI run 51067725716 the app tests passed; the Android build of that run failed because a build plugin could not be downloaded.
+
+**D-0275 (2026-12-22).** Changes to a published product or category now wait for Publish (PRD 9.4), can be published at a set India time by the background worker, discarded, and earlier versions restored by the Super Admin. Staff need to know: Save no longer makes a change visible. CI result pending.

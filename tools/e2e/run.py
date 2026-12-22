@@ -292,6 +292,62 @@ def product_import(page, watch, state):
     watch.problems = [p for p in watch.problems if '403' not in p]
     expect_clean(page, watch, 'product import')
 
+def drafts(page, watch, state):
+    """A change to something published waits: held, published now or at a set time, and an earlier version brought back (D-0275)."""
+    page.goto(f'{WEB}/portal/categories'); settle(page)
+    button(page, 'Edit')
+    page.fill('#cat-desc-en', 'End-to-end category note.'); page.fill('#cat-desc-hi', 'परीक्षण श्रेणी टिप्पणी।')
+    button(page, 'Save')
+    page.wait_for_selector('text=Saved. The change waits until you publish it.')
+    page.wait_for_selector('text=Changes waiting')
+    expect_clean(page, watch, 'category change held')
+    button(page, 'Changes and versions')
+    page.wait_for_selector('text=Changes waiting to be published')
+    button(page, 'Publish changes now')
+    page.wait_for_selector('text=The changes are published.')
+    button(page, 'Show published versions')
+    page.wait_for_selector('text=Version')
+    button(page, 'Restore 1')
+    page.get_by_label(re.compile('^Reason')).fill('End-to-end: try the earlier text.')
+    button(page, 'Yes, restore')
+    page.wait_for_selector('text=The version is restored.')
+    expect_clean(page, watch, 'category restore')
+    button(page, 'Discard changes'); button(page, 'Yes, discard')
+    page.wait_for_selector('text=The waiting changes are discarded.')
+    expect_clean(page, watch, 'category discard')
+
+    open_egg_tray(page)
+    page.get_by_role('link', name=re.compile('^Edit')).first.click(); settle(page)
+    page.fill('#prd-desc-en', 'End-to-end note.'); page.fill('#prd-desc-hi', 'परीक्षण टिप्पणी।')
+    button(page, re.compile('^Save product'))
+    page.wait_for_selector('text=Saved. The change waits until you publish it from the product page.')
+    expect_clean(page, watch, 'product change held')
+    open_egg_tray(page)
+    page.wait_for_selector('text=Changes waiting to be published')
+    # Two to three minutes ahead in India time (the box takes whole minutes); the worker publishes it, checked by drafts-check later.
+    at = datetime.now(IST) + timedelta(minutes=3)
+    button(page, 'Publish later')
+    page.fill('input[type=datetime-local]', at.strftime('%Y-%m-%dT%H:%M'))
+    button(page, 'Set the time')
+    page.wait_for_selector('text=Will be published on')
+    expect_clean(page, watch, 'product publish later')
+    page.screenshot(path='/tmp/e2e-drafts.png', full_page=True)
+    state['draftDue'] = at.replace(second=0, microsecond=0).timestamp()
+
+def open_egg_tray(page):
+    page.goto(f'{WEB}/portal/products'); settle(page)
+    page.get_by_role('link', name=re.compile('Egg tray')).first.click(); settle(page)
+
+def drafts_check(page, watch, state):
+    time.sleep(max(0, state.get('draftDue', 0) + 45 - time.time()))  # the worker looks every 30 seconds
+    open_egg_tray(page)
+    page.wait_for_selector('text=End-to-end note.')
+    if page.get_by_text('Changes waiting to be published').count() or page.get_by_text('Will be published on').count():
+        raise SystemExit('the timed publication did not happen')
+    button(page, 'Show published versions')
+    page.wait_for_selector('text=Published at a set time')
+    expect_clean(page, watch, 'product published at the set time')
+
 def content(page, watch):
     """Placeholder Terms, Privacy Notice and contact text, so sign-up can be tried. NOT the business's text."""
     for key in ('terms', 'privacy', 'contact'):
@@ -801,6 +857,10 @@ def main(step):
                 go_live(page, watch)
             if step == 'money':
                 price_and_stock(page, watch, state)
+            if step == 'drafts':
+                drafts(page, watch, state)
+            if step == 'drafts-check':
+                drafts_check(page, watch, state)
             if step == 'look':
                 look(page, watch, *sys.argv[2:])
             if step in ('setup', 'tour'):

@@ -959,3 +959,20 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Found and fixed.** Product pictures in the list had no description and were not hidden. Described pictures (banner, product, attachments) were not reachable by screen readers; they are now.
 
 **Not done.** The heights are estimated from styles, not measured on a phone. Nobody has tried TalkBack or VoiceOver.
+
+## D-0275 — Product and category changes wait for Publish; timed publication; earlier versions (2026-12-22)
+
+**Gap.** PRD 9.4: saving a product or category change must not make it live; there must be a preview, then Publish, optionally at a future time, and the Super Admin must be able to restore an earlier version. Editing a published product or category changed what customers saw at once, there was no timed publication and no history.
+
+**Decision (mine).**
+- A change to something published is held. Customers go on seeing the published version until someone publishes the change, at once or at an India time up to one year ahead. A draft that was never published is still edited directly.
+- The background worker publishes at the set time, under the name of the person who set it, only if that person is still active and still allowed to change the catalogue and every publishing check still passes. Otherwise nothing is published, the time is removed and the reasons are shown.
+- Every publication keeps a version. The first publication after this change also keeps what was live before, marked as such, because earlier history was not recorded.
+- Restoring a version only prepares it; publishing stays a separate step. Restoring is the Super Admin's alone (the override level on the catalogue), needs a reason and is audit-logged. A General Manager can edit, publish and discard; an Assistant Manager can read the history.
+- Unpublishing keeps the waiting work in the draft; archiving drops it. Both remove a set time.
+- A new variant or PIN code in a waiting change does not exist for customers until it is published, so its price can only be prepared after publishing.
+- The preview is a side-by-side table of live and waiting values. It is not a picture of the app screen.
+
+**Behaviour change to tell the staff.** Before: Save made the change visible at once. Now: Save, then Publish.
+
+**Not covered.** The stock availability label still follows the stock at once. Prices, content pages, offers and adverts already had their own publishing with a start time. No notice is sent when a timed publication fails; it shows on the portal.

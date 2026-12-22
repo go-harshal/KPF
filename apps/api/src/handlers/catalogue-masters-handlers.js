@@ -24,5 +24,10 @@ export function createCatalogueMastersHandlers({ masters }) {
     patch_admin_catalogue_categories_id: edit('updateCategory'),
     post_admin_catalogue_categories_id_publish: edit('publishCategory'),
     post_admin_catalogue_categories_id_archive: { handle: async (ctx) => reply(await masters.archiveCategory(args(ctx))) },
+    post_admin_catalogue_categories_id_discard: create('discardCategory'),
+    post_admin_catalogue_categories_id_restore: create('restoreCategory'),
+    get_admin_catalogue_categories_id_history: {
+      handle: async ({ req }) => ({ status: 200, page: await masters.categoryHistory({ id: req.params.id, query: req.query }) }),
+    },
   };
 }

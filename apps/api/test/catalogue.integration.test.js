@@ -297,7 +297,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       );
     });
 
-    test('publish needs a published parent and "publish now"; scheduling is refused; a second publish is 409', async () => {
+    test('publish needs a published parent and "publish now" or a time within a year; a second publish is 409', async () => {
       const t = as('SUPER_ADMIN');
       const childUrl = `/admin/catalogue/categories/${child.json.data.id}/publish`;
       assert.equal(
@@ -337,9 +337,14 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       );
       const ok = await call('PATCH', url, { token: t, body: { ...body, isActive: true }, headers: hdr(root) });
       assert.equal(ok.status, 200, JSON.stringify(ok.json));
-      assert.equal(ok.json.data.sortOrder, 5);
+      // a published category keeps its live values until the change is published (D-0275)
+      assert.notEqual(ok.json.data.sortOrder, 5);
+      assert.equal(ok.json.data.pendingChanges.content.sortOrder, 5);
       assert.equal(ok.json.data.status, 'PUBLISHED');
       assert.equal((await call('PATCH', url, { token: t, body, headers: hdr(root) })).status, 412);
+      const live = await call('POST', `${url}/publish`, { token: t, body: { publishNow: true }, headers: hdr(ok) });
+      assert.equal(live.status, 200, JSON.stringify(live.json));
+      assert.equal(live.json.data.sortOrder, 5);
       const read = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
       assert.equal(read.json.data.name.en, 'Live birds (all)');
       assert.equal(etag(read), `"${read.json.data.version}"`);
@@ -555,7 +560,10 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         ).status,
         409,
       );
-      assert.equal((await call('PATCH', url, { token: T(), body: { ...full, visibility: 'HIDDEN' }, headers: hdr(pub) })).status, 200);
+      const held = await call('PATCH', url, { token: T(), body: { ...full, visibility: 'HIDDEN' }, headers: hdr(pub) });
+      assert.equal(held.status, 200);
+      assert.equal(held.json.data.visibility, 'VISIBLE', 'a change to a published product waits (D-0275)');
+      assert.equal((await call('POST', `${url}/publish`, { token: T(), body: { publishNow: true }, headers: hdr(held) })).status, 200);
       const cur = await call('GET', url, { token: as('ASSISTANT_MANAGER') });
       assert.equal(cur.json.data.visibility, 'HIDDEN');
       // the category and the unit cannot be switched off under a live product
@@ -592,7 +600,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
       });
       assert.equal(ar.json.data.status, 'ARCHIVED');
       assert.equal((await call('PATCH', url, { token: T(), body: full, headers: hdr(ar) })).status, 409);
-      assert.equal((await audit('catalogue.product.publish', product.json.data.id)).length, 1);
+      assert.equal((await audit('catalogue.product.publish', product.json.data.id)).length, 2);
       product = ar;
     });
 

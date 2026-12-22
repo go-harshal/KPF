@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
-import { CatalogueNav } from './CatalogueUi.js';
+import { CatalogueNav, WaitingMarks } from './CatalogueUi.js';
 
 const STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
 const VISIBILITIES = ['VISIBLE', 'HIDDEN'];
@@ -165,7 +165,10 @@ export default function ProductsList({ lang, canWrite = false }) {
                   </th>
                   <td>{p.sku}</td>
                   <td>{p.unitCode}</td>
-                  <td>{t[`pstatus_${p.status}`] ?? p.status}</td>
+                  <td>
+                    {t[`pstatus_${p.status}`] ?? p.status}
+                    <WaitingMarks lang={lang} record={p} />
+                  </td>
                   <td>{t[`pvis_${p.visibility}`] ?? p.visibility}</td>
                   <td>{(p.variants ?? []).length}</td>
                   <td>{p.publishedAt ? formatWhen(p.publishedAt, lang) : '-'}</td>

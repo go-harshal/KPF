@@ -381,3 +381,10 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 ## draft.73 (D-0269: account details and rejected sign-up correction)
 
 - New: `POST /admin/customers/{id}/account-details`.
+
+## draft.74 (D-0275: waiting changes, timed publication and earlier versions of products and categories)
+
+- Six operations (270 to 276): `discard`, `history` and `restore` under `/admin/catalogue/products/{id}` and `/admin/catalogue/categories/{id}`. Restore is Super Admin only.
+- `ProductResource` and `CategoryResource` gain `pendingChanges`, `scheduledPublishAt`, `scheduledBy` and `scheduleProblems`.
+- **Behaviour change:** `PATCH` and `.../variants` on a PUBLISHED product or category no longer change what is live; the change waits until it is published. `publish` accepts `publishAt` (it was refused before).
+

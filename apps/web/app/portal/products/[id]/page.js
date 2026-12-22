@@ -12,9 +12,11 @@ export default async function ProductPage({ params }) {
   const access = await currentAccess();
   const canWrite = canOpen(access, 'catalogue', ['write']);
   const canArchive = canOpen(access, 'catalogue', ['delete']);
+  // Bringing an earlier version back is Super Admin only (PRD 9.4).
+  const canRestore = canOpen(access, 'catalogue', ['override']);
   return (
     <div lang={lang}>
-      <ProductDetail lang={lang} id={id} canWrite={canWrite} canArchive={canArchive} />
+      <ProductDetail lang={lang} id={id} canWrite={canWrite} canArchive={canArchive} canRestore={canRestore} />
     </div>
   );
 }

@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.73';
+d.info.version = '1.1.0-draft.74';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3697,6 +3697,149 @@ note('N61 draft.72: new operations to read and replace the restrictions on a sta
   added.push('post_admin_customers_id_account_details');
 }
 note('N62 draft.73: new operation post_admin_customers_id_account_details (D-0269)');
+// ---------------------------------------------------------------- draft.74: waiting changes, timed publication and earlier versions (D-0275)
+{
+  defs({
+    CatalogueActorBrief: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['fullName', 'role'],
+      properties: { fullName: { type: 'string' }, role: { type: 'string' } },
+    },
+    CataloguePendingChanges: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['fields', 'updatedAt', 'updatedBy'],
+      description: 'A change to a published product or category that is not live yet.',
+      properties: {
+        fields: { type: 'array', items: { type: 'string' }, description: 'The content fields that differ from what is live.' },
+        updatedAt: dt,
+        updatedBy: ref('CatalogueActorBrief'),
+        restoredFrom: { type: 'integer', minimum: 1, description: 'The version this change brings back, if it is a restore.' },
+        content: {
+          type: 'object',
+          additionalProperties: true,
+          description: 'The whole waiting content, with the field names of the resource. Given for one record, not in lists.',
+        },
+      },
+    },
+    CatalogueScheduleProblems: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['codes', 'at'],
+      description: 'Why the last timed publication did not happen. Its time was dropped.',
+      properties: { codes: { type: 'array', items: { type: 'string' } }, at: dt },
+    },
+    CatalogueVersionResource: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['number', 'via', 'current', 'content'],
+      properties: {
+        number: { type: 'integer', minimum: 1 },
+        via: { type: 'string', enum: ['NOW', 'SCHEDULE', 'EARLIER'], description: 'EARLIER: what was live before versions were kept.' },
+        current: { type: 'boolean', description: 'True for the version that is live.' },
+        publishedAt: dt,
+        publishedBy: ref('CatalogueActorBrief'),
+        restoredFrom: { type: 'integer', minimum: 1 },
+        content: { type: 'object', additionalProperties: true },
+      },
+    },
+    CatalogueDiscardRequest: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['expectedVersion', 'target'],
+      properties: {
+        expectedVersion: { ...ev },
+        target: { type: 'string', enum: ['SCHEDULE', 'CHANGES'], description: 'CHANGES also drops the set time.' },
+      },
+    },
+    CatalogueRestoreRequest: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['expectedVersion', 'versionNo', 'reason'],
+      properties: { expectedVersion: { ...ev }, versionNo: { type: 'integer', minimum: 1 }, reason: str(500, 5) },
+    },
+  });
+  for (const n of ['ProductResource', 'CategoryResource'])
+    Object.assign(S[n].properties, {
+      pendingChanges: ref('CataloguePendingChanges'),
+      scheduledPublishAt: { ...dt, description: 'Staff reads: when the draft or the waiting change will be published.' },
+      scheduledBy: ref('CatalogueActorBrief'),
+      scheduleProblems: ref('CatalogueScheduleProblems'),
+    });
+  S.PublishRequest.description =
+    'publishNow true, or publishAt (at least a minute and at most a year ahead). Price rules take publishNow only: they are timed by effectiveFrom.';
+  pageEnvelope('CatalogueVersionResource');
+  for (const [kind, resource, noun] of [
+    ['products', 'ProductResource', 'product'],
+    ['categories', 'CategoryResource', 'category'],
+  ]) {
+    envelope(resource);
+    const base = `/admin/catalogue/${kind}/{id}`;
+    const tag = d.paths[`${base}/publish`].post.tags[0];
+    add({
+      method: 'post',
+      path: `${base}/discard`,
+      id: `post_admin_catalogue_${kind}_id_discard`,
+      tag,
+      summary: `Drop the set time or the waiting changes of a ${noun}`,
+      desc: `SCHEDULE drops only the set time; CHANGES drops the waiting changes and the time. The live ${noun} is not touched. 409 NOTHING_SCHEDULED or NO_PENDING_CHANGES; 412 stale expectedVersion.`,
+      sec: 'admin',
+      req: 'CatalogueDiscardRequest',
+      res: resource,
+      params: ['id'],
+      roles: SAGM,
+      extraErr: [412],
+    });
+    add({
+      method: 'get',
+      path: `${base}/history`,
+      id: `get_admin_catalogue_${kind}_id_history`,
+      tag,
+      summary: `Published versions of a ${noun}, newest first`,
+      desc: `Each publish of the ${noun} is kept and never changed. Super Admin, General Manager and Assistant Manager.`,
+      sec: 'admin',
+      res: 'CatalogueVersionResource',
+      list: true,
+      params: ['id'],
+      roles: [...SAGM, 'ASSISTANT_MANAGER'],
+    });
+    add({
+      method: 'post',
+      path: `${base}/restore`,
+      id: `post_admin_catalogue_${kind}_id_restore`,
+      tag,
+      summary: `Bring back an earlier version of a ${noun}`,
+      desc: `Super Admin. The version becomes the waiting change of a published ${noun} (nothing is live until it is published), or the draft itself. 409 NOTHING_TO_CHANGE, 412 stale expectedVersion, 422 VERSION_NOT_FOUND.`,
+      sec: 'admin',
+      req: 'CatalogueRestoreRequest',
+      res: resource,
+      params: ['id'],
+      roles: SA,
+      extraErr: [412],
+    });
+    d.paths[base].patch.description =
+      `Full replacement of the editable fields. On a published ${noun} the change waits (pendingChanges) until it is published; saving a change drops a set time.`;
+    d.paths[`${base}/publish`].post.description =
+      `Publishes the draft ${noun}, or the waiting change of a published one (If-Match required): now, or at publishAt. A timed publication runs on the authority of the person who set it; if it cannot go live the time is dropped and scheduleProblems says why. 409 ${kind === 'products' ? 'PUBLISH_BLOCKED, STATUS_NOT_ALLOWED' : 'ALREADY_PUBLISHED, PARENT_NOT_PUBLISHED, TOO_DEEP, HAS_CHILDREN'}.`;
+  }
+  for (const kind of ['products', 'categories'])
+    for (const [suffix, method, action] of [
+      ['discard', 'post', 'discard'],
+      ['history', 'get', 'history'],
+      ['restore', 'post', 'restore'],
+    ]) {
+      const op = d.paths[`/admin/catalogue/${kind}/{id}/${suffix}`][method];
+      op['x-permission-action'] = `${kind}:${action}`;
+      if (method === 'post')
+        op['x-audit-event'] = { name: `${kind}.${action}`, fields: ['actor', 'target', 'before', 'after', 'reason', 'requestId'] };
+    }
+  d.paths['/admin/catalogue/products/{id}/variants'].post.description =
+    'Adds new variant codes and updates existing ones; none is removed (switch it off). On a published product the change waits (pendingChanges) like any other edit. expectedVersion is required.';
+  d.paths['/admin/catalogue/products/{id}/unpublish'].post.description =
+    'Takes a published product off sale. What was waiting becomes its draft; a set time is dropped. Reason recorded.';
+}
+note('N63 draft.74: waiting changes, timed publication, history and restore for products and categories (D-0275)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4143,7 +4286,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.73:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.74:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

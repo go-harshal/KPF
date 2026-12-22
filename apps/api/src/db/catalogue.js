@@ -14,6 +14,16 @@ export const UNITS = 'unitsOfMeasure';
 export const PRICING_CLASSES = 'pricingClasses';
 export const CATEGORIES = 'categories';
 export const CATEGORY_STATUSES = Object.freeze(['DRAFT', 'PUBLISHED', 'INACTIVE']);
+// A change to a published product or category waits here until it is published, now or at `schedule.at` (PRD 9.4; D-0275).
+const waiting = () => ({
+  pending: nullable('object', {
+    required: ['content', 'at', 'by'],
+    properties: { content: bson('object'), at: bson('date'), by: bson('object'), restoredFrom: nullable('int') },
+  }),
+  schedule: nullable('object', { required: ['at', 'by'], properties: { at: bson('date'), by: bson('object') } }),
+  scheduleProblems: nullable('object', { required: ['codes', 'at'], properties: { codes: bson('array'), at: bson('date') } }),
+});
+const bySchedule = { key: { 'schedule.at': 1 }, options: { name: 'by_schedule', sparse: true } };
 
 export const unitsSpec = spec(
   UNITS,
@@ -60,6 +70,7 @@ export const categoriesSpec = spec(
     sortOrder: bson('int'),
     status: { enum: [...CATEGORY_STATUSES] },
     publishedAt: nullable('date'),
+    ...waiting(),
     version: bson('int', { minimum: 1 }),
     createdAt: bson('date'),
     updatedAt: bson('date'),
@@ -67,6 +78,7 @@ export const categoriesSpec = spec(
   [
     { key: { code: 1 }, options: { name: 'uniq_code', unique: true } },
     { key: { parentId: 1, status: 1, sortOrder: 1 }, options: { name: 'by_parent_status' } },
+    bySchedule,
   ],
 );
 
@@ -130,18 +142,40 @@ export const productsSpec = spec(
     taxCode: nullable('string', { pattern: '^[0-9]{4,8}$' }),
     gstRateBps: nullable('int', { minimum: 0, maximum: 10000 }),
     publishedAt: nullable('date'),
+    ...waiting(),
     version: bson('int', { minimum: 1 }),
     createdAt: bson('date'),
     updatedAt: bson('date'),
   },
   [
     { key: { sku: 1 }, options: { name: 'uniq_sku', unique: true } },
+    bySchedule,
     { key: { status: 1, visibility: 1, categoryId: 1 }, options: { name: 'by_status_visibility_category' } },
     { key: { unitId: 1 }, options: { name: 'by_unit' } },
     // MongoDB cannot index two array fields in one compound index (error 171), so the Blueprint's one eligibility index is two.
     { key: { 'serviceability.pinCodeIds': 1 }, options: { name: 'by_eligible_pin' } },
     { key: { 'serviceability.customerTypes': 1 }, options: { name: 'by_eligible_type' } },
   ],
+);
+
+// What each product or category looked like every time it was published, for restoring an earlier version (PRD 9.4). Insert only.
+export const CATALOGUE_VERSIONS = 'catalogueVersions';
+export const catalogueVersionsSpec = spec(
+  CATALOGUE_VERSIONS,
+  ['targetType', 'targetId', 'number', 'content', 'via', 'createdAt'],
+  {
+    targetType: { enum: ['product', 'category'] },
+    targetId: bson('objectId'),
+    number: bson('int', { minimum: 1 }),
+    content: bson('object'),
+    publishedAt: nullable('date'),
+    publishedBy: nullable('object'),
+    // NOW and SCHEDULE are how it was published; EARLIER is what was live before versions were kept.
+    via: { enum: ['NOW', 'SCHEDULE', 'EARLIER'] },
+    restoredFrom: nullable('int'),
+    createdAt: bson('date'),
+  },
+  [{ key: { targetType: 1, targetId: 1, number: -1 }, options: { name: 'uniq_target_number', unique: true } }],
 );
 
 export const PRICE_RULES = 'priceRules';
@@ -249,6 +283,7 @@ export const CATALOGUE_SPECS = Object.freeze([
   pricingClassesSpec,
   categoriesSpec,
   productsSpec,
+  catalogueVersionsSpec,
   priceRulesSpec,
   priceHistorySpec,
   priceClassDefaultsSpec,

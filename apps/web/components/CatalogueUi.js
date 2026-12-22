@@ -1,5 +1,6 @@
 // Small shared pieces of the catalogue screens: the page menu, a labelled box with its problems, and the words for a refusal.
 import Link from 'next/link';
+import { formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 
 const LINKS = [
@@ -23,6 +24,20 @@ export function CatalogueNav({ lang, current }) {
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** The short marks a list row carries: changes are waiting, a time is set, or a timed publication did not happen (D-0275). */
+export function WaitingMarks({ lang, record }) {
+  const t = messages[lang];
+  return (
+    <>
+      {record.pendingChanges && <span className="sub-line">{t.cv_listWaiting}</span>}
+      {record.scheduledPublishAt && (
+        <span className="sub-line">{t.cv_listTime.replace('{when}', formatWhen(record.scheduledPublishAt, lang))}</span>
+      )}
+      {record.scheduleProblems && <span className="overdue">{t.cv_listFailed}</span>}
+    </>
   );
 }
 
