@@ -727,9 +727,9 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0255 (2026-12-22).** Opening a customer record is recorded in the audit log. CI run 51034614400 passed.
 
-**D-0256 (2026-12-22).** Closed days and a customer message. Contract draft.63. CI result pending.
+**D-0256 (2026-12-22).** Closed days and a customer message. Contract draft.63. CI run 51035937197 passed.
 
-**D-0257 (2026-12-22).** The Super Admin sets the support request categories. Contract draft.64. CI result pending.
+**D-0257 (2026-12-22).** The Super Admin sets the support request categories. Contract draft.64. CI run 51036941460 passed.
 
 **D-0258 (2026-12-22).** Eight more dashboard cards (customers, coupons, tickets). CI result pending.
 

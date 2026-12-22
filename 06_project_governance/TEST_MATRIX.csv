@@ -663,12 +663,12 @@ P1-610,D-0254,API,"A price file is checked rule by rule without writing, then pu
 P1-611,D-0254,API,"Price rows: rupees to paise, India start days, own faults and slab grouping",passed in GitHub Actions run 51034614400,unit,PASS,apps/api/test/price-import-rules.test.js
 P1-612,D-0254,Management web,"A price file has its own columns, template and required fields",passed in GitHub Actions run 51034614400,unit,PASS,apps/web/test/import-rules.test.js
 P1-613,D-0255,API,"Opening a customer record writes one audit event; a refusal and the list do not",passed in GitHub Actions run 51034614400,integration,PASS,apps/api/test/onboarding.integration.test.js
-P1-614,D-0256,API,"Only the Super Admin sets closed days; customers see the coming ones and the message",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
-P1-615,D-0256,Management web,"Closed days are sorted without repeats and a Hindi note needs an English one",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
-P1-616,D-0256,Mobile app,"Closed days and the note show with the collection details, English when there is no Hindi",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/pickup-info.test.js
-P1-617,D-0257,API,"Only the Super Admin sets support categories; anyone reads them once saved",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
-P1-618,D-0257,Management web,"Categories are one per line with an optional Hindi name; repeats and empty lists are refused",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
-P1-619,D-0257,Mobile app,"The saved categories are offered in the chosen language and the English name is sent",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/support-flow.test.js
+P1-614,D-0256,API,"Only the Super Admin sets closed days; customers see the coming ones and the message",passed in GitHub Actions run 51035937197,integration,PASS,apps/api/test/dashboard.integration.test.js
+P1-615,D-0256,Management web,"Closed days are sorted without repeats and a Hindi note needs an English one",passed in GitHub Actions run 51035937197,unit,PASS,apps/web/test/contact-rules.test.js
+P1-616,D-0256,Mobile app,"Closed days and the note show with the collection details, English when there is no Hindi",passed in GitHub Actions run 51035937197,unit,PASS,apps/mobile/__tests__/pickup-info.test.js
+P1-617,D-0257,API,"Only the Super Admin sets support categories; anyone reads them once saved",passed in GitHub Actions run 51036941460,integration,PASS,apps/api/test/dashboard.integration.test.js
+P1-618,D-0257,Management web,"Categories are one per line with an optional Hindi name; repeats and empty lists are refused",passed in GitHub Actions run 51036941460,unit,PASS,apps/web/test/contact-rules.test.js
+P1-619,D-0257,Mobile app,"The saved categories are offered in the chosen language and the English name is sent",passed in GitHub Actions run 51036941460,unit,PASS,apps/mobile/__tests__/support-flow.test.js
 P1-620,D-0258,Dashboard,"Repeat customers and orders with a coupon are counted from orders in the period, cancelled and rejected left out; Marketing gets the two order cards only",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-621,D-0258,Dashboard,"Active customers, registration decisions by decision day, reopened tickets, average hours to resolve and age of the oldest open ticket",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-622,D-0259,Access control,"Masking hides the chosen kinds at any depth and leaves the rest",awaiting the CI run,unit,NOT RUN,apps/api/test/masking.test.js
