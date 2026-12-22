@@ -69,6 +69,7 @@ export function createOfferService({ db, clock = () => new Date() }) {
               customerId: user._id,
               customerType,
               pinCodeId: address?.pinCodeId ?? null,
+              districtId: address?.districtId ?? null,
               assigned: isAssigned,
               isNewCustomer,
               usedByCustomer: used.get(String(c._id)) ?? 0,

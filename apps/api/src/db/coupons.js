@@ -49,6 +49,7 @@ export const couponsSpec = spec(
         customerTypes: bson('array', { maxItems: 4, items: bson('string') }),
         customerIds: bson('array', { maxItems: 200, items: bson('objectId') }),
         pinCodeIds: bson('array', { maxItems: 200, items: bson('objectId') }),
+        districtIds: bson('array', { maxItems: 200, items: bson('objectId') }),
         newUsersOnly: bson('bool'),
       },
     },

@@ -7,6 +7,7 @@
 //  - settle(): after a price change on an unpaid order, keeps the recorded amounts equal to the order.
 import { ApiError, couponApply } from '@kpf/shared';
 import { COUPON_ASSIGNMENTS, COUPON_REDEMPTIONS, COUPON_USAGE, COUPONS } from '../db/coupons.js';
+import { CUSTOMER_ADDRESSES } from '../db/customers.js';
 import { ORDERS } from '../db/orders.js';
 import { eligibilityReasons } from './coupon-rules.js';
 
@@ -45,6 +46,7 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
   const usage = db.collection(COUPON_USAGE);
   const redemptions = db.collection(COUPON_REDEMPTIONS);
   const orders = db.collection(ORDERS);
+  const addresses = db.collection(CUSTOMER_ADDRESSES);
 
   async function isNewCustomer(customerId, session) {
     const prior = await orders.findOne(
@@ -81,6 +83,11 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
     );
     const needsNew = found.some((c) => c.targeting?.newUsersOnly === true && !assigned.has(String(c._id)));
     const newCustomer = needsNew ? await isNewCustomer(user._id, session) : false;
+    // The district of the delivery PIN code, read only when an offer asks for one. The PIN code always comes from the customer's own address.
+    const needsDistrict = found.some((c) => (c.targeting?.districtIds?.length ?? 0) > 0);
+    const districtId = needsDistrict
+      ? ((await addresses.findOne({ customerUserId: user._id, pinCodeId }, { session, projection: { districtId: 1 } }))?.districtId ?? null)
+      : null;
 
     const results = codes.map((code) => {
       const c = byCode.get(code);
@@ -91,6 +98,7 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
           customerId: user._id,
           customerType,
           pinCodeId,
+          districtId,
           assigned: assigned.has(String(c._id)),
           isNewCustomer: newCustomer,
           usedByCustomer: used.get(String(c._id)) ?? 0,

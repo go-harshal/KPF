@@ -24,7 +24,7 @@ test('a draft may be incomplete: only the name in both languages and the type ar
   assert.deepEqual(r.body, {
     name: { en: 'Welcome', hi: 'स्वागत' },
     discountType: 'PERCENTAGE',
-    targeting: { customerTypes: [], customerIds: [], pinCodeIds: [], newUsersOnly: false },
+    targeting: { customerTypes: [], customerIds: [], pinCodeIds: [], districtIds: [], newUsersOnly: false },
     productIds: [],
     categoryIds: [],
   });
@@ -90,6 +90,7 @@ test('the audience and the products go out as lists; a bad id is refused in its 
     plain({
       customerTypes: ['TRADER', 'SHOP_OWNER'],
       pinCodeIds: [id('a')],
+      districtIds: [],
       customerIds: [id('b'), id('c')],
       newUsersOnly: true,
       productIds: [id('d')],
@@ -100,6 +101,7 @@ test('the audience and the products go out as lists; a bad id is refused in its 
     customerTypes: ['TRADER', 'SHOP_OWNER'],
     customerIds: [id('b'), id('c')],
     pinCodeIds: [id('a')],
+    districtIds: [],
     newUsersOnly: true,
   });
   assert.deepEqual(r.body.productIds, [id('d')]);
@@ -115,7 +117,7 @@ test('a stored coupon round-trips unchanged, and a saved value cannot be emptied
     code: 'WELCOME',
     discountType: 'PERCENTAGE',
     discountValue: 1250,
-    targeting: { customerTypes: ['TRADER'], customerIds: [id('b')], pinCodeIds: [id('c')], newUsersOnly: false },
+    targeting: { customerTypes: ['TRADER'], customerIds: [id('b')], pinCodeIds: [id('c')], districtIds: [], newUsersOnly: false },
     validFrom: '2026-12-20T04:00:00.000Z',
     validUntil: '2027-01-20T04:00:00.000Z',
     status: 'DRAFT',
@@ -161,7 +163,7 @@ test('changing the end of a published coupon sends everything else back exactly 
     code: 'WELCOME',
     discountType: 'FIXED_AMOUNT',
     discountValue: 5000,
-    targeting: { customerTypes: ['TRADER'], customerIds: [], pinCodeIds: [], newUsersOnly: false },
+    targeting: { customerTypes: ['TRADER'], customerIds: [], pinCodeIds: [], districtIds: [], newUsersOnly: false },
     validFrom: '2026-12-20T04:00:00.000Z',
     validUntil: '2027-01-20T04:00:00.000Z',
     status: 'PUBLISHED',

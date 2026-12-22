@@ -19,6 +19,7 @@ export function audienceText(t, c) {
   const parts = [];
   if ((g.customerTypes ?? []).length > 0) parts.push(g.customerTypes.map((x) => t[`ctype_${x}`] ?? x).join(', '));
   if ((g.pinCodeIds ?? []).length > 0) parts.push(fill(t.off_aud_pins, { n: g.pinCodeIds.length }));
+  if ((g.districtIds ?? []).length > 0) parts.push(fill(t.off_aud_districts, { n: g.districtIds.length }));
   if ((g.customerIds ?? []).length > 0) parts.push(fill(t.off_aud_customers, { n: g.customerIds.length }));
   if (g.newUsersOnly === true) parts.push(t.off_aud_new);
   return parts.length > 0 ? parts.join('; ') : t.off_aud_none;

@@ -21866,6 +21866,11 @@ components:
                 type: string
             newUsersOnly:
               type: boolean
+            districtIds:
+              type: array
+              items:
+                type: string
+              description: "Districts. With pinCodeIds they are one area choice: any listed PIN code or district qualifies (PRD 15.1)."
           additionalProperties: false
         validFrom:
           type: string

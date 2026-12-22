@@ -57,7 +57,7 @@ export function checkCouponFields(body) {
   if (body.targeting !== undefined) {
     const t = body.targeting;
     if (!t || typeof t !== 'object' || Array.isArray(t)) return bad('targeting', 'TARGETING_NOT_VALID');
-    const tg = { customerTypes: [], customerIds: [], pinCodeIds: [], newUsersOnly: false };
+    const tg = { customerTypes: [], customerIds: [], pinCodeIds: [], districtIds: [], newUsersOnly: false };
     if (t.customerTypes !== undefined) {
       if (
         !Array.isArray(t.customerTypes) ||
@@ -67,7 +67,7 @@ export function checkCouponFields(body) {
         return bad('targeting.customerTypes', 'TYPE_NOT_VALID');
       tg.customerTypes = [...t.customerTypes];
     }
-    for (const f of ['customerIds', 'pinCodeIds']) {
+    for (const f of ['customerIds', 'pinCodeIds', 'districtIds']) {
       if (t[f] === undefined) continue;
       const r = ids(t[f], `targeting.${f}`, 200);
       if (!r.ok) return r;
@@ -132,7 +132,8 @@ export function publishBlockers(c, now) {
   need(STACKING_POLICIES.includes(c.stackingPolicy), 'stackingPolicy', 'STACKING_POLICY_REQUIRED');
   const t = c.targeting ?? {};
   need(
-    (t.customerTypes?.length ?? 0) + (t.customerIds?.length ?? 0) + (t.pinCodeIds?.length ?? 0) > 0 || t.newUsersOnly === true,
+    (t.customerTypes?.length ?? 0) + (t.customerIds?.length ?? 0) + (t.pinCodeIds?.length ?? 0) + (t.districtIds?.length ?? 0) > 0 ||
+      t.newUsersOnly === true,
     'targeting',
     'TARGETING_REQUIRED',
   );
@@ -145,7 +146,7 @@ export const statusOf = (c, now) => (c.status === 'PUBLISHED' && c.validUntil &&
  * Why a published coupon cannot be used by this customer right now (empty list = it can). Targeting dimensions are AND-ed (a coupon aimed at
  * a type and a PIN needs both); inside one dimension any match will do. A personal assignment makes the customer eligible whatever the
  * targeting says. Dates, status, the total cap and the per-customer cap always apply. (D-0122.)
- * ctx: { customerId, customerType, pinCodeId, assigned, isNewCustomer, usedByCustomer }
+ * ctx: { customerId, customerType, pinCodeId, districtId, assigned, isNewCustomer, usedByCustomer }
  */
 export function eligibilityReasons(c, ctx, now) {
   const r = [];
@@ -160,7 +161,10 @@ export function eligibilityReasons(c, ctx, now) {
     const has = (list, id) => (list ?? []).some((x) => String(x) === String(id));
     if ((t.customerTypes ?? []).length > 0 && !(t.customerTypes ?? []).includes(ctx.customerType)) r.push('CUSTOMER_TYPE_NOT_TARGETED');
     if ((t.customerIds ?? []).length > 0 && !has(t.customerIds, ctx.customerId)) r.push('CUSTOMER_NOT_TARGETED');
-    if ((t.pinCodeIds ?? []).length > 0 && !has(t.pinCodeIds, ctx.pinCodeId)) r.push('PIN_NOT_TARGETED');
+    // PIN codes and districts are one "area" choice: being in any listed PIN code or district is enough (D-0284).
+    const byPin = t.pinCodeIds ?? [];
+    const byDistrict = t.districtIds ?? [];
+    if (byPin.length + byDistrict.length > 0 && !has(byPin, ctx.pinCodeId) && !has(byDistrict, ctx.districtId)) r.push('PIN_NOT_TARGETED');
     if (t.newUsersOnly === true && !ctx.isNewCustomer) r.push('NEW_CUSTOMERS_ONLY');
   }
   return r;

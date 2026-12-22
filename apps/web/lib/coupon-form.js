@@ -24,6 +24,7 @@ export const emptyCoupon = () => ({
   value: '', // a percent for PERCENTAGE and PRODUCT_SPECIFIC, rupees for FIXED_AMOUNT
   customerTypes: [],
   pinCodeIds: [],
+  districtIds: [],
   customerIds: [],
   newUsersOnly: false,
   productIds: [],
@@ -52,6 +53,7 @@ export const couponToForm = (c) => ({
         : '',
   customerTypes: [...(c.targeting?.customerTypes ?? [])],
   pinCodeIds: [...(c.targeting?.pinCodeIds ?? [])],
+  districtIds: [...(c.targeting?.districtIds ?? [])],
   customerIds: [...(c.targeting?.customerIds ?? [])],
   newUsersOnly: c.targeting?.newUsersOnly === true,
   productIds: [...(c.productIds ?? [])],
@@ -77,6 +79,7 @@ export function couponWithNewEnd(c, untilLocal) {
       customerTypes: [...(c.targeting?.customerTypes ?? [])],
       customerIds: [...(c.targeting?.customerIds ?? [])],
       pinCodeIds: [...(c.targeting?.pinCodeIds ?? [])],
+      districtIds: [...(c.targeting?.districtIds ?? [])],
       newUsersOnly: c.targeting?.newUsersOnly === true,
     },
     productIds: [...(c.productIds ?? [])],
@@ -97,6 +100,7 @@ const FIELDS = {
   'targeting.customerTypes': 'customerTypes',
   'targeting.customerIds': 'customerIds',
   'targeting.pinCodeIds': 'pinCodeIds',
+  'targeting.districtIds': 'districtIds',
   'targeting.newUsersOnly': 'targeting',
   productIds: 'productIds',
   categoryIds: 'categoryIds',
@@ -168,6 +172,7 @@ export function checkCouponForm(form, stored = null) {
 
   for (const [list, field] of [
     [form.pinCodeIds, 'pinCodeIds'],
+    [form.districtIds, 'districtIds'],
     [form.customerIds, 'customerIds'],
     [form.productIds, 'productIds'],
     [form.categoryIds, 'categoryIds'],
@@ -175,12 +180,14 @@ export function checkCouponForm(form, stored = null) {
     if (list.some((id) => !HEX_ID.test(id))) add(field, 'ID_NOT_VALID');
   if (form.customerIds.length > 200) add('customerIds', 'LIST_TOO_LONG');
   if (form.pinCodeIds.length > 200) add('pinCodeIds', 'LIST_TOO_LONG');
+  if (form.districtIds.length > 200) add('districtIds', 'LIST_TOO_LONG');
   if (form.productIds.length > 100) add('productIds', 'LIST_TOO_LONG');
   if (form.categoryIds.length > 50) add('categoryIds', 'LIST_TOO_LONG');
   body.targeting = {
     customerTypes: CUSTOMER_TYPES.filter((c) => form.customerTypes.includes(c)),
     customerIds: [...form.customerIds],
     pinCodeIds: [...form.pinCodeIds],
+    districtIds: [...form.districtIds],
     newUsersOnly: form.newUsersOnly === true,
   };
   body.productIds = [...form.productIds];

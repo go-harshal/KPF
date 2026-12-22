@@ -715,3 +715,4 @@ P1-662,PRD-15.1,Offers,"The discount covers the ticked category and the listed p
 P1-663,PRD-15.1,Offers,"A category with nothing in the basket discounts nothing and does not fall back to the whole basket (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
 P1-664,PRD-15.1,Offers,"A coupon with no product and no category still covers every line, including an old order snapshot (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
 P1-665,PRD-15.1,Offers,"A product offer can be published with a category only; bad or repeated category ids are refused (D-0283)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js
+P1-666,PRD-15.1,Offers,"An offer for a district reaches its customers; PIN codes and districts are one area choice (D-0284)",awaiting the CI run,unit,NOT RUN,apps/api/test/coupon-category.test.js

@@ -1061,4 +1061,12 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Decision (mine).** A coupon may list product categories as well as products. A basket line gets the discount when its product is listed or belongs to a listed category. Both lists empty still means every line. An order keeps the category list it was given, so later changes to the coupon do not change it; a product moved into or out of the category before a staff change to an unpaid order is judged by its category at that moment.
 
-**Not covered.** Bundle and free-item offers (no rule for what they give), district targeting, a cap per product, and an "existing customers only" switch. These stay open for the owner.
+**Not covered.** Bundle and free-item offers (no rule for what they give), a cap per product, and an "existing customers only" switch. District targeting was added next (D-0284); the others stay open for the owner.
+
+## D-0284 — Offers can be aimed at districts (2026-12-22)
+
+**Requirement.** PRD 15.1 (offers may target PIN code/district).
+
+**Decision (mine).** A coupon may list districts as well as PIN codes. The two lists are one "area" choice: being in any listed PIN code or district qualifies. Area, customer type, named customer and new-customer rules are still combined with "and" (D-0122). The district is taken from the customer's own delivery address.
+
+**Not covered.** District targeting for banner advertisements.

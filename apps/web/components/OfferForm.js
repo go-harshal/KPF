@@ -15,6 +15,7 @@ export const OFFER_BOXES = [
   'discountType',
   'value',
   'customerTypes',
+  'districtIds',
   'pinCodeIds',
   'customerIds',
   'categoryIds',
@@ -27,7 +28,7 @@ export const OFFER_BOXES = [
   'stackingPolicy',
 ];
 
-/** `lookups`: { products, categories, pins, customers, truncated, customersState }. `setField(name, value)` changes one box. */
+/** `lookups`: { products, categories, districts, pins, customers, truncated, customersState }. `setField(name, value)` changes one box. */
 export default function OfferForm({ lang, form, problems, setField, lookups }) {
   const t = messages[lang];
   const percent = form.discountType === 'PERCENTAGE' || form.discountType === 'PRODUCT_SPECIFIC';
@@ -116,6 +117,18 @@ export default function OfferForm({ lang, form, problems, setField, lookups }) {
           ))}
         </div>
       </fieldset>
+      <TickList
+        id="off-districts"
+        legend={t.offf_districts}
+        hint={t.offf_districts_hint}
+        items={(lookups.districts ?? []).map((d) => ({ id: d.id, label: textIn(d.name, lang), detail: '' }))}
+        selected={form.districtIds}
+        onChange={(v) => setField('districtIds', v)}
+        lang={lang}
+        problems={forField(problems, 'districtIds')}
+        loading={lookups.state === 'loading'}
+        cut={lookups.truncated}
+      />
       <TickList
         id="off-pins"
         legend={t.offf_pins}

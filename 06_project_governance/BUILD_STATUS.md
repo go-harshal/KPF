@@ -776,3 +776,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0281 (2026-12-22).** Counter cash by the Super Admin (PRD 13.3), switched off until turned on in Settings: record, customer confirmation in the app, withdraw, cash list, bank number. With it an order can be completed without online payment. No invoice or ledger entry is created. CI result pending.
 
 **D-0283 (2026-12-22).** Offers can be aimed at product categories; contract draft.78. Customers are told in the app when a changed order total waits for them (D-0282). Full local check: 763 passed, 0 failed. CI result pending.
+
+**D-0284 (2026-12-22).** Offers can be aimed at districts. Full local check: 764 passed, 0 failed. CI result pending.

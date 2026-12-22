@@ -3925,6 +3925,12 @@ note(
   S.CouponMutationRequest.properties.categoryIds = { ...field };
   S.CouponResource.properties.categoryIds = { type: 'array', items: { type: 'string' } };
   note('N67 draft.78: coupons carry categoryIds, so an offer can cover whole product categories (D-0283)');
+  S.CouponMutationRequest.properties.targeting.properties.districtIds = {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Districts. With pinCodeIds they are one area choice: any listed PIN code or district qualifies (PRD 15.1).',
+  };
+  note('N68 draft.78: coupon targeting carries districtIds (D-0284)');
 }
 
 const az = annotateAuthz(d);

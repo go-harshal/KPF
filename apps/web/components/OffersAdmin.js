@@ -39,7 +39,15 @@ export default function OffersAdmin({
   const [assigning, setAssigning] = useState(null); // the coupon
   const [message, setMessage] = useState(null); // { good, text, stale }
   const [busy, setBusy] = useState(false);
-  const [lookups, setLookups] = useState({ state: 'idle', products: [], categories: [], pins: [], customers: [], truncated: false });
+  const [lookups, setLookups] = useState({
+    state: 'idle',
+    products: [],
+    categories: [],
+    districts: [],
+    pins: [],
+    customers: [],
+    truncated: false,
+  });
   const latest = useRef(0);
   const note = useRef(null);
   const panel = useRef(null);
@@ -76,9 +84,10 @@ export default function OffersAdmin({
   const needLookups = useCallback(async () => {
     if (lookups.state !== 'idle') return;
     setLookups((l) => ({ ...l, state: 'loading' }));
-    const [products, categories, pins, customers] = await Promise.all([
+    const [products, categories, districts, pins, customers] = await Promise.all([
       canWrite || canCreate ? loadAll('/admin/catalogue/products', {}) : { items: [], truncated: false },
       canWrite || canCreate ? loadAll('/admin/catalogue/categories', {}) : { items: [], truncated: false },
+      canWrite || canCreate ? loadAll('/admin/geo/nodes', { level: 'DISTRICT' }) : { items: [], truncated: false },
       canWrite || canCreate ? loadAll('/admin/geo/nodes', { level: 'PIN_CODE' }) : { items: [], truncated: false },
       loadAll('/admin/customers', {}),
     ]);
@@ -86,9 +95,10 @@ export default function OffersAdmin({
       state: 'ready',
       products: products.items,
       categories: categories.items,
+      districts: districts.items,
       pins: pins.items,
       customers: customers.items,
-      truncated: products.truncated || categories.truncated || pins.truncated || customers.truncated,
+      truncated: products.truncated || categories.truncated || districts.truncated || pins.truncated || customers.truncated,
     });
   }, [lookups.state, canWrite, canCreate]);
 

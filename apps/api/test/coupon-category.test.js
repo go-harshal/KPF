@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObjectId } from 'mongodb';
 import { couponApply } from '@kpf/shared';
-import { checkCouponFields, publishBlockers } from '../src/services/coupon-rules.js';
+import { checkCouponFields, eligibilityReasons, publishBlockers } from '../src/services/coupon-rules.js';
 import { pureSnapshot, snapshotOf } from '../src/services/coupon-pricing-service.js';
 
 const line = (productId, categoryId) => ({ productId, categoryId, lineTotalPaise: 10000, gstRateBps: 0, gstIncludedPaise: 0 });
@@ -48,4 +48,22 @@ test('a product offer can be published with a category only; bad or repeated cat
   const blockers = (c) => publishBlockers({ discountType: 'PRODUCT_SPECIFIC', productIds: [], targeting: {}, ...c }, new Date());
   assert.ok(blockers({ categoryIds: [] }).some((b) => b.message === 'PRODUCTS_REQUIRED'));
   assert.ok(!blockers({ categoryIds: [new ObjectId()] }).some((b) => b.message === 'PRODUCTS_REQUIRED'));
+});
+
+test('an offer for a district reaches its customers; PIN codes and districts are one area choice (D-0284)', () => {
+  const district = new ObjectId();
+  const pin = new ObjectId();
+  const c = {
+    status: 'PUBLISHED',
+    discountType: 'PERCENTAGE',
+    usageLimit: 5,
+    perCustomerLimit: 5,
+    targeting: { districtIds: [district], pinCodeIds: [pin] },
+  };
+  const reasons = (ctx) => eligibilityReasons(c, { assigned: false, ...ctx }, new Date());
+  assert.deepEqual(reasons({ districtId: district, pinCodeId: new ObjectId() }), []);
+  assert.deepEqual(reasons({ districtId: new ObjectId(), pinCodeId: pin }), []);
+  assert.deepEqual(reasons({ districtId: new ObjectId(), pinCodeId: new ObjectId() }), ['PIN_NOT_TARGETED']);
+  assert.deepEqual(reasons({ districtId: null, pinCodeId: null }), ['PIN_NOT_TARGETED']);
+  assert.deepEqual(reasons({ assigned: true }), []);
 });
