@@ -35,3 +35,19 @@ export function kpiFailure(status) {
   if (status === 422) return 'invalid';
   return 'failed';
 }
+
+/** The roles whose dashboard figures the Super Admin can switch off (PRD 16.1). */
+export const LIMITED_ROLES = ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'];
+
+/**
+ * The setting to save: for each role, the figures of that role whose box is not ticked. `shown(role, id)` says whether it is ticked.
+ * Only what is switched off is kept, so a figure added later shows without anybody having to tick it.
+ */
+export function hiddenFrom(catalogue, shown) {
+  const hidden = {};
+  for (const role of LIMITED_ROLES) {
+    const ids = catalogue.filter((k) => k.roles.includes(role) && !shown(role, k.id)).map((k) => k.id);
+    if (ids.length > 0) hidden[role] = ids;
+  }
+  return { hidden };
+}

@@ -766,3 +766,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0274 (2026-12-22).** Accessibility checks on every customer-app screen the tests open, and picture descriptions fixed. App tests 253/253 locally. A try with a screen reader on a real phone is still open. In CI run 51067725716 the app tests passed; the Android build of that run failed because a build plugin could not be downloaded.
 
 **D-0275 (2026-12-22).** Changes to a published product or category now wait for Publish (PRD 9.4), can be published at a set India time by the background worker, discarded, and earlier versions restored by the Super Admin. Staff need to know: Save no longer makes a change visible. CI result pending.
+
+**D-0276, D-0277 (2026-12-22).** The Super Admin chooses which dashboard figures each role sees (PRD 16.1). Fixed a fault of mine: six setting screens could not save 15 minutes after signing in because they never asked for the authenticator code. CI result pending.

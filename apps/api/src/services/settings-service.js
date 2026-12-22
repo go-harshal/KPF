@@ -8,12 +8,15 @@ import { SETTINGS } from '../db/settings.js';
 import { TICKET_PRIORITIES } from '../db/tickets.js';
 import { parseIfMatch } from '../db/version.js';
 import { MASK_FIELDS } from './masking.js';
+import { kpisFor } from '../reports/kpis.js';
 
 export const LOW_STOCK_MAX = 1_000_000;
 export const CONTACT_READ_POLICY = Object.freeze({
   get_contact: Object.freeze({ limits: Object.freeze([Object.freeze({ key: 'ip', max: 600, windowSeconds: 60 })]), cooldownSeconds: 0 }),
 });
 const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
+// The roles whose dashboard figures the Super Admin can switch off (PRD 16.1). The Super Admin's own are never hidden from them.
+const LIMITABLE_ROLES = Object.freeze(['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']);
 // PRD 3.1: orders are collected 10:00 to 18:00 India time. The Super Admin can change it (PRD 12.5; D-0252).
 export const DEFAULT_PICKUP_HOURS = Object.freeze({ opens: '10:00', closes: '18:00' });
 const CLOCK_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
@@ -88,6 +91,24 @@ const KEYS = Object.freeze({
       return { fields: MASK_FIELDS.filter((f) => fields.includes(f)) };
     },
   }),
+  // PRD 16.1: the dashboard figures a role may not see or choose (D-0276). Only what is listed is switched off, so a new figure shows.
+  KPI_ROLE_WIDGETS: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'hidden') throw 'FIELDS_NOT_ALLOWED';
+      const { hidden } = value;
+      if (!hidden || typeof hidden !== 'object' || Array.isArray(hidden) || Object.keys(hidden).some((r) => !LIMITABLE_ROLES.includes(r)))
+        throw 'ROLES_NOT_VALID';
+      const out = {};
+      for (const role of LIMITABLE_ROLES) {
+        const ids = hidden[role] ?? [];
+        const known = kpisFor(role).map((k) => k.id);
+        if (!Array.isArray(ids) || !ids.every((id) => known.includes(id))) throw 'KPIS_NOT_VALID';
+        if (ids.length > 0) out[role] = known.filter((id) => ids.includes(id));
+      }
+      return { hidden: out };
+    },
+  }),
   // PRD 18.3: hours in which a ticket should get its first answer and be resolved, per priority (D-0267). No figure is built in.
   TICKET_TARGETS: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -145,6 +166,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     async lowStockThreshold() {
       const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
       return row ? row.value.quantity : null;
+    },
+    /** The dashboard figures switched off for this role; none until the Super Admin chooses. */
+    async hiddenKpis(role) {
+      const row = await rows.findOne({ key: 'KPI_ROLE_WIDGETS' });
+      return row?.value.hidden?.[role] ?? [];
     },
     /** Response and resolution targets by priority, or null while none are saved. */
     async ticketTargets() {

@@ -976,3 +976,23 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Behaviour change to tell the staff.** Before: Save made the change visible at once. Now: Save, then Publish.
 
 **Not covered.** The stock availability label still follows the stock at once. Prices, content pages, offers and adverts already had their own publishing with a start time. No notice is sent when a timed publication fails; it shows on the portal.
+
+## D-0276 — Dashboard figures switched off per role (2026-12-22)
+
+**Requirement.** PRD 16.1: the Super Admin manages the allowed widgets per role; a user arranges only figures they may view.
+
+**Decision (mine).**
+- A Settings table: one row per figure, one column per role (General Manager, Assistant Manager, Marketing). Unticking takes the figure from that role. Saving needs a recent authenticator code.
+- Only what is switched off is stored, so a figure added later shows for every role that the library gives it to.
+- The server leaves a switched-off figure out of the KPI list, the dashboard and the saved card choice. A card chosen earlier returns when the figure is switched on again.
+- The Super Admin's own figures cannot be switched off.
+
+**Not covered.** The waiting-work list, the trend chart and the reports are not cards, so they are unchanged. This chooses what is displayed; to stop a person reading the underlying records use staff restrictions (D-0268). The figures themselves are fixed in code; the Super Admin cannot add new ones.
+
+## D-0277 — Setting screens could not be saved 15 minutes after signing in (2026-12-22)
+
+**Found (my earlier work).** Saving a business setting needs an authenticator check from the last 15 minutes. Six of the seven setting panels did not ask for the code, so after 15 minutes the save failed with "This did not work". The first-time authenticator set-up had the same trap and answered "Something went wrong" each time.
+
+**Fixed.** The panels now show the code prompt and send the save again. The set-up page says to sign in again and links to sign-in. A test reads the portal source and fails when a screen sends such an action without the prompt.
+
+**Why the tests missed it.** The browser journey saves each setting within 15 minutes of signing in, and its helper for typing the code looked for a field that does not exist, so it never typed one. The helper is fixed and a step now ages the sign-in by an hour before saving a setting.

@@ -45,6 +45,7 @@ test('answers map to a text key', () => {
   assert.equal(setupFailure(401, 'BOOTSTRAP_CLAIM_INVALID'), 'claimInvalid');
   assert.equal(setupFailure(401, 'MFA_CODE_INVALID'), 'wrongCode');
   assert.equal(setupFailure(401), 'signedOut');
+  assert.equal(setupFailure(403, 'STEP_UP_REQUIRED'), 'signInAgain');
   assert.equal(setupFailure(409, 'MFA_ALREADY_ENROLLED'), 'alreadyEnrolled');
   assert.equal(setupFailure(409), 'conflict');
   assert.equal(setupFailure(410), 'claimClosed');

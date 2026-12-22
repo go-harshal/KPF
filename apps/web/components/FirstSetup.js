@@ -3,6 +3,7 @@
 // Nothing typed here is kept: the setup token and passwords live only in the form fields, the setup key and the recovery codes live only
 // in this component's state and are dropped when the person leaves. The session token stays in the BFF's HttpOnly cookie.
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiSend } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
@@ -56,7 +57,7 @@ export default function FirstSetup({ lang, start = 'claim' }) {
     if (error || problems.length) errorRef.current?.focus();
   }, [error, problems]);
 
-  const say = (res) => setError(t[`fs_err_${setupFailure(res.status, res.code)}`]);
+  const say = (res) => setError(setupFailure(res.status, res.code));
 
   async function submitClaim(e) {
     e.preventDefault();
@@ -122,7 +123,11 @@ export default function FirstSetup({ lang, start = 'claim' }) {
 
   const errorBox = (
     <div ref={errorRef} tabIndex={-1} role="alert" className={error || problems.length ? 'form-error' : undefined}>
-      {error ? <p>{error}</p> : null}
+      {error ? (
+        <p>
+          {t[`fs_err_${error}`]} {(error === 'signedOut' || error === 'signInAgain') && <Link href="/login">{t.ac_signIn}</Link>}
+        </p>
+      ) : null}
       {problems.length ? (
         <ul className="reasons">
           {problems.map((p) => (

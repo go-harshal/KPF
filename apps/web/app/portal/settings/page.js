@@ -1,6 +1,7 @@
 import CategoriesSetting from '../../../components/CategoriesSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
+import KpiVisibilitySetting from '../../../components/KpiVisibilitySetting.js';
 import MaskingSetting from '../../../components/MaskingSetting.js';
 import PickupHoursSetting from '../../../components/PickupHoursSetting.js';
 import SettingsForm from '../../../components/SettingsForm.js';
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <CategoriesSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TargetsSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <MaskingSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <KpiVisibilitySetting lang={lang} />}
     </div>
   );
 }

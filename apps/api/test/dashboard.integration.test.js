@@ -848,4 +848,60 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       [1, 2500, 4000, 1, 1, 1, 1, 2],
     );
   });
+
+  test('figures switched off for a role are not listed, shown or choosable for that role; the Super Admin alone decides (PRD 16.1)', async () => {
+    const save = (role, value, headers) => call('PATCH', '/admin/settings/KPI_ROLE_WIDGETS', { token: as(role), body: { value }, headers });
+    const list = async (role) => (await call('GET', '/admin/reports/kpi-catalogue', { token: as(role) })).json.items.map((k) => k.id);
+    assert.equal((await save('GENERAL_MANAGER', { hidden: {} })).status, 404);
+    for (const value of [
+      { hidden: { SUPER_ADMIN: ['orders_placed'] } },
+      { hidden: { MARKETING: ['tickets_open'] } }, // not a Marketing figure in the first place
+      { hidden: { GENERAL_MANAGER: ['nonsense'] } },
+      { hidden: { GENERAL_MANAGER: 'orders_placed' } },
+      { hidden: [] },
+      { hidden: {}, more: 1 },
+    ])
+      assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
+    await ctx.db.collection('dashboardPreferences').deleteMany({});
+    const first = await save('SUPER_ADMIN', {
+      hidden: { MARKETING: [], ASSISTANT_MANAGER: ['net_order_value', 'gross_order_value'] },
+    });
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    // only roles with something switched off are kept, in the library's order
+    assert.deepEqual(first.json.data.value, { hidden: { ASSISTANT_MANAGER: ['gross_order_value', 'net_order_value'] } });
+    const am = await list('ASSISTANT_MANAGER');
+    assert.equal(am.length, 30);
+    assert.ok(!am.includes('net_order_value') && !am.includes('gross_order_value'));
+    assert.equal((await list('GENERAL_MANAGER')).length, 32);
+    assert.equal((await list('SUPER_ADMIN')).length, 32);
+    const shown = (await dash('ASSISTANT_MANAGER')).json.data.widgets.map((w) => w.id);
+    assert.equal(shown.length, 30);
+    assert.ok(!shown.includes('net_order_value'));
+    const put = await call('PUT', '/admin/dashboard/preferences', {
+      token: as('ASSISTANT_MANAGER'),
+      body: { selectedKpiIds: ['net_order_value'] },
+    });
+    assert.equal(put.status, 422);
+    assert.equal(put.json.meta.errors[0].message, 'KPI_NOT_PERMITTED');
+    // a figure chosen before it was switched off drops out of the display and comes back when switched on again
+    const chose = await call('PUT', '/admin/dashboard/preferences', {
+      token: as('GENERAL_MANAGER'),
+      body: { selectedKpiIds: ['orders_placed', 'net_order_value'] },
+    });
+    assert.equal(chose.status, 200, JSON.stringify(chose.json));
+    const off = await save('SUPER_ADMIN', { hidden: { GENERAL_MANAGER: ['net_order_value'] } }, { 'If-Match': first.headers.get('etag') });
+    assert.equal(off.status, 200);
+    assert.deepEqual(
+      (await dash('GENERAL_MANAGER')).json.data.widgets.map((w) => w.id),
+      ['orders_placed'],
+    );
+    const on = await save('SUPER_ADMIN', { hidden: {} }, { 'If-Match': off.headers.get('etag') });
+    assert.equal(on.status, 200);
+    assert.deepEqual(
+      (await dash('GENERAL_MANAGER')).json.data.widgets.map((w) => w.id),
+      ['orders_placed', 'net_order_value'],
+    );
+    await ctx.db.collection('dashboardPreferences').deleteMany({});
+    await ctx.db.collection('settings').deleteOne({ key: 'KPI_ROLE_WIDGETS' });
+  });
 });

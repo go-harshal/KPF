@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_CARDS, add, currentIds, kpiFailure, move, preferencesBody, remove, sameList } from '../lib/kpi-rules.js';
+import { MAX_CARDS, add, currentIds, kpiFailure, move, preferencesBody, remove, sameList, hiddenFrom } from '../lib/kpi-rules.js';
 
 test('the current choice is the cards on the dashboard, in order', () => {
   assert.deepEqual(currentIds([{ id: 'a' }, { id: 'b' }]), ['a', 'b']);
@@ -46,4 +46,20 @@ test('answers map to a text key', () => {
   assert.equal(kpiFailure(422), 'invalid');
   assert.equal(kpiFailure(0), 'network');
   assert.equal(kpiFailure(500), 'failed');
+});
+
+test('the saved setting lists, per role, only the figures whose box is not ticked', () => {
+  const catalogue = [
+    { id: 'a', roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'MARKETING'] },
+    { id: 'b', roles: ['SUPER_ADMIN', 'GENERAL_MANAGER'] },
+  ];
+  assert.deepEqual(
+    hiddenFrom(catalogue, () => true),
+    { hidden: {} },
+  );
+  assert.deepEqual(
+    hiddenFrom(catalogue, (role, id) => !(role === 'MARKETING' || id === 'b')),
+    { hidden: { GENERAL_MANAGER: ['b'], MARKETING: ['a'] } },
+    'a figure a role never had is not listed for it',
+  );
 });

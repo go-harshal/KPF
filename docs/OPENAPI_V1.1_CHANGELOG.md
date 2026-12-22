@@ -388,3 +388,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - `ProductResource` and `CategoryResource` gain `pendingChanges`, `scheduledPublishAt`, `scheduledBy` and `scheduleProblems`.
 - **Behaviour change:** `PATCH` and `.../variants` on a PUBLISHED product or category no longer change what is live; the change waits until it is published. `publish` accepts `publishAt` (it was refused before).
 
+## draft.75 (D-0276: dashboard figures per role)
+
+- No new operation. `PATCH /admin/settings/{key}` takes the key `KPI_ROLE_WIDGETS` (Super Admin only): the dashboard figures a role does not get.
+- `GET /admin/reports/kpi-catalogue`, `GET /admin/dashboard` and `PUT /admin/dashboard/preferences` leave those figures out for that role.

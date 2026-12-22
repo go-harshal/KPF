@@ -2,16 +2,18 @@
 // Settings (screen A25), so far one setting: the low-stock threshold. One number for all stock, in whole units of each product
 // (the owner's answer, 2026-12-10). The first save creates it; later saves send the version read with it (If-Match).
 import { useEffect, useRef, useState } from 'react';
-import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
+import { apiGet, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import useSettingSave from './use-setting-save.js';
 
 const KEY = '/admin/settings/LOW_STOCK_THRESHOLD';
 
 export default function SettingsForm({ lang }) {
   const t = messages[lang];
+  const { save, panel } = useSettingSave(lang);
   const [state, setState] = useState('loading'); // loading | ready | denied | failed
   const [saved, setSaved] = useState(null); // { quantity, etag, updatedAt } or null when never saved
-  const [message, setMessage] = useState(''); // '' | saved | invalid | changed | failed
+  const [message, setMessage] = useState(''); // '' | saved | invalid | changed | cancelled | failed
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
   const note = useRef(null);
@@ -45,12 +47,13 @@ export default function SettingsForm({ lang }) {
       return;
     }
     setBusy(true);
-    const res = await apiSend('PATCH', KEY, { value: { quantity: Number(text) } }, { ifMatch: saved?.etag });
+    const res = await save(KEY, { value: { quantity: Number(text) } }, saved?.etag);
     setBusy(false);
     if (res.ok) {
       setSaved({ quantity: res.data.value.quantity, etag: res.etag, updatedAt: res.data.updatedAt });
       setMessage('saved');
-    } else setMessage(res.status === 412 || res.status === 409 ? 'changed' : res.status === 422 ? 'invalid' : 'failed');
+    } else if (res.code === 'STEP_UP_CANCELLED') setMessage('cancelled');
+    else setMessage(res.status === 412 || res.status === 409 ? 'changed' : res.status === 422 ? 'invalid' : 'failed');
   }
 
   return (
@@ -100,6 +103,7 @@ export default function SettingsForm({ lang }) {
           </p>
         </form>
       )}
+      {panel}
     </section>
   );
 }

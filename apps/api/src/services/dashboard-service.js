@@ -1,5 +1,6 @@
 // Dashboard, KPI list and sales reports (D-0137; PRD 16). Numbers are computed from the orders, customer and ticket records when asked;
 // nothing is stored except each user's chosen cards. Marketing sees order numbers inside its own scope only. Viewing a report is audited.
+// The Super Admin can switch figures off for a role (the KPI_ROLE_WIDGETS setting; D-0276).
 import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -60,6 +61,12 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
   const prefs = db.collection(DASHBOARD_PREFERENCES);
   const balances = db.collection(INVENTORY_BALANCES);
   const payments = db.collection(PAYMENTS);
+
+  // What this person may see: the role's figures, less the areas they are restricted from and what is switched off for the role.
+  async function visibleKpis(role, denies) {
+    const off = new Set((await settings?.hiddenKpis(role)) ?? []);
+    return permittedKpis(role, denies).filter((k) => !off.has(k.id));
+  }
 
   // Marketing's record scope as the engine returns it: onboarded by me AND an assigned PIN code. null means everything.
   function orderScope(scope) {
@@ -252,7 +259,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     const now = clock();
     const range = periodGuard(() => dashboardRange(rangeName, now, { from, to }));
     const row = await prefs.findOne({ userId: user._id });
-    const widgets = sortedWidgets(permittedKpis(role, denies), row);
+    const widgets = sortedWidgets(await visibleKpis(role, denies), row);
     const figures = {
       ...(widgets.some((k) => /^dashboard\.(orders|sales)$/.test(k.permissionKey)) ? await orderFigures(orderScope(scope), range) : {}),
       ...(role !== 'MARKETING' && widgets.some((k) => /^dashboard\.(customers|support)$/.test(k.permissionKey))
@@ -356,12 +363,12 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     },
 
     async catalogue({ role, denies }) {
-      return { items: permittedKpis(role, denies).map(toDefinition), nextCursor: null };
+      return { items: (await visibleKpis(role, denies)).map(toDefinition), nextCursor: null };
     },
 
     // Replace the user's chosen cards. The first save needs no version; after that If-Match must carry the current one.
     async savePreferences({ user, role, scope, denies, body, ifMatch }) {
-      const permitted = new Set(permittedKpis(role, denies).map((k) => k.id));
+      const permitted = new Set((await visibleKpis(role, denies)).map((k) => k.id));
       const ids = body.selectedKpiIds;
       if (!Array.isArray(ids) || ids.length > MAX_SELECTED_KPIS) throw validation('selectedKpiIds', 'LIST_TOO_LONG');
       for (const id of ids) {

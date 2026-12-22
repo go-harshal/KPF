@@ -210,11 +210,36 @@ def look(page, watch, path, opener=None):
 def step_up(page, state):
     """Sensitive actions ask for a fresh authenticator code."""
     page.wait_for_timeout(600)
-    box = page.locator('#stepup-code')
+    box = page.get_by_label('Authenticator or recovery code', exact=True)
     if box.count():
         box.fill(fresh_code(state))
         box.press('Enter')
         settle(page)
+
+def stale_sign_in(page, watch, state):
+    """A sensitive save long after signing in asks for a code and then goes through (D-0277), and the Super Admin takes a dashboard
+    figure away from a role and gives it back (D-0276)."""
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    age = subprocess.run(['node', 'tools/e2e/age-session.mjs'], capture_output=True, text=True, check=True)
+    assert int(age.stdout.strip()) > 0, 'no session was aged'
+    form = page.locator('form.panel:has(h2:text-is("Low-stock alert"))')
+    form.locator('input[inputmode=numeric]').fill('12')
+    form.get_by_role('button', name='Save').click()
+    page.get_by_label('Authenticator or recovery code', exact=True).wait_for(timeout=15000)
+    step_up(page, state)
+    page.wait_for_selector('main >> text=Saved.', timeout=15000)
+    print('a setting saved after the code prompt: ok')
+    table = page.locator('form[aria-labelledby=kv-h]')
+    box = table.get_by_role('checkbox', name='Orders placed — General Manager', exact=True)
+    for ticked in (False, True):
+        box.set_checked(ticked)
+        table.get_by_role('button', name='Save').click()
+        step_up(page, state)
+        page.wait_for_selector('form[aria-labelledby=kv-h] [role=status]:has-text("Saved.")', timeout=15000)
+        assert box.is_checked() is ticked, 'the table does not show what was saved'
+    print('dashboard figures by role: ok')
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 PATCH' not in p]
+    expect_clean(page, watch, 'settings after an old sign-in')
 
 def price_and_stock(page, watch, state):
     page.goto(f'{WEB}/portal/prices'); settle(page)
@@ -857,6 +882,8 @@ def main(step):
                 go_live(page, watch)
             if step == 'money':
                 price_and_stock(page, watch, state)
+            if step == 'stale-sign-in':
+                stale_sign_in(page, watch, state)
             if step == 'drafts':
                 drafts(page, watch, state)
             if step == 'drafts-check':

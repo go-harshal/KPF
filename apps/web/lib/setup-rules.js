@@ -44,6 +44,8 @@ export function setupFailure(status, code) {
   if (status === 401 && code === 'BOOTSTRAP_CLAIM_INVALID') return 'claimInvalid';
   if (status === 401 && code === 'MFA_CODE_INVALID') return 'wrongCode';
   if (status === 401) return 'signedOut';
+  // More than a few minutes since signing in. There is no authenticator to ask a code from yet, so the person signs in again.
+  if (status === 403 && code === 'STEP_UP_REQUIRED') return 'signInAgain';
   if (status === 409) return code === 'MFA_ALREADY_ENROLLED' ? 'alreadyEnrolled' : 'conflict';
   if (status === 410) return 'claimClosed';
   if (status === 422) return code === 'PASSWORD_REJECTED' ? 'passwordRejected' : 'invalid';
