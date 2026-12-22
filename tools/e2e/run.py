@@ -242,8 +242,8 @@ def stock(page, watch, state):
     page.screenshot(path='/tmp/e2e-stock.png', full_page=True)
 
 def content(page, watch):
-    """Placeholder Terms and Privacy Notice, so sign-up can be tried. NOT the business's text."""
-    for key in ('terms', 'privacy'):
+    """Placeholder Terms, Privacy Notice and contact text, so sign-up can be tried. NOT the business's text."""
+    for key in ('terms', 'privacy', 'contact'):
         page.goto(f'{WEB}/portal/content/{key}'); settle(page)
         boxes = page.locator('main textarea')
         boxes.nth(0).fill(f'END-TO-END TEST TEXT for {key}. Not real.')
@@ -253,6 +253,10 @@ def content(page, watch):
         page.locator('main form button[type=submit]').last.click(); settle(page)
         watch.problems = [p for p in watch.problems if '404' not in p]  # a key that does not exist yet answers 404
         expect_clean(page, watch, f'content {key}')
+    page.goto(f'{WEB}/legal/contact'); settle(page)
+    if 'END-TO-END TEST TEXT for contact' not in page.locator('body').inner_text():
+        raise SystemExit('the published contact text is not on the public page')
+    print('public contact page: ok')
 
 def approve_customer(page, watch, state):
     page.goto(f'{WEB}/portal/onboarding'); settle(page)

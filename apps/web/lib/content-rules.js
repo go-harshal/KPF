@@ -2,8 +2,9 @@
 // and put the reason next to the field. The limits are the API's own (services/cms-service.js, db/cms.js).
 export const MAX_TEXT = 50000;
 export const KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-// The two texts the customer app reads when someone signs up (D-0163). Other keys can be opened by typing them.
-export const KNOWN_KEYS = Object.freeze(['terms', 'privacy']);
+// The texts the customer app reads: Terms and Privacy Notice at sign-up (D-0163), and the business contact and complaints text
+// (D-0242). Other keys can be opened by typing them.
+export const KNOWN_KEYS = Object.freeze(['terms', 'privacy', 'contact']);
 const YEAR_MS = 365 * 24 * 3600 * 1000;
 // Tab, line feed and printable text only: no other control characters (same rule as the API).
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;

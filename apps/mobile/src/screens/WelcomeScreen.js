@@ -30,6 +30,7 @@ export default function WelcomeScreen({ navigation }) {
       <View style={styles.links}>
         <Button kind="text" label={t('privacyNotice')} onPress={() => navigation.navigate('Document', { key: 'privacy' })} />
         <Button kind="text" label={t('termsAndConditions')} onPress={() => navigation.navigate('Document', { key: 'terms' })} />
+        <Button kind="text" label={t('contactTitle')} onPress={() => navigation.navigate('Document', { key: 'contact' })} testID="welcome-contact" />
       </View>
     </Screen>
   );

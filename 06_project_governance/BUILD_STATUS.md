@@ -696,3 +696,5 @@ browser. The journey now also covers coupon, advertisement, support ticket and c
 
 **D-0241 (2026-12-22).** Staff screen for assisted sign-up added. Two more faults found end to end and fixed: the customer's final step of
 an assisted sign-up was always refused, and the refusal shown to a person approving their own draft did not say why. CI result pending.
+
+**D-0242 (2026-12-22).** Contact and complaints page added to the app and website; the text is written in the portal. CI result pending.

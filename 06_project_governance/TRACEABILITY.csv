@@ -441,3 +441,4 @@ REQ-A07,"Super Admin gives, changes and ends the PIN codes of each Marketing use
 D-0239,"Served PIN codes and pictures on the product form; location first save",PRD 6 and 11,apps/web/components/ProductForm.js,P1-577;P1-578;P1-579;P1-580,implemented,Found by the end-to-end run
 D-0240,"Customer password reset from the e-mail link",PRD 7.2,apps/web/components/PublicReset.js,P1-582;P1-583,implemented,Found by the end-to-end run
 D-0241,Staff screen for Marketing-assisted sign-up,PRD 7.3,apps/web/components/AssistedSignup.js; apps/web/lib/draft-rules.js,P1-584; P1-586,implemented,Hindi text not yet reviewed
+D-0242,Business contact and complaint details can be published and read,PRD 17.2,apps/web/app/legal/[key]/page.js; apps/mobile/src/screens/DocumentScreen.js,P1-587; P1-588,implemented,Owner writes the text; adviser confirms what it must contain

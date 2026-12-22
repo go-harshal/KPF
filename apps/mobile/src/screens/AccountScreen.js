@@ -94,6 +94,7 @@ export default function AccountScreen({ navigation }) {
           {row('account-privacy', t('privacyNotice'), null, () => navigation.navigate('Document', { key: 'privacy' }))}
           {row('account-mydata', t('prv_title'), t('prv_sub'), () => navigation.navigate('Privacy'))}
           {row('account-terms', t('termsAndConditions'), null, () => navigation.navigate('Document', { key: 'terms' }))}
+          {row('account-contact', t('contactTitle'), null, () => navigation.navigate('Document', { key: 'contact' }))}
         </>
       ) : null}
       <Button kind="text" label={t('signOut')} onPress={logout} testID="account-signout" />

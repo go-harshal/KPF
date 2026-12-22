@@ -668,3 +668,12 @@ The API and the customer's link page for Marketing-assisted sign-up (PRD 7.3) ex
 - Contract oddity, left as it is: `If-Match` is marked required on creating a stock adjustment and a stock count, where there is no
   version to send; the API does not read it there. To be removed in a later contract revision.
 - Hindi text on this screen is not yet reviewed by the owner.
+
+## D-0242 — Contact and complaints page (2026-12-22)
+There was nowhere in the app or website to show the business's name, address, customer-care contact and complaint officer. Added a third
+published text, `contact`, written in the portal (Content) like the Terms: shown in the app (welcome screen and Account) and at
+`/legal/contact`. Nothing is shown until the owner publishes it; no business detail is assumed.
+- Why now: the Consumer Protection (E-Commerce) (Amendment) Rules, 2026 are in force from 1 January 2027 (project launch-gate
+  checklist, confirmed by public reports on 22 December 2026). What exactly must be displayed is for the owner's adviser to confirm.
+- Chosen over settings-file values: the text can be bilingual, versioned and changed without a new deployment.
+- The app's Hindi title and "not published yet" line are not yet reviewed.

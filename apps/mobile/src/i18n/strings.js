@@ -101,6 +101,8 @@ export const messages = {
     documentUnavailableTitle: 'Not available yet',
     documentUnavailableBody:
       'This document has not been published yet, so the account cannot be created. Please try again later.',
+    contactTitle: 'Contact and complaints',
+    contactUnavailableBody: 'The contact details have not been published yet. Please try again later.',
     documentLoadFailed: 'The document could not be loaded.',
     documentVersion: 'Version {version}',
     creatingAccount: 'Creating account…',
@@ -738,6 +740,8 @@ export const messages = {
     documentUnavailableTitle: 'अभी उपलब्ध नहीं है',
     documentUnavailableBody:
       'यह दस्तावेज़ अभी प्रकाशित नहीं हुआ है, इसलिए खाता नहीं बन सकता। कृपया बाद में कोशिश करें।',
+    contactTitle: 'संपर्क और शिकायत',
+    contactUnavailableBody: 'संपर्क विवरण अभी प्रकाशित नहीं हुआ है। कृपया बाद में कोशिश करें।',
     documentLoadFailed: 'दस्तावेज़ लोड नहीं हो सका।',
     documentVersion: 'संस्करण {version}',
     creatingAccount: 'खाता बनाया जा रहा है…',

@@ -82,6 +82,17 @@ test('the account page shows who the customer is, the default address place, the
   expect(textOf(renderer)).toContain('The privacy text.');
 });
 
+test('contact and complaints opens from the account page and says so when nothing is published', async () => {
+  const { routes } = world();
+  const { renderer } = await open(routes);
+  await press(renderer, 'catalogue-account');
+  await press(renderer, 'account-contact');
+  const text = textOf(renderer);
+  expect(text).toContain('Contact and complaints');
+  expect(text).toContain('The contact details have not been published yet.');
+  expect(text).not.toContain('the account cannot be created');
+});
+
 test('the language chosen on the account page changes the page at once', async () => {
   const { routes } = world();
   const { renderer } = await open(routes);

@@ -636,3 +636,5 @@ P1-583,D-0240,End to end,"A coupon applies in the app, an advertisement shows on
 P1-584,D-0241,Management web,"The assisted sign-up form sends exactly the contract fields, names each wrong box, never invents masked values and offers link actions only in the right states",awaiting the CI run,unit,NOT RUN,apps/web/test/draft-rules.test.js
 P1-585,D-0241,Management web,"Every literal portal change sends the Idempotency-Key or If-Match header its contract operation requires",awaiting the CI run,unit,NOT RUN,apps/web/test/contract-headers.test.js
 P1-586,D-0241,End to end,"Staff start a sign-up, the customer finishes it from the one-time link, the person who filled it in cannot approve it and a General Manager can",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh
+P1-587,D-0242,Customer app,"Contact and complaints opens from the account page and says plainly when nothing is published",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/account-screens.test.js
+P1-588,D-0242,End to end,"A contact text published in the portal appears on the public contact page",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh

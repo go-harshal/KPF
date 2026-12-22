@@ -1,7 +1,8 @@
-// The Terms and the Privacy Notice come from the server's content store (GET /cms/{key}, public). The keys are `terms` and `privacy`.
+// The Terms, the Privacy Notice and the business contact text come from the server's content store (GET /cms/{key}, public).
+// The keys are `terms`, `privacy` and `contact`.
 // The text is shown as it is published, and the version number published with it is the version sent as the accepted version.
 // If a document is not published (404) nothing is made up: the sign-up cannot go on.
-export const DOCUMENT_KEYS = Object.freeze({ terms: 'terms', privacy: 'privacy' });
+export const DOCUMENT_KEYS = Object.freeze({ terms: 'terms', privacy: 'privacy', contact: 'contact' });
 
 /** { status: 'ok', version, content } | { status: 'missing' } | { status: 'failed', code } */
 export async function loadDocument(api, key) {

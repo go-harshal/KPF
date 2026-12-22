@@ -6,14 +6,16 @@ import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
 import Screen from '../components/Screen.js';
-import { documentText, loadDocument } from '../data/cms.js';
+import { DOCUMENT_KEYS, documentText, loadDocument } from '../data/cms.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 
-/** The Privacy Notice or the Terms, as the server publishes them. Nothing is shown that the server did not publish. */
+const TITLES = { terms: 'termsAndConditions', privacy: 'privacyNotice', contact: 'contactTitle' };
+
+/** The Privacy Notice, the Terms or the business contact text, as the server publishes them. Nothing is shown that the server did not publish. */
 export default function DocumentScreen({ navigation, route }) {
   const { t, reason, language } = usePreferences();
   const { api } = useAuth();
-  const key = route.params?.key === 'terms' ? 'terms' : 'privacy';
+  const key = DOCUMENT_KEYS[route.params?.key] ?? 'privacy';
   const [doc, setDoc] = useState({ status: 'loading' });
   const [tick, setTick] = useState(0);
 
@@ -26,7 +28,7 @@ export default function DocumentScreen({ navigation, route }) {
     };
   }, [api, key, tick]);
 
-  const title = key === 'terms' ? t('termsAndConditions') : t('privacyNotice');
+  const title = t(TITLES[key]);
   return (
     <Screen>
       <Brand />
@@ -35,7 +37,7 @@ export default function DocumentScreen({ navigation, route }) {
       {doc.status === 'loading' ? <ActivityIndicator accessibilityLabel={t('loading')} /> : null}
       {doc.status === 'missing' ? (
         <Notice kind="warning" title={t('documentUnavailableTitle')}>
-          {t('documentUnavailableBody')}
+          {t(key === 'contact' ? 'contactUnavailableBody' : 'documentUnavailableBody')}
         </Notice>
       ) : null}
       {doc.status === 'failed' ? (
