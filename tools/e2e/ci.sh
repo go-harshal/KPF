@@ -60,6 +60,10 @@ portal wait-price
 app order
 portal approve-order
 app track
+portal counter-cash
+app cash-confirm
+portal cash-ready
+app collect
 portal tour
 portal offers
 app support

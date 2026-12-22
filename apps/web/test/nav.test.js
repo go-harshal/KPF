@@ -49,6 +49,7 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'content',
       'inventory',
       'orders',
+      'cash',
       'reports',
       'tickets',
       'grievances',

@@ -112,6 +112,14 @@ const mailTo = async () => {
   return (await res.json()).filter(m => m.to.includes(EMAIL));
 };
 
+async function openFirstOrder(renderer) {
+  await press(renderer, 'home-catalogue');
+  await press(renderer, 'catalogue-orders');
+  await until(renderer, 'the order list', () => pressable(renderer, p => String(p.testID ?? '').startsWith('orders-row-')).length > 0);
+  const [row] = pressable(renderer, p => String(p.testID ?? '').startsWith('orders-row-'));
+  await ReactTestRenderer.act(async () => row.props.onPress());
+}
+
 const stages = {
   async register() {
     const renderer = await start();
@@ -256,6 +264,28 @@ const stages = {
     const renderer = await start();
     await signIn(renderer, 'silver teapot mountain 2026 ribbon');
     await shown(renderer, 'home-greeting');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  // The farm recorded cash for the order; the customer says it was paid (D-0281), and the order goes ahead.
+  async 'cash-confirm'() {
+    const renderer = await start();
+    await signIn(renderer);
+    await openFirstOrder(renderer);
+    await press(renderer, 'order-cash-yes');
+    await press(renderer, 'order-cash-send');
+    await until(renderer, 'the confirmation', () => textOf(renderer).includes('Your cash payment is confirmed.'));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  // The order is ready; the customer marks it collected.
+  async collect() {
+    const renderer = await start();
+    await signIn(renderer);
+    await openFirstOrder(renderer);
+    await press(renderer, 'order-collect');
+    await press(renderer, 'order-collect-confirm');
+    await until(renderer, 'the collected order', () => textOf(renderer).includes('Your order is marked as collected.'));
     await ReactTestRenderer.act(async () => renderer.unmount());
   },
 

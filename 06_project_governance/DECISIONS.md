@@ -1030,3 +1030,19 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** The browser turns the first sheet of an .xlsx into CSV and uploads that. The server still accepts CSV only, so its checks are unchanged and it never opens a workbook. Limits: 5 MB, 5,000 rows, 100 columns. Row numbers in the check result match Excel unless a cell holds a line break. Old .xls files are refused.
 
 **Not covered.** The file kept by the server is the converted CSV, not the workbook. Import types are still opening stock, prices and products; customer, user, ledger and supplier imports and batch rollback are not built.
+
+## D-0281 — Counter cash by Super Admin, switched off until turned on (2026-12-22)
+
+**Requirement.** PRD 13.3; owner rulings of 2026-12-08 (counter cash needs no approval; bank transaction number typed by hand). Without it no order could be completed, because online payment is not connected. I asked the owner and said I would build it switched off if there was no answer.
+
+**Decision (mine).**
+- Only the Super Admin records cash, only while the `COUNTER_CASH` setting is on, with a recent authenticator code.
+- Only for an order that is approved and unpaid. The amount must equal the order total. A receipt number is required. The time saved is the time of recording.
+- Stock is checked when recording (so money is not taken for goods that are not there) and taken only when the customer confirms.
+- The customer confirms or denies in the app. Confirmed: approved without a second approver (the audit entry says so), coupons used up, stock taken once, order to Processing; stock short at that moment gives a stock exception, as for online payment. Denied: entry Disputed, order waits for payment again.
+- An unanswered entry can be withdrawn by the Super Admin with a reason (new operation). It shows as Rejected ("Withdrawn" in the portal).
+- While an entry waits, the order cannot be cancelled, changed, repriced or paid online. The order stays "Payment pending" rather than "On Hold" (PRD 13.3 wording), with the payment shown as waiting.
+- If an online payment started earlier is captured while cash waits, the order is paid once and the cash entry becomes Disputed with "Return the cash".
+- The customer's in-app notice uses the existing "Cash request" and "Payment confirmed" events, sent only if the Super Admin has published wording for them.
+
+**Not covered.** Cash collected by Marketing (needs invoices); approve, reject, dispute, reverse and correct operations; invoice and ledger posting (no invoice is raised, so the GST invoice must be issued outside the application); part or advance payment; evidence photo and location; undoing a confirmed entry; an alert to the farm when a customer denies. Hindi text added here is not reviewed.

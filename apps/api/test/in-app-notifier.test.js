@@ -322,3 +322,27 @@ test('every customer event has words for the statuses the notifier sends, in bot
   }
   assert.ok(EVENTS.some((e) => e.key === 'GRIEVANCE_UPDATED' && e.audience === 'CUSTOMER'));
 });
+
+test('recorded cash asks the customer to confirm; only a confirmed payment says it is confirmed (D-0281)', async () => {
+  const calls = [];
+  const notifier = { order: async (...args) => calls.push(args) };
+  const cash = {
+    record: async () => ({ status: 201, data: { id: 'c1', orderId: 'o1' } }),
+    confirm: async (args) => ({ status: 200, data: { id: 'c1', orderId: 'o1', status: args.status } }),
+    list: () => 'untouched',
+  };
+  const services = { placeOrder() {}, edit() {}, approve() {}, reject() {}, staffMove() {} };
+  const staffDesk = { escalate() {}, reply() {}, resolve() {}, reopen() {} };
+  const complaints = { acknowledge() {}, escalate() {}, resolve() {} };
+  assert.equal(withNotices({ orders: services, tickets: staffDesk, grievances: complaints, notifier }).cash, undefined);
+  const wrapped = withNotices({ orders: services, tickets: staffDesk, grievances: complaints, notifier, cash });
+  await wrapped.cash.record({});
+  await wrapped.cash.confirm({ status: 'DISPUTED' });
+  await wrapped.cash.confirm({ status: 'APPROVED' });
+  assert.equal(wrapped.cash.list(), 'untouched');
+  assert.deepEqual(calls, [
+    ['CASH_REQUEST_DECIDED', 'o1', { statusKey: 'CASH_TO_CONFIRM' }],
+    ['PAYMENT_CONFIRMED', 'o1'],
+  ]);
+  assert.equal(STATUS_WORDS.CASH_TO_CONFIRM.en, 'recorded, please confirm it');
+});

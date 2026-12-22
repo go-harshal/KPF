@@ -704,3 +704,9 @@ P1-651,D-0278,Customer app,"A resolved ticket offers reopening with a reason onl
 P1-652,D-0279,Operations,"A copy of the database restores with the same types, rules and indexes; a used database or a changed copy is refused",awaiting the CI run,integration,NOT RUN,apps/api/test/database-copy.integration.test.js
 P1-653,D-0279,Documents,"The data model document matches the collections the database is set up with",awaiting the CI run,unit,NOT RUN,tools/tests/data-model-doc.test.mjs
 P1-654,D-0280,Portal,"The first sheet of an Excel workbook is read with texts, numbers and dates, and unusable files are refused with a reason",awaiting the CI run,unit,NOT RUN,apps/web/test/xlsx-read.test.js
+P1-655,PRD-13.3,Cash,"Counter cash is refused while switched off and to everyone but the Super Admin; only the Super Admin can switch it on",awaiting the CI run,integration,NOT RUN,apps/api/test/payments.integration.test.js
+P1-656,PRD-13.3,Cash,"Recording takes no stock; the customer's confirmation takes it once, ends the waiting state and the order can be collected",awaiting the CI run,integration,NOT RUN,apps/api/test/payments.integration.test.js
+P1-657,PRD-13.3,Cash,"A denied or withdrawn entry, short stock and an online capture while cash waits each leave money and stock consistent",awaiting the CI run,integration,NOT RUN,apps/api/test/payments.integration.test.js
+P1-658,PRD-13.3,Portal,"Cash is offered only for an unpaid approved order; inputs are checked and each refusal is explained",awaiting the CI run,unit,NOT RUN,apps/web/test/cash-rules.test.js
+P1-659,PRD-13.3,App,"The customer is asked whether they paid, answers once with one retry key, and sees the result",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/orders-list.test.js
+P1-660,PRD-13.3,Notifications,"Recorded cash asks the customer to confirm in the app; a confirmed payment is announced, a denial is not",awaiting the CI run,unit,NOT RUN,apps/api/test/in-app-notifier.test.js

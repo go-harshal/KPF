@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.76
+  version: 1.1.0-draft.77
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.76:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.77:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -8683,7 +8683,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections
       summary: Create cash collection request against invoice
-      description: "Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request."
+      description: "Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request. Built so far: Super Admin counter cash only, naming orderId, for the order total, and only while the COUNTER_CASH setting is on (409 COUNTER_CASH_OFF). Needs a recent authenticator code. Cash collected by others needs invoices (501)."
       responses:
         "201":
           description: Created.
@@ -8760,6 +8760,8 @@ paths:
           - reason
           - requestId
       x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: standard
       x-approval-waived-for:
         - SUPER_ADMIN
       x-authz-function: cashCollection
@@ -12349,7 +12351,7 @@ paths:
         - Settings
       operationId: patch_admin_settings_key
       summary: Update configurable settings
-      description: "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince."
+      description: "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -20359,6 +20361,84 @@ paths:
         - customer
       x-authz-gate: active
       x-authz-owned-object: true
+  /admin/cash-collections/{id}/withdraw:
+    post:
+      tags:
+        - Cash collection administration
+      operationId: post_admin_cash_collections_id_withdraw
+      summary: Withdraw a cash entry the customer has not answered
+      description: Super Admin only. Takes back an entry made by mistake while it still waits for the customer; the order waits for payment again. 409 CASH_NOT_AWAITING.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashCollectionResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "412":
+          description: Precondition failed; `If-Match` version does not match current record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+      x-permission-action: cash-collections:withdraw
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: standard
+      x-authz-function: cashCollection
+      x-authz-level: override
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-required-roles:
+        - SUPER_ADMIN
 components:
   securitySchemes:
     bearerAuth:
@@ -21566,12 +21646,10 @@ components:
     CashCollectionRequest:
       type: object
       required:
-        - invoiceId
         - amountPaise
         - currency
         - receiptReference
         - collectedAt
-        - customerId
       properties:
         invoiceId:
           type: string
@@ -21607,6 +21685,8 @@ components:
         note:
           type: string
           maxLength: 500
+        orderId:
+          type: string
       additionalProperties: false
     CashCustomerConfirmationRequest:
       type: object
@@ -23166,7 +23246,7 @@ components:
           type: string
           const: INR
         paymentStatus:
-          $ref: "#/components/schemas/PaymentStatus"
+          $ref: "#/components/schemas/OrderPaymentStatus"
         couponCodes:
           type: array
           items:
@@ -23219,6 +23299,19 @@ components:
         customerBusinessName:
           type: string
           description: The customer's business name. Sent only to staff (the staff order list and detail).
+        cashConfirmation:
+          type: object
+          required:
+            - id
+            - amountPaise
+          properties:
+            id:
+              type: string
+            amountPaise:
+              type: integer
+              minimum: 1
+          additionalProperties: false
+          description: Present while recorded cash waits for the customer to confirm it.
       additionalProperties: false
     OrderLineResource:
       type: object
@@ -23331,7 +23424,6 @@ components:
       type: object
       required:
         - id
-        - invoiceId
         - status
         - amountPaise
         - collectedBy
@@ -23382,6 +23474,10 @@ components:
           format: date-time
         bankNumberRecordedBy:
           $ref: "#/components/schemas/ActorResource"
+        orderNumber:
+          type: string
+        customerName:
+          type: string
         version:
           type: integer
           description: Concurrency version of the entry. Send it back as expectedVersion on the next change (bank transaction number).
@@ -28519,6 +28615,22 @@ components:
           minLength: 3
           maxLength: 1000
       additionalProperties: false
+    OrderPaymentStatus:
+      type: string
+      enum:
+        - CREATED
+        - PENDING
+        - AUTHORIZED
+        - CAPTURED
+        - FAILED
+        - CANCELLED
+        - REFUND_PENDING
+        - PARTIALLY_REFUNDED
+        - REFUNDED
+        - DISPUTED
+        - CASH_AWAITING_CONFIRMATION
+        - CAPTURED_REFUND_REQUIRED
+      description: "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid."
     PublicAcknowledgement:
       type: object
       required:

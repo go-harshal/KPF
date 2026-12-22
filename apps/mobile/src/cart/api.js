@@ -42,5 +42,12 @@ export const cancelOrder = (api, id, reason, version, idempotencyKey) =>
   api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason, expectedVersion: version }, { auth: 'required', idempotencyKey });
 
 /** The customer confirms they collected their own order (READY_FOR_PICKUP -> COLLECTED). `version` is the order version they were looking at. */
+/** The customer's answer to cash the farm recorded: confirmed true (paid it) or false. The amount must be the recorded one. */
+export const confirmCash = (api, cash, confirmed, idempotencyKey) =>
+  api.post(
+    `/cash-collections/${encodeURIComponent(cash.id)}/customer-confirmation`,
+    { confirmed, amountPaise: cash.amountPaise },
+    { auth: 'required', idempotencyKey },
+  );
 export const collectOrder = (api, id, version, idempotencyKey) =>
   api.post(`/orders/${encodeURIComponent(id)}/collected`, { expectedVersion: version }, { auth: 'required', idempotencyKey });

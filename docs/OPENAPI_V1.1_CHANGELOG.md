@@ -398,3 +398,9 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - New: `POST /tickets/{id}/reopen` (customer, own resolved ticket, only while the published policy allows it).
 - `PATCH /admin/settings/{key}` takes the key `TICKET_POLICY` (Super Admin only).
 - `TicketResource` gains `escalatesAt` (staff) and `reopenableUntil` (customer).
+
+## 1.1.0-draft.77 (D-0281) — counter cash
+- New `POST /admin/cash-collections/{id}/withdraw` (Super Admin): takes back an entry the customer has not answered. 278 operations.
+- `CashCollectionRequest`: `invoiceId` and `customerId` are no longer required; `orderId` added. `CashCollectionResource`: `invoiceId` no longer required; `orderNumber`, `customerName` added.
+- `OrderResource.paymentStatus` uses `OrderPaymentStatus`, which adds `CASH_AWAITING_CONFIRMATION` and `CAPTURED_REFUND_REQUIRED` (the server already sent the second one, which the old list did not allow). New `OrderResource.cashConfirmation`.
+- Setting `COUNTER_CASH { enabled }`.

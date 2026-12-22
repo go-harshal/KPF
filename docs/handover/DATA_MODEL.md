@@ -847,7 +847,7 @@ Indexes:
 
 ### cashCollectionRequests
 
-Counter cash and bank records.
+Cash received against an order, the customer answer to it, and the bank transaction number.
 
 | Field | Type | Required |
 |---|---|---|
@@ -860,10 +860,26 @@ Counter cash and bank records.
 | bankNumberRecordedBy | objectId or null |  |
 | version | int | yes |
 | createdAt | date | yes |
+| orderId | objectId |  |
+| orderNumber | string |  |
+| customerId | objectId |  |
+| customerName | string |  |
+| onboardedBy | objectId or null |  |
+| pinCodeId | objectId or null |  |
+| receiptReference | string |  |
+| note | string or null |  |
+| collectedAt | date |  |
+| collectedBy | object |  |
+| customerConfirmedAt | date or null |  |
+| customerComment | string or null |  |
+| rejectionReason | string or null |  |
+| updatedAt | date |  |
 
 Indexes:
 
 - `status_created`: status, createdAt
+- `by_newest`: createdAt (newest first), _id (newest first)
+- `by_order`: orderId
 - `reconciliation_created`: reconciliationStatus, createdAt
 
 ### bankNumberReservations

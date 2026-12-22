@@ -62,6 +62,14 @@ const KEYS = Object.freeze({
       return { number, message: cleanLine(value.message, { required: true }) };
     },
   }),
+  // PRD 13.3 (D-0281): whether the Super Admin records cash taken at the counter. Off until switched on.
+  COUNTER_CASH: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'enabled' || typeof value.enabled !== 'boolean') throw 'FIELDS_NOT_ALLOWED';
+      return { enabled: value.enabled };
+    },
+  }),
   // PRD 12.5: when an order can be collected, shown to customers.
   PICKUP_HOURS: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -227,6 +235,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
       if (!row) return null;
       const closures = row.value.workingHours?.skipClosedDays ? await rows.findOne({ key: 'FARM_CLOSURES' }) : null;
       return { ...row.value, closedDays: closures?.value.dates ?? [] };
+    },
+    /** Whether counter cash may be recorded; no until the Super Admin says so. */
+    async counterCashEnabled() {
+      const row = await rows.findOne({ key: 'COUNTER_CASH' });
+      return row?.value.enabled === true;
     },
     /** The kinds of detail masked for Assistant Managers; none until the Super Admin chooses. */
     async maskedFields() {

@@ -16,7 +16,8 @@
 4. The farm checks the order. If a price changed, you are asked to accept the new one.
 5. **Orders** shows each step. You can cancel before payment.
 
-Online payment is not available in the app yet. The farm will tell you how to pay.
+Online payment is not available in the app yet. The farm will tell you how to pay. If you pay cash at the farm, open the order in the
+app and answer the question it asks: did you pay this amount? Your order goes ahead only after you answer yes.
 
 ## Help
 

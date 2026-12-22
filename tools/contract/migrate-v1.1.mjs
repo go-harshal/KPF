@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.76';
+d.info.version = '1.1.0-draft.77';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3874,6 +3874,46 @@ note('N64 draft.75: the KPI_ROLE_WIDGETS setting: dashboard figures switched off
 note(
   'N65 draft.76: support policy: automatic escalation, reopening limits, working hours; customers reopen with post_tickets_id_reopen (D-0278)',
 );
+{
+  // Counter cash, the part of the cash module that needs no invoice (PRD 13.3; D-0281).
+  S.CashCollectionRequest.required = ['amountPaise', 'currency', 'receiptReference', 'collectedAt'];
+  S.CashCollectionRequest.properties.orderId = { type: 'string' };
+  S.CashCollectionResource.required = ['id', 'status', 'amountPaise', 'collectedBy'];
+  Object.assign(S.CashCollectionResource.properties, { orderNumber: { type: 'string' }, customerName: { type: 'string' } });
+  S.OrderPaymentStatus = {
+    type: 'string',
+    enum: [...S.PaymentStatus.enum, 'CASH_AWAITING_CONFIRMATION', 'CAPTURED_REFUND_REQUIRED'],
+    description:
+      'CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid.',
+  };
+  S.OrderResource.properties.paymentStatus = ref('OrderPaymentStatus');
+  S.OrderResource.properties.cashConfirmation = {
+    type: 'object',
+    required: ['id', 'amountPaise'],
+    properties: { id: { type: 'string' }, amountPaise: { type: 'integer', minimum: 1 } },
+    additionalProperties: false,
+    description: 'Present while recorded cash waits for the customer to confirm it.',
+  };
+  const create = d.paths['/admin/cash-collections'].post;
+  create.description +=
+    ' Built so far: Super Admin counter cash only, naming orderId, for the order total, and only while the COUNTER_CASH setting is on (409 COUNTER_CASH_OFF). Needs a recent authenticator code. Cash collected by others needs invoices (501).';
+  d.paths['/admin/settings/{key}'].patch.description +=
+    ' COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true.';
+  const op = structuredClone(d.paths['/admin/cash-collections/{id}/reject'].post);
+  for (const k of Object.keys(op)) if (k.startsWith('x-')) delete op[k];
+  op.operationId = 'post_admin_cash_collections_id_withdraw';
+  op['x-permission-action'] = 'cash-collections:withdraw';
+  op['x-record-scope'] = 'role-policy';
+  op.summary = 'Withdraw a cash entry the customer has not answered';
+  op.description =
+    'Super Admin only. Takes back an entry made by mistake while it still waits for the customer; the order waits for payment again. 409 CASH_NOT_AWAITING.';
+  op.requestBody.content['application/json'].schema = ref('ReasonRequest');
+  d.paths['/admin/cash-collections/{id}/withdraw'] = { post: op };
+  added.push('post_admin_cash_collections_id_withdraw');
+}
+note(
+  'N66 draft.77: counter cash by Super Admin, switched by setting; new post_admin_cash_collections_id_withdraw; invoiceId optional (D-0281)',
+);
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4320,7 +4360,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.76:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.77:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

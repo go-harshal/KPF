@@ -772,3 +772,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0278 (2026-12-22).** Support policy (PRD 18.3): the Super Admin sets escalation times, reopening limits and working hours in Settings. Nothing is switched on until saved. Ticket states and closure rules stay fixed. CI result pending.
 
 **D-0279, D-0280 (2026-12-22).** Handover documents in `docs/handover/`, database backup and restore tools, daily log copy in the runbook, and Excel upload on the import page. Open before launch: no order can be completed until online payment or cash recording exists (asked the owner); security self-score 8.05 against a 9.0 gate. CI result pending.
+
+**D-0281 (2026-12-22).** Counter cash by the Super Admin (PRD 13.3), switched off until turned on in Settings: record, customer confirmation in the app, withdraw, cash list, bank number. With it an order can be completed without online payment. No invoice or ledger entry is created. CI result pending.

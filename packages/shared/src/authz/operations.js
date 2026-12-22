@@ -547,6 +547,7 @@ export const OPERATIONS = Object.freeze({
     fn: 'cashCollection',
     level: 'create',
     approvalWaivedFor: ['SUPER_ADMIN'], // counter cash entered by Super Admin needs no approval (owner, 2026-12-08)
+    stepUp: true, // recording money needs a recent authenticator code (D-0281)
   },
   get_admin_cash_collections: { m: 'GET', p: '/admin/cash-collections', kind: 'management', fn: 'cashCollection', level: 'read' },
   post_cash_collections_id_customer_confirmation: {
@@ -1031,6 +1032,14 @@ export const OPERATIONS = Object.freeze({
     approval: true,
   },
   post_admin_orders_id_cancel: { m: 'POST', p: '/admin/orders/{id}/cancel', kind: 'management', fn: 'orders', level: 'write' },
+  post_admin_cash_collections_id_withdraw: {
+    m: 'POST',
+    p: '/admin/cash-collections/{id}/withdraw',
+    kind: 'management',
+    fn: 'cashCollection',
+    level: 'override', // Super Admin only (D-0281)
+    stepUp: true,
+  },
   post_admin_cash_collections_id_dispute: {
     m: 'POST',
     p: '/admin/cash-collections/{id}/dispute',

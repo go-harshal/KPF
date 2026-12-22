@@ -19,7 +19,9 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 12 | Place an order | it appears in the portal as waiting | |
 | 13 | Change the price, then approve the order | customer is asked to accept the new price | |
 | 14 | Cancel an unpaid order in the app | cancelled; stock unchanged | |
-| 15 | Complete an order through to collection | **cannot pass today: no payment or cash recording** | |
+| 15 | Switch on counter cash; record it on an approved order; confirm in the app; mark ready; collect | stock drops once, at the confirmation; order ends collected | |
+| 15a | Record cash, then answer "No" in the app | entry shows Disputed; order waits for payment; stock unchanged | |
+| 15b | Online payment | **cannot be tested: Razorpay is not connected** | |
 | 16 | Raise a ticket with a photo; answer; resolve; reopen if the policy allows | both sides see the conversation | |
 | 17 | File a formal complaint | reference number and dates shown | |
 | 18 | Sign in as General Manager, Assistant Manager and Marketing | each sees only their pages; Marketing only own customers | |

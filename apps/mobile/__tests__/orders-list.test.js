@@ -242,3 +242,70 @@ test('P1-558 the filter row asks the server for one status and says so when none
   expect(last()).not.toContain('status=');
   expect(textOf(renderer)).toContain('KPF-ORD-00000001');
 });
+
+describe('cash the farm recorded', () => {
+  const owing = order(1, 'PAYMENT_PENDING', 68500, {
+    version: 3,
+    paymentStatus: 'CASH_AWAITING_CONFIRMATION',
+    cashConfirmation: { id: 'c1', amountPaise: 68500 },
+  });
+  const paid = order(1, 'PROCESSING', 68500, { version: 4, paymentStatus: 'CAPTURED' });
+  const open = async (answer) => {
+    let now = owing;
+    const app = await renderApp({
+      store: memoryStore('REF-0'),
+      routes: base({
+        'GET /orders': { items: [owing], nextCursor: null, requestId: 'r' },
+        'GET /orders/o1': () => ({ data: now }),
+        'POST /cash-collections/c1/customer-confirmation': ({ body }) => {
+          if (answer) return answer();
+          now = body.confirmed ? paid : order(1, 'PAYMENT_PENDING', 68500, { version: 4 });
+          return { data: { id: 'c1', status: body.confirmed ? 'APPROVED' : 'DISPUTED', amountPaise: 68500 } };
+        },
+      }),
+    });
+    await press(app.renderer, 'home-orders');
+    await press(app.renderer, 'orders-row-o1');
+    return app;
+  };
+  const sent = server => server.calls.filter(c => c.key === 'POST /cash-collections/c1/customer-confirmation');
+
+  test('"Yes" asks once more, sends the amount with a key, and shows the order moving on', async () => {
+    const { renderer, server } = await open();
+    expect(textOf(renderer)).toContain('₹685.00 in cash');
+    expect(byTestId(renderer, 'order-cancel')).toHaveLength(0);
+    expect(byTestId(renderer, 'order-pay-later')).toHaveLength(0);
+    await press(renderer, 'order-cash-yes');
+    expect(textOf(renderer)).toContain('Confirm only if you handed ₹685.00');
+    expect(sent(server)).toHaveLength(0);
+    await press(renderer, 'order-cash-send');
+    expect(sent(server)).toHaveLength(1);
+    expect(sent(server)[0].body).toEqual({ confirmed: true, amountPaise: 68500 });
+    expect(sent(server)[0].headers['idempotency-key']).toBeTruthy();
+    expect(textOf(renderer)).toContain('Your cash payment is confirmed.');
+    expect(byTestId(renderer, 'order-cash')).toHaveLength(0);
+  });
+
+  test('"No" is sent as not paid and the order stays waiting for payment; "Go back" sends nothing', async () => {
+    const { renderer, server } = await open();
+    await press(renderer, 'order-cash-no');
+    await press(renderer, 'order-cash-back');
+    expect(sent(server)).toHaveLength(0);
+    await press(renderer, 'order-cash-no');
+    await press(renderer, 'order-cash-send');
+    expect(sent(server)[0].body).toEqual({ confirmed: false, amountPaise: 68500 });
+    expect(textOf(renderer)).toContain('still waiting for payment');
+    expect(byTestId(renderer, 'order-pay-later').length).toBeGreaterThan(0);
+  });
+
+  test('after no connection the same key is sent again', async () => {
+    let n = 0;
+    const { renderer, server } = await open(() => (++n === 1 ? jsonResponse(0, null) : jsonResponse(409, { code: 'CASH_NOT_AWAITING' })));
+    await press(renderer, 'order-cash-yes');
+    await press(renderer, 'order-cash-send');
+    await press(renderer, 'order-cash-send');
+    expect(sent(server)).toHaveLength(2);
+    expect(sent(server)[1].headers['idempotency-key']).toBe(sent(server)[0].headers['idempotency-key']);
+    expect(textOf(renderer)).toContain('This order has moved on');
+  });
+});

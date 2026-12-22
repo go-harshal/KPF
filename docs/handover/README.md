@@ -19,5 +19,7 @@
 
 ## Read this first
 
-The application cannot yet complete an order: online payment is not connected, the app has no payment screen and cash recording is not
-built. See `ARCHITECTURE.md`, "An order".
+Online payment is not connected and the app has no payment screen. The only way to complete an order today is **counter cash**: the
+Super Admin records money received at the farm and the customer confirms it in the app. It is **switched off** until the Super Admin
+turns it on in Settings. The application raises **no invoice**; issue the GST invoice outside it. See `ADMIN_MANUAL.md`, "Cash at the
+counter".

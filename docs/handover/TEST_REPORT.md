@@ -5,10 +5,10 @@ results are on GitHub under Actions. This is not a test of the live server, whic
 
 | Kind | What ran | Result |
 |---|---|---|
-| Lint, format, contract, unit tests, web build | `npm run ci` | passed; 753 tests, 0 failed (tests that need a database are skipped here) |
-| API with a real MongoDB replica set | `node --test` in `apps/api` with `KPF_REQUIRE_DB=1` | 694 passed, 0 failed, 0 skipped |
-| Customer app | `npm run mobile:ci` | 254 passed, 0 failed |
-| Web portal | `node --test` in `apps/web` | 257 passed |
+| Lint, format, contract, unit tests, web build | `npm run ci` | passed; 758 tests, 0 failed (tests that need a database are skipped here) |
+| API with a real MongoDB replica set | `node --test` in `apps/api` with `KPF_REQUIRE_DB=1` | 701 passed, 0 failed, 0 skipped |
+| Customer app | `npm run mobile:ci` | 257 passed, 0 failed |
+| Web portal | `node --test` in `apps/web` | 261 passed |
 | Shared rules | `node --test` in `packages/shared` | 194 passed |
 | End to end: browser and app against a running API | `tools/e2e/ci.sh` | passed |
 | Security | `npm run security` (secrets, lint rules, expressions, dependency audit) | passed; 0 known vulnerabilities |

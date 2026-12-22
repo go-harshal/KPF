@@ -30,6 +30,7 @@ export const STATUS_WORDS = Object.freeze({
   REOPENED: { en: 'reopened', hi: 'दोबारा खोला गया' },
   ACKNOWLEDGED: { en: 'acknowledged', hi: 'पावती दी गई' },
   ESCALATED: { en: 'passed to a senior', hi: 'वरिष्ठ को भेजा गया' },
+  CASH_TO_CONFIRM: { en: 'recorded, please confirm it', hi: 'दर्ज, कृपया पुष्टि करें' },
 });
 // A date for {{expiryDate}} in the customer's language, in Indian time.
 const dateText = (d, lang) =>
@@ -352,7 +353,16 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
  * Wraps the order, ticket and grievance services so the change they make also writes the customer's notice. Only the listed
  * operations are wrapped; every result passes through unchanged and a notice problem never reaches the caller.
  */
-export function withNotices({ orders, tickets, grievances, notifier, onboarding = null, coupons = null, staffInvites = null }) {
+export function withNotices({
+  orders,
+  tickets,
+  grievances,
+  notifier,
+  onboarding = null,
+  coupons = null,
+  staffInvites = null,
+  cash = null,
+}) {
   const after = (service, name, fn) => {
     const original = service[name].bind(service);
     return async (...args) => {
@@ -398,6 +408,20 @@ export function withNotices({ orders, tickets, grievances, notifier, onboarding 
             ...coupons,
             assign: after(coupons, 'assign', (r, args) => notifier.couponAssigned(args?.id, args?.body?.customerIds ?? [])),
             revoke: after(coupons, 'revoke', (r, args) => notifier.couponRevoked(args?.assignmentId)),
+          },
+        }
+      : {}),
+    ...(cash
+      ? {
+          cash: {
+            ...cash,
+            // the customer is asked to confirm recorded cash, and told when the payment is confirmed (D-0281)
+            record: after(cash, 'record', (r) =>
+              notifier.order('CASH_REQUEST_DECIDED', dataOf(r)?.orderId, { statusKey: 'CASH_TO_CONFIRM' }),
+            ),
+            confirm: after(cash, 'confirm', async (r) => {
+              if (dataOf(r)?.status === 'APPROVED') await notifier.order('PAYMENT_CONFIRMED', dataOf(r)?.orderId);
+            }),
           },
         }
       : {}),

@@ -44,8 +44,26 @@ business data in the order given there (settings, farm location, units, categori
 5. **Grievances**: acknowledge and resolve before the dates shown.
 6. **Notifications** and the bell at the top show what happened.
 
-**Payments:** there is no online payment and no cash recording yet, so an approved order waits at "Payment pending". Do not hand over
-goods against such an order without your own written record.
+**Payments:** there is no online payment yet. An approved order waits at "Payment pending" until counter cash is recorded and
+confirmed (below). Do not hand over goods against an order that is not "Processing" or later.
+
+## Cash at the counter (Super Admin only)
+
+Switch it on once: **Settings → Cash at the counter → Allow counter cash → Save** (asks for your authenticator code).
+
+1. Take the money. The amount is always the whole order total; part payment and advance payment are not possible.
+2. Open the order, type your receipt or cash book number, **Record cash received**.
+3. Ask the customer to open the order in the app and answer **Yes, I paid this**. Only then is the stock taken and the order moves on.
+4. After you bank the money, open **Cash**, **Enter bank number** against the entry.
+
+- Typed on the wrong order? **Withdraw entry** (with a reason) while the customer has not answered.
+- If the customer answers "No", the entry shows **Disputed** and the order waits for payment again. Settle it with the customer.
+- A confirmed entry cannot be undone in the application.
+- While an entry waits, the order cannot be cancelled or changed.
+- A customer who cannot use the app cannot confirm, so their cash cannot be recorded this way.
+- **No invoice is created.** Issue the GST invoice outside the application.
+- The customer gets an in-app notice only if you switched on and published the wording for "Cash request" and "Payment confirmed"
+  under **Notifications**.
 
 ## Customers
 

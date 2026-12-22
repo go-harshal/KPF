@@ -62,6 +62,8 @@ import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
 import { CONTACT_READ_POLICY, createSettingsService } from './services/settings-service.js';
 import { maskBody } from './services/masking.js';
 import { createSettingsHandlers } from './handlers/settings-handlers.js';
+import { createCashHandlers } from './handlers/cash-handlers.js';
+import { createCashService } from './services/cash-service.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
 import { createStockExceptionHandlers } from './handlers/stock-exception-handlers.js';
@@ -194,6 +196,7 @@ export function buildApp({
   });
   const privacy = createPrivacyRequestService({ client, db, config: env, clock });
   const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });
+  const baseCash = createCashService({ client, db, clock, inventory, enabled: () => settingsService.counterCashEnabled() });
   // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).
   const {
     orders,
@@ -202,7 +205,9 @@ export function buildApp({
     onboarding,
     coupons: couponService,
     staffInvites,
+    cash: cashService,
   } = withNotices({
+    cash: baseCash,
     onboarding: baseOnboarding,
     coupons: baseCouponService,
     staffInvites: baseStaffInvites,
@@ -222,6 +227,7 @@ export function buildApp({
     ...createAuthHandlers({ auth, mfa, bootstrap, staffInvites, staffRecovery, config: env, devices }),
     ...createPublicHandlers({ accounts }),
     ...createBankNumberHandlers({ bankNumbers }),
+    ...createCashHandlers({ cashService }),
     ...createSessionHandlers({ sessionsService }),
     ...createMfaResetHandlers({ mfaReset }),
     ...createMfaRequirementHandlers({ mfaRequirement }),

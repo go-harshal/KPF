@@ -45,6 +45,19 @@ const microText = (m) => {
   return frac ? `${whole}.${frac}` : String(whole);
 };
 
+// The Marketing record scope the engine returned: onboarded by me AND an assigned PIN code. null means everything.
+export function marketingQuery(scope) {
+  if (scope === null || scope === undefined) return {};
+  const filters = (Array.isArray(scope) ? scope : [[scope]]).flatMap((g) => (Array.isArray(g) ? g : [g]));
+  for (const f of filters) if (f?.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(f?.kind)}`);
+  if (filters.length === 0) return {};
+  if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');
+  const owner = oidOf(String(filters[0].onboardedBy));
+  const pins = (filters[0].pins ?? []).map((p) => oidOf(String(p))).filter(Boolean);
+  if (!owner || pins.length === 0) return { _id: { $in: [] } };
+  return { onboardedBy: owner, pinCodeId: { $in: pins } };
+}
+
 export function toOrderLineResource(l) {
   return {
     productId: String(l.productId),
@@ -81,6 +94,9 @@ export function toOrderResource(o) {
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
     ...(o.statusReason ? { statusReason: o.statusReason } : {}),
     ...(o.buyerGstin ? { buyerGstin: o.buyerGstin } : {}),
+    ...(o.cashConfirmation
+      ? { cashConfirmation: { id: String(o.cashConfirmation.id), amountPaise: Number(o.cashConfirmation.amountPaise) } }
+      : {}),
     ...(o.pendingPrice
       ? {
           pendingPrice: {
@@ -311,19 +327,6 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           : null,
     };
   }
-  // The Marketing record scope the engine returned: onboarded by me AND an assigned PIN code. null means everything.
-  function marketingQuery(scope) {
-    if (scope === null || scope === undefined) return {};
-    const filters = (Array.isArray(scope) ? scope : [[scope]]).flatMap((g) => (Array.isArray(g) ? g : [g]));
-    for (const f of filters) if (f?.kind !== 'marketingScope') throw new TypeError(`unexpected scope filter ${String(f?.kind)}`);
-    if (filters.length === 0) return {};
-    if (filters.length > 1) throw new TypeError('more than one scope filter is not supported');
-    const owner = oidOf(String(filters[0].onboardedBy));
-    const pins = (filters[0].pins ?? []).map((p) => oidOf(String(p))).filter(Boolean);
-    if (!owner || pins.length === 0) return { _id: { $in: [] } };
-    return { onboardedBy: owner, pinCodeId: { $in: pins } };
-  }
-
   return Object.freeze({
     async getCart({ user }) {
       const cart = await carts.findOne({ customerUserId: user._id });

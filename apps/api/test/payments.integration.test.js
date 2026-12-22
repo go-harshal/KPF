@@ -902,4 +902,225 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       }
     });
   });
+
+  describe('counter cash (PRD 13.3)', () => {
+    const record = (order, over = {}, headers = idem(), token = T()) =>
+      call('POST', '/admin/cash-collections', {
+        token,
+        headers,
+        body: {
+          orderId: order.id,
+          amountPaise: order.totalPaise,
+          currency: 'INR',
+          receiptReference: `CB-${rand(3)}`,
+          collectedAt: new Date().toISOString(),
+          ...over,
+        },
+      });
+    const confirm = (entry, confirmed = true, who = cust, headers = idem(), amountPaise = entry.amountPaise) =>
+      call('POST', `/cash-collections/${entry.id}/customer-confirmation`, {
+        token: who.token,
+        headers,
+        body: { confirmed, amountPaise },
+      });
+    const withdraw = (entry, token = T(), headers = idem()) =>
+      call('POST', `/admin/cash-collections/${entry.id}/withdraw`, { token, headers, body: { reason: 'typed on the wrong order' } });
+    const cashRow = (id) => ctx.db.collection('cashCollectionRequests').findOne({ _id: new ObjectId(id) });
+    const eggStock = async () => Number((await balance(eggs)).onHandMicro) / 1_000_000;
+    const recorded = async () => {
+      await stockUp();
+      const { order, hash } = await payable();
+      const r = await record(order);
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      return { order, hash, entry: r.json.data };
+    };
+
+    test('it is off until the Super Admin switches it on, and only the Super Admin can', async () => {
+      await stockUp();
+      const { order } = await payable();
+      const off = await record(order);
+      assert.equal(off.status, 409, JSON.stringify(off.json));
+      assert.equal(off.json.code, 'COUNTER_CASH_OFF');
+      const set = (token, value) => call('PATCH', '/admin/settings/COUNTER_CASH', { token, body: { value } });
+      assert.equal((await set(as('GENERAL_MANAGER'), { enabled: true })).status, 404);
+      assert.equal((await set(T(), { enabled: 'yes' })).status, 422);
+      const on = await set(T(), { enabled: true });
+      assert.equal(on.status, 200, JSON.stringify(on.json));
+      for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER'])
+        assert.equal((await record(order, {}, idem(), as(role))).status, 403, role);
+      assert.equal((await record(order, {}, idem(), cust.token)).status, 403);
+      const marketing = await record(order, {}, idem(), as('MARKETING'));
+      assert.ok([403, 501].includes(marketing.status), `marketing got ${marketing.status}`);
+      assert.equal(await ctx.db.collection('cashCollectionRequests').countDocuments(), 0);
+    });
+
+    test('recording takes no stock; only the customer confirming does, once, and the order can then be collected', async () => {
+      await stockUp();
+      const quote = await getQuote();
+      const placed = await place(cust, quote);
+      const early = await record(placed.json.data);
+      assert.equal(early.json.code, 'ORDER_NOT_PAYABLE', 'not approved yet');
+      const order = (await approve(T(), placed.json.data)).json.data;
+      const short = await record(order, { amountPaise: order.totalPaise - 100 });
+      assert.equal(short.status, 422, JSON.stringify(short.json));
+      assert.equal((await record(order, { customerId: other.id })).status, 422);
+      assert.equal((await record(order, { invoiceId: String(new ObjectId()) })).status, 422);
+      assert.equal((await record(order, { collectedAt: day(1) })).status, 422);
+
+      const key = idem();
+      const collectedAt = new Date().toISOString();
+      const r = await record(order, { receiptReference: 'CB-17', collectedAt }, key);
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      const entry = r.json.data;
+      assert.equal(entry.status, 'PENDING_CUSTOMER_CONFIRMATION');
+      assert.equal(entry.approvalMode, 'WAIVED_SUPER_ADMIN_COUNTER');
+      assert.equal(entry.orderNumber, order.orderNumber);
+      assert.equal((await record(order, { receiptReference: 'CB-17', collectedAt }, key)).json.data.id, entry.id);
+      assert.equal((await record(order)).json.code, 'ORDER_NOT_PAYABLE', 'one live entry per order');
+      assert.equal(await eggStock(), 100);
+
+      const seen = await call('GET', `/orders/${order.id}`, { token: cust.token });
+      assert.equal(seen.json.data.paymentStatus, 'CASH_AWAITING_CONFIRMATION');
+      assert.deepEqual(seen.json.data.cashConfirmation, { id: entry.id, amountPaise: order.totalPaise });
+      assert.equal((await pay(cust, order.id, quote.quoteHash)).json.code, 'ORDER_NOT_PAYABLE', 'no paying twice');
+      const version = seen.json.data.version;
+      const byCustomer = await call('POST', `/orders/${order.id}/cancel`, {
+        token: cust.token,
+        headers: idem(),
+        body: { reason: 'not wanted', expectedVersion: version },
+      });
+      assert.equal(byCustomer.status, 409, JSON.stringify(byCustomer.json));
+      const byStaff = await call('POST', `/admin/orders/${order.id}/cancel`, {
+        token: T(),
+        headers: idem(),
+        body: { reason: 'not wanted', customerConsentConfirmed: true, expectedVersion: version },
+      });
+      assert.equal(byStaff.status, 409, JSON.stringify(byStaff.json));
+
+      assert.equal((await confirm(entry, true, other)).status, 404);
+      assert.equal(
+        (
+          await call('POST', `/cash-collections/${entry.id}/customer-confirmation`, {
+            token: T(),
+            headers: idem(),
+            body: { confirmed: true, amountPaise: entry.amountPaise },
+          })
+        ).status,
+        403,
+      );
+      assert.equal((await confirm(entry, true, cust, idem(), entry.amountPaise + 1)).status, 422);
+      const yes = idem();
+      const done = await confirm(entry, true, cust, yes);
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal(done.json.data.status, 'APPROVED');
+      assert.equal(done.json.data.reconciliationStatus, undefined, 'the customer is not told the reconciliation state');
+      assert.equal((await confirm(entry, true, cust, yes)).status, 200, 'a repeat of the same answer');
+      assert.equal((await confirm(entry)).json.code, 'CASH_NOT_AWAITING');
+      assert.equal((await withdraw(entry)).json.code, 'CASH_NOT_AWAITING');
+      assert.equal(await eggStock(), 90);
+      assert.equal(await ctx.db.collection('inventoryMovements').countDocuments({ referenceId: order.id, movementType: 'SALE_ISSUE' }), 2);
+      const paid = await orderNow(order.id);
+      assert.equal(paid.status, 'PROCESSING');
+      assert.equal(paid.paymentStatus, 'CAPTURED');
+      assert.equal(paid.cashConfirmation, undefined);
+      assert.equal((await cashRow(entry.id)).reconciliationStatus, 'AWAITING_BANK_NUMBER');
+      const actions = (await ctx.db.collection('auditEvents').find({ targetId: entry.id }).toArray()).map((a) => a.action).sort();
+      assert.deepEqual(actions, ['CASH_CONFIRMED_BY_CUSTOMER', 'CASH_COUNTER_RECORDED']);
+
+      const banked = await call('POST', `/admin/cash-collections/${entry.id}/bank-transaction-number`, {
+        token: T(),
+        headers: idem(),
+        body: { bankTransactionNumber: 'UTR123456', expectedVersion: (await cashRow(entry.id)).version },
+      });
+      assert.equal(banked.status, 200, JSON.stringify(banked.json));
+
+      let o = await orderNow(order.id);
+      const ready = await call('POST', `/admin/orders/${order.id}/ready-for-pickup`, {
+        token: T(),
+        headers: idem(),
+        body: { expectedVersion: o.version },
+      });
+      assert.equal(ready.status, 200, JSON.stringify(ready.json));
+      o = await orderNow(order.id);
+      const collected = await call('POST', `/orders/${order.id}/collected`, {
+        token: cust.token,
+        headers: idem(),
+        body: { expectedVersion: o.version },
+      });
+      assert.equal(collected.status, 200, JSON.stringify(collected.json));
+      assert.equal((await orderNow(order.id)).status, 'COLLECTED');
+    });
+
+    test('a customer who says no, or an entry withdrawn, leaves the order waiting for payment with its stock', async () => {
+      const { order, entry } = await recorded();
+      const no = await confirm(entry, false);
+      assert.equal(no.status, 200, JSON.stringify(no.json));
+      assert.equal(no.json.data.status, 'DISPUTED');
+      let o = await orderNow(order.id);
+      assert.equal(o.status, 'PAYMENT_PENDING');
+      assert.equal(o.paymentStatus, null);
+      assert.equal(o.cashConfirmation, undefined);
+      assert.equal(await eggStock(), 100);
+
+      const second = await record(order);
+      assert.equal(second.status, 201, JSON.stringify(second.json));
+      assert.equal((await withdraw(second.json.data, as('GENERAL_MANAGER'))).status, 403);
+      const gone = await withdraw(second.json.data);
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      assert.equal(gone.json.data.status, 'REJECTED');
+      assert.equal(gone.json.data.rejectionReason, 'typed on the wrong order');
+      assert.equal((await confirm(second.json.data)).json.code, 'CASH_NOT_AWAITING');
+      o = await orderNow(order.id);
+      assert.equal(o.paymentStatus, null);
+      assert.equal(o.status, 'PAYMENT_PENDING');
+      assert.equal(await eggStock(), 100);
+    });
+
+    test('stock that ran out: nothing is recorded, or a confirmed payment waits as a stock exception', async () => {
+      await stockUp();
+      const { order } = await payable();
+      await setStock(eggs, null, 'PCSO', 3);
+      const none = await record(order);
+      assert.equal(none.json.code, 'INSUFFICIENT_STOCK', JSON.stringify(none.json));
+      await stockUp();
+      const entry = (await record(order)).json.data;
+      await setStock(eggs, null, 'PCSO', 3);
+      assert.equal((await confirm(entry)).status, 200);
+      const o = await orderNow(order.id);
+      assert.equal(o.status, 'STOCK_EXCEPTION');
+      assert.equal(o.paymentStatus, 'CAPTURED');
+      assert.equal(await eggStock(), 3, 'nothing deducted');
+      assert.equal(await ctx.db.collection('stockExceptions').countDocuments({ orderId: new ObjectId(order.id), status: 'OPEN' }), 1);
+    });
+
+    test('money arriving online while cash waits: the order is paid once and the cash entry says to return the cash', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      const entry = (await record(order)).json.data;
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, order.totalPaise);
+      assert.equal((await hook(evt('payment.captured', payId, payment.providerOrderId))).status, 202);
+      assert.equal((await orderNow(order.id)).status, 'PROCESSING');
+      assert.equal(await eggStock(), 90);
+      const row = await cashRow(entry.id);
+      assert.equal(row.status, 'DISPUTED');
+      assert.match(row.rejectionReason, /Return the cash/);
+      assert.equal((await confirm(entry)).json.code, 'CASH_NOT_AWAITING');
+      assert.equal(await eggStock(), 90);
+    });
+
+    test('the list: newest first and filtered for staff, nothing for Marketing without its scope, refused to customers', async () => {
+      const { entry } = await recorded();
+      const all = await call('GET', '/admin/cash-collections?status=PENDING_CUSTOMER_CONFIRMATION', { token: T() });
+      assert.equal(all.status, 200, JSON.stringify(all.json));
+      assert.equal(all.json.items[0].id, entry.id);
+      assert.ok(all.json.items.every((c) => c.status === 'PENDING_CUSTOMER_CONFIRMATION'));
+      assert.equal((await call('GET', '/admin/cash-collections', { token: as('ASSISTANT_MANAGER') })).status, 200);
+      const mine = await call('GET', '/admin/cash-collections', { token: as('MARKETING') });
+      assert.equal(mine.status, 200, JSON.stringify(mine.json));
+      assert.deepEqual(mine.json.items, []);
+      assert.equal((await call('GET', '/admin/cash-collections', { token: cust.token })).status, 403);
+      assert.ok([400, 422].includes((await call('GET', '/admin/cash-collections?status=nonsense', { token: T() })).status));
+    });
+  });
 });

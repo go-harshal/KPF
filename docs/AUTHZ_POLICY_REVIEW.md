@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 11, customer 55, management 183, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 11, customer 55, management 184, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -434,7 +434,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_webhooks_razorpay | public |  | public |  |
 | post_admin_payments_id_reconcile | management | payments.decide | SA | approval |
 | get_admin_payments_reconciliation | management | payments.read | SA GM AM |  |
-| post_admin_cash_collections | management | cashCollection.create | SA MK |  |
+| post_admin_cash_collections | management | cashCollection.create | SA MK | step-up |
 | get_admin_cash_collections | management | cashCollection.read | SA GM AM MK |  |
 | post_cash_collections_id_customer_confirmation | customer |  | customer (active) | owned |
 | post_admin_cash_collections_id_bank_transaction_number | management | cashBankReference.write | SA | step-up |
@@ -566,6 +566,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_inventory_exceptions_id | management | inventory.read | SA GM AM |  |
 | post_admin_inventory_exceptions_id_resolve | management | inventory.decide | SA GM | approval |
 | post_admin_orders_id_cancel | management | orders.write | SA GM |  |
+| post_admin_cash_collections_id_withdraw | management | cashCollection.override | SA | step-up |
 | post_admin_cash_collections_id_dispute | management | cashCollection.decide | SA GM | approval |
 | post_admin_cash_collections_id_reverse | management | cashCollection.decide | SA GM | approval step-up |
 | post_admin_cash_collections_id_correct | management | cashCollection.override | SA | approval step-up |

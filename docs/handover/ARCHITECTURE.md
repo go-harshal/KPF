@@ -83,8 +83,9 @@ stateDiagram-v2
   ON_HOLD --> PROCESSING
 ```
 
-**Gap today:** the step from "Payment pending" to "Processing" happens only when Razorpay reports a captured payment. Razorpay is not
-connected, the app has no payment screen and cash recording is not built. Until one of these exists no order can be completed.
+**From "Payment pending" to "Processing"** there are two ways. Razorpay reporting a captured payment (not connected, and the app has
+no payment screen), or counter cash: the Super Admin records it, the customer confirms it in the app (off until switched on in
+Settings). Both use the same step (`apps/api/src/services/paid-order.js`), so coupons and stock are handled once.
 Cancel and hold have more paths than are drawn; the rules are in `packages/shared/src/orders/order-rules.js`.
 
 ## Where data and protection sit

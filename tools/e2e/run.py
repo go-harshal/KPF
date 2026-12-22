@@ -652,8 +652,44 @@ def approve_order(page, watch, state):
     if page.get_by_role('button', name=re.compile('^(Confirm|Yes|Approve)')).count():
         button(page, re.compile('^(Confirm|Yes|Approve)'))
     step_up(page, state)
+    # until the Super Admin saves the counter cash switch it answers 404, which the screen treats as "off"
+    watch.problems = [p for p in watch.problems if '/admin/settings/COUNTER_CASH' not in p]
     expect_clean(page, watch, 'order approval')
     page.screenshot(path='/tmp/e2e-order.png', full_page=True)
+
+def counter_cash(page, watch, state):
+    """The Super Admin switches counter cash on and records the money for the approved order (D-0281)."""
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    form = page.locator('form[aria-labelledby=cc-h]')
+    form.locator('input[name=enabled]').check()
+    form.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('form[aria-labelledby=cc-h] [role=status]:has-text("Saved.")', timeout=15000)
+    page.goto(f'{WEB}/portal/orders'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    page.fill('form[aria-labelledby=cash-h] input[name=receipt]', 'CB-E2E-1')
+    button(page, 'Record cash received')
+    step_up(page, state)
+    page.wait_for_selector('text=The customer now has to confirm it in the app.', timeout=15000)
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
+    expect_clean(page, watch, 'counter cash recorded')
+
+def cash_ready(page, watch, state):
+    """After the customer confirmed: the order is ready for pickup, and the banked money gets its bank number."""
+    page.goto(f'{WEB}/portal/orders'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, 'Ready for pickup')
+    button(page, 'Mark ready')
+    step_up(page, state)
+    page.goto(f'{WEB}/portal/cash'); settle(page)
+    button(page, 'Enter bank number')
+    page.fill('main table input[name=text]', 'UTR-E2E-0001')
+    button(page, 'Save')
+    step_up(page, state)
+    page.wait_for_selector('text=Bank transaction number saved.', timeout=15000)
+    assert 'UTR-E2E-0001' in page.locator('main table').inner_text()
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
+    expect_clean(page, watch, 'order ready and bank number')
 
 def wait_for_price(state):
     """The price rule made by `money` starts a little in the future; an order can be priced only after that."""
@@ -899,6 +935,10 @@ def main(step):
                 account(page, watch, state)
             if step == 'approve-order':
                 approve_order(page, watch, state)
+            if step == 'counter-cash':
+                counter_cash(page, watch, state)
+            if step == 'cash-ready':
+                cash_ready(page, watch, state)
             if step == 'live':
                 go_live(page, watch)
             if step == 'money':

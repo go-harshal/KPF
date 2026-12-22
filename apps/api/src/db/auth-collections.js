@@ -178,8 +178,8 @@ export const bankNumberReservationsSpec = spec(
   [{ key: { cashCollectionId: 1 }, options: { name: 'cashCollectionId' } }],
 );
 
-// Minimal shape of cashCollectionRequests (Blueprint 5.3.10) holding only what the bank-number operation reads and writes.
-// The cash module (Phase 4) adds the rest; unknown fields are allowed. NOTHING creates these records yet except tests.
+// Cash collection requests (Blueprint 5.3.10). Today only counter cash entered by Super Admin is created (services/cash-service.js,
+// D-0281); Marketing collections need invoices, which are not built. Unknown fields are allowed.
 export const cashCollectionRequestsSpec = spec(
   'cashCollectionRequests',
   ['status', 'amountPaise', 'approvalMode', 'reconciliationStatus', 'version', 'createdAt'],
@@ -193,9 +193,25 @@ export const cashCollectionRequestsSpec = spec(
     bankNumberRecordedBy: nullable('objectId'),
     version: bson('int', { minimum: 1 }),
     createdAt: bson('date'),
+    orderId: bson('objectId'),
+    orderNumber: bson('string'),
+    customerId: bson('objectId'),
+    customerName: bson('string'),
+    onboardedBy: nullable('objectId'),
+    pinCodeId: nullable('objectId'),
+    receiptReference: bson('string', { maxLength: 60 }),
+    note: nullable('string', { maxLength: 500 }),
+    collectedAt: bson('date'),
+    collectedBy: bson('object'),
+    customerConfirmedAt: nullable('date'),
+    customerComment: nullable('string', { maxLength: 300 }),
+    rejectionReason: nullable('string', { maxLength: 500 }),
+    updatedAt: bson('date'),
   },
   [
     { key: { status: 1, createdAt: 1 }, options: { name: 'status_created' } },
+    { key: { createdAt: -1, _id: -1 }, options: { name: 'by_newest' } },
+    { key: { orderId: 1 }, options: { name: 'by_order' } },
     { key: { reconciliationStatus: 1, createdAt: 1 }, options: { name: 'reconciliation_created' } },
   ],
 );

@@ -49,7 +49,7 @@ const GROUPS = [
     counters: 'Running numbers (order and reference numbers).',
     payments: 'Online payment attempts (the provider is not yet connected).',
     paymentEvents: 'Provider notifications already processed, so none is applied twice.',
-    cashCollectionRequests: 'Counter cash and bank records.',
+    cashCollectionRequests: 'Cash received against an order, the customer answer to it, and the bank transaction number.',
     bankNumberReservations: 'Keeps a bank transaction number from being used twice.',
     stockExceptions: 'A paid order for which stock ran short.',
     coupons: 'Offers and their rules.',

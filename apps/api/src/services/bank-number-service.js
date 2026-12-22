@@ -24,6 +24,8 @@ export function toCashResource(doc) {
     id: String(doc._id),
     invoiceId: str(doc.invoiceId),
     orderId: str(doc.orderId),
+    orderNumber: doc.orderNumber ?? undefined,
+    customerName: doc.customerName ?? undefined,
     customerId: str(doc.customerId),
     status: doc.status,
     amountPaise: Number(doc.amountPaise),
@@ -33,6 +35,8 @@ export function toCashResource(doc) {
     collectedBy: doc.collectedBy
       ? { id: String(doc.collectedBy.id ?? doc.collectedBy), displayName: doc.collectedBy.displayName ?? 'Unknown' }
       : undefined,
+    customerConfirmedAt: doc.customerConfirmedAt ? new Date(doc.customerConfirmedAt).toISOString() : undefined,
+    rejectionReason: doc.rejectionReason ?? undefined,
     approvalMode: doc.approvalMode,
     reconciliationStatus: doc.reconciliationStatus,
     bankTransactionNumber: doc.bankTransactionNumber ?? undefined,

@@ -12,9 +12,10 @@ export default async function OrderPage({ params }) {
   const access = await currentAccess();
   const canDecide = canOpen(access, 'orders', ['decide']);
   const canWrite = canOpen(access, 'orders', ['write']);
+  const canCash = canOpen(access, 'cashCollection', ['override']); // counter cash is the Super Admin's (D-0281)
   return (
     <div lang={lang}>
-      <OrderDetail lang={lang} id={id} canDecide={canDecide} canWrite={canWrite} />
+      <OrderDetail lang={lang} id={id} canDecide={canDecide} canWrite={canWrite} canCash={canCash} />
     </div>
   );
 }

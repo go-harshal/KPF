@@ -276,3 +276,4 @@ POST,/admin/catalogue/categories/{id}/discard,post_admin_catalogue_categories_id
 GET,/admin/catalogue/categories/{id}/history,get_admin_catalogue_categories_id_history,Catalogue administration,"Published versions of a category, newest first",,CatalogueVersionResourcePageEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/catalogue/categories/{id}/restore,post_admin_catalogue_categories_id_restore,Catalogue administration,Bring back an earlier version of a category,CatalogueRestoreRequest,CategoryResourceEnvelope,Admin session cookie,SUPER_ADMIN
 POST,/tickets/{id}/reopen,post_tickets_id_reopen,Support,Reopen your resolved ticket,TicketReopenRequest,TicketResourceEnvelope,Bearer token,
+POST,/admin/cash-collections/{id}/withdraw,post_admin_cash_collections_id_withdraw,Cash collection administration,Withdraw a cash entry the customer has not answered,ReasonRequest,CashCollectionResourceEnvelope,Admin session cookie,SUPER_ADMIN

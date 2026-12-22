@@ -33,4 +33,5 @@ the General Manager, and cannot create your own.
 
 ## Not available yet
 
-Collecting cash and recording it in the application. Do not collect money for an order until the farm has a working way to record it.
+Collecting cash and recording it in the application. Do not collect money for an order: only the Super Admin can record cash, at the
+farm counter.

@@ -13,7 +13,7 @@ import TextField from '../components/TextField.js';
 import { newKey } from '../api/client.js';
 import { addLinesToCart } from '../cart/add.js';
 import { refusal } from '../cart/messages.js';
-import { acceptPrice, cancelOrder, collectOrder, loadOrder } from '../cart/api.js';
+import { acceptPrice, cancelOrder, collectOrder, confirmCash, loadOrder } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
 import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
@@ -28,14 +28,22 @@ export function whenText(iso) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const DONE_TEXT = {
+  accepted: 'od_acceptedDone',
+  cancelled: 'od_cancelledDone',
+  collected: 'od_collectedDone',
+  again: 'od_againDone',
+  cashYes: 'od_cashYesDone',
+  cashNo: 'od_cashNoDone',
+};
 // Nothing is left to collect in these.
 const OVER = ['CANCELLED', 'REJECTED', 'COLLECTED', 'COMPLETED'];
 
 /**
  * M15. One order: where it stands, the steps it goes through, its lines and its totals. Everything is read from the server each time the
  * screen opens (the farm changes the status). Times are shown only where the server gave one. A confirmed order with a changed total shows
- * old and new totals and an accept button (M16); an unpaid order can be cancelled with a reason. Paying (M17, M18) is not in this version:
- * Payment Pending says so and sends the person to the farm.
+ * old and new totals and an accept button (M16); an unpaid order can be cancelled with a reason. Paying online (M17, M18) is not in this
+ * version: Payment Pending says so and sends the person to the farm. Cash the farm has recorded is answered here: paid or not paid (PRD 13.3).
  */
 export default function OrderScreen({ navigation, route }) {
   const { t } = usePreferences();
@@ -46,7 +54,9 @@ export default function OrderScreen({ navigation, route }) {
   const [phase, setPhase] = useState('loading'); // loading | ready | failed
   const [failure, setFailure] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(null); // 'accepted' | 'cancelled'
+  const [done, setDone] = useState(null); // 'accepted' | 'cancelled' | 'collected' | 'again' | 'cashYes' | 'cashNo'
+  const [cashAnswer, setCashAnswer] = useState(null); // null | true (I paid) | false (I did not)
+  const cashKey = useRef({ answer: null, key: null });
   const [problem, setProblem] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -123,6 +133,26 @@ export default function OrderScreen({ navigation, route }) {
     if (out.reason) return setAgainProblem(t(`cart_err_${out.reason}`));
     setAgainProblem(refusal(t, out.res).text);
   };
+  const answerCash = async () => {
+    if (busy || cashAnswer === null || !order?.cashConfirmation) return;
+    setBusy(true);
+    setProblem(null);
+    if (cashKey.current.answer !== cashAnswer) cashKey.current = { answer: cashAnswer, key: newKey() };
+    const res = await confirmCash(api, order.cashConfirmation, cashAnswer, cashKey.current.key);
+    setBusy(false);
+    if (res.ok) {
+      cashKey.current = { answer: null, key: null };
+      setCashAnswer(null);
+      setDone(cashAnswer ? 'cashYes' : 'cashNo');
+      await load(); // the answer is the cash entry; the order is read again
+      return;
+    }
+    const f = cartFailure(res.status, res.code, res.errors);
+    if (f !== 'network') cashKey.current = { answer: null, key: null };
+    setProblem(f);
+    if (f === 'statusMoved' || f === 'changed') await load();
+  };
+  const cashWaiting = order?.status === 'PAYMENT_PENDING' && order.paymentStatus === 'CASH_AWAITING_CONFIRMATION' && Boolean(order.cashConfirmation);
   const reasonText = reason.trim();
   const reasonOk = reasonText.length >= 3 && reasonText.length <= 500;
   const cancel = async () => {
@@ -137,7 +167,7 @@ export default function OrderScreen({ navigation, route }) {
     settle(await cancelOrder(api, id, reasonText, order.version, cancelKey.current), 'cancelled');
   };
   const canCollect = order && order.status === 'READY_FOR_PICKUP';
-  const canCancel = order && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
+  const canCancel = order && !cashWaiting && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
   const at = order ? progressIndex(order.status) : -1;
   const known = order ? statusKey(order.status) !== 'ost_UNKNOWN' : true;
   const message = order ? `od_msg_${known ? (order.status === 'STOCK_EXCEPTION' ? 'ON_HOLD' : order.status) : 'UNKNOWN'}` : '';
@@ -176,7 +206,7 @@ export default function OrderScreen({ navigation, route }) {
           </View>
           {done ? (
             <Notice kind="success" testID="order-done">
-              {t(done === 'accepted' ? 'od_acceptedDone' : done === 'collected' ? 'od_collectedDone' : done === 'again' ? 'od_againDone' : 'od_cancelledDone')}
+              {t(DONE_TEXT[done])}
             </Notice>
           ) : null}
           {againProblem ? (
@@ -201,7 +231,25 @@ export default function OrderScreen({ navigation, route }) {
               <Button label={t('od_accept')} onPress={accept} busy={busy} testID="order-accept" />
             </View>
           ) : null}
-          {order.status === 'PAYMENT_PENDING' ? <Notice kind="info" testID="order-pay-later">{t('od_notYetPay')}</Notice> : null}
+          {order.status === 'PAYMENT_PENDING' && !cashWaiting ? <Notice kind="info" testID="order-pay-later">{t('od_notYetPay')}</Notice> : null}
+          {cashWaiting ? (
+            <View style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]} testID="order-cash">
+              <AppText variant="heading">{t('od_cashTitle')}</AppText>
+              <AppText testID="order-cash-body">{t('od_cashBody', { amount: formatPaise(order.cashConfirmation.amountPaise) })}</AppText>
+              {cashAnswer === null ? (
+                <>
+                  <Button label={t('od_cashYes')} onPress={() => { setCashAnswer(true); setProblem(null); }} testID="order-cash-yes" />
+                  <Button kind="secondary" label={t('od_cashNo')} onPress={() => { setCashAnswer(false); setProblem(null); }} testID="order-cash-no" />
+                </>
+              ) : (
+                <>
+                  <AppText testID="order-cash-ask">{t(cashAnswer ? 'od_cashAskYes' : 'od_cashAskNo', { amount: formatPaise(order.cashConfirmation.amountPaise) })}</AppText>
+                  <Button label={t('od_cashSend')} onPress={answerCash} busy={busy} testID="order-cash-send" />
+                  <Button kind="text" label={t('od_cashBack')} onPress={() => { setCashAnswer(null); setProblem(null); }} testID="order-cash-back" />
+                </>
+              )}
+            </View>
+          ) : null}
 
           {at >= 0 ? (
             <View accessibilityRole="list" accessibilityLabel={t('od_progress')} style={styles.steps} testID="order-steps">

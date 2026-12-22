@@ -21,6 +21,8 @@ export const PAYMENT_STATUSES = Object.freeze([
   'REFUNDED',
   'DISPUTED',
 ]);
+// An order whose counter cash is recorded and waits for the customer to confirm it (D-0281). Not a provider payment state.
+export const CASH_AWAITING = 'CASH_AWAITING_CONFIRMATION';
 
 export const paymentsSpec = spec(
   PAYMENTS,
