@@ -30,6 +30,13 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
 Keep a copy of `.env` in a password manager. If `MFA_SECRET_ENCRYPTION_KEY` is lost, every management account must set up its
 authenticator again.
 
+With the file scanner on (the default), check it once, about ten minutes after the first start (it downloads its virus
+signatures first; uploads are refused with a "try again" answer until it is ready):
+
+    docker compose exec api node apps/api/scripts/check-scanner.js
+
+It must end with "The scanner works."
+
 ## Create the Super Admin (once)
 
     docker compose exec api node apps/api/scripts/create-bootstrap-claim.js --email you@your-domain --name "Your Name"

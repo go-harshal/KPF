@@ -1267,3 +1267,11 @@ then be added again in the right position.
 
 **Not covered.** A used place cannot be corrected: add the right one under a new code, or restore from a backup. Removal is one
 place at a time, lowest level first.
+
+## D-0306 — The malware scanner is checked against a real ClamAV (2026-12-23)
+
+**Requirement.** PRD 20.3 asks for file scanning where available; the production settings turn it on by default. Until now only a stand-in had answered it.
+
+**Decision (mine).** An operator check (`apps/api/scripts/check-scanner.js`) asks the running daemon about a clean file, a 20 MB file and the standard harmless test string. A CI job runs it against the `clamav/clamav:stable` image, and the runbook runs it on the server. Here it passed against ClamAV 1.5.5 with a one-entry test signature database (the official signatures cannot be downloaded from this workspace).
+
+**Not covered.** The check does not send a file through the app's own upload path with the daemon running, and it does not watch whether signatures stay up to date.

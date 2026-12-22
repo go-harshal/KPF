@@ -10,7 +10,7 @@
 //  - The import tool: `previewImport` makes a plan, `applyImport` writes it in batches.
 //
 // Deactivation is refused while orders are pending in the area (services/area-guard.js) and, for a Taluka or PIN code, switches off
-// the customers who live only there (services/area-cascade.js). The guard is applied to EVERY level, not only Taluka and PIN code:
+// the customers who live only there (services/customer-status-service.js). The guard is applied to EVERY level, not only Taluka and PIN code:
 // the PRD names only those two, but a district or village deactivation stops new orders in exactly the same way (D-0103).
 import { ObjectId } from 'mongodb';
 import { ApiError, geographyRules as rules } from '@kpf/shared';

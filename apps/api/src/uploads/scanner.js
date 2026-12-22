@@ -4,8 +4,8 @@
 //   clamd  a ClamAV daemon reached over TCP with the INSTREAM command. The scan result is CLEAN or INFECTED; if the daemon cannot
 //          be reached or answers anything unexpected the upload is NOT published (fails closed) and complete answers 503 so the
 //          caller can try again later.
-// The daemon's own size limit (StreamMaxLength, 25 MB by default) equals the platform ceiling for uploads; a larger setting on this
-// side would be answered with an error and treated as "unavailable".
+// The daemon's own size limit (StreamMaxLength, at least 25 MB by default) is not below the platform ceiling for uploads; a larger
+// file would be answered with an error and treated as "unavailable". scripts/check-scanner.js checks a running daemon.
 import net from 'node:net';
 
 export class ScannerUnavailableError extends Error {

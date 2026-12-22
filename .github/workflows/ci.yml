@@ -91,6 +91,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: deploy/ci/smoke.sh
+  scanner:
+    # The malware scanner client against a real ClamAV daemon with real signatures (the image the server uses).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start ClamAV and wait until it answers
+        run: |
+          docker run -d --name kpf-clamav -p 127.0.0.1:3310:3310 clamav/clamav:stable
+          for i in $(seq 1 90); do docker exec kpf-clamav clamdcheck.sh >/dev/null 2>&1 && exit 0; sleep 5; done
+          docker logs kpf-clamav 2>&1 | tail -40
+          exit 1
+      - run: node apps/api/scripts/check-scanner.js
   android:
     # Proves that the release build of the app compiles. The output is unsigned (no key here), so it cannot be installed or published.
     runs-on: ubuntu-latest

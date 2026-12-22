@@ -822,3 +822,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: A registration cannot be approved into an area that is no longer served (D-0304, SEC-064, contract draft.91). CI result pending.
 
 2026-12-23: The Super Admin can remove a switched-off place that nothing has used, to correct a wrong PIN list entry (D-0305, contract draft.92). CI result pending.
+
+2026-12-23: Malware scanner client checked against a real ClamAV daemon (D-0306); CI job `scanner` added. CI result pending.
