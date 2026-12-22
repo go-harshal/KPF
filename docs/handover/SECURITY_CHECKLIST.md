@@ -11,10 +11,10 @@ Release needs at least 9.0 of 10 and no open Critical or High finding.
 | Sign-in, recovery, sessions | 1.5 | 1.4 | short access tokens, rotating refresh, lockout, rate limits, authenticator for Super Admin and General Manager, fresh code for sensitive actions, one-time setup claim, breached passwords refused (API tests) | breach check works only when `PASSWORD_BREACH_CHECK=hibp` and the service is reachable (SEC-045); recovery drill not rehearsed; e-mail recovery unproven without a mail provider |
 | Permissions on actions, records, fields | 2.0 | 1.8 | deny by default, one policy for API and menu, record-scope and negative tests, masking, staff restrictions (`docs/AUTHZ_POLICY_REVIEW.md`) | no review by a second person; Marketing scope not tried on real data |
 | Data protection and privacy | 1.5 | 1.0 | hashed passwords and tokens, encrypted authenticator secrets, private files, consent records, request workflow | encryption of the database and disk depends on the hosting chosen; privacy policy not final; no automatic removal after retention periods; no masking tool for accounts with records |
-| Input and business-flow safety | 1.5 | 1.3 | contract validation, idempotency, transactions, webhook signature check, upload checks, content security policy | payment flows untested with a real provider; malware scan only when ClamAV is switched on |
+| Input and business-flow safety | 1.5 | 1.3 | contract validation, idempotency, transactions, webhook signature check, upload checks, content security policy | payment flows untested with a real provider; malware scan only when ClamAV is switched on (client checked against a real ClamAV in CI) |
 | Mobile | 1.0 | 0.7 | tokens in Android Keystore, HTTPS only, signed release build in CI | never run on a physical phone; no screen-reader or rooted-device check; minimum Android is 7.0 |
 | Secrets, configuration, dependencies | 1.0 | 0.9 | no secrets in the repository (scan in CI), dependency audit fails on high or critical, SBOM, start-up refuses missing settings | production configuration not yet reviewed (no server) |
-| Audit and security events | 0.75 | 0.6 | append-only audit log, views of sensitive records logged, security log events | 180-day retention and clock sync not proven on a host; no alerting (not requested) |
+| Audit and security events | 0.75 | 0.6 | append-only audit log, views of sensitive records logged, security log events, optional database role that refuses changes to evidence records (checked in CI) | 180-day retention and clock sync not proven on a host; no alerting (not requested); the database role is not on until it is set up |
 | Backup, release, test evidence | 0.75 | 0.45 | restore tool tested on a test database, rollback steps, CI on every push | no restore on the production database; no load test on the production server |
 | **Total** | **10.0** | **8.15** | | |
 
@@ -26,7 +26,8 @@ Release needs at least 9.0 of 10 and no open Critical or High finding.
 - [ ] `.env` filled on the server, file permission 600, copy in a password manager.
 - [ ] Database reachable only from the server; encryption at rest and backups on.
 - [ ] Super Admin and General Manager have authenticators and stored recovery codes.
-- [ ] `UPLOAD_SCANNER=clamd` and the scanner running.
+- [ ] `UPLOAD_SCANNER=clamd`, the scanner running and `check-scanner.js` passing.
+- [ ] The application limited to its database role (runbook, "Limit what the application may change").
 - [ ] `PASSWORD_BREACH_CHECK=hibp` and the server can reach api.pwnedpasswords.com (or `none`, decided on purpose).
 - [ ] Log copy and clock synchronisation working (runbook), one sample kept as evidence.
 - [ ] Backup taken and restored once; load test run.
