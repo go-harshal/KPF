@@ -42,3 +42,19 @@ export const reasonProblem = (text) => {
   const n = String(text ?? '').trim().length;
   return n < 3 ? 'TOO_SHORT' : n > 500 ? 'TOO_LONG' : null;
 };
+
+// Allowed types and pricing class of an approved customer (D-0245). Returns { body, problems }; body is null when nothing differs.
+export const CUSTOMER_TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
+export function classificationBody(current, form) {
+  const types = CUSTOMER_TYPES.filter((x) => form.types.includes(x));
+  const reason = String(form.reason ?? '').trim();
+  const problems = [];
+  if (types.length === 0) problems.push('TYPES');
+  if (reason.length < 5 || reason.length > 500) problems.push('REASON');
+  const pricingClassId = form.pricingClassId || null;
+  const same =
+    CUSTOMER_TYPES.filter((x) => (current.approvedCustomerTypes ?? []).includes(x)).join() === types.join() &&
+    (current.pricingClassId ?? null) === pricingClassId;
+  if (problems.length > 0 || same) return { body: null, problems };
+  return { body: { approvedCustomerTypes: types, pricingClassId, reason, expectedVersion: current.version }, problems };
+}

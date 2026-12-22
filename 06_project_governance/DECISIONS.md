@@ -699,3 +699,16 @@ PRD 9.3 asks the app to show Available or Unavailable and never a quantity. It h
 - Not built: a label per option. A product with one option in stock and one out shows Available.
 - Hindi wording is an unreviewed draft.
 
+## D-0245 — Allowed types and pricing class after approval (2026-12-22)
+
+PRD 7.5: "Super Admin manages the account's allowed types". Until now types and the pricing class could only be set while approving
+(open gap of D-0114).
+
+- `PUT /admin/customers/{id}/classification`: Super Admin only, critical step-up, reason and `expectedVersion`. Contract draft.59.
+- The Super Admin may give any of the four types, not only those the customer asked for at registration.
+- Orders already placed keep their type. A waiting order under a removed type cannot be approved (prices can't be re-read); reject it.
+- A saved cart under a removed type shows without prices (existing behaviour).
+- The customer is not notified.
+- Proposal for the owner: General Manager cannot do this, although the General Manager may set both at approval. Say if the General
+  Manager should also be able to.
+

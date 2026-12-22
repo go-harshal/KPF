@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.58';
+d.info.version = '1.1.0-draft.59';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,42 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.59: allowed types and pricing class after approval (PRD 7.5, 10.1; D-0245)
+// Both could only be set while approving a registration. PRD 7.5 gives the Super Admin the account's allowed types afterwards too.
+defs({
+  CustomerClassificationRequest: {
+    type: 'object',
+    required: ['approvedCustomerTypes', 'pricingClassId', 'reason', 'expectedVersion'],
+    properties: {
+      approvedCustomerTypes: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 4,
+        uniqueItems: true,
+        items: { type: 'string', enum: ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'] },
+      },
+      pricingClassId: { type: ['string', 'null'], pattern: '^[0-9a-f]{24}$', description: 'null removes the account class.' },
+      reason: { type: 'string', minLength: 5, maxLength: 500 },
+      expectedVersion: { type: 'integer', minimum: 1 },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'put',
+  path: '/admin/customers/{id}/classification',
+  id: 'put_admin_customers_id_classification',
+  tag: 'Administration',
+  summary: "Set an approved customer's allowed types and pricing class",
+  desc: "Super Admin only, with a recent second step. Replaces the account's allowed end-user types and its pricing class. Audited with the reason; nothing is sent to the customer. Orders already placed keep their type; a waiting order placed under a removed type cannot be approved. 409 CUSTOMER_NOT_APPROVED for a registration that was never approved; 412 when the record changed.",
+  sec: 'admin',
+  req: 'CustomerClassificationRequest',
+  res: 'CustomerResource',
+  params: ['id'],
+  roles: ['SUPER_ADMIN'],
+  extraErr: [412],
+});
+note('N48 draft.59: PUT /admin/customers/{id}/classification (D-0245)');
 // ---------------------------------------------------------------- draft.58: the WhatsApp click-to-chat destination (PRD 17.4; D-0243)
 // The Super Admin configures one business WhatsApp number in the portal; the app needs to read it. Nothing could: settings are
 // management-only. The number is public by nature (it is what a customer is asked to message), so the read is public.
@@ -3708,7 +3744,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.58:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.59:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -54,3 +54,22 @@ test('P1-507 every customer status word exists in English and Hindi', () => {
   assert.ok(keys.length >= 16);
   for (const k of keys) assert.ok(allMessages.hi[k], `Hindi ${k}`);
 });
+
+import { classificationBody } from '../lib/customer-rules.js';
+
+test('a change of types or pricing class sends both in full with the version, only when something differs', () => {
+  const current = { approvedCustomerTypes: ['TRADER'], version: 4 };
+  const form = { types: ['TRADER'], pricingClassId: '', reason: 'Opened a restaurant' };
+  assert.deepEqual(classificationBody(current, form), { body: null, problems: [] });
+  assert.deepEqual(classificationBody(current, { ...form, types: ['RESTAURANT', 'TRADER'] }).body, {
+    approvedCustomerTypes: ['TRADER', 'RESTAURANT'],
+    pricingClassId: null,
+    reason: 'Opened a restaurant',
+    expectedVersion: 4,
+  });
+  assert.equal(classificationBody(current, { ...form, pricingClassId: 'abc' }).body.pricingClassId, 'abc');
+  assert.deepEqual(classificationBody(current, { types: [], pricingClassId: '', reason: 'no' }), {
+    body: null,
+    problems: ['TYPES', 'REASON'],
+  });
+});

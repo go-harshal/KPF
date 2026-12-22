@@ -32,6 +32,9 @@ export const POLICY = Object.freeze({
     ],
     ASSISTANT_MANAGER: [g(['read'], 'ALL', PRD, '6.6 row 1')],
   },
+  customerClassification: {
+    SUPER_ADMIN: [g(['write'], 'ALL', PRD, '7.5 "Super Admin manages the account\'s allowed types"; 10.1 classification eligibility')],
+  },
   endUsers: {
     SUPER_ADMIN: [g(['read', 'create', 'write'], 'ALL', PRD, '6.6 row 2')],
     GENERAL_MANAGER: [g(['read', 'create', 'write'], 'ALL', OWN, 'Q-01: no regional or customer scope for General Manager (6.6 row 2)')],

@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 10, customer 54, management 171, deprecated 1, handoff 4. Policy grants by basis: PRD 56, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 10, customer 54, management 172, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -22,6 +22,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | managementAccounts | GM | read | ALL |  | PRD | 6.6 row 1 |
 | managementAccounts | GM | create,write | ALL | targetBelowActor | OWNER | Q-08, Q-18: General Manager creates, changes and deactivates users whose role is below General Manager only (6.3; 6.6 row 1) |
 | managementAccounts | AM | read | ALL |  | PRD | 6.6 row 1 |
+| customerClassification | SA | write | ALL |  | PRD | 7.5 "Super Admin manages the account's allowed types"; 10.1 classification eligibility |
 | endUsers | SA | read,create,write | ALL |  | PRD | 6.6 row 2 |
 | endUsers | GM | read,create,write | ALL |  | OWNER | Q-01: no regional or customer scope for General Manager (6.6 row 2) |
 | endUsers | AM | read | ALL |  | PRD | 6.4; 6.6 row 2 |
@@ -505,6 +506,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | get_admin_customers | management | endUsers.read | SA GM AM MK |  |
 | get_admin_customers_id | management | endUsers.read | SA GM AM MK |  |
 | patch_admin_customers_id | management | endUsers.write | SA GM |  |
+| put_admin_customers_id_classification | management | customerClassification.write | SA | step-up |
 | post_admin_customers_id_suspend | management | endUsers.write | SA GM |  |
 | post_admin_customers_id_deactivate | management | endUsers.write | SA GM |  |
 | post_admin_customers_id_reactivate | management | endUsers.write | SA GM | step-up |

@@ -313,3 +313,9 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 ## draft.56 (D-0218: switch a place back on and reactivate its customers in one save)
 - `GeoNodeRequest` gains optional `alsoReactivateCustomerIds` (1 to 500 ids) and `alsoReactivateReason` (3 to 500). The PATCH then needs a recent critical re-authentication and commits the switch-on and the reactivations together or not at all. No path or operation (still 261) changed; `post_admin_geo_nodes_id_reactivate_customers` stays for a place that is already on.
+
+## draft.59 (D-0245: allowed types and pricing class after approval)
+
+- New `PUT /admin/customers/{id}/classification` (Super Admin, recent second step): `approvedCustomerTypes`, `pricingClassId` (null removes
+  it), `reason`, `expectedVersion`. 264 operations.
+

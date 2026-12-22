@@ -6,12 +6,13 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { customerPatch, reasonProblem, statusActions } from '../lib/customer-rules.js';
+import CustomerClassification from './CustomerClassification.js';
 import useStepUp from './use-step-up.js';
 import { messages } from '../lib/i18n.js';
 
 const EMPTY = { fullName: '', alternateMobile: '', gstin: '', additionalInformation: '' };
 
-export default function CustomerDetail({ lang, id, canWrite = false }) {
+export default function CustomerDetail({ lang, id, canWrite = false, canClassify = false }) {
   const t = messages[lang];
   const [c, setC] = useState(null);
   const [etag, setEtag] = useState(null);
@@ -230,6 +231,16 @@ export default function CustomerDetail({ lang, id, canWrite = false }) {
             </form>
           )}
           {stepUp}
+          {canClassify && c.approvedAt && (
+            <CustomerClassification
+              lang={lang}
+              customer={c}
+              onSaved={(data, tag) => {
+                setC(data);
+                setEtag(tag);
+              }}
+            />
+          )}
           {editing && (
             <form className="panel" onSubmit={save} noValidate aria-labelledby="custd-edit-h">
               <h2 id="custd-edit-h" tabIndex={-1} ref={panel}>

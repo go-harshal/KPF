@@ -47,6 +47,7 @@ export const HOLDABLE_ORDER_STATUSES = Object.freeze([
   'READY_FOR_PICKUP',
 ]);
 const MAX_AREA_CUSTOMERS = 500;
+const CUSTOMER_TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
 
 export function createCustomerStatusService({ client, db, clock = () => new Date(), outbox, log = () => {}, onboarding }) {
   const users = db.collection('users');
@@ -135,6 +136,57 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
       if (done.matchedCount === 1) held.push(String(o._id));
     }
     return held;
+  }
+
+  // Allowed types and pricing class of an approved customer (PRD 7.5, 10.1; D-0245). Orders already placed are not touched.
+  async function setClassification({ id, body, actor, ip, requestId }) {
+    if (typeof id !== 'string' || !ObjectId.isValid(id)) throw notFound();
+    const userId = new ObjectId(id);
+    const types = CUSTOMER_TYPES.filter((t) => body.approvedCustomerTypes.includes(t));
+    const classId = body.pricingClassId === null ? null : new ObjectId(body.pricingClassId);
+    await runInTransaction(client, async (session) => {
+      const profile = await profiles.findOne({ userId }, { session });
+      const user = await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session });
+      if (!profile || !user || profile.approval?.status === 'DRAFT') throw notFound();
+      if (profile.approval?.status !== 'APPROVED')
+        throw new ApiError(409, 'CUSTOMER_NOT_APPROVED', 'Not allowed', 'Only an approved customer can be changed this way.');
+      if (profile.version !== body.expectedVersion)
+        throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The record changed since you loaded it. Reload and try again.');
+      const was = { approvedCustomerTypes: [...profile.customerTypes], pricingClassId: String(profile.pricingClassId ?? '') || null };
+      const next = { approvedCustomerTypes: types, pricingClassId: classId ? String(classId) : null };
+      if (was.pricingClassId === next.pricingClassId && was.approvedCustomerTypes.join() === types.join()) return;
+      if (classId && was.pricingClassId !== next.pricingClassId) {
+        const cls = await db.collection('pricingClasses').findOne({ _id: classId }, { session, projection: { status: 1 } });
+        if (cls?.status !== 'ACTIVE') throw invalid('pricingClassId', 'PRICING_CLASS_NOT_FOUND_OR_INACTIVE');
+      }
+      const updated = await updateVersioned(
+        profiles,
+        { userId },
+        profile.version,
+        { $set: { customerTypes: types, pricingClassId: classId } },
+        { session, now: clock },
+      );
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(actor.id),
+          actorRole: actor.role,
+          actorName: actor.fullName,
+          action: 'customer.classification.update',
+          module: 'customers',
+          targetType: 'customer',
+          targetId: id,
+          before: { ...was, version: profile.version },
+          after: { ...next, version: updated.version },
+          ip: ip ?? null,
+          requestId,
+          reason: body.reason,
+        },
+        { session, clock },
+      );
+    });
+    const data = await onboarding.customerAfterEdit(userId);
+    return { status: 200, data, version: data.version };
   }
 
   /**
@@ -389,6 +441,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
   return Object.freeze({
     deactivateForArea,
     previewForArea,
+    setClassification,
     reactivationPreviewForArea,
     reactivateForArea,
     suspend: (args) => change({ ...args, action: 'suspend' }),

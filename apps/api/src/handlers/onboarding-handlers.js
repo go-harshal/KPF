@@ -70,6 +70,7 @@ export function createAdminCustomerHandlers({ onboarding, customerSelf, customer
   });
   return {
     post_admin_customers_id_suspend: status('suspend'),
+    put_admin_customers_id_classification: status('setClassification'),
     post_admin_customers_id_deactivate: status('deactivate'),
     post_admin_customers_id_reactivate: status('reactivate'),
     get_admin_customers: {

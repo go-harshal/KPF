@@ -643,3 +643,5 @@ P1-590,D-0243,Management web,"The WhatsApp form adds +91 to a ten-digit mobile a
 P1-591,D-0243,Customer app,"The button appears only when a number is set, on the welcome screen and the header, and opens WhatsApp with the first line in the chosen language",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/whatsapp.test.js
 P1-592,D-0243,End to end,"A number saved in the portal is what the public contact read returns",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh
 P1-593,D-0244,Catalogue,"Customers see Available or Unavailable from stock on hand, per product, and never a quantity; the app says it in words",awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js
+P1-594,D-0245,Customers,"Only the Super Admin changes an approved customer's types and pricing class, against the version seen; the change is audited once",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
+P1-595,D-0245,Management web,"The form sends both values with the version and reason, and nothing when unchanged",awaiting the CI run,unit,NOT RUN,apps/web/test/customer-rules.test.js

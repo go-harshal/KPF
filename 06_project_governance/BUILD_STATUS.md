@@ -704,3 +704,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **Deployment plan (2026-12-22).** `docs/DEPLOYMENT_PLAN_2027.md`: what works, what is missing, owner inputs and dates to 5 January.
 
 **D-0244 (2026-12-22).** Product availability label (PRD 9.3) built in the catalogue read and the app. CI result pending.
+
+**D-0245 (2026-12-22).** Super Admin can change an approved customer's types and pricing class. Contract draft.59 (264 operations). CI result pending.

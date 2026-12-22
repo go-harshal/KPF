@@ -9,10 +9,12 @@ export const dynamic = 'force-dynamic';
 export default async function CustomerPage({ params }) {
   const { id } = await params;
   const lang = await currentLanguage();
-  const canWrite = canOpen(await currentRole(), 'endUsers', ['write']);
+  const role = await currentRole();
+  const canWrite = canOpen(role, 'endUsers', ['write']);
+  const canClassify = canOpen(role, 'customerClassification', ['write']);
   return (
     <div lang={lang}>
-      <CustomerDetail lang={lang} id={id} canWrite={canWrite} />
+      <CustomerDetail lang={lang} id={id} canWrite={canWrite} canClassify={canClassify} />
     </div>
   );
 }

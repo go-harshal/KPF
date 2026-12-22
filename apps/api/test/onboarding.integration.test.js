@@ -1116,6 +1116,55 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('allowed types and pricing class after approval (D-0245)', () => {
+    const put = (role, id, body, token) =>
+      call('PUT', `/admin/customers/${id}/classification`, { token: token ?? staff[role].token, body });
+    const profileOf = (id) => ctx.db.collection('customerProfiles').findOne({ userId: new ObjectId(id) });
+
+    test('only the Super Admin changes them, against the version seen, for an approved customer; the change is audited once', async () => {
+      const c = await newCustomer();
+      const early = { approvedCustomerTypes: ['TRADER'], pricingClassId: null, reason: 'Too early', expectedVersion: 1 };
+      assert.equal((await put('SUPER_ADMIN', c.id, early)).status, 409, 'not approved yet');
+      assert.equal(
+        (await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 })).status,
+        200,
+      );
+      const v = (await profileOf(c.id)).version;
+      const body = {
+        approvedCustomerTypes: ['RESTAURANT', 'TRADER'],
+        pricingClassId: null,
+        reason: 'Opened a restaurant',
+        expectedVersion: v,
+      };
+      for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await put(role, c.id, body)).status, 403, role);
+      assert.equal((await put('SUPER_ADMIN', c.id, body, c.token)).status, 403, 'not the customer');
+      for (const bad of [
+        { ...body, approvedCustomerTypes: [] },
+        { ...body, approvedCustomerTypes: ['TRADER', 'TRADER'] },
+        { ...body, approvedCustomerTypes: ['FARMER'] },
+        { ...body, reason: 'no' },
+        { ...body, pricingClassId: String(new ObjectId()) },
+      ])
+        assert.equal((await put('SUPER_ADMIN', c.id, bad)).status, 422, JSON.stringify(bad));
+      assert.equal((await put('SUPER_ADMIN', c.id, { ...body, expectedVersion: v + 3 })).status, 412);
+      assert.equal((await put('SUPER_ADMIN', placeId(96), body)).status, 404);
+      assert.deepEqual((await profileOf(c.id)).customerTypes, ['TRADER'], 'nothing changed so far');
+
+      const ok = await put('SUPER_ADMIN', c.id, body);
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.deepEqual(ok.json.data.approvedCustomerTypes, ['TRADER', 'RESTAURANT']);
+      const me = await call('GET', '/customers/me', { token: c.token });
+      assert.deepEqual(me.json.data.approvedCustomerTypes, ['TRADER', 'RESTAURANT'], 'the customer sees it at once');
+      const again = await put('SUPER_ADMIN', c.id, { ...body, expectedVersion: v + 1 });
+      assert.equal(again.status, 200, 'the same values change nothing');
+      const events = await audit('customer.classification.update', c.id);
+      assert.equal(events.length, 1);
+      assert.deepEqual(events[0].before.approvedCustomerTypes, ['TRADER']);
+      assert.equal(events[0].reason, 'Opened a restaurant');
+    });
+  });
+
   describe('customer account status: suspend, deactivate, reactivate (D-0207)', () => {
     const act = (role, id, verb, body, token) =>
       call('POST', `/admin/customers/${id}/${verb}`, { token: token ?? staff[role].token, body });

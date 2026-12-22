@@ -724,6 +724,15 @@ export const OPERATIONS = Object.freeze({
   get_admin_customers: { m: 'GET', p: '/admin/customers', kind: 'management', fn: 'endUsers', level: 'read' },
   get_admin_customers_id: { m: 'GET', p: '/admin/customers/{id}', kind: 'management', fn: 'endUsers', level: 'read' },
   patch_admin_customers_id: { m: 'PATCH', p: '/admin/customers/{id}', kind: 'management', fn: 'endUsers', level: 'write' },
+  // Allowed types and pricing class after approval (PRD 7.5, 10.1; D-0245). It changes what the customer may buy and at what price.
+  put_admin_customers_id_classification: {
+    m: 'PUT',
+    p: '/admin/customers/{id}/classification',
+    kind: 'management',
+    fn: 'customerClassification',
+    level: 'write',
+    stepUp: 'critical',
+  },
   // Customer account status (D-0207). Super Admin and General Manager, the same people who edit a customer (endUsers write). Putting a
   // customer back to ACTIVE needs the second step, like reactivating a management account.
   post_admin_customers_id_suspend: { m: 'POST', p: '/admin/customers/{id}/suspend', kind: 'management', fn: 'endUsers', level: 'write' },
