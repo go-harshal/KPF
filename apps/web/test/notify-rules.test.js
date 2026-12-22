@@ -65,3 +65,29 @@ test('the not-published reason and failures are understood', () => {
   assert.equal(notifyFailure(0), 'network');
   assert.equal(notifyFailure(500), 'failed');
 });
+
+test('switching notices on writes only empty slots and turns on only events never set up (D-0296)', async () => {
+  const { starterPlan, indexTemplates } = await import('../lib/notify-rules.js');
+  const { NOTIFY_EVENTS } = await import('../lib/notify-events.js');
+  const routes = NOTIFY_EVENTS.map((e) => ({ event: e.key, channels: [], enabled: false }));
+  const all = starterPlan(indexTemplates([]), routes);
+  assert.equal(all.writes.length, NOTIFY_EVENTS.length * 2, 'every event has suggested wording in both languages');
+  assert.equal(all.switchedOn, NOTIFY_EVENTS.length);
+  assert.ok(all.routes.every((r) => r.enabled && r.channels.join() === 'IN_APP'));
+  const mine = indexTemplates([{ key: 'ORDER_PLACED', channel: 'IN_APP', language: 'en', status: 'DRAFT' }]);
+  const kept = routes.map((r) => (r.event === 'ORDER_APPROVED' ? { ...r, channels: ['EMAIL'] } : r));
+  const some = starterPlan(mine, kept);
+  assert.equal(
+    some.writes
+      .filter((w) => w.event === 'ORDER_PLACED')
+      .map((w) => w.language)
+      .join(),
+    'hi',
+    'the draft is left alone',
+  );
+  assert.equal(some.routes.find((r) => r.event === 'ORDER_PLACED').enabled, false, 'unpublished text is not switched on');
+  assert.deepEqual(
+    some.routes.find((r) => r.event === 'ORDER_APPROVED'),
+    { event: 'ORDER_APPROVED', channels: ['EMAIL'], enabled: false },
+  );
+});

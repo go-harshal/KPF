@@ -2668,6 +2668,11 @@ export const messages = {
     nt_chk_BRACES: 'Curly brackets must come in pairs, like {{name}}.',
     nt_chk_EVENT: 'Choose an event.',
     nt_chk_PLACEHOLDER: 'This message may not use',
+    nt_starter: 'Switch on all in-app notices',
+    nt_starterHelp:
+      'No notice is sent for an event until its wording is published. This publishes the suggested English and Hindi wording where nothing is saved yet, and switches on in-app notices for events never set up. Nothing you wrote is changed; every message can be edited afterwards.',
+    nt_starterButton: 'Publish the suggested wording and switch notices on',
+    nt_starterDone: 'In-app notices are on. Read the wording below and change what you like.',
     nt_useSuggestion: 'Use suggested wording',
     nt_saveDraft: 'Save draft',
     nt_saving: 'Saving…',
@@ -5746,6 +5751,11 @@ export const messages = {
     nt_chk_BRACES: 'मुड़े कोष्ठक जोड़ी में होने चाहिए, जैसे {{name}}।',
     nt_chk_EVENT: 'घटना चुनें।',
     nt_chk_PLACEHOLDER: 'इस संदेश में यह विवरण नहीं आ सकता',
+    nt_starter: 'ऐप के अंदर के संदेश एक साथ चालू करें',
+    nt_starterHelp:
+      'जब तक किसी घटना का शब्दांकन प्रकाशित न हो, उसका कोई संदेश नहीं जाता। यह बटन जहाँ कुछ सहेजा नहीं है वहाँ अंग्रेज़ी और हिंदी का सुझाया शब्दांकन प्रकाशित करता है, और कभी सेट न की गई घटनाओं के ऐप के अंदर के संदेश चालू करता है। आपका लिखा कुछ नहीं बदलता; हर संदेश बाद में बदला जा सकता है।',
+    nt_starterButton: 'सुझाया शब्दांकन प्रकाशित करें और संदेश चालू करें',
+    nt_starterDone: 'ऐप के अंदर के संदेश चालू हैं। शब्दांकन नीचे पढ़ें और जो चाहें बदलें।',
     nt_useSuggestion: 'सुझाया शब्दांकन इस्तेमाल करें',
     nt_saveDraft: 'मसौदा सहेजें',
     nt_saving: 'सहेजा जा रहा है…',

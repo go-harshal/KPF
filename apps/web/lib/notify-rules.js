@@ -73,3 +73,34 @@ export function notifyFailure(status, code) {
   if (status === 422) return 'invalid';
   return 'failed';
 }
+
+/**
+ * Switching in-app notices on with the suggested wording (D-0296). `writes`: the texts to save and publish, only where nothing is
+ * saved yet, so nobody's own words or draft are touched. `routes`: the routing table with IN_APP switched on for events that were
+ * never set up and will have published text in both languages. `switchedOn`: how many events that turns on.
+ */
+export function starterPlan(templates, routes) {
+  const writes = [];
+  const ready = new Set();
+  for (const e of NOTIFY_EVENTS) {
+    let complete = true;
+    for (const language of ['en', 'hi']) {
+      const row = templates.get(templateKey(e.key, 'IN_APP', language));
+      if (row) {
+        if (row.status !== 'PUBLISHED') complete = false;
+        continue;
+      }
+      const text = suggestionFor(e.key, language);
+      if (text) writes.push({ event: e.key, language, subject: text.subject, body: text.body });
+      else complete = false;
+    }
+    if (complete) ready.add(e.key);
+  }
+  let switchedOn = 0;
+  const next = routes.map((x) => {
+    if (x.enabled || x.channels.length > 0 || !ready.has(x.event)) return x;
+    switchedOn += 1;
+    return { ...x, channels: ['IN_APP'], enabled: true };
+  });
+  return { writes, routes: next, switchedOn };
+}

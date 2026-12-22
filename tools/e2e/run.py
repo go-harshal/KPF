@@ -436,6 +436,15 @@ def content(page, watch):
     print('sales report page: ok')
 
 
+def notices_on(page, watch, state):
+    """D-0296: the Super Admin switches every in-app notice on with the suggested wording, in one step."""
+    page.goto(f'{WEB}/portal/notifications'); settle(page)
+    button(page, 'Publish the suggested wording and switch notices on')
+    page.wait_for_selector('text=In-app notices are on.', timeout=90000)
+    page.reload(); settle(page)
+    assert page.get_by_role('button', name='Publish the suggested wording and switch notices on').count() == 0
+    expect_clean(page, watch, 'notices switched on')
+
 def approve_customer(page, watch, state):
     page.goto(f'{WEB}/portal/onboarding'); settle(page)
     page.locator('main table tbody a, main table tbody button').first.click(); settle(page)
@@ -980,6 +989,8 @@ def main(step):
                 public_pages(browser)
             if step == 'content':
                 content(page, watch)
+            if step == 'notices-on':
+                notices_on(page, watch, state)
             if step == 'approve-customer':
                 approve_customer(page, watch, state)
             if step == 'assisted':

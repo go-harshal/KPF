@@ -4,6 +4,7 @@ import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
+import { ObjectId } from 'mongodb';
 import { totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
@@ -12,6 +13,8 @@ import { buildApp } from '../src/compose.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
+import { createInAppNotifier } from '../src/notifications/in-app-notifier.js';
+import { indexTemplates, routingBody, starterPlan } from '../../web/lib/notify-rules.js';
 
 const URI = process.env.MONGODB_URI;
 if (process.env.KPF_REQUIRE_DB === '1' && !URI) {
@@ -262,5 +265,31 @@ describe('notification configuration on a real replica set', { skip: URI ? false
       ).status,
       403,
     );
+  });
+
+  // The portal's one-step switch-on (D-0296), replayed against the server: every suggested text is accepted and notices then arrive.
+  test('the suggested wording for every event is accepted, published and switched on, and a notice is then written', async () => {
+    await ctx.db.collection('notificationTemplates').deleteMany({});
+    await ctx.db.collection('notificationConfig').deleteMany({});
+    const routing = (await call('GET', '/admin/notification-routing', { token: T() })).json.data;
+    const plan = starterPlan(indexTemplates([]), routing.routes);
+    assert.equal(plan.switchedOn, routing.routes.length, 'the portal knows every event the server does');
+    for (const w of plan.writes) {
+      const kept = await save(w.event, 'IN_APP', w.language, {
+        ...(w.subject ? { subject: w.subject } : {}),
+        body: w.body,
+        expectedVersion: 0,
+      });
+      assert.equal(kept.status, 200, `${w.event} ${w.language} ${JSON.stringify(kept.json)}`);
+      assert.equal((await publish(w.event, 'IN_APP', w.language, kept.json.data.version)).status, 200, `${w.event} ${w.language}`);
+    }
+    const on = await call('PUT', '/admin/notification-routing', { token: T(), body: routingBody(plan.routes, routing.version) });
+    assert.equal(on.status, 200, JSON.stringify(on.json));
+    const insertedId = new ObjectId();
+    const notifier = createInAppNotifier({ db: ctx.db });
+    assert.deepEqual(await notifier.account('ACCOUNT_APPROVED', String(insertedId), { version: 1 }), { written: true });
+    const notice = await ctx.db.collection('notifications').findOne({ customerUserId: insertedId });
+    assert.ok(notice.title.en && notice.title.hi && notice.body.en && notice.body.hi);
+    assert.ok(!JSON.stringify([notice.title, notice.body]).includes('{{'), 'no detail is left unfilled');
   });
 });

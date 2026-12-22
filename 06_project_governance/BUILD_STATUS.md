@@ -801,4 +801,6 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0294 (2026-12-22).** Profile photograph in the app (PRD 7.1); the server now accepts only the customer's own profile photograph as the id. The full end-to-end journey passed on the D-0293 code. Contract draft.84. CI result pending.
 
-**D-0295 (2026-12-22).** Bundle and free-item offers (PRD 15.1) as discounts on the cart; contract draft.85. CI result pending.
+**D-0295 (2026-12-22).** Bundle and free-item offers (PRD 15.1) as discounts on the cart; contract draft.85. CI run 51130085119 passed.
+
+2026-12-22: In-app notices can be switched on in one step with the suggested wording (D-0296). Before this a new installation sent no notice until each text was saved and published by hand. CI result pending.

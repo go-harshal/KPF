@@ -52,6 +52,7 @@ portal money
 portal drafts
 portal content
 portal stale-sign-in
+portal notices-on
 app register
 portal approve-customer
 E2E_EMAIL=second@kpf.test E2E_MOBILE='98765 00088' app register

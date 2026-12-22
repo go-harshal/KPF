@@ -1162,3 +1162,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** Both are discounts on what the customer puts in the cart, so stock, orders and approval work as before; no zero-price line is added. **Bundle:** a percentage off the listed products (two or more), only while every one of them is in the cart. **Free item:** the price of up to N sale units of one product, only while every "must also be in the cart" product is there; the cheapest units of the free product are given first; the free product cannot also be a required one. No quantity of the required products is asked for, so this is "buy A, get B free", not "buy 10 of A". The maximum discount still applies. Delivery discount stays unavailable (there is no delivery charge).
 
 **Not covered.** "Buy N get M of the same product" (it needs a minimum quantity, which 15.2 rules out). The free item is not added to the cart by itself. **Please confirm with your GST adviser** how goods given free with a purchase must appear on an invoice before invoices are built. The new Hindi words are unreviewed.
+
+## D-0296 — One-step switch-on for in-app notices (2026-12-22)
+
+**Requirement.** PRD 17.5 lists the transactional notices. Under D-0202 the wording and the on/off switch are the Super Admin's, so a new installation sends nothing until someone saves and publishes each event's text in two languages and then switches it on.
+
+**Decision (mine).** A button on the Notifications screen does this for in-app notices: it saves and publishes the suggested wording only where nothing is saved for that event and language, and switches on only events that have no channel chosen and will have both languages published. It uses the same saves as the editor, so each is checked and audited. D-0202 is unchanged: nothing is switched on unless the Super Admin presses it, and no built-in wording is sent without being published.
+
+**Not covered.** Push and e-mail stay unset. The suggested Hindi wording has not been reviewed by the owner.

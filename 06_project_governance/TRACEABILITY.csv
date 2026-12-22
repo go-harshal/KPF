@@ -79,7 +79,7 @@ PRD-17.1,Advertisement management,PRD v2.0 §17.1,,,Built,One active banner with
 PRD-17.2,CMS and branding,PRD v2.0 §17.2,,,Partial,Bilingual content with publish and restore. Logo and colour palette are not managed from the portal.
 PRD-17.3,Language and translation,PRD v2.0 §17.3,,,Built,"Saved language, Hindi fallback and missing-translation flag. Newer Hindi text needs the owner's review."
 PRD-17.4,WhatsApp button,PRD v2.0 §17.4,,,Built,Button on app screens once a number is set.
-PRD-17.5,Transactional notifications,PRD v2.0 §17.5,,,Partial,"In-app only. Push, SMS and e-mail delivery wait for providers; templates and routing are not editable."
+PRD-17.5,Transactional notifications,PRD v2.0 §17.5,,,Partial,"In-app only: the Super Admin edits wording and routing, or switches every notice on in one step (D-0296). Push, SMS and e-mail delivery wait for providers."
 PRD-18,Support tickets and escalation,PRD v2.0 §18,,,Built,See the rows below.
 PRD-18.1,Ticket creation and fields,PRD v2.0 §18.1,,,Built,"Tickets, categories and attachments."
 PRD-18.2,Escalation chain,PRD v2.0 §18.2,,,Built,"Three levels, reassign and reopen, ticket report."

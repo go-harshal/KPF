@@ -15,6 +15,7 @@ import {
   routingBody,
   sameRoutes,
   slotState,
+  starterPlan,
   suggestionFor,
   templateKey,
   toggleChannel,
@@ -133,6 +134,30 @@ export default function NotificationsPanel({ lang }) {
     say('routing', 'success', 'nt_routingSaved');
   }
 
+  const plan = routing ? starterPlan(templates, routing.routes) : null;
+  async function useAllSuggestions() {
+    setBusy('starter');
+    const stop = async (res) => {
+      await load();
+      setBusy('');
+      say('starter', 'danger', `nt_err_${notifyFailure(res.status, res.code)}`);
+    };
+    for (const w of plan.writes) {
+      const path = `/admin/notification-templates/${w.event}/IN_APP/${w.language}`;
+      const kept = await apiSend('PUT', path, { ...(w.subject ? { subject: w.subject } : {}), body: w.body, expectedVersion: 0 });
+      if (!kept.ok) return stop(kept);
+      const out = await apiSend('POST', `${path}/publish`, { expectedVersion: kept.data.version });
+      if (!out.ok) return stop(out);
+    }
+    if (plan.switchedOn > 0) {
+      const res = await apiSend('PUT', '/admin/notification-routing', routingBody(plan.routes, routing.version));
+      if (!res.ok) return stop(res);
+    }
+    await load();
+    setBusy('');
+    say('starter', 'success', 'nt_starterDone');
+  }
+
   function saveProvider(ch) {
     const d = providerDraft[ch];
     const current = providers.find((p) => p.channel === ch);
@@ -176,6 +201,19 @@ export default function NotificationsPanel({ lang }) {
       <h1>{t.nt_title}</h1>
       <p>{t.nt_intro}</p>
       <p className="hint">{t.nt_noSending}</p>
+
+      {(plan.switchedOn > 0 || plan.writes.length > 0 || msg.area === 'starter') && (
+        <section aria-labelledby="nt-starter">
+          <h2 id="nt-starter">{t.nt_starter}</h2>
+          <p>{t.nt_starterHelp}</p>
+          {notice('starter')}
+          {(plan.switchedOn > 0 || plan.writes.length > 0) && (
+            <button type="button" onClick={useAllSuggestions} disabled={busy !== ''} aria-disabled={busy !== ''}>
+              {busy === 'starter' ? t.nt_saving : t.nt_starterButton}
+            </button>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="nt-wording">
         <h2 id="nt-wording">{t.nt_wording}</h2>

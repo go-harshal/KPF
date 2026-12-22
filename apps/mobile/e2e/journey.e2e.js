@@ -308,6 +308,12 @@ const stages = {
     await until(renderer, 'the order list', () => /KPF|ORD/.test(textOf(renderer)));
     console.log('ORDERS', textOf(renderer).slice(-600));
     await ReactTestRenderer.act(async () => renderer.unmount());
+    // D-0296: the notices the Super Admin switched on in one step have reached this customer
+    const again = await start();
+    await signIn(again);
+    await press(again, 'home-notifications');
+    await until(again, 'a notice in the list', () => pressable(again, p => String(p.testID ?? '').startsWith('notification-') && !/-(back|heading|all|unread|failed|retry|problem|empty|more)$/.test(p.testID)).length > 0);
+    await ReactTestRenderer.act(async () => again.unmount());
   },
 };
 

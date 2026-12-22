@@ -33,6 +33,10 @@ The exact rules are in `docs/AUTHZ_POLICY_REVIEW.md`. The Super Admin can take s
 Follow `deploy/RUNBOOK.md`: create the Super Admin, load the served places, publish the terms and privacy notice, then enter the
 business data in the order given there (settings, farm location, units, categories, products, prices, opening stock, staff).
 
+**Switch the notices on.** No in-app notice is sent until its wording is published. Under **Notifications**, press **Publish the
+suggested wording and switch notices on**, then read the wording and change what you like. Read the Hindi before relying on it. The
+button is there only while something is still unset, and never changes text you saved or a channel you chose.
+
 ## Every day
 
 1. Open **Dashboard**. The waiting work is listed first.
