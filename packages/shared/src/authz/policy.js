@@ -346,6 +346,7 @@ export const UPLOAD_PURPOSE_FUNCTIONS = Object.freeze({
   PROFILE_IMAGE: ['endUsers', 'onboardingDrafts', 'managementAccounts'],
   TICKET_ATTACHMENT: ['tickets'],
   IMPORT_FILE: ['imports'],
+  STOCK_EVIDENCE: ['inventory'], // PRD 11.4: whoever may ask for an adjustment may photograph what it is about
   INVOICE: ['invoices'], // Q-12: Super Admin only
 });
 

@@ -10,6 +10,7 @@ test('every purpose in the contract has a rule, a default cap under the ceiling,
     'INVOICE',
     'PRODUCT_IMAGE',
     'PROFILE_IMAGE',
+    'STOCK_EVIDENCE',
     'TICKET_ATTACHMENT',
   ]);
   for (const p of u.UPLOAD_PURPOSES) {

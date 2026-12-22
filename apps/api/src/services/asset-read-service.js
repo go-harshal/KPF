@@ -2,6 +2,7 @@
 // Who may read what, with 404 for everything else (a refused read never says whether the file exists):
 //  - the person who uploaded it (a customer or a management user), whatever its purpose;
 //  - management with catalogue read: product pictures and banners;
+//  - a photograph behind a stock adjustment: management with stock read;
 //  - a ticket file: whoever may see the ticket that holds it (services/ticket-attachments.js);
 //  - a customer: a picture of a published product, or the banner that is theirs to see right now.
 // Only files that passed the upload checks (AVAILABLE) are served: JPEG, PNG or WebP, and a PDF when it is a ticket file. Ticket files
@@ -26,6 +27,8 @@ export function createAssetReadService({ db, storage, adService }) {
   async function allowed({ asset, principal, user }) {
     if (String(asset.ownerId) === String(user._id)) return true;
     if (asset.purpose === 'TICKET_ATTACHMENT') return mayReadAttachment(db, { assetId: asset._id, principal, user });
+    // A photograph behind a stock adjustment: the engine has already required stock read (D-0313). Never a customer.
+    if (asset.purpose === 'STOCK_EVIDENCE') return principal.kind === 'management';
     if (!PUBLIC_PURPOSES.includes(asset.purpose)) return false;
     if (principal.kind === 'management') return true; // the engine has already required catalogue read
     if (asset.purpose === 'PRODUCT_IMAGE')

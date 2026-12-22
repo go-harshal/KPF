@@ -2,6 +2,7 @@ import CategoriesSetting from '../../../components/CategoriesSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
 import ConsolidatedSetting from '../../../components/ConsolidatedSetting.js';
+import StockEvidenceSetting from '../../../components/StockEvidenceSetting.js';
 import CounterCashSetting from '../../../components/CounterCashSetting.js';
 import LogoSetting from '../../../components/LogoSetting.js';
 import KpiVisibilitySetting from '../../../components/KpiVisibilitySetting.js';
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <CounterCashSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <LogoSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ConsolidatedSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <StockEvidenceSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <MaskingSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <KpiVisibilitySetting lang={lang} />}
     </div>

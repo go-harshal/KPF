@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.94",
+    "version": "1.1.0-draft.95",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.94:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.95:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -8967,7 +8967,7 @@
         ],
         "operationId": "post_admin_inventory_adjustments",
         "summary": "Create adjustment draft",
-        "description": "Create adjustment draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Creates the adjustment waiting for approval (PENDING_APPROVAL). The contract has no submit or reject operation, so DRAFT and REJECTED are not reachable (D-0115); the status parameter, if sent, must be PENDING_APPROVAL. The approver can never be the creator.",
+        "description": "Create adjustment draft. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Creates the adjustment waiting for approval (PENDING_APPROVAL). The contract has no submit or reject operation, so DRAFT and REJECTED are not reachable (D-0115); the status parameter, if sent, must be PENDING_APPROVAL. The approver can never be the creator. 422 EVIDENCE_REQUIRED when the setting STOCK_EVIDENCE says so and none is sent; 422 EVIDENCE_NOT_VALID or EVIDENCE_ALREADY_USED for a file that cannot be used.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -18707,7 +18707,7 @@
         ],
         "operationId": "patch_admin_settings_key",
         "summary": "Update configurable settings",
-        "description": "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2).",
+        "description": "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -21596,6 +21596,9 @@
           "IMPORT_FILE": [
             "imports"
           ],
+          "STOCK_EVIDENCE": [
+            "inventory"
+          ],
           "INVOICE": [
             "invoices"
           ]
@@ -21735,6 +21738,9 @@
             ],
             "IMPORT_FILE": [
               "imports"
+            ],
+            "STOCK_EVIDENCE": [
+              "inventory"
             ],
             "INVOICE": [
               "invoices"
@@ -21887,6 +21893,9 @@
             ],
             "IMPORT_FILE": [
               "imports"
+            ],
+            "STOCK_EVIDENCE": [
+              "inventory"
             ],
             "INVOICE": [
               "invoices"
@@ -25664,6 +25673,9 @@
             "IMPORT_FILE": [
               "imports"
             ],
+            "STOCK_EVIDENCE": [
+              "inventory"
+            ],
             "INVOICE": [
               "invoices"
             ]
@@ -25676,7 +25688,7 @@
         ],
         "operationId": "get_assets_id_content",
         "summary": "Read a stored picture",
-        "description": "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff. A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download.",
+        "description": "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff. A photograph behind a stock adjustment is served only to management users who may read stock. A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download.",
         "parameters": [
           {
             "name": "id",
@@ -33598,9 +33610,13 @@
           },
           "evidenceAssetIds": {
             "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
             "items": {
-              "type": "string"
-            }
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "description": "Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment."
           },
           "category": {
             "type": "string",
@@ -34808,7 +34824,8 @@
               "PROFILE_IMAGE",
               "TICKET_ATTACHMENT",
               "IMPORT_FILE",
-              "INVOICE"
+              "INVOICE",
+              "STOCK_EVIDENCE"
             ]
           }
         },
@@ -39753,6 +39770,13 @@
               "STOCK_ISSUE"
             ],
             "description": "Why the stock changes. WASTAGE and STOCK_ISSUE only remove stock. Absent means ADJUSTMENT."
+          },
+          "evidenceAssetIds": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false

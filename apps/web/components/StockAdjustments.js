@@ -5,10 +5,13 @@
 // the stock below zero when it is approved, not when it is asked.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, query } from '../lib/api-client.js';
+import { adPictureUrl } from '../lib/ad-display.js';
+import { fill } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
 import { loadAll } from '../lib/lookups.js';
 import { indexProducts, productLabel, quantityText } from '../lib/product-names.js';
 import { activeVariants, checkAdjustmentForm, hasVariants, stockProducts } from '../lib/stock-entry.js';
+import PictureUpload from './PictureUpload.js';
 import StockNav from './StockNav.js';
 
 const PAGE = 25;
@@ -17,6 +20,16 @@ const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 const CATEGORIES = ['ADJUSTMENT', 'WASTAGE', 'STOCK_ISSUE'];
 const EMPTY = { productId: '', variantId: '', category: 'ADJUSTMENT', quantityDelta: '', reason: '' };
+const MAX_EVIDENCE = 5;
+
+/** The photographs behind a request, served by the API through the portal. A dash when there is none. */
+function Photos({ t, ids, large = false }) {
+  if (!ids?.length) return '-';
+  return ids.map((id, i) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={id} className={large ? 'banner-preview' : 'ad-thumb'} src={adPictureUrl(id)} alt={fill(t.sa_evidenceAlt, { n: i + 1 })} />
+  ));
+}
 
 export default function StockAdjustments({ lang, canCreate = false, canDecide = false }) {
   const t = messages[lang];
@@ -27,6 +40,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
   const [next, setNext] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | failed
   const [form, setForm] = useState(EMPTY);
+  const [evidence, setEvidence] = useState([]); // ids of the accepted photographs for the request being typed
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
@@ -93,6 +107,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
     e.preventDefault();
     const { body, problems: found } = checkAdjustmentForm(form, product, precision);
     if (found.length > 0) return setProblems(found);
+    if (evidence.length > 0) body.evidenceAssetIds = evidence;
     setBusy(true);
     setProblems([]);
     const sig = JSON.stringify(body);
@@ -102,6 +117,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
     if (res.ok) {
       attempt.current = { sig: '', key: '' };
       setForm(EMPTY);
+      setEvidence([]);
       setResult('asked');
       if (status === 'PENDING_APPROVAL') refresh();
     } else if (res.status === 422) {
@@ -202,6 +218,37 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             {t.sr_reason}
             <textarea value={form.reason} onChange={set('reason')} rows={2} maxLength={500} />
           </label>
+          <fieldset className="field">
+            <legend>{t.sa_evidence}</legend>
+            <p className="table-note">{t.sa_evidenceHelp}</p>
+            {evidence.length < MAX_EVIDENCE && (
+              <PictureUpload
+                lang={lang}
+                id="sa-evidence"
+                purpose="STOCK_EVIDENCE"
+                assetId=""
+                onUploaded={(id) => {
+                  setProblems([]);
+                  setResult('');
+                  setEvidence((ids) => [...ids, id].slice(0, MAX_EVIDENCE));
+                }}
+              />
+            )}
+            {evidence.map((id, i) => (
+              <p key={id} className="actions">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="ad-thumb" src={adPictureUrl(id)} alt={fill(t.sa_evidenceAlt, { n: i + 1 })} />
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={() => setEvidence((ids) => ids.filter((x) => x !== id))}
+                  disabled={busy}
+                >
+                  {fill(t.sa_evidenceRemove, { n: i + 1 })}
+                </button>
+              </p>
+            ))}
+          </fieldset>
           {problems.length > 0 && !approving && (
             <div role="alert">
               <ul className="reasons">
@@ -272,6 +319,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
                 <th scope="col">{t.sa_kind}</th>
                 <th scope="col">{t.sa_colChange}</th>
                 <th scope="col">{t.sr_reason}</th>
+                <th scope="col">{t.sa_evidence}</th>
                 <th scope="col">{t.sa_colAskedBy}</th>
                 <th scope="col">{t.users_status}</th>
                 {canDecide && <th scope="col">{t.prc_col_actions}</th>}
@@ -286,6 +334,9 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
                     {quantityText(a.quantityDelta, lang)} {a.unitCode}
                   </td>
                   <td>{a.reason}</td>
+                  <td>
+                    <Photos t={t} ids={a.evidenceAssetIds} />
+                  </td>
                   <td>{a.createdBy?.displayName ?? '-'}</td>
                   <td>
                     {t[`sa_status_${a.status}`] ?? a.status}
@@ -332,6 +383,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
             {productLabel(index, approving.productId, approving.variantId, lang).name}: {quantityText(approving.quantityDelta, lang)}{' '}
             {approving.unitCode}
           </p>
+          {approving.evidenceAssetIds?.length > 0 && <Photos t={t} ids={approving.evidenceAssetIds} large />}
           <p>{t.sa_approveHelp}</p>
           <label>
             {t.sa_note}

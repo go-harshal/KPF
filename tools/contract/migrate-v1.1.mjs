@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.94';
+d.info.version = '1.1.0-draft.95';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4321,6 +4321,27 @@ note('N84 draft.93: sales report breakdown by variant and by pricing class (D-03
 
 // N85 draft.94 (D-0311): recording the actual weight is the Super Admin's alone (PRD 10.4)
 note('N85 draft.94: POST /admin/orders/{id}/set-actual-quantity is for the Super Admin only (PRD 10.4; D-0006, D-0311)');
+// ---------------------------------------------------------------- draft.95: photographs behind a stock adjustment (PRD 11.4; D-0313)
+for (const path of ['/assets/upload-intents', '/admin/assets/upload-intents']) {
+  const body = d.paths[path].post.requestBody.content['application/json'].schema;
+  const target = body.$ref ? S[body.$ref.split('/').pop()] : body;
+  if (!target.properties.purpose.enum.includes('STOCK_EVIDENCE')) target.properties.purpose.enum.push('STOCK_EVIDENCE');
+}
+S.StockAdjustmentRequest.properties.evidenceAssetIds = {
+  type: 'array',
+  maxItems: 5,
+  uniqueItems: true,
+  items: { type: 'string', pattern: '^[a-f0-9]{24}$' },
+  description: 'Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.',
+};
+S.StockAdjustmentResource.properties.evidenceAssetIds = { type: 'array', maxItems: 5, items: { type: 'string' } };
+d.paths['/admin/inventory/adjustments'].post.description +=
+  ' 422 EVIDENCE_REQUIRED when the setting STOCK_EVIDENCE says so and none is sent; 422 EVIDENCE_NOT_VALID or EVIDENCE_ALREADY_USED for a file that cannot be used.';
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional.';
+d.paths['/assets/{id}/content'].get.description +=
+  ' A photograph behind a stock adjustment is served only to management users who may read stock.';
+note('N86 draft.95: upload purpose STOCK_EVIDENCE, the setting of the same name, and evidenceAssetIds on adjustments (D-0313)');
 
 const az = annotateAuthz(d);
 note(
@@ -4770,7 +4791,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.94:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.95:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -125,7 +125,7 @@ you start taking sign-ups.
 
 - **Opening stock**: first enter and confirm the farm location, then post the quantity per product (or load it from a file).
 - **Record a stock receipt** when goods come in.
-- **Stock adjustments**: ask with a reason; another person approves. **Stock counts**: record what you find, submit, reconcile.
+- **Stock adjustments**: ask with a reason, and up to 5 photographs; another person approves. The Super Admin can make a photograph compulsory in Settings (Photographs for stock adjustments). **Stock counts**: record what you find, submit, reconcile.
 - The low-stock number is in **Settings**.
 
 **Wastage and stock issue:** on **Stock → Adjustments**, choose the kind, write the amount with a minus sign and the reason. A second

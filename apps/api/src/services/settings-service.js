@@ -89,6 +89,14 @@ const KEYS = Object.freeze({
       return { enabled: value.enabled };
     },
   }),
+  // PRD 11.4 (D-0313): whether a stock adjustment must carry a photograph. Optional until the Super Admin says otherwise.
+  STOCK_EVIDENCE: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'required' || typeof value.required !== 'boolean') throw 'FIELDS_NOT_ALLOWED';
+      return { required: value.required };
+    },
+  }),
   COUNTER_CASH: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
     clean(value) {

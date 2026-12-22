@@ -845,3 +845,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Fixed: the General Manager could record the actual weight, against PRD 10.4 (D-0311; contract draft.94). CI result pending.
 
 2026-12-23: Fixed: the General Manager could set tax codes and GST rates, against PRD 10.6 and 25 (D-0312). Fixed a test that failed by chance on random ids. CI result pending.
+
+2026-12-23: Stock adjustments now carry photographs, checked by the server, with a Super Admin switch that requires one (D-0313; contract draft.95). CI result pending.

@@ -358,6 +358,14 @@ export function createAuthorizer({
       return wrap(allow({ fn: 'tickets', level: 'read', scope: 'CAPABILITY_ONLY', basis: gr.basis, src: gr.src, filter: null }));
     }
 
+    if (op.readByPurpose && ctx.resource?.purpose === 'STOCK_EVIDENCE') {
+      // A photograph behind a stock adjustment: whoever may read stock (D-0313), not whoever may read the catalogue.
+      if (explicitlyDenied(mp, 'inventory', 'read')) return wrap(deny(DENY.EXPLICIT_DENY, 'Access to inventory.read has been withdrawn.'));
+      const gr = candidateGrants(mp, 'inventory', 'read')[0];
+      if (!gr) return wrap(deny(DENY.NO_GRANT, `Role ${mp.role} has no read access to stock.`));
+      return wrap(allow({ fn: 'inventory', level: 'read', scope: 'CAPABILITY_ONLY', basis: gr.basis, src: gr.src, filter: null }));
+    }
+
     if (op.uploadOwner) {
       // Completing an upload: only the management user who started it, and only while its role may still upload that purpose.
       const own = ownership(mp, { owned: true }, ctx);

@@ -1323,3 +1323,11 @@ place at a time, lowest level first.
 **Decision (mine).** The API refuses (403 TAX_NEEDS_SUPER_ADMIN) a product create or edit by anyone else that adds, changes or removes either field; editing other fields with the tax fields unchanged still works. The portal shows the two boxes read-only to others. The General Manager still creates and publishes products, but a new one cannot be published until the Super Admin has entered the tax fields.
 
 **For the owner.** 6.6 allows "permitted product management" without saying whether tax is included. If the General Manager should enter tax codes, say so and 10.6 and 25 need to change with it.
+
+## D-0313 — Photographs behind stock adjustments (2026-12-23)
+
+**Found.** PRD 11.4 says supporting evidence for an adjustment is optional or configurable by the Super Admin. The portal had no way to attach any, and the API stored whatever 24-character id it was sent without checking that such a file existed.
+
+**Decision (mine).** A new upload purpose STOCK_EVIDENCE (JPEG, PNG or WebP, 5 MB), sent by whoever may ask for an adjustment (Super Admin, General Manager). An adjustment takes up to 5, each finished, sent by the person asking and used by no other adjustment. Those who may read stock (including the Assistant Manager) see them; Marketing and customers do not. A Super Admin switch (setting STOCK_EVIDENCE) makes one compulsory; it is off until switched on. Contract draft.95.
+
+**Not covered.** PDF documents as evidence; evidence on stock counts and receipts; evidence on ledger or cash entries (still refused). An accepted photograph that is never attached to a request stays in storage.

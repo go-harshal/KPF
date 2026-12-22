@@ -18,7 +18,9 @@ import {
   LOCATION_CODE,
   STOCK_ADJUSTMENTS,
 } from '../db/inventory.js';
+import { FILE_ASSETS } from '../db/assets.js';
 import { PRODUCTS, UNITS } from '../db/catalogue.js';
+import { SETTINGS } from '../db/settings.js';
 import { updateVersioned } from '../db/version.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
@@ -98,6 +100,7 @@ export const toAdjustmentResource = (a) => ({
   reason: a.reason,
   category: a.category ?? 'ADJUSTMENT',
   status: a.status,
+  ...(a.evidenceAssetIds?.length ? { evidenceAssetIds: a.evidenceAssetIds.map(String) } : {}),
   createdBy: actorResource(a.createdBy),
   ...(a.approvedBy ? { approvedBy: actorResource(a.approvedBy) } : {}),
   ...(a.postedAt ? { postedAt: iso(a.postedAt) } : {}),
@@ -282,6 +285,29 @@ export function createInventoryService({ client, db, clock = () => new Date() })
     }
   }
 
+  // PRD 11.4 (D-0313). Each photograph must have passed the upload checks as stock evidence, have been sent by the person asking, and
+  // belong to no other adjustment. Touching the file makes two requests for the same photograph collide, so only one can use it.
+  async function checkEvidence(ids, actor, at, session) {
+    const refuse = (code) => validation([{ path: 'evidenceAssetIds', message: code }]);
+    if (ids.length === 0) {
+      const rule = await db.collection(SETTINGS).findOne({ key: 'STOCK_EVIDENCE' }, { session });
+      if (rule?.value.required === true) throw refuse('EVIDENCE_REQUIRED');
+      return;
+    }
+    for (const id of ids) {
+      const file = await db
+        .collection(FILE_ASSETS)
+        .updateOne(
+          { _id: new ObjectId(id), purpose: 'STOCK_EVIDENCE', status: 'AVAILABLE', ownerId: new ObjectId(String(actor.id)) },
+          { $set: { updatedAt: at } },
+          { session },
+        );
+      if (file.matchedCount !== 1) throw refuse('EVIDENCE_NOT_VALID');
+      if (await adjustments.findOne({ evidenceAssetIds: new ObjectId(id) }, { session, projection: { _id: 1 } }))
+        throw refuse('EVIDENCE_ALREADY_USED');
+    }
+  }
+
   async function createAdjustment({ body, query = {}, actor, idempotencyKey, ip, requestId }) {
     const idem = parseIdempotencyKey(idempotencyKey);
     if (query.status !== undefined && query.status !== 'PENDING_APPROVAL')
@@ -299,6 +325,7 @@ export function createInventoryService({ client, db, clock = () => new Date() })
       },
       async (session) => {
         const at = clock();
+        await checkEvidence(value.evidenceAssetIds, actor, at, session);
         const doc = {
           locationCode: LOCATION_CODE,
           productId: item.productId,

@@ -292,7 +292,23 @@ def stock(page, watch, state):
     watch.problems = [p for p in watch.problems if '403' not in p]
     expect_clean(page, watch, 'opening stock')
     page.screenshot(path='/tmp/e2e-stock.png', full_page=True)
+    adjustment_with_photo(page, watch, state)
     price_import(page, watch, state)
+
+def adjustment_with_photo(page, watch, state):
+    """PRD 11.4 (D-0313): a stock change is asked for with a photograph, and the photograph shows with the request."""
+    page.goto(f'{WEB}/portal/inventory/adjustments'); settle(page)
+    page.select_option('main form select', label='Egg tray (30) (EGG-TRAY)')
+    page.get_by_label(re.compile('^Change in quantity')).fill('-1')
+    page.locator('main form textarea').fill('End-to-end: one tray broken')
+    page.set_input_files('#sa-evidence', str(ROOT / 'apps/web/app/icon.png'))
+    page.wait_for_selector('main form img.ad-thumb')
+    button(page, 'Ask for approval')
+    page.wait_for_selector('main table img.ad-thumb')
+    shown = page.locator('main table img.ad-thumb').first
+    page.wait_for_function('el => el.complete && el.naturalWidth > 0', arg=shown.element_handle())
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'stock adjustment with a photograph')
 
 def price_import(page, watch, state):
     page.goto(f'{WEB}/portal/data'); settle(page)

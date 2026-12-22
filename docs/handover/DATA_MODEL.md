@@ -1435,7 +1435,7 @@ Uploaded files: owner, purpose, type, checksum, scan result.
 |---|---|---|
 | ownerId | objectId | yes |
 | ownerType | `CUSTOMER`, `MANAGEMENT` | yes |
-| purpose | `PRODUCT_IMAGE`, `AD_BANNER`, `BRAND_LOGO`, `PROFILE_IMAGE`, `TICKET_ATTACHMENT`, `IMPORT_FILE`, `INVOICE` | yes |
+| purpose | `PRODUCT_IMAGE`, `AD_BANNER`, `BRAND_LOGO`, `PROFILE_IMAGE`, `TICKET_ATTACHMENT`, `IMPORT_FILE`, `INVOICE`, `STOCK_EVIDENCE` | yes |
 | displayName | string | yes |
 | declaredType | string | yes |
 | declaredSize | int | yes |
