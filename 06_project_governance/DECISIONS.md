@@ -1275,3 +1275,11 @@ place at a time, lowest level first.
 **Decision (mine).** An operator check (`apps/api/scripts/check-scanner.js`) asks the running daemon about a clean file, a 20 MB file and the standard harmless test string. A CI job runs it against the `clamav/clamav:stable` image, and the runbook runs it on the server. Here it passed against ClamAV 1.5.5 with a one-entry test signature database (the official signatures cannot be downloaded from this workspace).
 
 **Not covered.** The check does not send a file through the app's own upload path with the daemon running, and it does not watch whether signatures stay up to date.
+
+## D-0307 — The database refuses changes to evidence records (2026-12-23)
+
+**Requirement.** Blueprint 5.3.12 and SEC-005: audit evidence cannot be changed or deleted, by the application or through it.
+
+**Decision (mine).** An optional, recommended setup: the running application uses a database user whose only role (`kpfApp`, `apps/api/src/db/app-role.js`) can add to and read ten evidence collections (audit, consent, both ledgers' entries, stock movements, payment events, ticket messages, price history, catalogue and page versions) but not change or remove them. A stronger account (`MONGODB_MIGRATE_URI`) is used only to create collections and to restore; the running API and worker never receive it. To make this possible, ledger posting now reads then inserts instead of an upsert, and the worker no longer builds collections when it starts. CI runs the whole end-to-end journey under this role.
+
+**Not covered.** It is not on by itself: the owner (or whoever deploys) makes the role and the user. On Atlas the role must be updated by hand after an update that adds collections. A database administrator can still change anything; there is no tamper detection (hash chain or external copy). The integration tests do not run under the role.

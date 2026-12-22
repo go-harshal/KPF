@@ -4,7 +4,6 @@
 import { uploadPolicy } from '@kpf/shared';
 import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
-import { ensureCollections } from '../db/indexes.js';
 import { createCaptureTransport } from '../email/outbox.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
@@ -49,7 +48,8 @@ if (env.emailTransport === 'smtp') {
   transport = createCaptureTransport();
 }
 const { client, db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-worker' });
-await ensureCollections(db);
+// Collections and indexes are made by the migrate step (scripts/ensure-collections.js), never here: the worker's database account
+// may not have the right to (db/app-role.js).
 
 // The worker must see the same private directory as the API (a shared volume), because it deletes abandoned files.
 const storage = createFileStorage({ rootDir: env.assetStorageDir });

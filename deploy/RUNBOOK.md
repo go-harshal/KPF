@@ -44,6 +44,23 @@ It must end with "The scanner works."
 The setup token is printed once and expires in one hour. Open `https://YOUR-DOMAIN/setup`, enter it, set the password and add the
 authenticator app.
 
+## Limit what the application may change (recommended)
+
+The application never changes or deletes audit, consent, ledger, stock-movement or price-history records. This makes the
+database itself refuse it, so a fault or an attacker in the application cannot either.
+
+1. Make the role `kpfApp`.
+   - Atlas: `docker compose run --rm migrate node apps/api/scripts/database-role.js` prints one `atlas` command line; run it
+     with the Atlas command line tool.
+   - Your own server: put the administrator connection string in `.env` as `MONGODB_MIGRATE_URI`, then
+     `docker compose run --rm migrate node apps/api/scripts/database-role.js --apply`
+2. Make a database user with only that role, with a long random password.
+3. In `.env`: `MONGODB_MIGRATE_URI` = the old, stronger connection string; `MONGODB_URI` = the new user's. Then
+   `docker compose up -d` and sign in once to check.
+
+**After an update that adds collections** the role must learn them, or the new feature answers with an error. On your own
+server this happens by itself when the stack starts. On Atlas, run the printed command again with `update` instead of `create`.
+
 ## Load the served places
 
 Registration refuses every address until the location list is loaded. Prepare the CSV as `docs/GEOGRAPHY_IMPORT.md` describes, then:
@@ -135,8 +152,8 @@ Test this once before launch, into a new database name.
 1. In `.env` set `MONGODB_DB` to a new, empty database (for example `kpf_restored`). The tool refuses one that holds data.
 2. Check the copy, then restore it:
 
-       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/restore-database.js --from /backups/2027-01-31
-       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/restore-database.js --from /backups/2027-01-31 --yes
+       docker compose run --rm -v "$PWD/backups:/backups" migrate node apps/api/scripts/restore-database.js --from /backups/2027-01-31
+       docker compose run --rm -v "$PWD/backups:/backups" migrate node apps/api/scripts/restore-database.js --from /backups/2027-01-31 --yes
 
 3. Uploaded files, into an empty volume:
 

@@ -28,6 +28,9 @@ on a real iPhone.
 
     MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' tools/e2e/ci.sh
 
+With a server that enforces access control, add `E2E_LEAST_PRIVILEGE=1` and give `MONGODB_URI` an administrator: the API and the
+worker then run with only the application's database role (`apps/api/src/db/app-role.js`), as CI does.
+
 It takes about nine minutes, much of it waiting for the price rule, coupon and advertisement to start (none can be published with a
 start in the past).
 

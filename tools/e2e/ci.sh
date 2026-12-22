@@ -25,11 +25,16 @@ cleanup() {
 trap cleanup EXIT
 
 node tools/e2e/reset.mjs
+node apps/api/scripts/ensure-collections.js >"$WORK/ensure.log"
+# With E2E_LEAST_PRIVILEGE=1 (a server that enforces access control) the API and the worker get only the application's database role,
+# so a feature that would change an evidence collection, or uses one the role does not list, fails here.
+APP_URI="$MONGODB_URI"
+if [ "${E2E_LEAST_PRIVILEGE:-}" = 1 ]; then APP_URI="$(node tools/e2e/app-user.mjs)"; fi
 node tools/e2e/smtp-catcher.mjs >"$WORK/mail.log" 2>&1 &
 pids+=($!)
-node apps/api/src/server.js >"$WORK/api.log" 2>&1 &
+MONGODB_URI="$APP_URI" node apps/api/src/server.js >"$WORK/api.log" 2>&1 &
 pids+=($!)
-node apps/api/src/worker/run.js >"$WORK/worker.log" 2>&1 &
+MONGODB_URI="$APP_URI" node apps/api/src/worker/run.js >"$WORK/worker.log" 2>&1 &
 pids+=($!)
 env -u NODE_ENV npm run web:build >"$WORK/webbuild.log" 2>&1
 rm -f apps/web/AGENTS.md

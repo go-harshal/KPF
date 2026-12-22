@@ -203,7 +203,10 @@ test('audit: no update or delete path exists in the module or anywhere else in s
   const mutators =
     /\.(updateOne|updateMany|replaceOne|deleteOne|deleteMany|findOneAndUpdate|findOneAndDelete|findOneAndReplace|bulkWrite|drop|rename)\s*\(/;
   assert.doesNotMatch(fs.readFileSync(auditFile, 'utf8'), mutators, 'audit.js must only insert');
-  for (const f of files.filter((f) => f !== auditFile)) {
+  // the database role names the collection to say the application may only add to it; it must not be able to do anything else
+  const roleFile = path.join(src, 'db/app-role.js');
+  assert.doesNotMatch(fs.readFileSync(roleFile, 'utf8'), mutators, 'app-role.js must only describe rights');
+  for (const f of files.filter((f) => f !== auditFile && f !== roleFile)) {
     assert.doesNotMatch(
       fs.readFileSync(f, 'utf8'),
       /auditEvents|AUDIT_COLLECTION/,

@@ -18,7 +18,7 @@ try {
   if (!values.yes) console.log('nothing was changed. Add --yes to restore into an empty database.');
   else {
     const env = loadEnv();
-    const { db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb });
+    const { db, close } = await connect({ uri: process.env.MONGODB_MIGRATE_URI || env.mongodbUri, dbName: env.mongodbDb });
     try {
       await restoreDatabase({ db, dir: values.from });
       console.log(`restored into the database ${db.databaseName}`);

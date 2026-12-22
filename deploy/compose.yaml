@@ -35,6 +35,10 @@ services:
 
   api:
     <<: *api
+    # the running application never holds the stronger database account (RUNBOOK.md, "Limit what the application may change")
+    environment:
+      <<: *api-env
+      MONGODB_MIGRATE_URI: ''
     restart: unless-stopped
     depends_on:
       migrate:
@@ -48,6 +52,9 @@ services:
   worker:
     <<: *api
     command: ['node', 'apps/api/src/worker/run.js']
+    environment:
+      <<: *api-env
+      MONGODB_MIGRATE_URI: ''
     restart: unless-stopped
     depends_on:
       migrate:

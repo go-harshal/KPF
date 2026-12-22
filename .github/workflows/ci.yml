@@ -134,12 +134,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Start a single-node MongoDB replica set (test only, no real data)
+      - name: Start a single-node MongoDB replica set with access control (test only, no real data)
+        # access control on, so the journey runs with the application's least-privilege database role (tools/e2e/app-user.mjs)
         run: |
-          docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          openssl rand -base64 756 > "$RUNNER_TEMP/mongo-key"
+          chmod 400 "$RUNNER_TEMP/mongo-key" && sudo chown 999:999 "$RUNNER_TEMP/mongo-key"
+          docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 -v "$RUNNER_TEMP/mongo-key:/etc/mongo-key:ro" \
+            mongo:8.0 --replSet rs0 --bind_ip_all --keyFile /etc/mongo-key
           for i in $(seq 1 30); do docker exec kpf-mongo mongosh --quiet --eval 'db.hello().ok' >/dev/null 2>&1 && break; sleep 2; done
           docker exec kpf-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
           for i in $(seq 1 30); do [ "$(docker exec kpf-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 2; done
+          # made for this run only; the first user of a secured server can be created from inside it
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          docker exec -e P="$password" kpf-mongo mongosh --quiet --eval 'db.getSiblingDB("admin").createUser({user:"ci",pwd:process.env.P,roles:["root"]})'
+          echo "MONGODB_URI=mongodb://ci:$password@127.0.0.1:27017/?replicaSet=rs0&directConnection=true&authSource=admin" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm ci --prefix apps/mobile
       - run: pip install playwright==1.63.0
@@ -149,4 +158,5 @@ jobs:
       - run: tools/e2e/ci.sh
         env:
           E2E_ENGINES: webkit firefox
+          E2E_LEAST_PRIVILEGE: '1'
           SHOTS: ${{ runner.temp }}/e2e-shots

@@ -23,24 +23,28 @@ async function post(db, session, order, { entryType, side, amountPaise, sourceTy
     at,
     session,
   });
-  await db.collection(LEDGER_ENTRIES).updateOne(
-    { sourceType, sourceId, entryType },
+  // Read, then insert: an upsert would need the right to change entries, which the application's database role does not have
+  // (db/app-role.js). The unique index on these three fields still refuses a second posting.
+  const entries = db.collection(LEDGER_ENTRIES);
+  if (await entries.findOne({ sourceType, sourceId, entryType }, { session, projection: { _id: 1 } })) return;
+  await entries.insertOne(
     {
-      $setOnInsert: {
-        _id: new ObjectId(),
-        accountId: account._id,
-        customerUserId: account.customerUserId,
-        side,
-        amountPaise: Number(amountPaise),
-        txnAt: at,
-        referenceType: 'ORDER',
-        referenceId: String(order._id),
-        description: order.orderNumber ?? null,
-        createdBy: null,
-        createdAt: at,
-      },
+      _id: new ObjectId(),
+      sourceType,
+      sourceId,
+      entryType,
+      accountId: account._id,
+      customerUserId: account.customerUserId,
+      side,
+      amountPaise: Number(amountPaise),
+      txnAt: at,
+      referenceType: 'ORDER',
+      referenceId: String(order._id),
+      description: order.orderNumber ?? null,
+      createdBy: null,
+      createdAt: at,
     },
-    { upsert: true, session },
+    { session },
   );
 }
 
