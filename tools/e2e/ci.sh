@@ -52,6 +52,8 @@ portal money
 portal content
 app register
 portal approve-customer
+E2E_EMAIL=second@kpf.test E2E_MOBILE='98765 00088' app register
+portal override-rejected
 portal wait-price
 app order
 portal approve-order

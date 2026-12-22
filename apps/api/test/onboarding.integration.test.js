@@ -513,6 +513,51 @@ describe('onboarding review and the customer own profile on a real replica set',
       );
     });
 
+    test('account details: the Super Admin corrects a rejected sign-up; SA and GM change mobile and business name (D-0269)', async () => {
+      const x = await newCustomer();
+      assert.equal((await decide('GENERAL_MANAGER', x.id, 'reject', { reason: REASON, expectedVersion: 1 })).status, 200);
+      const send = (role, id, body) =>
+        call('POST', `/admin/customers/${id}/account-details`, {
+          token: staff[role].token,
+          body: { reason: 'Customer showed their documents', ...body },
+        });
+      const version = async (id) => (await profiles().findOne({ userId: new ObjectId(id) })).version;
+      const address = { ...PLACE_IDS, addressLine1: '14 Corrected Road', landmark: 'Near the pond' };
+      let v = await version(x.id);
+      assert.equal((await send('ASSISTANT_MANAGER', x.id, { expectedVersion: v, businessName: 'Right Traders' })).status, 403);
+      assert.equal((await send('MARKETING', x.id, { expectedVersion: v, businessName: 'Right Traders' })).status, 403);
+      assert.equal((await send('GENERAL_MANAGER', x.id, { expectedVersion: v, address })).json.code, 'SUPER_ADMIN_ONLY');
+      assert.equal((await send('SUPER_ADMIN', x.id, { expectedVersion: v })).status, 422, 'nothing to change');
+      assert.equal((await send('SUPER_ADMIN', x.id, { expectedVersion: v + 1, businessName: 'Right Traders' })).status, 412);
+      const taken = x.body.mobile === '9000000001' ? '9000000002' : '9000000001';
+      const newMobile = mobile();
+      const done = await send('SUPER_ADMIN', x.id, { expectedVersion: v, businessName: 'Right Traders', mobile: newMobile, address });
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal(done.json.data.businessName, 'Right Traders');
+      assert.equal(done.json.data.addresses[0].addressLine1, '14 Corrected Road');
+      assert.equal(done.json.data.addresses[0].businessName, 'Right Traders');
+      assert.equal((await call('GET', '/customers/me', { token: x.token })).status, 401, 'signed out after a mobile change');
+      const login = await call('POST', '/auth/login', { body: { identifier: newMobile, password: PASSWORD, deviceName: 'phone' } });
+      assert.equal(login.status, 200, 'signs in with the new number');
+      const [event] = await audit('customer.account_details.correct', x.id);
+      assert.equal(JSON.stringify(event).includes(newMobile), false, 'the number is masked in the audit log');
+      assert.equal(event.reason, 'Customer showed their documents');
+
+      const other = await newCustomer();
+      v = await version(x.id);
+      assert.equal((await send('SUPER_ADMIN', x.id, { expectedVersion: v, mobile: other.body.mobile })).json.code, 'MOBILE_IN_USE');
+      const elsewhere = { ...address, pinCodeId: new ObjectId().toString() };
+      assert.equal((await send('SUPER_ADMIN', x.id, { expectedVersion: v, address: elsewhere })).status, 422, 'not a served place');
+      // an approved customer keeps their own addresses; taken is not used by anyone
+      assert.equal(
+        (await decide('SUPER_ADMIN', other.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 })).status,
+        200,
+      );
+      const ov = await version(other.id);
+      assert.equal((await send('SUPER_ADMIN', other.id, { expectedVersion: ov, address })).json.code, 'ADDRESS_ONLY_FOR_REJECTED');
+      assert.equal((await send('GENERAL_MANAGER', other.id, { expectedVersion: ov, mobile: taken })).status, 200);
+    });
+
     test('override: Super Admin only, with a recent sign-in, with a reason; it approves exactly what was asked', async () => {
       const body = { reason: 'Owner checked the documents in person', expectedVersion: 2 };
       assert.equal((await decide('GENERAL_MANAGER', c.id, 'override-approve', body)).status, 403, 'General Manager cannot override');

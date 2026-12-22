@@ -9,10 +9,12 @@ export const dynamic = 'force-dynamic';
 export default async function OnboardingPage({ params }) {
   const { id } = await params;
   const lang = await currentLanguage();
-  const canDecide = canOpen(await currentAccess(), 'onboardingApproval', ['decide']);
+  const access = await currentAccess();
+  const canDecide = canOpen(access, 'onboardingApproval', ['decide']);
+  const canOverride = canOpen(access, 'onboardingApproval', ['override']);
   return (
     <div lang={lang}>
-      <OnboardingDetail lang={lang} id={id} canDecide={canDecide} />
+      <OnboardingDetail lang={lang} id={id} canDecide={canDecide} canOverride={canOverride} />
     </div>
   );
 }

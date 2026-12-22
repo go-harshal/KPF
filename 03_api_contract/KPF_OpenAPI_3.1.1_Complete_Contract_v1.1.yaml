@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.72
+  version: 1.1.0-draft.73
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.72:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.73:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19847,6 +19847,80 @@ paths:
         GENERAL_MANAGER: ALL
       x-authz-conditions:
         - targetBelowActor
+  /admin/customers/{id}/account-details:
+    post:
+      tags:
+        - Administration
+      operationId: post_admin_customers_id_account_details
+      summary: Change details the customer cannot, or correct a rejected sign-up
+      description: Super Admin and General Manager change the mobile number or business name (the customer is signed out if the mobile changes). The Super Admin may correct the address of a REJECTED sign-up. 409 MOBILE_IN_USE; 412 if the record changed. The e-mail address is not changed here.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          description: Precondition failed; `If-Match` version does not match current record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerAccountDetailsRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: customers:write
+      x-record-scope: role-policy
+      x-audit-event:
+        name: customers.deactivate
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: endUsers
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
 components:
   securitySchemes:
     bearerAuth:
@@ -27782,6 +27856,59 @@ components:
         requestId:
           type: string
       additionalProperties: false
+    CustomerAccountDetailsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedVersion
+        - reason
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 500
+        mobile:
+          type: string
+          pattern: ^(\+91)?[0-9]{10}$
+        businessName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        address:
+          type: object
+          additionalProperties: false
+          description: Super Admin only, and only on a REJECTED sign-up.
+          required:
+            - stateId
+            - districtId
+            - talukaId
+            - villageCityId
+            - pinCodeId
+            - addressLine1
+          properties:
+            stateId:
+              type: string
+            districtId:
+              type: string
+            talukaId:
+              type: string
+            villageCityId:
+              type: string
+            pinCodeId:
+              type: string
+            addressLine1:
+              type: string
+              minLength: 3
+              maxLength: 200
+            addressLine2:
+              type: string
+              maxLength: 200
+            landmark:
+              type: string
+              maxLength: 150
     PublicAcknowledgement:
       type: object
       required:

@@ -747,8 +747,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0265 (2026-12-22).** Delete a staff account (contract 1.1.0-draft.69). CI run 51048969386 passed.
 
-**D-0266 (2026-12-22).** Delete a customer account, for accounts with nothing to keep (contract 1.1.0-draft.70, 267 operations). CI result pending.
+**D-0266 (2026-12-22).** Delete a customer account, for accounts with nothing to keep (contract 1.1.0-draft.70, 267 operations). CI run 51051039491 passed.
 
-**D-0267 (2026-12-22).** Support response and resolution targets (PRD 18.3; contract 1.1.0-draft.71). The Super Admin enters hours per priority in Settings; staff see due times and overdue labels on the ticket list and ticket. Nothing is built in, nothing escalates by itself. API ticket tests 11/11, web rule tests 5/5 and the browser subset ran locally. CI result pending.
+**D-0267 (2026-12-22).** Support response and resolution targets (PRD 18.3; contract 1.1.0-draft.71). The Super Admin enters hours per priority in Settings; staff see due times and overdue labels on the ticket list and ticket. Nothing is built in, nothing escalates by itself. API ticket tests 11/11, web rule tests 5/5 and the browser subset ran locally. CI run 51052915695 passed.
 
-**D-0268 (2026-12-22).** Restrictions on one staff member (PRD 6.3, 6.6; contract 1.1.0-draft.72, 269 operations): view only or no access per area, set on the staff account page. Extra grants beyond a role are not built. Restriction tests 5/5, dashboard 15/15, web 239 and the browser subset ran locally. CI result pending.
+**D-0268 (2026-12-22).** Restrictions on one staff member (PRD 6.3, 6.6; contract 1.1.0-draft.72, 269 operations): view only or no access per area, set on the staff account page. Extra grants beyond a role are not built. Restriction tests 5/5, dashboard 15/15, web 238 and the browser subset ran locally. CI result pending.
+
+**D-0269 (2026-12-22).** Staff can change a customer's mobile number and business name, the Super Admin can correct the address on a rejected sign-up, and the portal now has the Super Admin's "approve despite the rejection" button (PRD 7.4, 7.5; contract 1.1.0-draft.73, 270 operations). The e-mail address cannot be changed yet. Onboarding tests 49/49, web 242/0 and the browser subset (both new flows) ran locally. CI result pending.

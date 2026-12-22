@@ -411,6 +411,7 @@ def account(page, watch, state):
     expect_clean(page, watch, 'signed-in devices')
     staff_delete(page, watch, state)
     ticket_targets(page, watch, state)
+    account_details(page, watch, state)
 
 def staff_delete(page, watch, state):
     """PRD 7.6: a staff account is deactivated and then deleted for good."""
@@ -461,6 +462,37 @@ def ticket_targets(page, watch, state):
     page.goto(f'{WEB}/portal/tickets'); settle(page)
     watch.problems = [p for p in watch.problems if '404 GET /bff/api/admin/settings/' not in p]  # never saved = not set
     expect_clean(page, watch, 'ticket targets')
+
+def account_details(page, watch, state):
+    """PRD 7.5: staff change a business name, which the customer cannot do (D-0269)."""
+    page.goto(f'{WEB}/portal/customers'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, 'Change mobile or business name')
+    form = page.locator('form[aria-labelledby=cad-h]')
+    form.get_by_label('New business name').fill('Renamed Traders')
+    form.get_by_label('Reason').fill('Customer showed the new registration')
+    form.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('main >> text=Renamed Traders', timeout=15000)
+    watch.problems = [p for p in watch.problems if 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 POST' not in p]
+    expect_clean(page, watch, 'customer account details')
+
+def override_rejected(page, watch, state):
+    """PRD 6.6, 7.4: the Super Admin approves a rejected sign-up after all, with a reason and a fresh code (D-0269)."""
+    page.goto(f'{WEB}/portal/onboarding'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, 'Reject customer')
+    page.locator('main form textarea').fill('The business name does not match the papers')
+    button(page, 'Yes, reject')
+    step_up(page, state)
+    page.wait_for_selector('text=The registration was rejected.', timeout=15000)
+    button(page, 'Approve despite the rejection')
+    page.locator('main form textarea').fill('The customer showed the right papers at the counter')
+    button(page, 'Yes, approve')
+    step_up(page, state)
+    page.wait_for_selector('text=The customer was approved.', timeout=15000)
+    watch.problems = [p for p in watch.problems if 'status of 403' not in p and '403 POST' not in p]
+    expect_clean(page, watch, 'rejected sign-up approved by the Super Admin')
 
 def assisted(browser, page, watch, state):
     """PRD 7.3: staff write a draft, the customer opens the one-time link on their own phone, confirms the email and submits; staff approve."""
@@ -711,6 +743,8 @@ def main(step):
                 def fill(pg):
                     pg.fill('#pr-password', NEW_PASSWORD); pg.fill('#pr-confirm', NEW_PASSWORD)
                 open_mail_link(browser, 'customer password reset page', '/account/reset-password', fill)
+            if step == 'override-rejected':
+                override_rejected(page, watch, state)
             if step == 'content':
                 content(page, watch)
             if step == 'approve-customer':

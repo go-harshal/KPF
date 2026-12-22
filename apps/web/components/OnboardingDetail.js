@@ -1,20 +1,22 @@
 'use client';
 // One registration waiting for review (screen A04, detail). Approve picks the customer types to allow, from the ones the customer
 // asked for; reject needs a reason the customer will see. The version read with the page and one Idempotency-Key per attempt go with
-// every decision. Super Admin's override of a rejection is not here yet: it needs a fresh sign-in check, which the portal lacks.
+// every decision. The Super Admin can approve a rejected sign-up after all (PRD 6.6, 7.4): it takes a reason and a fresh
+// authenticator code, and the details can be corrected on the customer page first (D-0269).
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
+import useStepUp from './use-step-up.js';
 
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function OnboardingDetail({ lang, id, canDecide = false }) {
+export default function OnboardingDetail({ lang, id, canDecide = false, canOverride = false }) {
   const t = messages[lang];
   const [reg, setReg] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
-  const [action, setAction] = useState(null); // null | approve | reject
+  const [action, setAction] = useState(null); // null | approve | reject | override
   const [types, setTypes] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,6 +24,7 @@ export default function OnboardingDetail({ lang, id, canDecide = false }) {
   const key = useRef(null);
   const panel = useRef(null);
   const note = useRef(null);
+  const { guard, panel: stepUp } = useStepUp(lang);
 
   useEffect(() => {
     let live = true;
@@ -59,28 +62,34 @@ export default function OnboardingDetail({ lang, id, canDecide = false }) {
   }
   const toggle = (ty) => setTypes((prev) => (prev.includes(ty) ? prev.filter((x) => x !== ty) : [...prev, ty]));
 
-  async function confirm(e) {
+  function confirm(e) {
     e.preventDefault();
     if (action === 'approve' && types.length === 0) return setResult('noTypes');
     if (action === 'approve' && text.length > 500) return setResult('remarksInvalid');
-    if (action === 'reject' && (text.trim().length < 5 || text.length > 1000)) return setResult('reasonInvalid');
+    if (action !== 'approve' && (text.trim().length < 5 || text.length > 1000)) return setResult('reasonInvalid');
     setBusy(true);
     const body =
       action === 'approve'
         ? { approvedCustomerTypes: types, expectedVersion: reg.version, ...(text.trim() ? { remarks: text.trim() } : {}) }
         : { reason: text.trim(), expectedVersion: reg.version };
-    const res = await apiSend('POST', `/admin/onboarding/${encodeURIComponent(id)}/${action}`, body, { idempotencyKey: key.current });
-    setBusy(false);
-    if (res.ok) {
-      setReg((prev) => ({ ...prev, ...res.data }));
-      setResult(action === 'approve' ? 'approved' : 'rejected');
-      key.current = null;
-      setAction(null);
-    } else if (res.status === 412) setResult('stale');
-    else if (res.status === 409) setResult('notAllowed');
-    else if (res.status === 403) setResult('denied');
-    else if (res.status === 422) setResult('invalid');
-    else setResult('failed'); // the same key is kept, so pressing confirm again cannot decide twice
+    const path = `/admin/onboarding/${encodeURIComponent(id)}/${action === 'override' ? 'override-approve' : action}`;
+    const idempotencyKey = key.current;
+    guard(
+      () => apiSend('POST', path, body, { idempotencyKey }),
+      (res) => {
+        setBusy(false);
+        if (res.ok) {
+          setReg((prev) => ({ ...prev, ...res.data }));
+          setResult(action === 'reject' ? 'rejected' : 'approved');
+          key.current = null;
+          setAction(null);
+        } else if (res.status === 412) setResult('stale');
+        else if (res.status === 409) setResult('notAllowed');
+        else if (res.status === 403) setResult(res.code === 'STEP_UP_CANCELLED' ? 'cancelled' : 'denied');
+        else if (res.status === 422) setResult('invalid');
+        else setResult('failed'); // the same key is kept, so pressing confirm again cannot decide twice
+      },
+    );
   }
 
   const fact = (label, value) => (
@@ -176,12 +185,20 @@ export default function OnboardingDetail({ lang, id, canDecide = false }) {
               </button>
             </div>
           )}
+          {canOverride && reg.status === 'REJECTED' && !action && (
+            <div className="actions">
+              <button type="button" onClick={() => begin('override')}>
+                {t.onbd_override}
+              </button>
+              <Link href={`/portal/customers/${encodeURIComponent(c.id)}`}>{t.onbd_correctFirst}</Link>
+            </div>
+          )}
           {action && (
             <form className="panel" onSubmit={confirm} noValidate>
               <h2 ref={panel} tabIndex={-1}>
-                {action === 'approve' ? t.onbd_approveTitle : t.onbd_rejectTitle}
+                {t[`onbd_${action}Title`]}
               </h2>
-              <p>{action === 'approve' ? t.onbd_approveHelp : t.onbd_rejectHelp}</p>
+              <p>{t[`onbd_${action}Help`]}</p>
               {action === 'approve' && (
                 <fieldset>
                   <legend>{t.onbd_allowTypes}</legend>
@@ -194,12 +211,12 @@ export default function OnboardingDetail({ lang, id, canDecide = false }) {
                 </fieldset>
               )}
               <label>
-                {action === 'approve' ? t.onbd_remarks : t.onbd_reasonLabel}
+                {action === 'approve' ? t.onbd_remarks : action === 'reject' ? t.onbd_reasonLabel : t.onbd_overrideReason}
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={action === 'approve' ? 500 : 1000} />
               </label>
               <div className="actions">
                 <button type="submit" disabled={busy} aria-disabled={busy}>
-                  {action === 'approve' ? t.onbd_approveConfirm : t.onbd_rejectConfirm}
+                  {t[`onbd_${action}Confirm`]}
                 </button>
                 <button type="button" className="button--secondary" onClick={cancel} disabled={busy}>
                   {t.od_cancel}
@@ -207,6 +224,7 @@ export default function OnboardingDetail({ lang, id, canDecide = false }) {
               </div>
             </form>
           )}
+          {stepUp}
           <p
             role={result === 'approved' || result === 'rejected' ? 'status' : 'alert'}
             ref={note}

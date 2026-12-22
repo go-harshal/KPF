@@ -38,6 +38,7 @@ import { createMongoRateLimiter } from './http/rate-limiter.js';
 import { createBodyValidators } from './http/validators.js';
 import { createAssetService } from './services/asset-service.js';
 import { createAuthService } from './services/auth-service.js';
+import { createCustomerCorrectionService } from './services/customer-correction-service.js';
 import { createBankNumberService } from './services/bank-number-service.js';
 import { createBootstrapService } from './services/bootstrap-service.js';
 import { createActivationIssuer } from './services/staff-activation.js';
@@ -230,6 +231,7 @@ export function buildApp({
       customerSelf,
       customerStatus,
       customerErasure: createCustomerErasureService({ client, db, storage, clock, log }),
+      customerCorrection: createCustomerCorrectionService({ client, db, geography: geography ?? geographyService, clock }),
       hiddenFrom,
     }),
     ...createAddressHandlers({ addressBook }),

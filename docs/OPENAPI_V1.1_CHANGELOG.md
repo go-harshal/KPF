@@ -377,3 +377,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - New: `GET` and `PUT /admin/users/{id}/permissions` (critical re-authentication on PUT).
 - `GET /me` may carry `restrictions`.
+
+## draft.73 (D-0269: account details and rejected sign-up correction)
+
+- New: `POST /admin/customers/{id}/account-details`.

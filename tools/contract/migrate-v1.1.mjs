@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.72';
+d.info.version = '1.1.0-draft.73';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3652,6 +3652,51 @@ note('N60 draft.71: ticket response and resolution targets; due and overdue fiel
   added.push('get_admin_users_id_permissions', 'put_admin_users_id_permissions');
 }
 note('N61 draft.72: new operations to read and replace the restrictions on a staff member; restrictions on GET /me (D-0268)');
+// Details a customer cannot change, and correcting a rejected sign-up (PRD 7.4, 7.5; D-0269).
+{
+  const text = (min, max) => ({ type: 'string', minLength: min, maxLength: max });
+  S.CustomerAccountDetailsRequest = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['expectedVersion', 'reason'],
+    properties: {
+      expectedVersion: { type: 'integer', minimum: 1 },
+      reason: text(5, 500),
+      mobile: { type: 'string', pattern: '^(\\+91)?[0-9]{10}$' },
+      businessName: text(2, 150),
+      address: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Super Admin only, and only on a REJECTED sign-up.',
+        required: ['stateId', 'districtId', 'talukaId', 'villageCityId', 'pinCodeId', 'addressLine1'],
+        properties: {
+          stateId: { type: 'string' },
+          districtId: { type: 'string' },
+          talukaId: { type: 'string' },
+          villageCityId: { type: 'string' },
+          pinCodeId: { type: 'string' },
+          addressLine1: text(3, 200),
+          addressLine2: { type: 'string', maxLength: 200 },
+          landmark: { type: 'string', maxLength: 150 },
+        },
+      },
+    },
+  };
+  const op = structuredClone(d.paths['/admin/customers/{id}/deactivate'].post);
+  op.operationId = 'post_admin_customers_id_account_details';
+  op.summary = 'Change details the customer cannot, or correct a rejected sign-up';
+  op.description =
+    'Super Admin and General Manager change the mobile number or business name (the customer is signed out if the mobile changes). The ' +
+    'Super Admin may correct the address of a REJECTED sign-up. 409 MOBILE_IN_USE; 412 if the record changed. The e-mail address is not ' +
+    'changed here.';
+  op.parameters = (op.parameters ?? []).filter((x) => !/If-Match|IfMatch|Idempotency/.test(x.$ref ?? x.name ?? ''));
+  op.requestBody = { required: true, content: { 'application/json': { schema: ref('CustomerAccountDetailsRequest') } } };
+  op.responses['200'] = structuredClone(d.paths['/admin/customers/{id}'].patch.responses['200']);
+  op['x-permission-action'] = 'customers:write';
+  d.paths['/admin/customers/{id}/account-details'] = { post: op };
+  added.push('post_admin_customers_id_account_details');
+}
+note('N62 draft.73: new operation post_admin_customers_id_account_details (D-0269)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4098,7 +4143,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.72:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.73:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

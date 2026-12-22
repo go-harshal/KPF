@@ -760,6 +760,14 @@ export const OPERATIONS = Object.freeze({
     fn: 'endUsers',
     level: 'write',
   },
+  post_admin_customers_id_account_details: {
+    m: 'POST',
+    p: '/admin/customers/{id}/account-details',
+    kind: 'management',
+    fn: 'endUsers',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_admin_customers_id_delete: {
     m: 'POST',
     p: '/admin/customers/{id}/delete',

@@ -15,7 +15,14 @@ export default async function CustomerPage({ params }) {
   const canDelete = canOpen(access, 'endUsers', ['delete']);
   return (
     <div lang={lang}>
-      <CustomerDetail lang={lang} id={id} canWrite={canWrite} canClassify={canClassify} canDelete={canDelete} />
+      <CustomerDetail
+        lang={lang}
+        id={id}
+        canWrite={canWrite}
+        canClassify={canClassify}
+        canDelete={canDelete}
+        isSuper={access.role === 'SUPER_ADMIN'}
+      />
     </div>
   );
 }

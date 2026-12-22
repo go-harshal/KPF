@@ -62,7 +62,14 @@ export function createOnboardingHandlers({ onboarding, hiddenFrom = async () => 
 
 // Staff view of customers (GET list, GET one, PATCH). The edit needs the engine to see the record only to refuse Marketing, which
 // has no write grant at all, so nothing is loaded for it. The version comes from If-Match (required; the contract's 428).
-export function createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus, customerErasure, hiddenFrom = async () => [] }) {
+export function createAdminCustomerHandlers({
+  onboarding,
+  customerSelf,
+  customerStatus,
+  customerErasure,
+  customerCorrection,
+  hiddenFrom = async () => [],
+}) {
   const status = (method) => ({
     handle: async ({ req, user, ip }) => {
       const r = await customerStatus[method]({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id });
@@ -99,6 +106,13 @@ export function createAdminCustomerHandlers({ onboarding, customerSelf, customer
         const scope = decision.filter ?? null;
         const { status, data, version } = await onboarding.getCustomer({ id: req.params.id, scope, viewer, ip, requestId: req.id });
         return { status, data, headers: { ETag: etagFor(version) } };
+      },
+    },
+    post_admin_customers_id_account_details: {
+      handle: async ({ req, user, ip }) => {
+        await customerCorrection.correct({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id });
+        const data = await onboarding.customerAfterEdit(new ObjectId(req.params.id));
+        return { status: 200, data, headers: { ETag: etagFor(data.version) } };
       },
     },
     patch_admin_customers_id: {
