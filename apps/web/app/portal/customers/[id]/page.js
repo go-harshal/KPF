@@ -12,9 +12,10 @@ export default async function CustomerPage({ params }) {
   const role = await currentRole();
   const canWrite = canOpen(role, 'endUsers', ['write']);
   const canClassify = canOpen(role, 'customerClassification', ['write']);
+  const canDelete = canOpen(role, 'endUsers', ['delete']);
   return (
     <div lang={lang}>
-      <CustomerDetail lang={lang} id={id} canWrite={canWrite} canClassify={canClassify} />
+      <CustomerDetail lang={lang} id={id} canWrite={canWrite} canClassify={canClassify} canDelete={canDelete} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.69
+  version: 1.1.0-draft.70
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.69:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.70:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18766,7 +18766,7 @@ paths:
         GENERAL_MANAGER: ALL
   /admin/customers/{id}/deactivate:
     post:
-      tags:
+      tags: &a34
         - Administration
       operationId: post_admin_customers_id_deactivate
       summary: Deactivate a customer account
@@ -19576,6 +19576,92 @@ paths:
         SUPER_ADMIN: ALL
         GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
+  /admin/customers/{id}/delete:
+    post:
+      tags: *a34
+      operationId: post_admin_customers_id_delete
+      summary: Delete a customer account permanently
+      description: Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use (409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and the audit log stay. Super Admin only.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedUserResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "412":
+          description: Precondition failed; `If-Match` version does not match current record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminDeleteRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
+      x-permission-action: customers:delete
+      x-record-scope: global
+      x-audit-event:
+        name: users.delete
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: endUsers
+      x-authz-level: delete
+      x-authz-scope:
+        SUPER_ADMIN: ALL
 components:
   securitySchemes:
     bearerAuth:
@@ -21603,16 +21689,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a38
+        challengeId: &a39
           type: string
-        methods: &a39
+        methods: &a40
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a40
+        expiresAt: &a41
           type: string
           format: date-time
       additionalProperties: false
@@ -22859,7 +22945,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a35
+        dateRange: &a36
           type: object
           required:
             - range
@@ -26238,7 +26324,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a34
+        routes: &a35
           type: array
           items:
             type: object
@@ -26272,7 +26358,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a34
+        routes: *a35
         expectedVersion:
           type: integer
           minimum: 0
@@ -27185,7 +27271,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a35
+        dateRange: *a36
         basis:
           type: string
           const: ORDER_DATE
@@ -27278,20 +27364,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a36
+        opened: &a37
           type: integer
           minimum: 0
-        resolved: *a36
-        openNow: *a36
-        escalatedNow: *a36
-        reopenedNow: *a36
-        awaitingFirstResponse: *a36
-        averageFirstResponseHours: &a37
+        resolved: *a37
+        openNow: *a37
+        escalatedNow: *a37
+        reopenedNow: *a37
+        awaitingFirstResponse: *a37
+        averageFirstResponseHours: &a38
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a37
+        averageResolutionHours: *a38
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -27311,7 +27397,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a36
+              count: *a37
         breakdown:
           type: array
           items:
@@ -27339,9 +27425,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a36
-              openNow: *a36
-              resolved: *a36
+              opened: *a37
+              openNow: *a37
+              resolved: *a37
       required:
         - from
         - to
@@ -27422,9 +27508,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a38
-        methods: *a39
-        expiresAt: *a40
+        challengeId: *a39
+        methods: *a40
+        expiresAt: *a41
         provisioning:
           type: object
           required:
@@ -27448,9 +27534,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a38
-        methods: *a39
-        expiresAt: *a40
+        challengeId: *a39
+        methods: *a40
+        expiresAt: *a41
         recoveryCodes:
           type: array
           minItems: 10

@@ -745,6 +745,14 @@ export const OPERATIONS = Object.freeze({
     fn: 'endUsers',
     level: 'write',
   },
+  post_admin_customers_id_delete: {
+    m: 'POST',
+    p: '/admin/customers/{id}/delete',
+    kind: 'management',
+    fn: 'endUsers',
+    level: 'delete',
+    stepUp: 'critical', // permanent (D-0266)
+  },
   post_admin_customers_id_reactivate: {
     m: 'POST',
     p: '/admin/customers/{id}/reactivate',

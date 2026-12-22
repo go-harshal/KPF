@@ -234,6 +234,19 @@ export async function purgeAbandonedUploads({ db, storage, hours = 24, clock = (
     await assets.updateOne({ _id: row._id, quarantineKey: row.quarantineKey }, { $set: { quarantineKey: null } });
     leftovers += 1;
   }
+  // Files of a deleted customer whose bytes could not be removed at the time (D-0266).
+  const erased = await assets
+    .find(
+      { status: 'REJECTED', rejectReason: 'OWNER_DELETED', $or: [{ storageKey: { $ne: null } }, { quarantineKey: { $ne: null } }] },
+      { projection: { _id: 1, storageKey: 1, quarantineKey: 1 }, limit: batchSize },
+    )
+    .toArray();
+  for (const row of erased) {
+    if (row.quarantineKey) await storage.remove('quarantine', row.quarantineKey);
+    if (row.storageKey) await storage.remove('assets', row.storageKey);
+    await assets.updateOne({ _id: row._id }, { $set: { storageKey: null, quarantineKey: null } });
+    leftovers += 1;
+  }
   const temporary = await storage.sweepTemp({ olderThanMs: 3600 * 1000, now: now.getTime() });
   if (expired + abandoned + leftovers + temporary > 0)
     await appendAuditEvent(

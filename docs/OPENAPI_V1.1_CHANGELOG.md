@@ -363,3 +363,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 ## draft.69 (D-0265: delete a staff account)
 
 - `POST /admin/users/{id}/delete` answers `DeletedUserResourceEnvelope` (`id`, `deletedAt`) instead of the user record, which no longer exists after deletion.
+
+## draft.70 (D-0266: delete a customer account)
+
+- New operation `POST /admin/customers/{id}/delete` (`post_admin_customers_id_delete`), 267 operations.

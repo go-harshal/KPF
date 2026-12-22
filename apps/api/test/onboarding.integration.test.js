@@ -1744,6 +1744,89 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('deleting a customer account (D-0266)', () => {
+    const remove = (who, id, body = { reason: 'asked to be deleted', confirmed: true }) =>
+      call('POST', `/admin/customers/${id}/delete`, { token: staff[who].token, body });
+    const approve = async (c) =>
+      assert.equal(
+        (await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 })).status,
+        200,
+      );
+    const deactivate = async (c) => {
+      const got = await call('GET', `/admin/customers/${c.id}`, { token: staff.SUPER_ADMIN.token });
+      const off = await call('POST', `/admin/customers/${c.id}/deactivate`, {
+        token: staff.SUPER_ADMIN.token,
+        headers: { 'If-Match': got.headers.get('etag') },
+        body: { expectedVersion: got.json.data.version, reason: 'asked to close' },
+      });
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+    };
+
+    test('only a closed account with nothing to keep is deleted; who they were is erased, consent and audit stay', async () => {
+      const c = await newCustomer();
+      await approve(c);
+      const userId = new ObjectId(c.id);
+      const early = await remove('SUPER_ADMIN', c.id);
+      assert.equal(early.status, 409, JSON.stringify(early.json));
+      assert.equal(early.json.code, 'STATUS_NOT_ALLOWED');
+      const filed = await call('POST', '/customers/me/privacy-requests', {
+        token: c.token,
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: { requestType: 'ERASURE', details: 'my words' },
+      });
+      assert.equal(filed.status, 201, JSON.stringify(filed.json));
+      await deactivate(c);
+      assert.equal((await remove('GENERAL_MANAGER', c.id)).status, 403, 'only Super Admin deletes');
+
+      await ctx.db.collection('tickets').insertOne({ customerUserId: userId }, { bypassDocumentValidation: true });
+      const kept = await remove('SUPER_ADMIN', c.id);
+      assert.equal(kept.status, 409, JSON.stringify(kept.json));
+      assert.equal(kept.json.code, 'CUSTOMER_HAS_RECORDS');
+      await ctx.db.collection('tickets').deleteMany({ customerUserId: userId });
+      await ctx.db.collection('privacyRequests').updateOne({ customerUserId: userId }, { $set: { legalHoldApplied: true } });
+      assert.equal((await remove('SUPER_ADMIN', c.id)).json.code, 'LEGAL_HOLD');
+      await ctx.db.collection('privacyRequests').updateMany({ customerUserId: userId }, { $set: { legalHoldApplied: false } });
+      assert.equal(await profiles().countDocuments({ userId }), 1, 'a refusal changes nothing');
+
+      const { insertedId: fileId } = await ctx.db.collection('fileAssets').insertOne({
+        ownerId: userId,
+        ownerType: 'CUSTOMER',
+        purpose: 'PROFILE_IMAGE',
+        displayName: 'my-face.jpg',
+        declaredType: 'image/jpeg',
+        declaredSize: 10,
+        maxBytes: 100,
+        status: 'AVAILABLE',
+        tokenHash: rand(32),
+        storageKey: rand(16),
+        expiresAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const gone = await remove('SUPER_ADMIN', c.id);
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      const row = await users().findOne({ _id: userId });
+      assert.equal(row.accountStatus, 'DELETED');
+      for (const key of ['email', 'emailKey', 'mobile', 'mobileKey']) assert.equal(row[key], undefined, key);
+      assert.equal(row.passwordHash, null);
+      assert.equal(await profiles().countDocuments({ userId }), 0);
+      const file = await ctx.db.collection('fileAssets').findOne({ _id: fileId });
+      assert.deepEqual([file.status, file.rejectReason, file.displayName, file.storageKey], ['REJECTED', 'OWNER_DELETED', 'deleted', null]);
+      assert.equal(await ctx.db.collection('customerAddresses').countDocuments({ customerUserId: userId }), 0);
+      assert.equal(await ctx.db.collection('authSessions').countDocuments({ userId }), 0);
+      assert.equal(await ctx.db.collection('emailOutbox').countDocuments({ to: c.email }), 0);
+      assert.equal(await ctx.db.collection('consentRecords').countDocuments({ userId }), 1, 'evidence of consent stays');
+      assert.equal((await ctx.db.collection('privacyRequests').findOne({ customerUserId: userId })).details, null);
+      const [event] = await audit('customer.delete', c.id);
+      assert.ok(!JSON.stringify(event).includes(c.email));
+      assert.equal((await call('GET', `/admin/customers/${c.id}`, { token: staff.SUPER_ADMIN.token })).status, 404);
+      assert.equal((await remove('SUPER_ADMIN', c.id)).status, 404);
+      const login = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'phone' } });
+      assert.equal(login.status, 401);
+      assert.ok((await newCustomer({ email: c.email, mobile: c.body.mobile })).id, 'the address and number are free again');
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

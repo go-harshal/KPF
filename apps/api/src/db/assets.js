@@ -22,6 +22,8 @@ export const REJECT_REASONS = Object.freeze([
   'ACTIVE_CONTENT',
   'MALWARE_FOUND',
   'EXPIRED',
+  // The customer's account was deleted (D-0266).
+  'OWNER_DELETED',
 ]);
 
 export const fileAssetsSpec = Object.freeze({

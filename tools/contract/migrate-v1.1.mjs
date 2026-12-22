@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.69';
+d.info.version = '1.1.0-draft.70';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3546,6 +3546,22 @@ note('N57 draft.68: new operation get_admin_reports_tickets, support ticket anal
     'Super Admin only; the one Super Admin and your own account are refused.';
 }
 note('N58 draft.69: staff account deletion answers the id and time of deletion (D-0265)');
+// Deleting a customer account (PRD 7.6, D-0266).
+{
+  const op = structuredClone(d.paths['/admin/users/{id}/delete'].post);
+  op.operationId = 'post_admin_customers_id_delete';
+  op.summary = 'Delete a customer account permanently';
+  op.description =
+    'Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use ' +
+    '(409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, ' +
+    'addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and ' +
+    'the audit log stay. Super Admin only.';
+  op.tags = d.paths['/admin/customers/{id}/deactivate'].post.tags;
+  op['x-permission-action'] = 'customers:delete';
+  d.paths['/admin/customers/{id}/delete'] = { post: op };
+  added.push('post_admin_customers_id_delete');
+}
+note('N59 draft.70: new operation post_admin_customers_id_delete, permanent deletion of a customer account (D-0266)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -3992,7 +4008,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.69:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.70:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

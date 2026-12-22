@@ -741,8 +741,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0262 (2026-12-22).** Support ticket report in the portal. Contract draft.68, 266 operations. CI run 51045736284 passed.
 
-**D-0263 (2026-12-22).** Product import from CSV, and a column guide for all import files. CI result pending.
+**D-0263 (2026-12-22).** Product import from CSV, and a column guide for all import files. CI run 51046812104 passed.
 
-**D-0264 (2026-12-22).** Eight more dashboard figures. CI result pending.
+**D-0264 (2026-12-22).** Eight more dashboard figures. CI run 51047471377 passed.
 
 **D-0265 (2026-12-22).** Delete a staff account (contract 1.1.0-draft.69). CI result pending.
+
+**D-0266 (2026-12-22).** Delete a customer account, for accounts with nothing to keep (contract 1.1.0-draft.70, 267 operations). CI result pending.

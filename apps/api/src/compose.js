@@ -92,6 +92,7 @@ import { createCustomerSelfService } from './services/customer-self-service.js';
 import { createMfaResetService } from './services/mfa-reset-service.js';
 import { createMfaRequirementService } from './services/mfa-requirement-service.js';
 import { createCustomerStatusService } from './services/customer-status-service.js';
+import { createCustomerErasureService } from './services/customer-erasure-service.js';
 import { createOnboardingService } from './services/onboarding-service.js';
 import { createMfaService } from './services/mfa-service.js';
 import { createPublicAccountService } from './services/public-account-service.js';
@@ -223,7 +224,13 @@ export function buildApp({
     ...createDraftHandlers({ drafts, onboarding }),
     ...createHandoffHandlers({ handoffs, drafts }),
     ...createCustomerSelfHandlers({ customerSelf, customerPassword }),
-    ...createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus, hiddenFrom }),
+    ...createAdminCustomerHandlers({
+      onboarding,
+      customerSelf,
+      customerStatus,
+      customerErasure: createCustomerErasureService({ client, db, storage, clock, log }),
+      hiddenFrom,
+    }),
     ...createAddressHandlers({ addressBook }),
     ...createUserAdminHandlers({ userAdmin, staffInvites }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),

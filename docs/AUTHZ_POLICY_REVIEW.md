@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 11, customer 54, management 173, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 11, customer 54, management 174, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -23,7 +23,7 @@ Levels: read, create, write (implies create), decide (approve/reject/reconcile/e
 | managementAccounts | GM | create,write | ALL | targetBelowActor | OWNER | Q-08, Q-18: General Manager creates, changes and deactivates users whose role is below General Manager only (6.3; 6.6 row 1) |
 | managementAccounts | AM | read | ALL |  | PRD | 6.6 row 1 |
 | customerClassification | SA | write | ALL |  | PRD | 7.5 "Super Admin manages the account's allowed types"; 10.1 classification eligibility |
-| endUsers | SA | read,create,write | ALL |  | PRD | 6.6 row 2 |
+| endUsers | SA | read,create,write,delete | ALL |  | PRD | 6.6 row 2; 7.6 deletion (D-0266) |
 | endUsers | GM | read,create,write | ALL |  | OWNER | Q-01: no regional or customer scope for General Manager (6.6 row 2) |
 | endUsers | AM | read | ALL |  | PRD | 6.4; 6.6 row 2 |
 | endUsers | MK | read | MARKETING_SCOPE |  | PRD | 6.5 last bullet; GAP-12 intersection |
@@ -511,6 +511,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | put_admin_customers_id_classification | management | customerClassification.write | SA | step-up |
 | post_admin_customers_id_suspend | management | endUsers.write | SA GM |  |
 | post_admin_customers_id_deactivate | management | endUsers.write | SA GM |  |
+| post_admin_customers_id_delete | management | endUsers.delete | SA | step-up |
 | post_admin_customers_id_reactivate | management | endUsers.write | SA GM | step-up |
 | post_auth_admin_login | public |  | public |  |
 | post_admin_assets_upload_intents | management | uploads.create | by purpose |  |

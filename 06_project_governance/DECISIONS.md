@@ -873,3 +873,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **For counsel.** Whether keeping staff names in history is acceptable.
 
+## D-0266 — Deleting a customer account (2026-12-22)
+
+**Gap.** PRD 7.6 asks for permanent account deletion. A customer could file an erasure request, but nobody had a tool to carry it out. Google Play also expects an app with accounts to offer deletion.
+
+**Decision (mine, deliberately narrow).** New operation `POST /admin/customers/{id}/delete`. (1) Super Admin only, critical re-authentication, reason and confirmation. (2) Only a DEACTIVATED or REJECTED account. (3) Refused when any order, ticket, grievance, payment or coupon use exists, or a privacy request is under legal hold. (4) Erased: name, e-mail, mobiles, password, profile, addresses, cart, quotes, favourites, devices, notices, unused coupons, sessions, links, queued mail, the text of privacy requests and the bytes of the customer's files. (5) Kept: the user row as an archival identity, consent records (no identifying data), privacy requests and the audit log. (6) The address and mobile can be used again.
+
+**Still open, for you and counsel.** What to do for a customer who has ordered. GST records must be kept (PRD 7.6 cites about 72 months), so their data needs a rule on what is kept and what is masked. Until then those requests are handled by hand. Old audit events may hold details recorded when the account was edited; they cannot be changed. Exported spreadsheets already downloaded are outside the system.
+
