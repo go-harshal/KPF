@@ -646,5 +646,9 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     const again = (await make('supplier,amount,balance_type,as_of_date\nSample Hatchery,9,OWED,2026-01-31\n')).json.data;
     const second = (await validate(again.id, { mapping: { ...mapping, note: undefined } })).json.data;
     assert.equal(second.errors[0].code, 'OPENING_BALANCE_EXISTS');
+    // every refused row is listed, so the reject file made from the list is complete (D-0299)
+    const many = (await make(`supplier,amount,balance_type,as_of_date\n${'X,1,OWED,2026-01-31\n'.repeat(150)}`)).json.data;
+    const all = (await validate(many.id, { mapping: { ...mapping, note: undefined } })).json.data;
+    assert.deepEqual([all.rejectedRows, all.errors.length], [150, 150]);
   });
 });

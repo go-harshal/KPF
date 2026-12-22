@@ -751,3 +751,5 @@ P1-698,PRD-8.2,Catalogue,"A product switched to not orderable stays visible, tak
 P1-699,PRD-8.2,Customer app,The product page of a product not taking orders says so and has no add button (D-0297),passed in GitHub Actions run 51135620563,unit,PASS,apps/mobile/__tests__/catalogue-flow.test.js
 P1-700,PRD-19.1,Data import,"A supplier balance file is checked row by row, a dry run adds no supplier, and each supplier gets one opening balance (D-0298)",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-701,PRD-19.1,Data import,"The supplier balance file has its own template, columns and words in both languages (D-0298)",awaiting the CI run,unit,NOT RUN,apps/web/test/import-rules.test.js
+P1-702,PRD-19.1,Data import,"The reject file holds exactly the refused rows as written, with line and reason, safe to open in a spreadsheet (D-0299)",awaiting the CI run,unit,NOT RUN,apps/web/test/reject-file.test.js
+P1-703,PRD-19.1,Data import,"Every refused row of a check is listed, not only the first 100 (D-0299)",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js

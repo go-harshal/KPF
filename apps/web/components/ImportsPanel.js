@@ -15,6 +15,7 @@ import {
   IMPORT_KINDS,
   importFailure,
 } from '../lib/import-rules.js';
+import { rejectFile } from '../lib/reject-file.js';
 import { messages } from '../lib/i18n.js';
 import { uploadPicture } from '../lib/upload.js';
 import useStepUp from './use-step-up.js';
@@ -128,6 +129,14 @@ export default function ImportsPanel({ lang }) {
     setConfirmed(false);
     say(checked.data.status === 'FAILED' ? 'danger' : 'ok', checked.data.status === 'FAILED' ? 'im_msg_filefailed' : 'im_msg_checked');
     loadRecent();
+  }
+
+  async function saveRejects() {
+    const why = (er) =>
+      [er.field ? (t[`im_field_${er.field}`] ?? er.field) : '', t[`im_code_${er.code}`] ?? er.code].filter(Boolean).join(': ');
+    const csv = rejectFile(await file.text(), errors, why);
+    if (!csv) return say('danger', 'im_msg_unreadable');
+    saveTemplate({ template: csv, fileName: `refused-${IMPORT_KINDS[kind].fileName.replace('-template', '')}` });
   }
 
   function post() {
@@ -286,6 +295,13 @@ export default function ImportsPanel({ lang }) {
                 </tbody>
               </table>
             </div>
+          )}
+          {file && errors.some((er) => er.line > 0) && (
+            <p>
+              <button type="button" className="button--quiet" onClick={saveRejects}>
+                {t.im_rejects}
+              </button>
+            </p>
           )}
           {job.status === 'VALIDATED' && (
             <>

@@ -24,7 +24,7 @@ import { ledgerAccountOf } from './ledger-posting.js';
 import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, readPriceRow } from '../imports/price-import-rules.js';
 import { parseLimit } from './session-service.js';
 
-const MAX_ERRORS = 100;
+const MAX_ERRORS = OPENING_STOCK_MAX_ROWS; // one for every refused row, so the reject file is complete
 const LOCK_MS = 10 * 60 * 1000;
 const FILE_MAX_BYTES = geographyRules.IMPORT_MAX_BYTES;
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');

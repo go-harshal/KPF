@@ -6,6 +6,8 @@ All files: CSV saved as UTF-8, or an Excel workbook (.xlsx, at most 5 MB; only t
 line, at most 500 data rows, at most 10 MB. You say which column is which, then
 "Upload and check the file" writes nothing and lists every row that would be refused. Only the rows that passed are posted, after you
 tick the box and enter your authenticator code. There is no batch undo.
+**Download the refused rows** gives a file of just those rows, with the line number and the reason added at the end. Correct
+it and import it again; leave the two added columns unchosen.
 
 ## Products (creates drafts; publish each one from the Products page)
 

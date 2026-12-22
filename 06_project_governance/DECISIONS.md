@@ -1189,3 +1189,14 @@ statement; an existing one is reused, matched without regard to case. One openin
 The statement limit of 200 applies.
 
 **Not covered.** No supplier contact details, purchases or purchase orders (none are in Release 1). No batch rollback.
+
+## D-0299 — Reject file of refused import rows (2026-12-22)
+
+**Requirement.** PRD 19.1 step 7: produce an import log and a reject file for invalid rows.
+
+**Decision (mine).** The import page offers the refused rows as a CSV, as they were written, with the line number and the reason
+added. It is made in the browser from the file just checked, so no new server route or stored file. Every refused row is now listed
+(up to 500; before, the first 100). A cell a spreadsheet would run as a formula is written as text.
+
+**Not covered.** The reject file of an earlier job cannot be made again once the page is left: the server keeps the line numbers
+and reasons, not the rows. No batch rollback.

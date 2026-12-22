@@ -24,7 +24,7 @@ export const importJobsSpec = Object.freeze({
         rejectedRows: bson('int'),
         committedRows: bson('int'),
         // at most 100 row problems are kept; the counts above are always complete
-        errors: bson('array', { maxItems: 100 }),
+        errors: bson('array', { maxItems: 500 }),
         // the rows that passed validation (at most OPENING_STOCK_MAX_ROWS), posted by the commit
         rows: bson('array', { maxItems: 600 }),
         // products already created by the commit, so a repeated commit does not report them as failures

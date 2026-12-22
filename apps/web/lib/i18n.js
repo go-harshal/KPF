@@ -2846,6 +2846,7 @@ export const messages = {
     im_intro:
       'Bring in the stock you hold today from a CSV or Excel file, one row for each product (and variant). Choose the file, say which column is which, check it, then post it. Checking writes nothing.',
     im_template: 'Download the CSV template',
+    im_rejects: 'Download the refused rows',
     im_file: 'CSV or Excel (.xlsx) file',
     im_columns: 'Which column is which',
     im_field_sku: 'Product code (SKU)',
@@ -5942,6 +5943,7 @@ export const messages = {
     im_intro:
       'आज आपके पास जो स्टॉक है उसे CSV फ़ाइल से लाएँ, हर उत्पाद (और वेरिएंट) के लिए एक पंक्ति। फ़ाइल चुनें, बताएँ कि कौन-सा कॉलम क्या है, जाँचें, फिर पोस्ट करें। जाँचने से कुछ दर्ज नहीं होता।',
     im_template: 'CSV टेम्पलेट डाउनलोड करें',
+    im_rejects: 'अस्वीकृत पंक्तियाँ डाउनलोड करें',
     im_file: 'CSV या Excel (.xlsx) फ़ाइल',
     im_columns: 'कौन-सा कॉलम क्या है',
     im_field_sku: 'उत्पाद कोड (SKU)',
