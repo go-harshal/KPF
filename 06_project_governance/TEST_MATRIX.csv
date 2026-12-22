@@ -630,3 +630,4 @@ P1-577,D-0239,Management web,"The product form sends the served PIN codes and pi
 P1-578,D-0239,Management web,"The first save of the farm location sends no expectedVersion; later saves send the version read",awaiting the CI run,unit,NOT RUN,apps/web/test/stock-entry.test.js
 P1-579,D-0239,Customer app,"Product pictures are asked for with the sign-in on the catalogue and product pages",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/catalogue-flow.test.js
 P1-580,D-0239,End to end,"From an empty database: set-up, product, price, stock, sign-up, approval, order and order approval work across API, worker, portal and app screens",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh
+P1-581,D-0239,End to end,"A General Manager, Assistant Manager and Marketing user can each be invited, activate, sign in, open every page in their menu and reset a forgotten password",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh

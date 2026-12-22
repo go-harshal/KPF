@@ -57,10 +57,14 @@ def first_setup(page, state):
     page.fill('#fs-email', OWNER[0]); page.fill('#fs-token', token)
     page.fill('#fs-password', PASSWORD); page.fill('#fs-confirm', PASSWORD); page.fill('#fs-device', 'e2e')
     page.click('button[type=submit]')
+    set_up_authenticator(page, state)
+
+def set_up_authenticator(page, state):
     page.click('text=Show my setup key')
     page.wait_for_selector('[data-testid=setup-key]')
     state['secret'] = page.inner_text('[data-testid=setup-key]').replace(' ', '')
-    page.fill('#fs-code', fresh_code(state))
+    state['lastStep'] = 0
+    page.locator('main input:not([type=checkbox]), form input:not([type=checkbox])').last.fill(fresh_code(state))
     page.click('button[type=submit]')
     page.wait_for_selector('.recovery-codes')
     page.check('label.check input')
@@ -274,6 +278,79 @@ def wait_for_price(state):
     """The price rule made by `money` starts a little in the future; an order can be priced only after that."""
     time.sleep(max(0, state.get('priceStarts', 0) + 2 - time.time()))
 
+STAFF = {'gm': ('GENERAL_MANAGER', 'gm@kpf.test', 'E2E Manager', '9811100001'),
+         'am': ('ASSISTANT_MANAGER', 'am@kpf.test', 'E2E Assistant', '9811100002'),
+         'mk': ('MARKETING', 'mk@kpf.test', 'E2E Field', '9811100003')}
+STAFF_PASSWORD = 'quiet orchard bicycle 2026 lantern'
+NEW_PASSWORD = 'silver teapot mountain 2026 ribbon'
+
+def mails():
+    return json.load(urllib.request.urlopen(MAIL))
+
+def mail_link(to, path, since):
+    """The link in a message that arrived after `since` messages: an older mail to the same address is never used."""
+    for _ in range(100):
+        for m in reversed(mails()[since:]):
+            found = re.search(r'https?://\S+' + path + r'\S*', m['text'])
+            if to in m['to'] and found:
+                return found.group(0)
+        time.sleep(0.3)
+    raise SystemExit(f'no mail with a {path} link for {to}')
+
+def invite(page, watch, state, who):
+    role, email, name, mobile = STAFF[who]
+    page.goto(f'{WEB}/portal/users/new'); settle(page)
+    page.fill('#sf-name', name); page.fill('#sf-email', email); page.fill('#sf-email-again', email); page.fill('#sf-mobile', mobile)
+    page.select_option('#sf-role', value=role)
+    if page.locator('#sf-reports').count() and page.locator('#sf-reports option').count() > 1:
+        page.select_option('#sf-reports', index=1)
+    page.locator('main form button[type=submit]').click(); settle(page)
+    step_up(page, state)
+    watch.problems = [p for p in watch.problems if 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 POST' not in p]
+    expect_clean(page, watch, f'invite {who}')
+
+def staff_joins(browser, who, since):
+    """The invited person: the link from the mail, a password, the authenticator, then every page their menu shows."""
+    role, email, _, _ = STAFF[who]
+    context = browser.new_context(viewport={'width': 1280, 'height': 900})
+    page = context.new_page(); watch = Watch(page)
+    page.goto(mail_link(email, '/activate', since)); settle(page)
+    page.fill('#ac-email', email); page.fill('#ac-password', STAFF_PASSWORD); page.fill('#ac-confirm', STAFF_PASSWORD)
+    page.locator('main form button[type=submit], form button[type=submit]').first.click(); settle(page)
+    expect_clean(page, watch, f'activate {who}')
+    mine = {}
+    page.goto(f'{WEB}/login')
+    page.fill('#email', email); page.fill('#password', STAFF_PASSWORD)
+    page.click('button[type=submit]')
+    # Two-step sign-in is required for the Super Admin and General Manager; the other two roles go straight in unless it is switched on.
+    needs_code = role == 'GENERAL_MANAGER'
+    if needs_code:
+        set_up_authenticator(page, mine)
+    else:
+        page.wait_for_url('**/portal')
+    watch.take()
+    print(f'{role} signed in')
+    found = tour(page, watch, who)
+    # forgotten password: ask, follow the link, choose a new one, sign in with it
+    page.get_by_role('button', name='Sign out').click(); settle(page)
+    page.goto(f'{WEB}/forgot-password'); settle(page)
+    since = len(mails())
+    page.fill('#fp-email', email); page.locator('form button[type=submit]').click(); settle(page)
+    page.goto(mail_link(email, '/reset-password', since)); settle(page)
+    page.fill('#rp-password', NEW_PASSWORD); page.fill('#rp-confirm', NEW_PASSWORD)
+    page.locator('form button[type=submit]').click(); settle(page)
+    page.goto(f'{WEB}/login')
+    page.fill('#email', email); page.fill('#password', NEW_PASSWORD)
+    page.click('button[type=submit]')
+    if needs_code:
+        page.wait_for_selector('#code')
+        page.fill('#code', fresh_code(mine))
+        page.click('button[type=submit]')
+    page.wait_for_url('**/portal')
+    print(f'{role} password reset: ok')
+    context.close()
+    return found
+
 def main(step):
     if step == 'wait-price':
         return wait_for_price(json.loads(STATE.read_text()))
@@ -297,6 +374,15 @@ def main(step):
                 catalogue(page, watch)
             if step == 'publish':
                 publish(page, watch)
+            if step == 'staff':
+                who = sys.argv[2]
+                since = len(mails())
+                invite(page, watch, state, who)
+                found = staff_joins(browser, who, since)
+                found = [f for f in found if 'LOW_STOCK_THRESHOLD' not in f and 'Failed to load' not in f]
+                print(f'{len(found)} problems')
+                if found:
+                    raise SystemExit('pages have problems for this role')
             if step == 'content':
                 content(page, watch)
             if step == 'approve-customer':

@@ -5,7 +5,9 @@ It is the check that the parts fit each other; the unit and integration tests ch
 
 What it does, in order: first Super Admin set-up with the authenticator app, places down to one PIN code, unit, category, product
 (served PIN code and picture), publish, price rule, farm location, opening stock, placeholder Terms and Privacy Notice, customer
-sign-up and email check, approval, order, order approval, order status, and a visit to every page of the portal.
+sign-up and email check, approval, order, order approval, order status, and a visit to every page of the portal. Then, for a General
+Manager, an Assistant Manager and a Marketing user: invitation, activation link, sign-in (two-step where required), every page in that
+role's menu, and a forgotten-password reset.
 
 The order stops at "payment pending": cash collection and invoices are not built yet.
 
@@ -16,7 +18,7 @@ Needs: a MongoDB replica set, `npm ci` here and in `apps/mobile`, Python 3 with 
 
     MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' tools/e2e/ci.sh
 
-It takes about four minutes (two of them waiting for the price rule to start: a rule cannot be published with a start in the past).
+It takes about five minutes (two of them waiting for the price rule to start: a rule cannot be published with a start in the past).
 
 | File | Use |
 | --- | --- |

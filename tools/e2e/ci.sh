@@ -41,7 +41,7 @@ for url in http://localhost:3000/api/v1/health http://localhost:3001/login http:
   curl -sf -o /dev/null "$url" || { echo "not reachable: $url"; exit 1; }
 done
 
-portal() { echo "--- portal: $1"; python3 tools/e2e/run.py "$1"; }
+portal() { echo "--- portal: $*"; python3 tools/e2e/run.py "$@"; }
 app() { echo "--- customer app: $1"; (cd apps/mobile && E2E_STAGE="$1" npx jest --ci --silent --testRegex 'e2e/.*\.e2e\.js$'); }
 
 portal setup
@@ -57,4 +57,7 @@ app order
 portal approve-order
 app track
 portal tour
+portal staff gm
+portal staff am
+portal staff mk
 echo "End-to-end journey passed."
