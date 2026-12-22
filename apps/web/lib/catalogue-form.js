@@ -130,7 +130,26 @@ export function checkProductForm(form) {
 }
 
 // ---------------------------------------------------------------- variants
-export const emptyVariant = () => ({ code: '', nameEn: '', nameHi: '', active: true, existing: false, attributes: undefined });
+export const emptyVariant = () => ({ code: '', nameEn: '', nameHi: '', active: true, existing: false, details: '' });
+
+// A variant's attributes (PRD 9.2) are typed one per line as "name: value". The limits are the server's.
+const detailsText = (attributes) =>
+  Object.entries(attributes ?? {})
+    .map(([name, value]) => `${name}: ${value}`)
+    .join('\n');
+/** The typed lines -> { attributes }, or { reason } for a line without a name and a value, or a name written twice. */
+export function parseDetails(text) {
+  const attributes = {};
+  for (const line of String(text ?? '').split('\n')) {
+    if (line.trim() === '') continue;
+    const at = line.indexOf(':');
+    const name = line.slice(0, Math.max(at, 0)).trim();
+    const value = line.slice(at + 1).trim();
+    if (at < 0 || !name || !value || Object.hasOwn(attributes, name)) return { reason: 'ATTRIBUTE_LINE' };
+    attributes[name] = value;
+  }
+  return { attributes };
+}
 
 export const variantsToRows = (list) =>
   (list ?? []).map((v) => ({
@@ -139,16 +158,19 @@ export const variantsToRows = (list) =>
     nameHi: v.name?.hi ?? '',
     active: v.isActive !== false,
     existing: true,
-    attributes: v.attributes,
+    details: detailsText(v.attributes),
   }));
 
-/** The rows -> the variants request. Existing variants keep their attributes (an update would otherwise clear them). */
+/** The rows -> the variants request. The attributes box is what is kept: an emptied box clears them. */
 export function checkVariantRows(rows) {
-  const list = rows.map((r) => ({
+  const parsed = rows.map((r) => parseDetails(r.details));
+  const bad = parsed.findIndex((p) => p.reason);
+  if (bad >= 0) return { ok: false, problems: [{ field: 'variants', row: bad, reason: parsed[bad].reason }] };
+  const list = rows.map((r, i) => ({
     code: trim(r.code),
     name: bilingual(r.nameEn, r.nameHi),
     isActive: r.active === true,
-    ...(r.attributes && Object.keys(r.attributes).length > 0 ? { attributes: r.attributes } : {}),
+    ...(Object.keys(parsed[i].attributes).length > 0 ? { attributes: parsed[i].attributes } : {}),
   }));
   const checked = checkVariantList(list);
   if (checked.ok) return { ok: true, body: list };

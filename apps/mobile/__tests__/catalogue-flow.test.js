@@ -20,7 +20,7 @@ const BIRD = {
   unitCode: 'BIRD',
   variants: [
     { id: 'v1', code: 'STD', name: { en: 'Standard', hi: 'सामान्य' } },
-    { id: 'v2', code: 'LRG', name: { en: 'Large', hi: 'बड़ा' } },
+    { id: 'v2', code: 'LRG', name: { en: 'Large', hi: 'बड़ा' }, attributes: { Grade: 'A' } },
   ],
 };
 const base = approved => ({
@@ -87,6 +87,7 @@ test('the product page asks the server for the price of the chosen option and qu
   await press(renderer, 'product-check-price');
   const call = server.calls.find(c => c.key === 'GET /catalogue/products/p2/price');
   expect(call.query).toContain('variantId=v2');
+  expect(textOf(renderer)).toContain('Grade: A'); // the chosen option's attributes, as typed (PRD 9.2)
   expect(call.query).toContain('quantity=2');
   expect(call.query).toContain('unitCode=BIRD');
   expect(call.query).toContain('customerType=TRADER');

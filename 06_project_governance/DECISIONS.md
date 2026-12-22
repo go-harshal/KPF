@@ -1347,3 +1347,11 @@ place at a time, lowest level first.
 **Decision (mine).** An ACTIVE customer's page has "Give an offer": the published offers that have not ended, for anyone who may assign offers. The API rules are unchanged (Marketing only to their own customers).
 
 **Not covered.** The page does not list the offers the customer already holds (there is no operation for that); the Offers page shows who holds each offer. A repeat gives nothing twice.
+
+## D-0316 — Typing and showing a variant's attributes (2026-12-23)
+
+**Found.** PRD 9.2 has the Super Admin configure product attributes. The API stored up to 10 per variant and the portal showed them, but nothing let anyone type them, and the app did not show them.
+
+**Decision (mine).** The variant form has an attributes box, one "name: value" per line; an emptied box clears them. The app shows them under the chosen option, as typed.
+
+**For the owner.** A name uses English letters and digits only (an existing server rule) and there is one value, not one per language, so Hindi readers see the same text. Say if attributes must be bilingual.

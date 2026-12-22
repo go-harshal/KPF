@@ -510,6 +510,20 @@ export default function ProductForm({ lang, id = null, created = false, canTax =
                     />
                   </div>
                 </div>
+                <div className="field">
+                  <label htmlFor={`var-details-${i}`}>{t.prdd_attributes}</label>
+                  <textarea
+                    id={`var-details-${i}`}
+                    rows={3}
+                    maxLength={1500}
+                    value={r.details}
+                    aria-describedby={`var-details-${i}-hint`}
+                    onChange={(e) => setRow(i, { details: e.target.value })}
+                  />
+                  <p id={`var-details-${i}-hint`} className="hint">
+                    {t.prdf_v_details_hint}
+                  </p>
+                </div>
                 {own.map((p) => (
                   <p key={p.reason} role="alert" className="form-error">
                     {t.prdf_v_problem_row.replace('{n}', String(n))} {reasonText(t, p.reason)}

@@ -139,6 +139,14 @@ test('variants: rows check like the server list, existing variants keep their at
   const lower = checkVariantRows([{ code: 'std', nameEn: 'x', nameHi: 'x', active: true }]);
   assert.deepEqual([lower.problems[0].reason, lower.problems[0].row], ['CODE_FORMAT', 0]);
   assert.equal(checkVariantRows([]).problems[0].reason, 'VARIANT_COUNT');
+  // the attributes box: one "name: value" per line, a value may hold a colon, an emptied box clears
+  const typed = checkVariantRows([{ ...rows[0], details: 'Grade: A\n\nPacked at: 6:30' }]);
+  assert.deepEqual(typed.body[0].attributes, { Grade: 'A', 'Packed at': '6:30' });
+  assert.equal('attributes' in checkVariantRows([{ ...rows[0], details: ' ' }]).body[0], false);
+  for (const details of ['Grade', 'Grade:', ': A', 'Grade: A\nGrade: B']) {
+    const bad = checkVariantRows([rows[1], { ...rows[0], details }]);
+    assert.deepEqual([bad.ok, bad.problems[0].reason, bad.problems[0].row], [false, 'ATTRIBUTE_LINE', 1], details);
+  }
 });
 
 test('category form: status is never sent; parent blank means top level; sort order is a whole number', () => {

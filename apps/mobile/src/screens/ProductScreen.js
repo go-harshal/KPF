@@ -189,6 +189,10 @@ export default function ProductScreen({ navigation, route }) {
             />
           ) : null}
           {variants.length === 1 ? <AppText>{`${t('cat_option')}: ${pickText(variants[0].name, language)}`}</AppText> : null}
+          {/* The chosen option's attributes, as the farm typed them (PRD 9.2). */}
+          {Object.entries(variants.find(v => v.id === variantId)?.attributes ?? {}).map(([name, value]) => (
+            <AppText key={name} variant="small">{`${name}: ${value}`}</AppText>
+          ))}
 
           <TextField
             testID="product-quantity"
