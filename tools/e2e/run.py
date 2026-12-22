@@ -920,7 +920,7 @@ def open_mail_link(browser, watch_label, path, fill):
 PUBLIC_PAGES = ('/login', '/forgot-password', '/setup', '/activate', '/reset-password', '/account/reset-password',
                 '/account/verify-email', '/handoff', '/legal/privacy', '/legal/account-deletion', '/legal/contact', '/no-such-page')
 
-def public_pages(browser):
+def public_pages(browser, engine='chrome'):
     """Pages a person can open without signing in, on a phone-sized screen: accessibility and no page errors."""
     context = browser.new_context(viewport={'width': 390, 'height': 844})
     page = context.new_page(); watch = Watch(page)
@@ -932,7 +932,7 @@ def public_pages(browser):
     context.close()
     for p in found:
         print('    !', p)
-    print(f'public pages: {"ok" if not found else f"{len(found)} problems"}')
+    print(f'public pages in {engine}: {"ok" if not found else f"{len(found)} problems"}')
     if found:
         raise SystemExit('public pages have problems')
 
@@ -987,6 +987,14 @@ def main(step):
                 override_rejected(page, watch, state)
             if step == 'public-pages':
                 public_pages(browser)
+                # PRD 20.3: these are the pages customers open from e-mail links, often on an iPhone. E2E_ENGINES="webkit firefox"
+                # opens them in those engines too (they must be installed: `playwright install --with-deps webkit firefox`).
+                for name in os.environ.get('E2E_ENGINES', '').split():
+                    other = getattr(p, name).launch()
+                    try:
+                        public_pages(other, name)
+                    finally:
+                        other.close()
             if step == 'content':
                 content(page, watch)
             if step == 'notices-on':

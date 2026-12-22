@@ -22,6 +22,10 @@ The order stops at "payment pending": cash collection and invoices are not built
 Needs: a MongoDB replica set, `npm ci` here and in `apps/mobile`, Python 3 with `playwright`, Google Chrome, and the line
 `127.0.0.1 kpfapi` in `/etc/hosts`. Ports 2525, 3000, 3001 and 8025 must be free.
 
+To open the pages that need no sign-in in Safari's and Firefox's engines as well, install them
+(`playwright install --with-deps webkit firefox`) and set `E2E_ENGINES="webkit firefox"`. CI does this. It is not the same as a test
+on a real iPhone.
+
     MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' tools/e2e/ci.sh
 
 It takes about nine minutes, much of it waiting for the price rule, coupon and advertisement to start (none can be published with a
