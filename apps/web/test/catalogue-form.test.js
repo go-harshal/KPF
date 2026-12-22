@@ -52,11 +52,18 @@ test('product form: a plain product is accepted; optional boxes left blank are l
   assert.equal('gstRateBps' in r.body, false, 'no GST rate is assumed');
 });
 
-test('product form: tax code, GST rate, texts and customer types go through; kept PIN codes and pictures are sent back unchanged', () => {
-  const r = checkProductForm(filled({ taxCode: '0105', gst: '5', descEn: 'About', descHi: 'बारे में', types: ['RESTAURANT', 'TRADER'] }), {
-    pinCodeIds: [id('c')],
-    imageAssetIds: [id('d')],
-  });
+test('product form: tax code, GST rate, texts and customer types go through; the chosen PIN codes and pictures are sent', () => {
+  const r = checkProductForm(
+    filled({
+      taxCode: '0105',
+      gst: '5',
+      descEn: 'About',
+      descHi: 'बारे में',
+      types: ['RESTAURANT', 'TRADER'],
+      pinCodeIds: [id('c')],
+      imageAssetIds: [id('d')],
+    }),
+  );
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.body.gstRateBps, 500);
   assert.equal(r.body.taxCode, '0105');
@@ -93,7 +100,9 @@ test('product form: an existing product round-trips unchanged (so an edit cannot
     taxCode: '0105',
     gstRateBps: 250,
   };
-  const r = checkProductForm(productToForm(p), { pinCodeIds: p.serviceability.pinCodeIds, imageAssetIds: p.imageAssetIds });
+  const r = checkProductForm(productToForm(p));
+  assert.deepEqual(r.body.serviceability.pinCodeIds, p.serviceability.pinCodeIds);
+  assert.deepEqual(r.body.imageAssetIds, p.imageAssetIds);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.body.gstRateBps, 250);
   assert.equal(r.body.unitId, p.unitId);

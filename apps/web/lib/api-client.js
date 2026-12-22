@@ -35,6 +35,20 @@ export function query(params) {
   return q ? `?${q}` : '';
 }
 
+/** Every item of a paged list, up to a safe number of pages (2,000 items). null when any page is refused or fails. */
+export async function apiGetAll(path, params = {}, options = undefined) {
+  const out = [];
+  let cursor;
+  for (let i = 0; i < 20; i += 1) {
+    const res = await apiGet(`${path}${query({ ...params, limit: 100, cursor })}`, options);
+    if (!res.ok) return null;
+    out.push(...(res.page?.items ?? []));
+    cursor = res.page?.nextCursor;
+    if (!cursor) break;
+  }
+  return out;
+}
+
 /** A date-time in Indian time for the person's language. */
 export function formatWhen(iso, lang) {
   const d = new Date(iso);

@@ -1,0 +1,29 @@
+# End-to-end journey
+
+Runs the real API, worker, management portal and customer-app screens together against a throwaway MongoDB database (`kpf_e2e`).
+It is the check that the parts fit each other; the unit and integration tests check the rules.
+
+What it does, in order: first Super Admin set-up with the authenticator app, places down to one PIN code, unit, category, product
+(served PIN code and picture), publish, price rule, farm location, opening stock, placeholder Terms and Privacy Notice, customer
+sign-up and email check, approval, order, order approval, order status, and a visit to every page of the portal.
+
+The order stops at "payment pending": cash collection and invoices are not built yet.
+
+## Run it
+
+Needs: a MongoDB replica set, `npm ci` here and in `apps/mobile`, Python 3 with `playwright`, Google Chrome, and the line
+`127.0.0.1 kpfapi` in `/etc/hosts`. Ports 2525, 3000, 3001 and 8025 must be free.
+
+    MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true' tools/e2e/ci.sh
+
+It takes about four minutes (two of them waiting for the price rule to start: a rule cannot be published with a start in the past).
+
+| File | Use |
+| --- | --- |
+| `ci.sh` | starts everything, runs the steps in order, stops everything |
+| `run.py` | the portal steps (`python3 tools/e2e/run.py <step>`), and `look <path> [button]` to list a page's form fields |
+| `../../apps/mobile/e2e/journey.e2e.js` | the customer-app steps: `register`, `order`, `track` |
+| `smtp-catcher.mjs` | a throwaway mail server; messages are readable at `http://127.0.0.1:8025` |
+| `reset.mjs` | empties the database; refuses a name that does not end in `_e2e` |
+
+All names, passwords and texts in these files are made up for the test. Do not point them at a real database.

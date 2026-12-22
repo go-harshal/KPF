@@ -2,25 +2,9 @@
 // Marketing PIN codes (screen A07, D-0237): which PIN codes each Marketing user may work in. Super Admin only; the API decides.
 // The PIN master is the source of the choices: only places that are switched on can be given.
 import { useCallback, useEffect, useState } from 'react';
-import { apiGet, apiSend, formatWhen, query } from '../lib/api-client.js';
+import { apiGetAll, apiSend, formatWhen } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import { assignmentBody, endBody, untilOf } from '../lib/pin-rules.js';
-
-const MAX_PAGES = 20;
-
-// Every item of a paged list, up to a safe number of pages. null when any page fails.
-async function all(path, params) {
-  const out = [];
-  let cursor;
-  for (let i = 0; i < MAX_PAGES; i += 1) {
-    const res = await apiGet(`${path}${query({ ...params, limit: 100, cursor })}`);
-    if (!res.ok) return null;
-    out.push(...(res.page?.items ?? []));
-    cursor = res.page?.nextCursor;
-    if (!cursor) return out;
-  }
-  return out;
-}
 
 export default function PinAssignments({ lang, canWrite = false }) {
   const t = messages[lang];
@@ -35,9 +19,9 @@ export default function PinAssignments({ lang, canWrite = false }) {
 
   const load = useCallback(async () => {
     const [users, assignments, pins] = await Promise.all([
-      all('/admin/users', { role: 'MARKETING' }),
-      all('/admin/marketing-pin-assignments', {}),
-      all('/admin/geo/nodes', { level: 'PIN_CODE', status: 'ACTIVE' }),
+      apiGetAll('/admin/users', { role: 'MARKETING' }),
+      apiGetAll('/admin/marketing-pin-assignments', {}),
+      apiGetAll('/admin/geo/nodes', { level: 'PIN_CODE', status: 'ACTIVE' }),
     ]);
     if (!users || !assignments || !pins) return setFailed(true);
     setFailed(false);

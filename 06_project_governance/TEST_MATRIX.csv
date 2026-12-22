@@ -623,6 +623,10 @@ P1-570,D-0235,deployment,"The production images build and the whole stack starts
 P1-571,D-0236,mobile release,"A release is refused while a setting is missing or wrong, and no value is repeated back",passed in GitHub Actions run 51002659267,unit,PASS,apps/mobile/__tests__/release-settings.test.js
 P1-572,D-0236,mobile release,"The committed build settings name no server",passed in GitHub Actions run 51002659267,unit,PASS,apps/mobile/__tests__/release-settings.test.js
 P1-573,D-0236,mobile release,"The Android release build compiles in CI (unsigned)",passed in GitHub Actions run 51002659267,integration,PASS,.github/workflows/ci.yml
-P1-574,D-0237,marketing PIN assignments,"A Super Admin reads the assignments with their codes, others are refused, and null removes an end date",awaiting the CI run,integration,NOT RUN,apps/api/test/pin-assignments.integration.test.js
-P1-575,D-0237,marketing PIN assignments,"The save body: the last day is kept whole in Indian time, no end is said outright on a change, ended access restarts now",awaiting the CI run,unit,NOT RUN,apps/web/test/pin-rules.test.js
-P1-576,D-0237,marketing PIN assignments,"Ending access keeps the codes and ends now, also before the start",awaiting the CI run,unit,NOT RUN,apps/web/test/pin-rules.test.js
+P1-574,D-0237,marketing PIN assignments,"A Super Admin reads the assignments with their codes, others are refused, and null removes an end date",passed in GitHub Actions run 51004261154,integration,PASS,apps/api/test/pin-assignments.integration.test.js
+P1-575,D-0237,marketing PIN assignments,"The save body: the last day is kept whole in Indian time, no end is said outright on a change, ended access restarts now",passed in GitHub Actions run 51004261154,unit,PASS,apps/web/test/pin-rules.test.js
+P1-576,D-0237,marketing PIN assignments,"Ending access keeps the codes and ends now, also before the start",passed in GitHub Actions run 51004261154,unit,PASS,apps/web/test/pin-rules.test.js
+P1-577,D-0239,Management web,"The product form sends the served PIN codes and pictures chosen on it",awaiting the CI run,unit,NOT RUN,apps/web/test/catalogue-form.test.js
+P1-578,D-0239,Management web,"The first save of the farm location sends no expectedVersion; later saves send the version read",awaiting the CI run,unit,NOT RUN,apps/web/test/stock-entry.test.js
+P1-579,D-0239,Customer app,"Product pictures are asked for with the sign-in on the catalogue and product pages",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/catalogue-flow.test.js
+P1-580,D-0239,End to end,"From an empty database: set-up, product, price, stock, sign-up, approval, order and order approval work across API, worker, portal and app screens",awaiting the CI run,integration,NOT RUN,tools/e2e/ci.sh

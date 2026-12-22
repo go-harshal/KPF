@@ -80,6 +80,12 @@ export function checkLocationForm(form) {
   return problems.length ? { body: null, problems } : { body: { name, address, validated: Boolean(form.validated) }, problems: [] };
 }
 
+/**
+ * The body of the location save. A location that has never been saved has version 0, and the API wants no expectedVersion then (the
+ * contract's smallest version is 1).
+ */
+export const locationRequest = (body, version) => (version > 0 ? { ...body, expectedVersion: version } : body);
+
 /** Like quantityProblem, but zero is allowed: a shelf can really be empty. Never negative. */
 export function countedProblem(text, precision) {
   const t = trimmed(text);

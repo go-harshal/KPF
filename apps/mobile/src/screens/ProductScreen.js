@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
@@ -139,6 +139,16 @@ export default function ProductScreen({ navigation, route }) {
           <AppText variant="heading" testID="product-heading">
             {pickText(product.name, language)}
           </AppText>
+          {(product.imageAssetIds ?? []).map((assetId, i) => (
+            <Image
+              key={assetId}
+              testID={`product-picture-${i}`}
+              source={api.assetSource(assetId)}
+              accessibilityLabel={pickText(product.name, language)}
+              style={styles.picture}
+              resizeMode="contain"
+            />
+          ))}
           {favourite !== null ? (
             <Button
               kind="secondary"
@@ -217,3 +227,7 @@ export default function ProductScreen({ navigation, route }) {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  picture: { width: '100%', height: 220, borderRadius: 8, marginBottom: 8 },
+});

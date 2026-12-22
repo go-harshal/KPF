@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
@@ -155,6 +155,9 @@ export default function CatalogueScreen({ navigation, route }) {
                   accessibilityLabel={`${pickText(p.name, language)}. ${t('cat_viewDetails')}`}
                   onPress={() => navigation.navigate('Product', { id: p.id, customerType })}
                   style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]}>
+                  {p.imageAssetIds?.length > 0 ? (
+                    <Image testID={`product-picture-${p.id}`} source={api.assetSource(p.imageAssetIds[0])} style={styles.picture} resizeMode="cover" />
+                  ) : null}
                   <AppText variant="heading" style={{ fontSize: 17 }}>{pickText(p.name, language)}</AppText>
                   {pickText(p.description, language) ? <AppText variant="small">{pickText(p.description, language)}</AppText> : null}
                   <AppText style={{ color: colors.primary, fontWeight: '600' }}>{t('cat_viewDetails')} ›</AppText>
@@ -178,5 +181,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   chip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, justifyContent: 'center' },
   card: { borderWidth: 1, padding: 14, marginBottom: 10, gap: 4 },
+  picture: { width: '100%', height: 140, borderRadius: 8 },
   footer: { marginTop: 16, gap: 4 },
 });

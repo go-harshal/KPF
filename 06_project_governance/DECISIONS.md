@@ -630,3 +630,19 @@ which cannot be a public address). Anything else is still refused.
 The Android app had the React Native template icon. It now shows "KPF" on the brand green, the same mark the app's screens show. It is a
 stand-in: the owner supplies the logo (PRD: logo approved by Super Admin). The 512 px store icon is `apps/mobile/store/play-icon-512.png`.
 
+
+## D-0239 — Served PIN codes and pictures are chosen on the product form; end-to-end journey in CI (2026-12-22)
+The first end-to-end run against a real API, worker, portal and MongoDB found two faults that no unit or integration test showed, both
+of which would have stopped the launch:
+
+1. **No product could be published.** Publishing needs at least one served PIN code (PRD 6, `NO_PIN_CODE`), and the product form had no
+   way to choose one. The form now lists every switched-on PIN code with a box ("Tick all" for many), and keeps a switched-off one
+   visible so it can be unticked. Pictures (purpose PRODUCT_IMAGE, checked and re-encoded by the server) can be added and removed there
+   too, and the customer app now shows them on the catalogue and product pages. Publishing still does not require a picture.
+2. **The farm location could not be saved the first time.** The portal sent `expectedVersion: 0`; the contract's smallest version is 1.
+   Without the location no opening stock can be posted. The portal now sends no `expectedVersion` for a location never saved.
+
+`tools/e2e/ci.sh` runs the journey and is a new CI job (`e2e`). The journey's Terms and Privacy Notice are placeholder test text.
+
+Observed and left as it is: a price rule cannot be published once its start time has passed, so a price that should apply at once has to
+be given a start a few minutes ahead. This is the existing prospective-pricing rule; changing it is a business choice.

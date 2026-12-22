@@ -62,6 +62,8 @@ export const emptyProduct = () => ({
   unitId: '',
   visibility: 'VISIBLE',
   types: [],
+  pinCodeIds: [],
+  imageAssetIds: [],
   taxCode: '',
   gst: '',
 });
@@ -82,16 +84,17 @@ export function productToForm(p) {
     unitId: p.unitId ?? '',
     visibility: p.visibility ?? 'VISIBLE',
     types: CUSTOMER_TYPES.filter((t) => (p.serviceability?.customerTypes ?? []).includes(t)),
+    pinCodeIds: [...(p.serviceability?.pinCodeIds ?? [])],
+    imageAssetIds: [...(p.imageAssetIds ?? [])],
     taxCode: p.taxCode ?? '',
     gst: bpsToPercent(p.gstRateBps),
   };
 }
 
 /**
- * Checks the boxes and builds the request. `kept` carries what the form does not edit and must send back unchanged:
- * the served PIN codes and the pictures (picking them is a later screen). Returns { ok, body } or { ok:false, problems:[{ field, reason }] }.
+ * Checks the boxes and builds the request. Returns { ok, body } or { ok:false, problems:[{ field, reason }] }.
  */
-export function checkProductForm(form, kept = {}) {
+export function checkProductForm(form) {
   const problems = [];
   const rate = percentToBps(form.gst);
   if (!rate.ok) problems.push({ field: 'gst', reason: rate.reason });
@@ -102,10 +105,10 @@ export function checkProductForm(form, kept = {}) {
     unitId: trim(form.unitId),
     visibility: form.visibility,
     serviceability: {
-      pinCodeIds: kept.pinCodeIds ?? [],
+      pinCodeIds: form.pinCodeIds,
       customerTypes: CUSTOMER_TYPES.filter((t) => form.types.includes(t)),
     },
-    imageAssetIds: kept.imageAssetIds ?? [],
+    imageAssetIds: form.imageAssetIds,
   };
   for (const [key, en, hi] of [
     ['description', form.descEn, form.descHi],

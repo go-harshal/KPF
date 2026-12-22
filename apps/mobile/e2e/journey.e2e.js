@@ -1,0 +1,182 @@
+/* eslint-env jest, node */
+// The customer app's real screens against a real, running API (see tools/e2e/README.md). Not part of `jest --ci`: run it with
+//   E2E_STAGE=register npx jest --ci --testRegex 'e2e/.*\.e2e\.js$'
+// Stages: register (sign-up and email check), order (sign-in, catalogue, cart, checkout), track (the order after approval).
+// Test data only.
+import http from 'node:http';
+import ReactTestRenderer from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import App from '../App';
+import { createServices } from '../src/app/services.js';
+import { memoryStore, byTestId, textOf } from '../test-utils/harness.js';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.setTimeout(120000);
+
+const API = process.env.E2E_API ?? 'http://127.0.0.1:3000/api/v1';
+const MAIL = process.env.E2E_MAIL ?? 'http://127.0.0.1:8025';
+const STAGE = process.env.E2E_STAGE ?? 'register';
+const EMAIL = process.env.E2E_EMAIL ?? 'buyer@kpf.test';
+const PASSWORD = 'copper meadow window 2026 kettle';
+const problems = [];
+
+/** `fetch` over node:http, so the real client code talks to the real server. */
+const realFetch = (url, init = {}) =>
+  new Promise((resolve, reject) => {
+    const req = http.request(url, { method: init.method ?? 'GET', headers: init.headers }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode >= 400) problems.push(`${res.statusCode} ${init.method ?? 'GET'} ${url.replace(API, '')} ${text.slice(0, 300)}`);
+        resolve({
+          status: res.statusCode,
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          headers: { get: k => res.headers[k.toLowerCase()] ?? null },
+          json: async () => JSON.parse(text),
+        });
+      });
+    });
+    req.on('error', reject);
+    req.end(init.body);
+  });
+
+const pause = ms => ReactTestRenderer.act(async () => new Promise(r => setTimeout(r, ms)));
+const pressable = (renderer, match) => renderer.root.findAll(n => typeof n.props.onPress === 'function' && match(n.props));
+
+/** Waits until `check()` is true; the failure shows what was on screen and every refused request. */
+async function until(renderer, what, check) {
+  for (let i = 0; i < 200; i += 1) {
+    if (check()) return;
+    await pause(50);
+  }
+  throw new Error(`timed out waiting for ${what}\nSCREEN: ${textOf(renderer).slice(-1500)}\nREFUSED: ${problems.join('\n')}`);
+}
+const shown = (renderer, id) => until(renderer, id, () => byTestId(renderer, id).length > 0);
+
+async function press(renderer, id) {
+  await shown(renderer, id);
+  const [node] = pressable(renderer, p => p.testID === id);
+  await ReactTestRenderer.act(async () => node.props.onPress());
+  await pause(50);
+}
+async function type(renderer, id, text) {
+  await shown(renderer, id);
+  const node = renderer.root.findAll(n => n.props.testID === id && typeof n.props.onChangeText === 'function')[0];
+  await ReactTestRenderer.act(async () => node.props.onChangeText(text));
+}
+async function choose(renderer, pickerId, name) {
+  await until(renderer, `${pickerId} to open`, () => {
+    const [box] = pressable(renderer, p => p.testID === pickerId);
+    return box && !box.props.disabled;
+  });
+  await press(renderer, pickerId);
+  const match = () => pressable(renderer, p => String(p.accessibilityLabel ?? '').includes(name) && p.testID !== pickerId);
+  await until(renderer, `${name} in the list`, () => match().length > 0);
+  await ReactTestRenderer.act(async () => match()[0].props.onPress());
+  await pause(100);
+}
+
+async function start() {
+  await AsyncStorage.clear();
+  const services = createServices({ baseUrl: API, store: memoryStore(), fetchImpl: realFetch });
+  let renderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<App services={services} />);
+  });
+  await pause(200);
+  return renderer;
+}
+
+async function signIn(renderer) {
+  await press(renderer, 'welcome-sign-in');
+  await type(renderer, 'login-identifier', EMAIL);
+  await type(renderer, 'login-password', PASSWORD);
+  await press(renderer, 'login-submit');
+}
+
+const mailTo = async () => {
+  const res = await realFetch(MAIL);
+  return (await res.json()).filter(m => m.to.includes(EMAIL));
+};
+
+const stages = {
+  async register() {
+    const renderer = await start();
+    await press(renderer, 'welcome-create');
+    await type(renderer, 'profile-name', 'Test Buyer');
+    await type(renderer, 'profile-mobile', process.env.E2E_MOBILE ?? '98765 43210');
+    await type(renderer, 'profile-email', EMAIL);
+    await type(renderer, 'profile-business', 'Test Traders');
+    const [trader] = pressable(renderer, p => p.accessibilityRole === 'radio' && p.accessibilityLabel === 'Trader');
+    await ReactTestRenderer.act(async () => trader.props.onPress());
+    await type(renderer, 'profile-password', PASSWORD);
+    await type(renderer, 'profile-password-again', PASSWORD);
+    await press(renderer, 'profile-continue');
+    await choose(renderer, 'address-stateId', 'Madhya Pradesh');
+    await choose(renderer, 'address-districtId', 'Dewas');
+    await choose(renderer, 'address-talukaId', 'Dewas Tehsil');
+    await choose(renderer, 'address-villageCityId', 'Dewas City');
+    await choose(renderer, 'address-pinCodeId', 'Dewas HO');
+    await type(renderer, 'address-line1', '12 Test Road');
+    await press(renderer, 'address-continue');
+    await shown(renderer, 'consent-terms');
+    for (const id of ['consent-terms', 'consent-privacy']) {
+      const [row] = renderer.root.findAll(n => n.props.testID === id && typeof n.props.onChange === 'function');
+      await ReactTestRenderer.act(async () => row.props.onChange(true));
+    }
+    await press(renderer, 'consent-create');
+    await shown(renderer, 'verify-submit');
+    let link;
+    for (let i = 0; i < 100 && !link; i += 1) {
+      link = (await mailTo()).map(m => m.text.match(/https?:\/\/\S+/)?.[0]).find(Boolean);
+      if (!link) await pause(200);
+    }
+    expect(link).toBeTruthy();
+    await type(renderer, 'verify-paste', link);
+    await press(renderer, 'verify-submit');
+    await shown(renderer, 'verify-done');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  async order() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-catalogue');
+    await until(renderer, 'the product', () => textOf(renderer).includes('Egg tray (30)'));
+    const [card] = pressable(renderer, p => String(p.testID ?? '').startsWith('product-') && String(p.accessibilityLabel ?? '').startsWith('Egg tray'));
+    expect(renderer.root.findAll(n => String(n.props.testID ?? '').startsWith('product-picture-')).length).toBeGreaterThan(0);
+    await ReactTestRenderer.act(async () => card.props.onPress());
+    await type(renderer, 'product-quantity', '2');
+    await press(renderer, 'product-check-price');
+    await shown(renderer, 'product-quote');
+    expect(textOf(renderer)).toContain('₹360');
+    await press(renderer, 'product-add');
+    await press(renderer, 'product-view-cart');
+    await shown(renderer, 'cart-total');
+    await press(renderer, 'cart-checkout');
+    await shown(renderer, 'checkout-confirm');
+    const [row] = renderer.root.findAll(n => n.props.testID === 'checkout-confirm' && typeof n.props.onChange === 'function');
+    await ReactTestRenderer.act(async () => row.props.onChange(true));
+    await until(renderer, 'place to be allowed', () => pressable(renderer, p => p.testID === 'checkout-place' && !p.disabled).length > 0);
+    await press(renderer, 'checkout-place');
+    await shown(renderer, 'placed-number');
+    console.log('ORDER', textOf(renderer).slice(-400));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+
+  async track() {
+    const renderer = await start();
+    await signIn(renderer);
+    await press(renderer, 'home-catalogue');
+    await press(renderer, 'catalogue-orders');
+    await until(renderer, 'the order list', () => /KPF|ORD/.test(textOf(renderer)));
+    console.log('ORDERS', textOf(renderer).slice(-600));
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  },
+};
+
+test(`end to end: ${STAGE}`, async () => {
+  await stages[STAGE]();
+  if (problems.length) console.log(`refused requests:\n${problems.join('\n')}`);
+});

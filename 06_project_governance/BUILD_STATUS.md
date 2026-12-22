@@ -683,4 +683,9 @@ Deployment package in `deploy/` (images, compose, HTTPS proxy, settings template
 
 Android release build settings and signing (D-0236). No signed build made yet. CI run 51002659267 passed.
 
-Marketing PIN assignment screen A07 with a read operation, contract draft.57 (D-0237). Local tests pass. CI result pending.
+Marketing PIN assignment screen A07 with a read operation, contract draft.57 (D-0237). Local tests pass. CI run 51004261154 passed.
+
+**D-0239 (2026-12-22).** First end-to-end run on the real stack. Two launch blockers found and fixed: a product could not be published
+(no way to choose served PIN codes), and the farm location could not be saved the first time. Product pictures added to portal and app.
+The journey now runs from an empty database up to an approved order and is a CI job. It stops at "payment pending" (cash and invoices not
+built). CI result pending.

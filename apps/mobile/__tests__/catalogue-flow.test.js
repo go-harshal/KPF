@@ -122,3 +122,15 @@ test('a product the server does not show to this account is reported as not avai
   await press(renderer, 'product-p1');
   expect(textOf(renderer)).toContain('This product is not available to you.');
 });
+
+test('product pictures come from the server with the sign-in, on the list and on the product page; a product without one has none', async () => {
+  const withPicture = { ...EGGS, imageAssetIds: ['a'.repeat(24), 'b'.repeat(24)] };
+  const routes = { ...base(['TRADER']), 'GET /catalogue/products': page([withPicture, BIRD]), 'GET /catalogue/products/p1': { data: withPicture } };
+  const { renderer } = await renderApp({ store: memoryStore('REF-0'), routes });
+  const source = byTestId(renderer, 'product-picture-p1')[0].props.source;
+  expect(source.uri).toMatch(new RegExp(`/assets/${'a'.repeat(24)}/content$`));
+  expect(source.headers.authorization).toBe('Bearer ACC');
+  expect(byTestId(renderer, 'product-picture-p2')).toHaveLength(0);
+  await press(renderer, 'product-p1');
+  expect(byTestId(renderer, 'product-picture-1')[0].props.source.uri).toContain('b'.repeat(24));
+});

@@ -2,14 +2,15 @@
 // Create or edit a product (screen A09), and its variants.
 //  - A new product is a DRAFT. Nothing here assumes a value: the tax code and the GST rate stay empty until the owner supplies them,
 //    and the checks are the same functions the API runs.
-//  - Editing sends the whole product back (the API replaces it), so the unit, the GST rate, the served PIN codes and the pictures are sent
-//    back as they were read; the served PIN codes and pictures are not editable here yet (later screen).
+//  - Editing sends the whole product back (the API replaces it), so what was read is what is sent unless the person changes it.
+//  - A product is sold only in the PIN codes ticked here; without one it cannot be published.
 //  - Variants are saved in their own section: new codes are added, existing ones updated, none removed (switch off instead).
 // Every save carries the version read with the page (If-Match, or expectedVersion for variants); a change by someone else gives "changed".
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiGet, apiSend, query } from '../lib/api-client.js';
+import { adPictureUrl } from '../lib/ad-display.js';
+import { apiGet, apiGetAll, apiSend, query } from '../lib/api-client.js';
 import {
   checkProductForm,
   checkVariantRows,
@@ -22,6 +23,7 @@ import {
 } from '../lib/catalogue-form.js';
 import { messages } from '../lib/i18n.js';
 import { Field, FormProblems, failureText, forField, reasonText } from './CatalogueUi.js';
+import PictureUpload from './PictureUpload.js';
 import { textIn } from './ProductsList.js';
 
 const BOXES = ['sku', 'name', 'description', 'storage', 'quality', 'categoryId', 'unitId', 'visibility', 'types', 'taxCode', 'gst'];
@@ -33,6 +35,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
   const [categories, setCategories] = useState([]);
   const [units, setUnits] = useState([]);
+  const [places, setPlaces] = useState([]); // the switched-on PIN codes
   const [product, setProduct] = useState(null); // as read (edit)
   const [etag, setEtag] = useState(null);
   const [form, setForm] = useState(emptyProduct());
@@ -48,10 +51,11 @@ export default function ProductForm({ lang, id = null, created = false }) {
   const vNote = useRef(null);
 
   const load = useCallback(async () => {
-    const [c, u, p] = await Promise.all([
+    const [c, u, p, pinPlaces] = await Promise.all([
       apiGet(`/admin/catalogue/categories${query({ limit: 100 })}`),
       apiGet(`/admin/catalogue/units${query({ limit: 100 })}`),
       isNew ? Promise.resolve(null) : apiGet(`/admin/catalogue/products/${encodeURIComponent(id)}`),
+      apiGetAll('/admin/geo/nodes', { level: 'PIN_CODE', status: 'ACTIVE' }),
     ]);
     const bad = [c, u, p].find((x) => x && !x.ok);
     if (bad) {
@@ -60,6 +64,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
     }
     setCategories(c.page?.items ?? []);
     setUnits(u.page?.items ?? []);
+    setPlaces(pinPlaces ?? []);
     if (p) {
       setProduct(p.data);
       setEtag(p.etag);
@@ -90,8 +95,7 @@ export default function ProductForm({ lang, id = null, created = false }) {
 
   async function save(e) {
     e.preventDefault();
-    const kept = isNew ? {} : { pinCodeIds: product.serviceability?.pinCodeIds ?? [], imageAssetIds: product.imageAssetIds ?? [] };
-    const checked = checkProductForm(form, kept);
+    const checked = checkProductForm(form);
     if (!checked.ok) {
       setProblems(checked.problems);
       setMessage(null);
@@ -164,8 +168,10 @@ export default function ProductForm({ lang, id = null, created = false }) {
 
   const catOptions = categories.filter((c) => c.status !== 'INACTIVE' || c.id === form.categoryId);
   const unitOptions = units.filter((u) => u.isActive || u.id === form.unitId);
-  const pins = product?.serviceability?.pinCodeIds?.length ?? 0;
-  const images = product?.imageAssetIds?.length ?? 0;
+  // Codes already on the product that are switched off now are listed too, so they can be unticked (the API refuses to keep them).
+  const offIds = form.pinCodeIds.filter((x) => !places.some((n) => n.id === x));
+  const togglePin = (pinId) =>
+    setField('pinCodeIds', form.pinCodeIds.includes(pinId) ? form.pinCodeIds.filter((x) => x !== pinId) : [...form.pinCodeIds, pinId]);
 
   return (
     <section aria-labelledby="prdf-h">
@@ -326,7 +332,68 @@ export default function ProductForm({ lang, id = null, created = false }) {
             ))}
           </div>
         </fieldset>
-        <p>{isNew ? t.prdf_kept_new : t.prdf_kept.replace('{pins}', String(pins)).replace('{images}', String(images))}</p>
+        <fieldset>
+          <legend>{t.prdf_pins}</legend>
+          <p className="hint">{t.prdf_pins_hint}</p>
+          {places.length === 0 && <p>{t.prdf_pins_none}</p>}
+          {places.length > 1 && (
+            <p>
+              <button
+                type="button"
+                className="button--secondary"
+                onClick={() =>
+                  setField(
+                    'pinCodeIds',
+                    places.map((n) => n.id),
+                  )
+                }
+              >
+                {t.prdf_pins_all}
+              </button>
+            </p>
+          )}
+          {places.map((n) => (
+            <label key={n.id} className="check">
+              <input type="checkbox" checked={form.pinCodeIds.includes(n.id)} onChange={() => togglePin(n.id)} />
+              {n.code} {textIn(n.name, lang)}
+            </label>
+          ))}
+          {offIds.map((pinId, i) => (
+            <label key={pinId} className="check">
+              <input type="checkbox" checked onChange={() => togglePin(pinId)} />
+              {t.prdf_pins_off} {i + 1}
+            </label>
+          ))}
+        </fieldset>
+
+        <h2>{t.prdf_s_pictures}</h2>
+        {form.imageAssetIds.map((assetId, i) => (
+          <div key={assetId} className="field">
+            {/* served by the API through the portal; not a build-time image */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="banner-preview" src={adPictureUrl(assetId)} alt={`${t.prdf_picture} ${i + 1}`} />
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() =>
+                setField(
+                  'imageAssetIds',
+                  form.imageAssetIds.filter((x) => x !== assetId),
+                )
+              }
+            >
+              {t.prdf_picture_remove} {i + 1}
+            </button>
+          </div>
+        ))}
+        <PictureUpload
+          lang={lang}
+          id="prd-picture"
+          purpose="PRODUCT_IMAGE"
+          assetId=""
+          onUploaded={(assetId) => setForm((f) => ({ ...f, imageAssetIds: [...f.imageAssetIds, assetId] }))}
+        />
+        <p className="hint">{t.prdf_picture_save}</p>
 
         <h2>{t.prdf_s_tax}</h2>
         <div className="form-grid form-grid--2">

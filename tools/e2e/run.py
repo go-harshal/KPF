@@ -1,0 +1,326 @@
+"""End-to-end run against a real API, worker, web app and MongoDB (see tools/e2e/README.md). Test data only."""
+import base64, hashlib, hmac, json, os, re, struct, subprocess, sys, time, urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = os.environ.get('WEB', 'http://localhost:3001')
+API = os.environ.get('API', 'http://localhost:3000/api/v1')
+MAIL = os.environ.get('MAIL', 'http://127.0.0.1:8025')
+SHOTS = Path(os.environ.get('SHOTS', '/tmp/e2e-shots'))
+STATE = Path(os.environ.get('STATE', '/tmp/e2e-state.json'))
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+OWNER = ('owner@kpf.test', 'E2E Owner')
+PASSWORD = 'violet lantern harvest 2026 river'
+
+def totp(secret, at=None):
+    key = base64.b32decode(secret.replace(' ', '').upper() + '=' * (-len(secret.replace(' ', '')) % 8))
+    counter = struct.pack('>Q', int((at or time.time()) // 30))
+    d = hmac.new(key, counter, hashlib.sha1).digest()
+    o = d[-1] & 15
+    return f'{(struct.unpack(">I", d[o:o + 4])[0] & 0x7fffffff) % 1000000:06d}'
+
+def fresh_code(state):
+    """A code is accepted once: wait for the next 30 second step when this one was used."""
+    while int(time.time() // 30) <= state.get('lastStep', 0):
+        time.sleep(1)
+    state['lastStep'] = int(time.time() // 30)
+    return totp(state['secret'])
+
+class Watch:
+    """Collects what a person would call broken: script errors, failed requests, error messages on screen."""
+    def __init__(self, page):
+        self.problems = []
+        page.on('pageerror', lambda e: self.problems.append(f'{page.url}: page error: {e}'))
+        page.on('console', lambda m: m.type == 'error' and self.problems.append(f'{page.url}: console: {m.text[:200]}'))
+        page.on('response', self.failed)
+        self.page = page
+
+    def failed(self, r):
+        if r.status >= 400:
+            try:
+                body = r.text()[:300] if r.status in (409, 422) else ''
+            except Exception:
+                body = ''
+            self.problems.append(f'{self.page.url}: {r.status} {r.request.method} {r.url.replace(WEB, "")} {body}')
+
+    def take(self):
+        out, self.problems = self.problems, []
+        return out
+
+def first_setup(page, state):
+    out = subprocess.run(['node', 'apps/api/scripts/create-bootstrap-claim.js', '--email', OWNER[0], '--name', OWNER[1]],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    token = re.search(r'Super Admin\): (\S+)', out).group(1)
+    page.goto(f'{WEB}/setup')
+    page.fill('#fs-email', OWNER[0]); page.fill('#fs-token', token)
+    page.fill('#fs-password', PASSWORD); page.fill('#fs-confirm', PASSWORD); page.fill('#fs-device', 'e2e')
+    page.click('button[type=submit]')
+    page.click('text=Show my setup key')
+    page.wait_for_selector('[data-testid=setup-key]')
+    state['secret'] = page.inner_text('[data-testid=setup-key]').replace(' ', '')
+    page.fill('#fs-code', fresh_code(state))
+    page.click('button[type=submit]')
+    page.wait_for_selector('.recovery-codes')
+    page.check('label.check input')
+    page.click('button:not(.button--quiet):not([disabled]) >> nth=-1')
+    page.wait_for_url('**/portal')
+
+def sign_in(page, state):
+    page.goto(f'{WEB}/login')
+    page.fill('#email', OWNER[0]); page.fill('#password', PASSWORD)
+    page.click('button[type=submit]')
+    page.wait_for_selector('#code')
+    page.fill('#code', fresh_code(state))
+    page.click('button[type=submit]')
+    page.wait_for_url('**/portal')
+
+def tour(page, watch, lang='en'):
+    """Opens every menu entry and reports what looks broken."""
+    page.goto(f'{WEB}/portal')
+    page.wait_for_load_state('networkidle')
+    hrefs = sorted({a.get_attribute('href') for a in page.query_selector_all('nav a[href^="/portal"]')})
+    found = []
+    for href in hrefs:
+        watch.take()
+        page.goto(f'{WEB}{href}')
+        page.wait_for_load_state('networkidle')
+        alerts = [a.inner_text().strip() for a in page.query_selector_all('[role=alert]:not(#__next-route-announcer__)')]
+        alerts = [a for a in alerts if a]
+        heading = page.query_selector('main h1, h1')
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
+        problems = watch.take()
+        print(f'{href:34} {heading.inner_text() if heading else "(no heading)"}')
+        for p in problems + [f'alert: {a}' for a in alerts]:
+            print('    !', p)
+            found.append(f'{href}: {p}')
+    return found
+
+def settle(page):
+    page.wait_for_load_state('networkidle')
+    page.wait_for_timeout(400)
+
+def button(page, name):
+    page.get_by_role('button', name=name).first.click()
+    settle(page)
+
+def expect_clean(page, watch, label):
+    alerts = [a.inner_text().strip() for a in page.query_selector_all('[role=alert]:not(#__next-route-announcer__)')]
+    problems = [p for p in watch.take() if 'Failed to load resource' not in p] + [f'alert: {a}' for a in alerts if a]
+    print(f'{label}: {"ok" if not problems else problems}')
+    if problems:
+        page.screenshot(path='/tmp/e2e-fail.png', full_page=True)
+        raise SystemExit(f'{label} failed')
+
+def places(page, watch):
+    page.goto(f'{WEB}/portal/geography'); settle(page)
+    chain = [('MP', 'Madhya Pradesh', 'मध्य प्रदेश'), ('DEWAS', 'Dewas', 'देवास'), ('DEWAS-T', 'Dewas Tehsil', 'देवास तहसील'),
+             ('DEWAS-C', 'Dewas City', 'देवास शहर'), ('455001', 'Dewas HO', 'देवास मुख्य')]
+    for code, en, hi in chain:
+        page.get_by_role('button', name=re.compile(r'^Add')).first.click()
+        page.get_by_role('textbox', name='Code', exact=True).fill(code)
+        page.get_by_role('textbox', name='Name (English)').fill(en)
+        page.get_by_role('textbox', name='Name (Hindi, Devanagari)').fill(hi)
+        button(page, 'Save')
+        expect_clean(page, watch, f'place {code}')
+        if code != '455001':
+            button(page, re.compile(re.escape(en) + '$'))
+
+def catalogue(page, watch):
+    page.goto(f'{WEB}/portal/units'); settle(page)
+    button(page, 'New unit')
+    page.fill('#unit-code', 'KG'); page.fill('#unit-precision', '3')
+    page.fill('#unit-name-en', 'Kilogram'); page.fill('#unit-name-hi', 'किलोग्राम')
+    button(page, 'Save'); expect_clean(page, watch, 'unit')
+    page.goto(f'{WEB}/portal/categories'); settle(page)
+    button(page, 'New category')
+    page.fill('#cat-code', 'EGGS'); page.fill('#cat-order', '1')
+    page.fill('#cat-name-en', 'Eggs'); page.fill('#cat-name-hi', 'अंडे')
+    button(page, 'Save'); expect_clean(page, watch, 'category')
+    button(page, 'Publish'); expect_clean(page, watch, 'category publish')
+    page.goto(f'{WEB}/portal/products/new'); settle(page)
+    page.fill('#prd-sku', 'EGG-TRAY'); page.select_option('#prd-visibility', index=0)
+    page.select_option('#prd-category', label='Eggs'); page.select_option('#prd-unit', index=1)
+    page.fill('#prd-name-en', 'Egg tray (30)'); page.fill('#prd-name-hi', 'अंडे की ट्रे (30)')
+    for box in ('Trader', 'Restaurant', 'Shop Owner', 'Customer'):
+        page.get_by_label(box, exact=True).check()
+    page.fill('#prd-tax', '0407'); page.fill('#prd-gst', '0')
+    button(page, 'Create product'); expect_clean(page, watch, 'product')
+    page.screenshot(path='/tmp/e2e-product.png', full_page=True)
+
+def publish(page, watch):
+    page.goto(f'{WEB}/portal/products'); settle(page)
+    page.get_by_role('link', name=re.compile('Egg tray')).first.click(); settle(page)
+    page.get_by_role('link', name=re.compile('^Edit')).first.click(); settle(page)
+    page.get_by_label(re.compile('^455001')).check()
+    png = ROOT / 'apps/web/app/icon.png'
+    page.set_input_files('#prd-picture', str(png))
+    page.wait_for_selector('img.banner-preview')
+    button(page, re.compile('^Save'))
+    page.wait_for_timeout(500)
+    expect_clean(page, watch, 'product pin and picture')
+    page.screenshot(path='/tmp/e2e-product.png', full_page=True)
+    page.get_by_role('link', name=re.compile('Back')).first.click(); settle(page)
+    page.screenshot(path='/tmp/e2e-detail.png', full_page=True)
+
+def go_live(page, watch):
+    page.goto(f'{WEB}/portal/products'); settle(page)
+    page.get_by_role('link', name=re.compile('Egg tray')).first.click(); settle(page)
+    button(page, 'Publish product')
+    if page.get_by_role('button', name=re.compile('Confirm|Yes')).count():
+        button(page, re.compile('Confirm|Yes'))
+    expect_clean(page, watch, 'product publish')
+
+def look(page, watch, path, opener=None):
+    page.goto(f'{WEB}{path}'); settle(page)
+    if opener:
+        button(page, re.compile(opener))
+    for el in page.query_selector_all('main input, main select, main textarea, main button'):
+        label = el.evaluate('e => e.labels && e.labels[0] ? e.labels[0].innerText : e.innerText')
+        print(el.evaluate('e => e.tagName'), el.get_attribute('id'), el.get_attribute('type'), (label or '').replace('\n', ' ')[:70])
+    print(watch.take())
+
+def step_up(page, state):
+    """Sensitive actions ask for a fresh authenticator code."""
+    page.wait_for_timeout(600)
+    box = page.locator('#stepup-code')
+    if box.count():
+        box.fill(fresh_code(state))
+        box.press('Enter')
+        settle(page)
+
+def price_and_stock(page, watch, state):
+    page.goto(f'{WEB}/portal/prices'); settle(page)
+    if page.locator('table tbody td', has_text=re.compile('^(Scheduled|In force)$')).count():
+        print('price rule: already published')
+        return stock(page, watch, state)
+    draft = page.get_by_role('button', name=re.compile('^Edit'))
+    if draft.count():
+        draft.first.click(); settle(page)
+    else:
+        button(page, 'New price rule')
+        page.select_option('#pr-product', label='EGG-TRAY · Egg tray (30)'); settle(page)
+        page.select_option('#pr-type', value='TRADER')
+        page.select_option('#pr-pin', label='455001')
+    page.get_by_label('One price').check()
+    page.fill('#pr-price', '180')
+    # A rule cannot be published once its start has passed: start two minutes from now (India time).
+    starts = datetime.now(timezone(timedelta(hours=5, minutes=30))) + timedelta(minutes=2)
+    page.fill('#pr-from', starts.strftime('%Y-%m-%dT%H:%M'))
+    button(page, 'Save'); expect_clean(page, watch, 'price rule')
+    state['priceStarts'] = starts.timestamp()
+    button(page, re.compile('^Publish'))
+    page.locator('form button[type=submit]').last.click(); settle(page)
+    step_up(page, state)
+    page.wait_for_timeout(800)
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'price publish')
+    stock(page, watch, state)
+
+def stock(page, watch, state):
+    page.goto(f'{WEB}/portal/inventory/opening'); settle(page)
+    button(page, 'Enter and confirm the location')
+    page.locator('form.panel input[type=text]').first.fill('Test farm (end-to-end)')
+    page.locator('form.panel textarea').first.fill('Test address, not a real place')
+    page.locator('form.panel button[type=submit]').first.click(); settle(page)
+    step_up(page, state)
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'farm location')
+    page.select_option('main select', label='Egg tray (30) (EGG-TRAY)')
+    page.get_by_label(re.compile('^Quantity')).fill('100')
+    page.locator('main textarea').last.fill('End-to-end test stock')
+    button(page, 'Post opening balance')
+    step_up(page, state)
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'opening stock')
+    page.screenshot(path='/tmp/e2e-stock.png', full_page=True)
+
+def content(page, watch):
+    """Placeholder Terms and Privacy Notice, so sign-up can be tried. NOT the business's text."""
+    for key in ('terms', 'privacy'):
+        page.goto(f'{WEB}/portal/content/{key}'); settle(page)
+        boxes = page.locator('main textarea')
+        boxes.nth(0).fill(f'END-TO-END TEST TEXT for {key}. Not real.')
+        boxes.nth(1).fill(f'परीक्षण पाठ ({key}). वास्तविक नहीं।')
+        button(page, re.compile('^Save'))
+        button(page, re.compile('^Publish'))
+        page.locator('main form button[type=submit]').last.click(); settle(page)
+        watch.problems = [p for p in watch.problems if '404' not in p]  # a key that does not exist yet answers 404
+        expect_clean(page, watch, f'content {key}')
+
+def approve_customer(page, watch, state):
+    page.goto(f'{WEB}/portal/onboarding'); settle(page)
+    page.locator('main table tbody a, main table tbody button').first.click(); settle(page)
+    button(page, re.compile('^Approve'))
+    if page.get_by_role('button', name=re.compile('^(Confirm|Yes|Approve)')).count():
+        button(page, re.compile('^(Confirm|Yes|Approve)'))
+    step_up(page, state)
+    expect_clean(page, watch, 'customer approval')
+    page.screenshot(path='/tmp/e2e-approval.png', full_page=True)
+
+def approve_order(page, watch, state):
+    page.goto(f'{WEB}/portal/orders'); settle(page)
+    page.locator('main table tbody a').first.click(); settle(page)
+    button(page, re.compile('^Approve'))
+    if page.get_by_role('button', name=re.compile('^(Confirm|Yes|Approve)')).count():
+        button(page, re.compile('^(Confirm|Yes|Approve)'))
+    step_up(page, state)
+    expect_clean(page, watch, 'order approval')
+    page.screenshot(path='/tmp/e2e-order.png', full_page=True)
+
+def wait_for_price(state):
+    """The price rule made by `money` starts a little in the future; an order can be priced only after that."""
+    time.sleep(max(0, state.get('priceStarts', 0) + 2 - time.time()))
+
+def main(step):
+    if step == 'wait-price':
+        return wait_for_price(json.loads(STATE.read_text()))
+    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=['--disable-background-networking'])
+        cookies = STATE.with_suffix('.cookies.json')
+        context = browser.new_context(viewport={'width': 1280, 'height': 900},
+                                      storage_state=str(cookies) if step != 'setup' and cookies.exists() else None)
+        page = context.new_page()
+        watch = Watch(page)
+        try:
+            if step == 'setup':
+                first_setup(page, state)
+                print('first set-up: ok; problems:', watch.take())
+            elif not cookies.exists():
+                sign_in(page, state)
+                watch.take()
+            if step == 'seed':
+                places(page, watch)
+                catalogue(page, watch)
+            if step == 'publish':
+                publish(page, watch)
+            if step == 'content':
+                content(page, watch)
+            if step == 'approve-customer':
+                approve_customer(page, watch, state)
+            if step == 'approve-order':
+                approve_order(page, watch, state)
+            if step == 'live':
+                go_live(page, watch)
+            if step == 'money':
+                price_and_stock(page, watch, state)
+            if step == 'look':
+                look(page, watch, *sys.argv[2:])
+            if step in ('setup', 'tour'):
+                found = tour(page, watch)
+                # A setting that was never saved answers 404, which the screen treats as "not set".
+                found = [f for f in found if '404' not in f or ('LOW_STOCK_THRESHOLD' not in f and 'Failed to load' not in f)]
+                print(f'{len(found)} problems')
+                if found:
+                    raise SystemExit('pages have problems')
+        finally:
+            STATE.write_text(json.dumps(state))
+            context.storage_state(path=str(cookies))
+            page.screenshot(path='/tmp/e2e-last.png', full_page=True)
+            browser.close()
+
+if __name__ == '__main__':
+    main(sys.argv[1] if len(sys.argv) > 1 else 'setup')

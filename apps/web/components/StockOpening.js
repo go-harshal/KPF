@@ -9,7 +9,7 @@ import { apiGet, apiSend } from '../lib/api-client.js';
 import { messages } from '../lib/i18n.js';
 import { loadAll } from '../lib/lookups.js';
 import { indexProducts, productLabel } from '../lib/product-names.js';
-import { activeVariants, checkLocationForm, checkOpeningForm, hasVariants, stockProducts } from '../lib/stock-entry.js';
+import { activeVariants, checkLocationForm, checkOpeningForm, hasVariants, locationRequest, stockProducts } from '../lib/stock-entry.js';
 import StockNav from './StockNav.js';
 import useStepUp from './use-step-up.js';
 
@@ -114,7 +114,7 @@ export default function StockOpening({ lang, canConfigure = false }) {
     const { body, problems: found } = checkLocationForm(locForm);
     if (found.length > 0) return setLocProblems(found);
     setBusy(true);
-    const send = () => apiSend('PUT', '/admin/inventory/location', { ...body, expectedVersion: loc.version });
+    const send = () => apiSend('PUT', '/admin/inventory/location', locationRequest(body, loc.version));
     guard(send, (res) => {
       setBusy(false);
       if (res.ok) {

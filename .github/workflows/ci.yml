@@ -85,3 +85,27 @@ jobs:
       - run: npm ci --prefix apps/mobile
       - run: ./gradlew assembleRelease --no-daemon
         working-directory: apps/mobile/android
+  e2e:
+    # The whole system on a throwaway database: first set-up, catalogue, price, stock, sign-up, approval and an order, driving the
+    # real portal in Chrome and the real customer-app screens (tools/e2e/README.md). Test data only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Start a single-node MongoDB replica set (test only, no real data)
+        run: |
+          docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec kpf-mongo mongosh --quiet --eval 'db.hello().ok' >/dev/null 2>&1 && break; sleep 2; done
+          docker exec kpf-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 30); do [ "$(docker exec kpf-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 2; done
+      - run: npm ci
+      - run: npm ci --prefix apps/mobile
+      - run: pip install playwright==1.63.0
+      - run: echo '127.0.0.1 kpfapi' | sudo tee -a /etc/hosts
+      - run: tools/e2e/ci.sh
+        env:
+          SHOTS: ${{ runner.temp }}/e2e-shots

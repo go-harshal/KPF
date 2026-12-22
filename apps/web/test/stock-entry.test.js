@@ -4,6 +4,7 @@ import {
   activeVariants,
   checkAdjustmentForm,
   checkLocationForm,
+  locationRequest,
   checkOpeningForm,
   quantityProblem,
   stockProducts,
@@ -132,4 +133,10 @@ test('a stock count: time not in the future, lines named once, zero allowed, nev
     { code: 'DATE_TIME_NOT_VALID', line: 0 },
     { code: 'LINES_REQUIRED', line: 0 },
   ]);
+});
+
+test('location: the first save sends no expectedVersion (the API refuses 0); later saves send the version read', () => {
+  const body = { name: 'Farm', address: 'Dewas, MP', validated: true };
+  assert.deepEqual(locationRequest(body, 0), body);
+  assert.deepEqual(locationRequest(body, 3), { ...body, expectedVersion: 3 });
 });
