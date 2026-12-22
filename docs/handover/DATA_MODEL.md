@@ -452,6 +452,7 @@ Products and variants, with any change waiting to be published.
 | unitCode | string | yes |
 | variants | array of object | yes |
 | visibility | `VISIBLE`, `HIDDEN` | yes |
+| orderable | bool or null |  |
 | status | `DRAFT`, `PUBLISHED`, `ARCHIVED` | yes |
 | serviceability | object | yes |
 | imageAssetIds | array of objectId | yes |

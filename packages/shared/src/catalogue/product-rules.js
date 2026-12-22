@@ -59,6 +59,11 @@ export function checkProduct(body) {
   if (!isId(body.unitId)) return bad('unitId', 'ID_NOT_VALID');
   if (body.visibility !== 'VISIBLE' && body.visibility !== 'HIDDEN') return bad('visibility', 'VISIBILITY_NOT_VALID');
   const value = { sku: body.sku, name, categoryId: body.categoryId, unitId: body.unitId, visibility: body.visibility };
+  // PRD 8.2: whether it can be ordered is separate from whether it is shown. Left out on a change, the saved setting stays.
+  if (body.orderable !== undefined) {
+    if (typeof body.orderable !== 'boolean') return bad('orderable', 'TRUE_OR_FALSE');
+    value.orderable = body.orderable;
+  }
   for (const f of ['description', 'storageInstructions', 'qualityInformation']) {
     if (body[f] === undefined) continue;
     const t = cleanBilingual(body[f], 5000);

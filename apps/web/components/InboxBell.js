@@ -27,14 +27,18 @@ export default function InboxBell({ lang }) {
     };
   }, []);
   const text = badgeText(count, PAGE);
+  // The name comes from the content, so it holds the words on screen; the bare number is replaced by "3 unread" for screen readers.
   return (
-    <Link
-      href="/portal/inbox"
-      className="shell__inbox"
-      aria-label={text ? `${t.inbox_title}: ${t.inbox_unread.replace('{{n}}', text)}` : t.inbox_title}
-    >
+    <Link href="/portal/inbox" className="shell__inbox">
       {t.inbox_title}
-      {text ? <span className="status status--warning">{text}</span> : null}
+      {text ? (
+        <>
+          <span className="status status--warning" aria-hidden="true">
+            {text}
+          </span>
+          <span className="sr-only">{`: ${t.inbox_unread.replace('{{n}}', text)}`}</span>
+        </>
+      ) : null}
     </Link>
   );
 }

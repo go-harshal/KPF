@@ -636,6 +636,46 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
     });
   });
 
+  describe('a product that is shown but cannot be ordered (PRD 8.2, D-0297)', () => {
+    const setOrderable = async (orderable) => {
+      const now = (await call('GET', `/admin/catalogue/products/${eggs}`, { token: T() })).json.data;
+      const keep = ['sku', 'name', 'categoryId', 'unitId', 'visibility', 'serviceability', 'imageAssetIds', 'taxCode', 'gstRateBps'];
+      const changed = await call('PATCH', `/admin/catalogue/products/${eggs}`, {
+        headers: { 'If-Match': `"${now.version}"` },
+        token: T(),
+        body: { ...Object.fromEntries(keep.map((k) => [k, now[k]])), orderable, expectedVersion: now.version },
+      });
+      assert.equal(changed.status, 200, JSON.stringify(changed.json));
+      await publish(changed);
+    };
+    test('it stays visible, takes no new cart, quote or order, and an order already placed can still be approved', async () => {
+      const placed = await newOrder();
+      const quoted = await getQuote();
+      await setOrderable(false);
+      try {
+        const shown = await call('GET', `/catalogue/products/${eggs}?addressId=${cust.addressId}&customerType=TRADER`, {
+          token: cust.token,
+        });
+        assert.equal(shown.status, 200, JSON.stringify(shown.json));
+        assert.equal(shown.json.data.orderable, false);
+        for (const [method, path] of [
+          ['POST', '/orders/quote'],
+          ['PUT', '/cart'],
+        ]) {
+          const r = await call(method, path, { token: cust.token, body: basket() });
+          assert.equal(r.status, 422, path);
+          assert.ok(JSON.stringify(r.json).includes('NOT_ORDERABLE'), path);
+        }
+        assert.notEqual((await place(cust, quoted)).status, 201, 'a quote made before the switch is not placed');
+        const ok = await approve(as('SUPER_ADMIN'), placed);
+        assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      } finally {
+        await setOrderable(true);
+      }
+      assert.equal((await getQuote()).lines.length, 2);
+    });
+  });
+
   describe('customer cancel', () => {
     const cancel = (who, o, body, headers = idem()) => call('POST', `/orders/${o.id}/cancel`, { token: who.token, body, headers });
 

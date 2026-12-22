@@ -36,6 +36,7 @@ function valueText(t, lang, content, field, names) {
   }
   if (field === 'unitId') return content.unitCode ?? '-';
   if (field === 'visibility') return t[`pvis_${v}`] ?? v;
+  if (field === 'orderable') return v === false ? t.pord_no : t.pord_yes;
   if (field === 'serviceability') {
     const types = (v?.customerTypes ?? []).map((c) => t[`ctype_${c}`] ?? c).join(', ') || t.prdd_none;
     const pins = (v?.pinCodeIds ?? []).map((p) => names?.pins.get(p) ?? '…').join(', ') || t.prdd_none;

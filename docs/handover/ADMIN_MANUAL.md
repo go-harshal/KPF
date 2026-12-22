@@ -101,6 +101,8 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 
 - **Products**: create with SKU, category, unit, names, GST rate, tax code (HSN), PIN codes and customer types, then add pictures and
   variants and **Publish product**. Many products can be loaded from a file (**Imports and exports**); they arrive as drafts.
+- To keep showing a product while taking no new orders for it, untick **Customers can order it** on the product (then
+  **Publish**). Orders already placed are not affected.
 - **A change to a published product or category is saved as waiting. Customers see it only after Publish.** It can also be set to
   publish at a date and time, or be discarded. The Super Admin can restore an earlier version.
 - **Prices**: a rule is for one product, customer type and PIN code, optionally a pricing class and quantity bands. Prices include

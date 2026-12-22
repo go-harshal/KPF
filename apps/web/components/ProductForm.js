@@ -231,6 +231,11 @@ export default function ProductForm({ lang, id = null, created = false }) {
               </select>
             )}
           </Field>
+          <label className="check">
+            <input type="checkbox" checked={form.orderable !== false} onChange={(e) => setField('orderable', e.target.checked)} />{' '}
+            {t.prdf_orderable}
+          </label>
+          <p className="hint">{t.prdf_orderableHint}</p>
           <Field id="prd-category" label={t.prdf_category} problems={forField(problems, 'categoryId')} t={t}>
             {(a) => (
               <select {...a} value={form.categoryId} onChange={(e) => setField('categoryId', e.target.value)}>

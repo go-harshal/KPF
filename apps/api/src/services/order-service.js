@@ -818,6 +818,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       try {
         ({ items } = await catalogueRead.priceLines({
           user: { _id: first.customerUserId, principalType: 'CUSTOMER' },
+          existingOrder: true,
           addressId: String(first.addressId),
           customerType: first.selectedCustomerType,
           lines: first.lines.map((l) => ({
@@ -1217,6 +1218,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       try {
         ({ items } = await catalogueRead.priceLines({
           user: { _id: first.customerUserId, principalType: 'CUSTOMER' },
+          existingOrder: true,
           addressId: String(first.addressId),
           customerType: first.selectedCustomerType,
           lines: first.lines.map((l, n) => ({

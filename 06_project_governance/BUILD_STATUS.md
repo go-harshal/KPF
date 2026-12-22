@@ -804,3 +804,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0295 (2026-12-22).** Bundle and free-item offers (PRD 15.1) as discounts on the cart; contract draft.85. CI run 51130085119 passed.
 
 2026-12-22: In-app notices can be switched on in one step with the suggested wording (D-0296). Before this a new installation sent no notice until each text was saved and published by hand. CI result pending.
+
+2026-12-22: Products have a can-be-ordered setting separate from visibility (D-0297, contract draft.86). The portal's unread-inbox link got an accessible name that matches its visible words; the end-to-end run found it once staff notices existed. CI result pending.

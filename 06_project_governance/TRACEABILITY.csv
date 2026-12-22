@@ -30,7 +30,7 @@ PRD-7.5,"Multiple user types, locations and profile updates",PRD v2.0 §7.5,,,Bu
 PRD-7.6,"Deactivation, deletion and retention",PRD v2.0 §7.6,,,Partial,Deactivate and delete built. Retention periods are not configurable and nothing is purged by age; counsel must set them.
 PRD-8,Geography and service-area management,PRD v2.0 §8,,,Built,See the rows below.
 PRD-8.1,Geography master,PRD v2.0 §8.1,,,Built,Five-level master. The served PIN list is empty by owner instruction.
-PRD-8.2,Serviceability and sales coverage,PRD v2.0 §8.2,,,Partial,Product visibility by customer type and PIN and Marketing assignments are built; separate orderability per product and PIN should be checked at acceptance.
+PRD-8.2,Serviceability and sales coverage,PRD v2.0 §8.2,,,Built,"Visibility by customer type and PIN, a separate can-be-ordered setting per product (D-0297), price rules and stock status; Marketing assignments. Orderability is per product, not per PIN or type."
 PRD-8.3,Location deactivation guard,PRD v2.0 §8.3,,,Built,"Guard, cascade and reactivation."
 PRD-9,"Product catalogue, variants and publishing",PRD v2.0 §9,,,Built,See the rows below.
 PRD-9.1,Initial catalogue,PRD v2.0 §9.1,,,Built,Catalogue is data; the owner loads the products.

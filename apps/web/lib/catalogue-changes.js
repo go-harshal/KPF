@@ -20,6 +20,7 @@ export const PRODUCT_ROWS = Object.freeze([
   'categoryId',
   'unitId',
   'visibility',
+  'orderable',
   'serviceability',
   'imageAssetIds',
   'taxCode',

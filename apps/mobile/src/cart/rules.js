@@ -135,6 +135,7 @@ const QUANTITY_REASONS = {
   QUANTITY_NOT_VALID: 'quantity',
   QUANTITY_TOO_LARGE: 'tooLarge',
   PRODUCT_NOT_AVAILABLE: 'productGone',
+  NOT_ORDERABLE: 'notOrderable',
   VARIANT_NOT_FOUND_OR_INACTIVE: 'optionGone',
   VARIANT_REQUIRED: 'optionGone',
   TOO_MANY_LINES: 'tooMany',

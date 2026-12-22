@@ -17,6 +17,7 @@ const KEYS = Object.freeze({
     'unitId',
     'unitCode',
     'visibility',
+    'orderable',
     'serviceability',
     'imageAssetIds',
     'taxCode',
@@ -26,7 +27,9 @@ const KEYS = Object.freeze({
   category: Object.freeze(['name', 'description', 'parentId', 'sortOrder']),
 });
 
-export const contentOf = (type, doc) => Object.fromEntries(KEYS[type].map((k) => [k, doc[k] ?? null]));
+// A product saved before there was an "orderable" setting can be ordered.
+export const contentOf = (type, doc) =>
+  Object.fromEntries(KEYS[type].map((k) => [k, k === 'orderable' ? doc[k] !== false : (doc[k] ?? null)]));
 
 // The same values in one fixed form, so two contents can be compared: ids as text, keys sorted, absent and empty alike.
 function canonical(v) {
@@ -44,10 +47,12 @@ function canonical(v) {
   return out;
 }
 // Which customer types and PIN codes are ticked matters; the order they were ticked in does not. Picture order does matter.
-const comparable = (k, v) =>
-  k === 'serviceability' && v
+const comparable = (k, v) => {
+  if (k === 'orderable') return v !== false;
+  return k === 'serviceability' && v
     ? { pinCodeIds: (v.pinCodeIds ?? []).map(String).sort(), customerTypes: [...(v.customerTypes ?? [])].sort() }
     : canonical(v);
+};
 
 /** The content keys whose values differ. unitCode always moves with unitId, so it is not listed by itself. */
 export const changedFields = (type, before, after) =>

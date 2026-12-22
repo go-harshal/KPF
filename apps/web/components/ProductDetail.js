@@ -159,6 +159,7 @@ export default function ProductDetail({ lang, id, canWrite = false, canArchive =
           <dl className="facts">
             {fact(t.ord_status, t[`pstatus_${p.status}`] ?? p.status)}
             {fact(t.prd_visibility, t[`pvis_${p.visibility}`] ?? p.visibility)}
+            {fact(t.prd_orderable, p.orderable === false ? t.pord_no : t.pord_yes)}
             {fact(t.prd_sku, p.sku)}
             {fact(t.prd_unit, p.unitCode)}
             {fact(t.prd_category, category ? textIn(category.name, lang) : '-')}

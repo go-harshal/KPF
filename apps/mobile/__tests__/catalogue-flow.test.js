@@ -146,3 +146,12 @@ test('the list and the product page say in words whether there is stock, and say
   await press(renderer, 'product-p2');
   expect(byTestId(renderer, 'product-stock')).toHaveLength(0);
 });
+
+test('a product that is shown but not taking orders says so and has no add button (D-0297)', async () => {
+  const off = { ...EGGS, orderable: false };
+  const routes = { ...base(['TRADER']), 'GET /catalogue/products': page([off]), 'GET /catalogue/products/p1': { data: off } };
+  const { renderer } = await renderApp({ store: memoryStore('REF-0'), routes });
+  await press(renderer, 'product-p1');
+  expect(textOf(renderer)).toContain('This product is not taking orders right now.');
+  expect(byTestId(renderer, 'product-add').length).toBe(0);
+});

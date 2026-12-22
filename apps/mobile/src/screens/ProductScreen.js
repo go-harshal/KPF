@@ -211,7 +211,13 @@ export default function ProductScreen({ navigation, route }) {
               {t(`cat_err_${quoteFailure}`)}
             </Notice>
           ) : null}
-          <Button label={t('cart_add')} onPress={add} busy={adding} testID="product-add" />
+          {product.orderable === false ? (
+            <Notice kind="warning" testID="product-not-orderable">
+              {t('cat_notOrderable')}
+            </Notice>
+          ) : (
+            <Button label={t('cart_add')} onPress={add} busy={adding} testID="product-add" />
+          )}
           {added ? (
             <>
               <Notice kind="success" title={t('cart_addedTitle')} testID="product-added">

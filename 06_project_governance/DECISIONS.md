@@ -1170,3 +1170,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** A button on the Notifications screen does this for in-app notices: it saves and publishes the suggested wording only where nothing is saved for that event and language, and switches on only events that have no channel chosen and will have both languages published. It uses the same saves as the editor, so each is checked and audited. D-0202 is unchanged: nothing is switched on unless the Super Admin presses it, and no built-in wording is sent without being published.
 
 **Not covered.** Push and e-mail stay unset. The suggested Hindi wording has not been reviewed by the owner.
+
+## D-0297 — "Can be ordered" is separate from "visible" (2026-12-22)
+
+**Requirement.** PRD 8.2: product visibility, orderability, price eligibility and stock status are separate settings.
+
+**Decision (mine).** A product carries a yes/no setting, yes unless changed. When no, it is still shown, the app says it is not taking orders and offers no add button, and a cart, quote, order or customer edit holding it is refused. Staff can still approve and correct orders already placed. On a published product the change waits to be published, like any other change.
+
+**Not covered.** One setting per product, not one per PIN code or customer type (those are covered by who is served and by which prices are published). The product import file has no column for it; importing does not change it.

@@ -747,3 +747,5 @@ P1-694,PRD-15.1,Offers,"A bundle and a free item are quoted, ordered and approve
 P1-695,PRD-15.1,Offers,The portal form sends a free item with its required products and quantity and no value (D-0295),passed in GitHub Actions run 51130085119,unit,PASS,apps/web/test/coupon-form.test.js
 P1-696,PRD-17.5,Notifications,"The suggested wording for every event is saved, published and switched on over HTTP, and a notice is then written in both languages (D-0296)",awaiting the CI run,integration,NOT RUN,apps/api/test/notification-config.integration.test.js
 P1-697,PRD-17.5,Notifications,Switching notices on leaves saved drafts and chosen channels alone (D-0296),awaiting the CI run,unit,NOT RUN,apps/web/test/notify-rules.test.js
+P1-698,PRD-8.2,Catalogue,"A product switched to not orderable stays visible, takes no new cart or order, and an order already placed can still be approved (D-0297)",awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js
+P1-699,PRD-8.2,Customer app,The product page of a product not taking orders says so and has no add button (D-0297),awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/catalogue-flow.test.js

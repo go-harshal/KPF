@@ -129,6 +129,8 @@ export const productsSpec = spec(
       },
     }),
     visibility: { enum: ['VISIBLE', 'HIDDEN'] },
+    // absent means yes; null can come back from an older version that had no such setting
+    orderable: { bsonType: ['bool', 'null'] },
     status: { enum: [...PRODUCT_STATUSES] },
     serviceability: {
       bsonType: 'object',

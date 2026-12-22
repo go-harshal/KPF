@@ -46,7 +46,18 @@ test('percent <-> basis points: exact, two decimals at most, blank is "not set",
 test('product form: a plain product is accepted; optional boxes left blank are left out; nothing is invented', () => {
   const r = checkProductForm(filled());
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(Object.keys(r.body).sort(), ['categoryId', 'imageAssetIds', 'name', 'serviceability', 'sku', 'unitId', 'visibility']);
+  assert.deepEqual(Object.keys(r.body).sort(), [
+    'categoryId',
+    'imageAssetIds',
+    'name',
+    'orderable',
+    'serviceability',
+    'sku',
+    'unitId',
+    'visibility',
+  ]);
+  assert.equal(r.body.orderable, true);
+  assert.equal(checkProductForm(filled({ orderable: false })).body.orderable, false, 'shown but not taking orders (D-0297)');
   assert.deepEqual(r.body.serviceability, { pinCodeIds: [], customerTypes: [] });
   assert.equal('taxCode' in r.body, false);
   assert.equal('gstRateBps' in r.body, false, 'no GST rate is assumed');

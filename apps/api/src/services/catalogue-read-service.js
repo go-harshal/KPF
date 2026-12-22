@@ -43,6 +43,7 @@ export function toCustomerProductResource(p) {
         unitCode: p.unitCode,
       })),
     visibility: p.visibility,
+    orderable: p.orderable !== false,
     status: p.status,
     imageAssetIds: p.imageAssetIds.map(String),
   };
@@ -132,7 +133,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
    * reason }). 'invalid' means the line cannot be sold to this customer at all (not served, wrong unit, bad quantity); 'noprice' means
    * it is sold but has no price now. Eligibility is decided here, on the server, from the account and the address.
    */
-  async function priceLines({ user, addressId, customerType, lines }) {
+  async function priceLines({ user, addressId, customerType, lines, existingOrder = false }) {
     const sel = await selection({ user, query: { addressId, customerType }, needsPreview: false });
     if (!sel.customer) throw new TypeError('priceLines is for customers');
     const now = clock();
@@ -151,6 +152,8 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
       const fail = (kind, reason) => ({ ok: false, kind, reason, productId: l.productId });
       const p = prods.get(l.productId);
       if (!p) return fail('invalid', 'PRODUCT_NOT_AVAILABLE');
+      // Switching ordering off stops new carts and orders; staff can still approve and correct an order already placed.
+      if (p.orderable === false && !existingOrder) return fail('invalid', 'NOT_ORDERABLE');
       if (l.unitCode !== p.unitCode) return fail('invalid', 'UNIT_DIFFERS_FROM_PRODUCT');
       const active = p.variants.filter((v) => v.isActive);
       let variant = null;
