@@ -72,7 +72,7 @@ PRD-15.2,Coupon rules,PRD v2.0 §15.2,,,Built,"Limits, dates, stacking, assignme
 PRD-16,"Dashboard, KPIs and reports",PRD v2.0 §16,,,Partial,See the rows below.
 PRD-16.1,Role-oriented dashboards,PRD v2.0 §16.1,,,Built,"Cards by role, switched by the Super Admin, chosen by each user."
 PRD-16.2,KPI library,PRD v2.0 §16.2,apps/api/src/reports/kpis.js; services/dashboard-service.js,P1-682; P1-683; P1-684; P1-688,Partial,45 figures. Those needing payments or invoices are missing.
-PRD-16.3,Date filters and visualisations,PRD v2.0 §16.3,,,Partial,Date filters and a daily trend chart; no other charts or period comparison.
+PRD-16.3,Date filters and visualisations,PRD v2.0 §16.3,apps/api/src/reports/periods.js; apps/api/src/services/dashboard-service.js; apps/web/components/Dashboard.js,P1-707; P1-708; P1-709,Built,"All the date filters, number tiles, a daily trend chart, tables and comparison with the period before (D-0301). The PRD leaves chart types to need; there are no pie or bar charts."
 PRD-16.4,Sales reports,PRD v2.0 §16.4,,,Partial,"Monthly and yearly reports and Excel. Invoiced and collected values wait for invoices and payments; farm, branch and warehouse do not apply."
 PRD-17,"Advertisements, CMS, WhatsApp and communication",PRD v2.0 §17,,,Partial,See the rows below.
 PRD-17.1,Advertisement management,PRD v2.0 §17.1,,,Built,One active banner with targeting and dates.

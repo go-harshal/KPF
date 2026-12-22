@@ -273,6 +273,26 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal((await dash('SUPER_ADMIN', qs)).status, 422, qs);
   });
 
+  test('comparison with the period before: each figure of the period has its earlier value, figures of this moment none', async () => {
+    await orders().deleteMany({});
+    await seed();
+    await seed({ createdAt: daysAgo(1) });
+    await seed({ createdAt: daysAgo(1) });
+    const r = await dash('SUPER_ADMIN', `?range=CUSTOM&from=${today}&to=${today}&compare=PREVIOUS`);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const card = (id) => r.json.data.widgets.find((w) => w.id === id);
+    assert.equal(card('orders_placed').value, 1);
+    // today is still running, so yesterday is counted only up to the same time of day: seeded a day ago to the moment, or just before
+    assert.equal(r.json.data.comparedWith.sameElapsed, true);
+    assert.ok([0, 2].includes(card('orders_placed').previous), String(card('orders_placed').previous));
+    assert.equal('previous' in card('tickets_open'), false);
+    const whole = await dash('SUPER_ADMIN', '?range=YESTERDAY&compare=PREVIOUS');
+    assert.equal(whole.json.data.comparedWith.sameElapsed, false);
+    assert.equal(whole.json.data.widgets.find((w) => w.id === 'orders_placed').value, 2);
+    assert.equal((await dash('SUPER_ADMIN', '?compare=LAST_YEAR')).status, 422);
+    assert.equal((await dash('SUPER_ADMIN', '?range=MONTH')).json.data.comparedWith, undefined);
+  });
+
   test('manager figures: registrations, approvals and tickets; Marketing gets no such cards', async () => {
     const before = await dash('ASSISTANT_MANAGER', '?range=TODAY');
     const t0 = kpi(before, 'tickets_open');

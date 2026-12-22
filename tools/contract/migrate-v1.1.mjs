@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.88';
+d.info.version = '1.1.0-draft.89';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4244,6 +4244,34 @@ note('N78 draft.87: import type SUPPLIER_OPENING, supplier historical opening ba
     ' BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2).';
 }
 note('N79 draft.88: GET /brand/logo (public), the BRAND_LOGO setting and upload purpose (D-0300)');
+// ---------------------------------------------------------------- draft.89: the dashboard can compare with the previous period (D-0301)
+{
+  const get = d.paths['/admin/dashboard'].get;
+  get.parameters = get.parameters.filter((p) => p.name !== 'compare');
+  get.parameters.push({
+    name: 'compare',
+    in: 'query',
+    required: false,
+    description: 'PREVIOUS also gives each figure of the period its value in the period before (PRD 16.3).',
+    schema: { type: 'string', enum: ['PREVIOUS'] },
+  });
+  S.KpiResource.properties.previous = { type: 'number', description: 'The value in the period before; absent for figures of this moment.' };
+  S.DashboardResource.properties.comparedWith = {
+    type: 'object',
+    required: ['from', 'to', 'timeZone', 'sameElapsed'],
+    properties: {
+      from: { type: 'string', format: 'date' },
+      to: { type: 'string', format: 'date' },
+      timeZone: { type: 'string', const: 'Asia/Kolkata' },
+      sameElapsed: {
+        type: 'boolean',
+        description: 'The chosen period is still running, so only the same length of the earlier one is counted.',
+      },
+    },
+    additionalProperties: false,
+  };
+}
+note('N80 draft.89: GET /admin/dashboard?compare=PREVIOUS (PRD 16.3; D-0301)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4690,7 +4718,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.88:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.89:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

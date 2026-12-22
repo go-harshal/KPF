@@ -436,3 +436,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.88
 
 - `GET /brand/logo` (public), `logo` on `GET /contact`, the `BRAND_LOGO` setting and upload purpose (D-0300).
+
+## draft.89
+
+- `GET /admin/dashboard?compare=PREVIOUS`: `previous` on each figure of the period and `comparedWith` (D-0301).

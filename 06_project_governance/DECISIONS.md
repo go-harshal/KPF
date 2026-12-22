@@ -1212,3 +1212,15 @@ cannot be fetched. Only the Super Admin chooses it. A General Manager can upload
 
 **Not covered.** The colour palette is still fixed in the build: a palette chosen in the portal would need contrast rules for light
 and dark mode, and no brand colours have been approved. The launcher icon is part of the app build.
+
+## D-0301 — Dashboard comparison with the period before (2026-12-22)
+
+**Requirement.** PRD 16.3: visualisations can include period comparisons; definitions must stay consistent.
+
+**Decision (mine).** A tick box on the dashboard. Each figure of the chosen period also gets its value for the day, week, month,
+quarter or financial year before, or for as many days before a custom range, computed by the same rules. While a period is still
+running, the earlier one is counted only as far into it as this one has got, so ten days are not set against a whole month. The
+change is written in words. Figures of this moment (open tickets, stock available and the like) have none.
+
+**Not covered.** Status counts (approved, completed and so on) are as the orders stand now, so a recent period has had less time to
+move on than the earlier one. No pie or bar charts.

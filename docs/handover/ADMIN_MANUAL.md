@@ -39,7 +39,8 @@ button is there only while something is still unset, and never changes text you 
 
 ## Every day
 
-1. Open **Dashboard**. The waiting work is listed first.
+1. Open **Dashboard**. The waiting work is listed first. Tick **Compare with the period before** to see each figure of the
+   period beside its earlier value; a period still running is compared only as far as it has got.
 2. **Customer approvals**: open a registration, check the details, **Approve customer** and tick the customer types allowed, or
    **Reject customer** with a reason.
 3. **Orders**: open a new order, check it, **Approve order** or **Reject order**. If prices changed since it was placed, the customer is

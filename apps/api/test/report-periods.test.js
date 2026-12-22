@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../src/reports/periods.js';
+import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError, previousRange } from '../src/reports/periods.js';
 
 const at = (iso) => new Date(iso);
 const days = (r) => describeRange(r);
@@ -65,4 +65,27 @@ test('monthly and financial-year report periods', () => {
   assert.deepEqual(describeRange(financialYearRange('2099-00')), { from: '2099-04-01', to: '2100-03-31', timeZone: 'Asia/Kolkata' });
   for (const bad of ['2026', '2026-28', '26-27', '1999-00', '2026/27', undefined])
     assert.throws(() => financialYearRange(bad), PeriodError, String(bad));
+});
+
+test('the period before: the whole one when the chosen period is over, the same length of it while it is running (D-0301)', () => {
+  const at = (s) => new Date(`${s}+05:30`);
+  const run = (name, now, extra) => {
+    const range = dashboardRange(name, now, extra);
+    const p = previousRange(name, range, now);
+    return [p.from.toISOString(), p.to.toISOString(), p.sameElapsed];
+  };
+  const iso = (s) => at(s).toISOString();
+  const now = at('2026-03-31T12:00:00');
+  // 30.5 days of March have passed; February is shorter, so all of it is taken
+  assert.deepEqual(run('MONTH', now), [iso('2026-02-01T00:00:00'), iso('2026-03-01T00:00:00'), true]);
+  assert.deepEqual(run('MONTH', at('2026-01-10T06:00:00')), [iso('2025-12-01T00:00:00'), iso('2025-12-10T06:00:00'), true]);
+  assert.deepEqual(run('TODAY', now), [iso('2026-03-30T00:00:00'), iso('2026-03-30T12:00:00'), true]);
+  assert.deepEqual(run('YESTERDAY', now), [iso('2026-03-29T00:00:00'), iso('2026-03-30T00:00:00'), false]);
+  assert.deepEqual(run('QUARTER', at('2026-04-02T00:00:00')), [iso('2026-01-01T00:00:00'), iso('2026-01-02T00:00:00'), true]);
+  assert.deepEqual(run('FINANCIAL_YEAR', at('2026-04-02T00:00:00')), [iso('2025-04-01T00:00:00'), iso('2025-04-02T00:00:00'), true]);
+  assert.deepEqual(run('CUSTOM', now, { from: '2026-03-01', to: '2026-03-10' }), [
+    iso('2026-02-19T00:00:00'),
+    iso('2026-03-01T00:00:00'),
+    false,
+  ]);
 });

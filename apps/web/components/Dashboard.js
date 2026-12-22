@@ -4,6 +4,7 @@
 // orders come from the orders list (D-0146). Payments needing review and low stock are not shown: the API cannot say yet.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
+import { changeText } from '../lib/dashboard-compare.js';
 import { formatDay, formatKpi } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
 import ActionQueue from './ActionQueue.js';
@@ -19,6 +20,7 @@ export default function Dashboard({ lang }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [data, setData] = useState(null);
+  const [compare, setCompare] = useState(false);
   const [etag, setEtag] = useState(null); // the version of this person's saved card choices; null while none are saved
   const [trend, setTrend] = useState(null);
   const [queue, setQueue] = useState(null);
@@ -32,7 +34,7 @@ export default function Dashboard({ lang }) {
       const ticket = ++latest.current;
       setState('loading');
       const [res, tr, qu, rc] = await Promise.all([
-        apiGet(`/admin/dashboard${query(params)}`),
+        apiGet(`/admin/dashboard${query({ ...params, compare: compare ? 'PREVIOUS' : undefined })}`),
         apiGet(`/admin/dashboard/trend${query(params)}`),
         apiGet('/admin/dashboard/action-queue'),
         apiGet(`/admin/orders${query({ limit: 8 })}`),
@@ -48,13 +50,16 @@ export default function Dashboard({ lang }) {
         setState('ready');
       } else setState(res.status === 403 ? 'denied' : res.status === 422 ? 'badRange' : 'failed');
     },
-    [setState],
+    [setState, compare],
   );
 
   useEffect(() => {
     // The custom range waits for the person to press Apply; every other range loads as soon as it is chosen.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (range !== 'CUSTOM') load({ range });
+    else if (from && to && from <= to) load({ range, from, to });
+    // the typed dates are read when the range or the comparison changes, not on every keystroke
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, load]);
 
   const customReady = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
@@ -75,6 +80,10 @@ export default function Dashboard({ lang }) {
               </option>
             ))}
           </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
+          {t.dash_compare}
         </label>
         {range === 'CUSTOM' && (
           <form
@@ -116,6 +125,12 @@ export default function Dashboard({ lang }) {
         {state === 'loading' && t.users_loading}
         {state === 'ready' && shown && `${t.dash_period}: ${formatDay(shown.from, lang)} – ${formatDay(shown.to, lang)} (${t.dash_ist})`}
       </p>
+      {state === 'ready' && data?.comparedWith && (
+        <p className="table-note">
+          {`${t.dash_comparedWith}: ${formatDay(data.comparedWith.from, lang)} – ${formatDay(data.comparedWith.to, lang)}`}
+          {data.comparedWith.sameElapsed ? ` (${t.dash_sameElapsed})` : ''}
+        </p>
+      )}
       {state === 'denied' && (
         <p role="alert" className="form-error">
           {t.dash_denied}
@@ -142,6 +157,11 @@ export default function Dashboard({ lang }) {
             <li key={w.id} className="kpi">
               <span className="kpi__label">{w.label?.[lang] || w.label?.en || w.id}</span>
               <span className="kpi__value">{formatKpi(w, lang)}</span>
+              {w.previous !== undefined && (
+                <span className="kpi__before">
+                  {t.dash_before}: {formatKpi({ ...w, value: w.previous }, lang)} ({changeText(w, t)})
+                </span>
+              )}
             </li>
           ))}
         </ul>

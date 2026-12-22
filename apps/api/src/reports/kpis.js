@@ -319,5 +319,7 @@ export const KPI_LIBRARY = Object.freeze([
   ),
 ]);
 
+// Figures of this moment: the chosen period does not change them, so there is nothing to compare them with.
+export const NOW_KPI_IDS = Object.freeze(KPI_LIBRARY.filter((k) => k.description.startsWith('Right now')).map((k) => k.id));
 export const KPI_IDS = Object.freeze(KPI_LIBRARY.map((k) => k.id));
 export const kpisFor = (role) => KPI_LIBRARY.filter((k) => k.roles.includes(role));

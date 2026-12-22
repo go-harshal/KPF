@@ -737,3 +737,9 @@ select {
   height: auto;
   vertical-align: middle;
 }
+
+/* the earlier period under a dashboard figure (D-0301) */
+.kpi__before {
+  display: block;
+  font-size: 0.875rem;
+}

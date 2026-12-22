@@ -94,6 +94,24 @@ export function dashboardRange(name, now, { from, to } = {}) {
   }
 }
 
+// The period before the chosen one, for comparison (PRD 16.3; D-0301): the day, week, month, quarter or financial year before, or for
+// a custom range as many days just before it. While the chosen period is still running, only as much of the earlier one is taken as
+// has passed of this one, so that a month ten days old is not set against a whole month.
+export function previousRange(name, range, now) {
+  const { y, m } = istParts(range.from);
+  const back = (months) => {
+    const total = y * 12 + (m - 1) - months;
+    return istMidnight(Math.floor(total / 12), (total % 12) + 1, 1);
+  };
+  const length = range.to - range.from;
+  const months = { MONTH: 1, QUARTER: 3, FINANCIAL_YEAR: 12 }[name];
+  const from = months ? back(months) : new Date(range.from.getTime() - length);
+  const elapsed = now - range.from;
+  const sameElapsed = now >= range.from && now < range.to;
+  const to = sameElapsed ? new Date(Math.min(from.getTime() + elapsed, range.from.getTime())) : range.from;
+  return { from, to, sameElapsed };
+}
+
 // The text form of a range for the response: first and last day included, as YYYY-MM-DD in IST.
 export function describeRange(range) {
   const day = (date) => {

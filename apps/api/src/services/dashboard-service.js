@@ -16,8 +16,8 @@ import { USERS_COLLECTION } from '../db/users.js';
 import { salesBreakdown } from '../reports/sales-breakdown.js';
 import { ticketFigures } from '../reports/ticket-report.js';
 import { parseIfMatch } from '../db/version.js';
-import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
-import { KPI_LIBRARY, kpisFor } from '../reports/kpis.js';
+import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError, previousRange } from '../reports/periods.js';
+import { KPI_LIBRARY, kpisFor, NOW_KPI_IDS } from '../reports/kpis.js';
 
 const TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
 const NOT_SALES = ['CANCELLED', 'REJECTED'];
@@ -356,12 +356,8 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       .map((x) => x.k);
   };
 
-  async function buildDashboard({ user, role, scope, denies, rangeName, from, to }) {
-    const now = clock();
-    const range = periodGuard(() => dashboardRange(rangeName, now, { from, to }));
-    const row = await prefs.findOne({ userId: user._id });
-    const widgets = sortedWidgets(await visibleKpis(role, denies), row);
-    const figures = {
+  async function figuresFor({ widgets, role, scope, range }) {
+    return {
       ...(widgets.some((k) => /^dashboard\.(orders|sales)$/.test(k.permissionKey)) ? await orderFigures(orderScope(scope), range) : {}),
       ...(role !== 'MARKETING' && widgets.some((k) => /^dashboard\.(customers|support)$/.test(k.permissionKey))
         ? await managerFigures(range)
@@ -369,6 +365,19 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       ...(role !== 'MARKETING' && widgets.some((k) => k.permissionKey === 'dashboard.inventory') ? await inventoryFigures(range) : {}),
       ...(widgets.some((k) => k.id === 'onboarded_customers') ? await onboardingFigures(range, scope) : {}),
     };
+  }
+
+  async function buildDashboard({ user, role, scope, denies, rangeName, from, to, compare = false }) {
+    const now = clock();
+    const range = periodGuard(() => dashboardRange(rangeName, now, { from, to }));
+    const row = await prefs.findOne({ userId: user._id });
+    const widgets = sortedWidgets(await visibleKpis(role, denies), row);
+    const figures = await figuresFor({ widgets, role, scope, range });
+    const earlier = compare ? previousRange(rangeName, range, now) : null;
+    // figures of this moment have no earlier value
+    const before = earlier
+      ? await figuresFor({ widgets: widgets.filter((k) => !NOW_KPI_IDS.includes(k.id)), role, scope, range: earlier })
+      : null;
     return {
       data: {
         role,
@@ -376,11 +385,13 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
           id: k.id,
           label: k.label,
           value: figures[k.id] ?? 0,
+          ...(before && !NOW_KPI_IDS.includes(k.id) ? { previous: before[k.id] ?? 0 } : {}),
           format: k.format,
           permissionKey: k.permissionKey,
         })),
         generatedAt: now.toISOString(),
         dateRange: { range: rangeName, ...describeRange(range) },
+        ...(earlier ? { comparedWith: { ...describeRange(earlier), sameElapsed: earlier.sameElapsed } } : {}),
       },
       version: row?.version ?? null,
     };
@@ -457,10 +468,12 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     },
 
     async dashboard({ user, role, scope, denies, query }) {
-      const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to'].includes(k));
+      const unknown = Object.keys(query).filter((k) => !['range', 'from', 'to', 'compare'].includes(k));
       if (unknown.length > 0) throw validation(unknown[0], 'PARAMETER_NOT_ALLOWED');
+      if (query.compare !== undefined && query.compare !== 'PREVIOUS') throw validation('compare', 'VALUE_NOT_VALID');
       const rangeName = query.range ?? 'MONTH';
-      const r = await buildDashboard({ user, role, scope, denies, rangeName, from: query.from, to: query.to });
+      const compare = query.compare === 'PREVIOUS';
+      const r = await buildDashboard({ user, role, scope, denies, rangeName, from: query.from, to: query.to, compare });
       return { status: 200, data: r.data, version: r.version };
     },
 
