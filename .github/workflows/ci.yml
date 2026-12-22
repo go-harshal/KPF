@@ -130,7 +130,7 @@ jobs:
     # The whole system on a throwaway database: first set-up, catalogue, price, stock, sign-up, approval and an order, driving the
     # real portal in Chrome and the real customer-app screens (tools/e2e/README.md). Test data only.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -156,11 +156,11 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix apps/mobile
       - run: pip install playwright==1.63.0
-      # Safari's and Firefox's engines, for the public pages (PRD 20.3)
-      - run: playwright install --with-deps webkit firefox
+      # Safari's and Firefox's engines and Microsoft Edge, for the public and signed-in pages (PRD 20.3)
+      - run: playwright install --with-deps webkit firefox msedge
       - run: echo '127.0.0.1 kpfapi' | sudo tee -a /etc/hosts
       - run: tools/e2e/ci.sh
         env:
-          E2E_ENGINES: webkit firefox
+          E2E_ENGINES: webkit firefox msedge
           E2E_LEAST_PRIVILEGE: '1'
           SHOTS: ${{ runner.temp }}/e2e-shots

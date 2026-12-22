@@ -1393,3 +1393,11 @@ place at a time, lowest level first.
 **Decision (mine).** `PICKUP_HOURS` takes an optional `sameDayCutoff` before the closing time. The app shows customers, wherever collection hours are shown: "An order placed after HH:MM will not be ready the same day." It promises nothing for earlier orders and blocks nothing. Empty until the owner gives a time.
 
 **Not built.** An advance-order window: without a requested date on an order there is nothing for it to limit. The owner can say if customers should choose a date.
+
+## D-0321 — Signed-in portal pages are checked in Safari's engine, Firefox and Edge (2026-12-23)
+
+**Found.** PRD 20.3 asks for Chrome, Edge and Safari. Only the pages that need no sign-in were opened outside Chrome (D-0302).
+
+**Decision (mine).** The browser journey signs in again in each other engine and opens every menu page, with the accessibility checks. Safari's engine keeps the portal's "Secure" cookies only over https, so the run puts a small HTTPS front with a one-day certificate before the test website. It is a test tool and is not deployed.
+
+**Not covered.** Actions (saving, approving) are still exercised only in Chrome. Real Safari on a Mac or iPhone, and real devices, are not tested. The other engines run only in CI.

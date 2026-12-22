@@ -92,7 +92,7 @@ PRD-19.4,Statutory financial retention,PRD v2.0 §19.4,,,Not built,No retention 
 PRD-20,Technology and architecture requirements,PRD v2.0 §20,,,Partial,See the rows below.
 PRD-20.1,Fixed stack,PRD v2.0 §20.1,,,Built,"Fixed stack, JavaScript only. AWS account not yet created."
 PRD-20.2,Mobile release targets and versions,PRD v2.0 §20.2,,,Partial,"Android builds (minimum 24, target 36). iOS is not built or tested."
-PRD-20.3,Management browser support,PRD v2.0 §20.3,,,Partial,"Management screens tested in Chrome. The pages that need no sign-in are also opened in WebKit and Firefox in CI (D-0302, run 51144851515). Edge, Safari and real devices not tested."
+PRD-20.3,Management browser support,PRD v2.0 §20.3,,,Partial,"Management screens tested in Chrome. The pages that need no sign-in are also opened in WebKit and Firefox in CI (D-0302, run 51144851515). Signed-in menu pages are also opened in Safari's engine, Firefox and Edge in CI (D-0321, P1-737). Actions outside Chrome, real Safari and real devices not tested."
 PRD-20.4,UI/UX,PRD v2.0 §20.4,,,Partial,"Noto fonts, dark mode, accessibility checks. Full WCAG review not done."
 PRD-20.5,Data and infrastructure,PRD v2.0 §20.5,,,Blocked,"Server, region and backups need the owner's hosting account; scripts and runbook are ready."
 PRD-21,Security requirements and acceptance,PRD v2.0 §21,,,Partial,See the rows below.

@@ -41,6 +41,11 @@ rm -f apps/web/AGENTS.md
 (cd apps/web && exec env NODE_ENV=production KPF_API_ORIGIN=http://kpfapi:3000 KPF_API_ORIGIN_PRIVATE_HTTP=true \
   KPF_CONTACT_EMAIL=help@kpf.test node "$(node -p "require.resolve('next/dist/bin/next')")" start --port 3001) >"$WORK/web.log" 2>&1 &
 pids+=($!)
+# Safari's engine keeps the portal's "Secure" cookies only over https, so the other browsers sign in through this front.
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext 'subjectAltName=DNS:localhost' \
+  -keyout "$WORK/tls.key" -out "$WORK/tls.crt" >/dev/null 2>&1
+node tools/e2e/tls-proxy.mjs "$WORK/tls.key" "$WORK/tls.crt" 3443 3001 >"$WORK/tls.log" 2>&1 &
+pids+=($!)
 for url in http://localhost:3000/api/v1/health http://localhost:3001/login http://localhost:8025; do
   for _ in $(seq 1 60); do curl -sf -o /dev/null "$url" && break; sleep 1; done
   curl -sf -o /dev/null "$url" || { echo "not reachable: $url"; exit 1; }
@@ -74,6 +79,7 @@ app statement
 portal statements
 portal books
 portal tour
+portal other-engines
 portal offers
 app support
 portal answer-ticket

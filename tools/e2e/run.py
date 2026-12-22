@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 WEB = os.environ.get('WEB', 'http://localhost:3001')
 API = os.environ.get('API', 'http://localhost:3000/api/v1')
+WEB_TLS = os.environ.get('WEB_TLS', 'https://localhost:3443')
 MAIL = os.environ.get('MAIL', 'http://127.0.0.1:8025')
 SHOTS = Path(os.environ.get('SHOTS', '/tmp/e2e-shots'))
 STATE = Path(os.environ.get('STATE', '/tmp/e2e-state.json'))
@@ -71,8 +72,8 @@ def set_up_authenticator(page, state):
     page.click('button:not(.button--quiet):not([disabled]) >> nth=-1')
     page.wait_for_url('**/portal')
 
-def sign_in(page, state):
-    page.goto(f'{WEB}/login')
+def sign_in(page, state, web=None):
+    page.goto(f'{web or WEB}/login')
     page.fill('#email', OWNER[0]); page.fill('#password', PASSWORD)
     page.click('button[type=submit]')
     page.wait_for_selector('#code')
@@ -80,15 +81,16 @@ def sign_in(page, state):
     page.click('button[type=submit]')
     page.wait_for_url('**/portal')
 
-def tour(page, watch, lang='en'):
+def tour(page, watch, lang='en', web=None):
     """Opens every menu entry and reports what looks broken."""
-    page.goto(f'{WEB}/portal')
+    web = web or WEB
+    page.goto(f'{web}/portal')
     page.wait_for_load_state('networkidle')
     hrefs = sorted({a.get_attribute('href') for a in page.query_selector_all('nav a[href^="/portal"]')})
     found = []
     for href in hrefs:
         watch.take()
-        page.goto(f'{WEB}{href}')
+        page.goto(f'{web}{href}')
         page.wait_for_load_state('networkidle')
         alerts = [a.inner_text().strip() for a in page.query_selector_all('[role=alert]:not(#__next-route-announcer__)')]
         alerts = [a for a in alerts if a]
@@ -1006,6 +1008,20 @@ def open_mail_link(browser, watch_label, path, fill):
 PUBLIC_PAGES = ('/login', '/forgot-password', '/setup', '/activate', '/reset-password', '/account/reset-password',
                 '/account/verify-email', '/handoff', '/legal/privacy', '/legal/account-deletion', '/legal/contact', '/no-such-page')
 
+def signed_in_pages(browser, state, engine):
+    """PRD 20.3: a full sign-in and every menu page in another engine, over https (D-0321)."""
+    context = browser.new_context(viewport={'width': 1280, 'height': 900}, ignore_https_errors=True)
+    page = context.new_page(); watch = Watch(page)
+    sign_in(page, state, WEB_TLS)
+    watch.take()
+    found = tour(page, watch, engine, WEB_TLS)
+    context.close()
+    # A setting that was never saved answers 404, which the screen treats as "not set".
+    found = [f for f in found if '404' not in f or ('/admin/settings/' not in f and 'Failed to load' not in f)]
+    print(f'signed-in pages in {engine}: {"ok" if not found else f"{len(found)} problems"}')
+    if found:
+        raise SystemExit('signed-in pages have problems')
+
 def public_pages(browser, engine='chrome'):
     """Pages a person can open without signing in, on a phone-sized screen: accessibility and no page errors."""
     context = browser.new_context(viewport={'width': 390, 'height': 844})
@@ -1021,6 +1037,14 @@ def public_pages(browser, engine='chrome'):
     print(f'public pages in {engine}: {"ok" if not found else f"{len(found)} problems"}')
     if found:
         raise SystemExit('public pages have problems')
+
+def engine(playwright, name):
+    """'webkit' (Safari's engine), 'firefox', 'msedge' (Microsoft Edge itself) or 'chromium' (the browser the journey uses)."""
+    if name == 'msedge':
+        return playwright.chromium.launch(channel='msedge')
+    if name == 'chromium':
+        return playwright.chromium.launch(executable_path=CHROME)
+    return getattr(playwright, name).launch()
 
 def main(step):
     if step == 'wait-offer':
@@ -1076,9 +1100,16 @@ def main(step):
                 # PRD 20.3: these are the pages customers open from e-mail links, often on an iPhone. E2E_ENGINES="webkit firefox"
                 # opens them in those engines too (they must be installed: `playwright install --with-deps webkit firefox`).
                 for name in os.environ.get('E2E_ENGINES', '').split():
-                    other = getattr(p, name).launch()
+                    other = engine(p, name)
                     try:
                         public_pages(other, name)
+                    finally:
+                        other.close()
+            if step == 'other-engines':
+                for name in os.environ.get('E2E_ENGINES', '').split():
+                    other = engine(p, name)
+                    try:
+                        signed_in_pages(other, state, name)
                     finally:
                         other.close()
             if step == 'content':
