@@ -863,3 +863,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: An optional same-day cut-off time is set with the collection hours and shown to customers (D-0320). CI result pending.
 
 2026-12-23: Signed-in portal pages are opened in Safari's engine, Firefox and Edge in the browser journey (D-0321). CI result pending.
+
+2026-12-23: `deploy/backup.sh` makes an encrypted backup of the database and uploaded files; the deployment check restores from it (D-0322). CI result pending.

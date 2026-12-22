@@ -125,41 +125,53 @@ Record the outcome on the privacy request. Staff accounts: deactivate, then "Del
 
     cd kpf && git checkout <the previous commit> && cd deploy && docker compose up -d --build
 
-A newer version may have added fields or indexes to the database; older code ignores extra fields. Take a database snapshot before every update.
+A newer version may have added fields or indexes to the database; older code ignores extra fields. Take a database snapshot, or run `./backup.sh`, before every update.
 
 ## Backups
 
 Two things hold the business: the database and the uploaded files (product pictures, attachments, exports). Back up both.
 
-1. Database: switch on the managed service's backups. They are the main protection.
-2. A copy you hold yourself, from the `kpf/deploy` folder:
+1. **Database service.** Switch on the managed service's backups. They are the main protection.
+2. **A copy you hold yourself.** `backup.sh` puts the database and the uploaded files into one encrypted file. Set it up once, in the
+   `kpf/deploy` folder:
 
-       mkdir -p backups && sudo chown 1000:1000 backups
-       docker compose run --rm -v "$PWD/backups:/backups" api node apps/api/scripts/backup-database.js --out /backups/$(date +%F)
+       openssl rand -base64 32 > backup.passphrase && chmod 600 backup.passphrase
+       cat backup.passphrase          # copy this into your password manager now
+       ./backup.sh                    # must end with "backup written: ..."
 
-3. Uploaded files, the Docker volume `kpf_assets`:
+   Without the passphrase a backup cannot be opened, and a passphrase kept only on the server is lost with the server.
 
-       docker run --rm -v kpf_assets:/data:ro -v "$PWD/backups":/out debian:bookworm-slim tar czf /out/assets-$(date +%F).tar.gz -C /data .
+3. **Every night.** Add to `crontab -e` (one line):
 
-Run 2 and 3 daily (for example from `cron`) and move the files off the server. The database copy holds customers' personal data and
-password hashes: keep it encrypted and limit who can read it. Keep `.env` too: without `MFA_SECRET_ENCRYPTION_KEY` the restored
-staff accounts must set up their authenticators again.
+       30 1 * * * /home/YOU/kpf/deploy/backup.sh >> /home/YOU/kpf-backup.log 2>&1
+
+   Files go to `deploy/backups` and are removed after 30 days (`KPF_BACKUP_DIR` and `KPF_BACKUP_KEEP_DAYS` change that).
+4. **Move the files off the server**, to storage you control. A backup that stays on the server is lost with it. The script does not
+   do this, because it depends on the storage you choose.
+
+The backup holds customers' personal data and password hashes: limit who can read it. Keep `.env` in your password manager too:
+without `MFA_SECRET_ENCRYPTION_KEY` the restored staff accounts must set up their authenticators again.
 
 ## Restore
 
-Test this once before launch, into a new database name.
+Test this once before launch, into a new database name. From `kpf/deploy`, with `backup.passphrase` in place:
 
 1. In `.env` set `MONGODB_DB` to a new, empty database (for example `kpf_restored`). The tool refuses one that holds data.
-2. Check the copy, then restore it:
+2. Open the backup:
 
-       docker compose run --rm -v "$PWD/backups:/backups" migrate node apps/api/scripts/restore-database.js --from /backups/2027-01-31
-       docker compose run --rm -v "$PWD/backups:/backups" migrate node apps/api/scripts/restore-database.js --from /backups/2027-01-31 --yes
+       mkdir restore && gpg --batch --pinentry-mode loopback --passphrase-file backup.passphrase --decrypt backups/kpf-DATE.tar.gz.gpg | tar xzf - -C restore
 
-3. Uploaded files, into an empty volume:
+3. Check the database copy, then restore it:
 
-       docker run --rm -v kpf_assets:/data -v "$PWD/backups":/in:ro debian:bookworm-slim tar xzf /in/assets-2027-01-31.tar.gz -C /data
+       docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/restore:/restore:ro" migrate node apps/api/scripts/restore-database.js --from /restore/database
+       docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/restore:/restore:ro" migrate node apps/api/scripts/restore-database.js --from /restore/database --yes
 
-4. `docker compose up -d`, sign in, and check that recent orders and product pictures are there.
+4. Uploaded files, into the new server's empty file store:
+
+       docker compose run --rm --no-deps -T --entrypoint tar migrate xzf - -C /data/assets < restore/assets.tar.gz
+
+5. `docker compose up -d`, sign in, and check that recent orders and product pictures are there.
+6. `rm -rf restore`: it holds the data unencrypted.
 
 ## Keep logs for 180 days, and keep the clock right
 

@@ -58,3 +58,19 @@ dc exec -T api node apps/api/scripts/create-bootstrap-claim.js --email owner@kpf
 echo 'bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
 echo 'worker: running'
+
+# The backup the runbook tells the owner to run, and the way back, on the production images.
+export COMPOSE_FILE=compose.yaml:ci/compose.ci.yaml
+openssl rand -base64 32 > backup.passphrase
+dc exec -T api sh -c 'mkdir -p /data/assets/assets && echo "smoke test file" > /data/assets/assets/smoke.txt'
+KPF_BACKUP_DIR="$PWD/ci/certs/backups" ./backup.sh
+mkdir -p ci/certs/restore
+gpg --batch --quiet --pinentry-mode loopback --passphrase-file backup.passphrase --decrypt ci/certs/backups/kpf-*.tar.gz.gpg |
+  tar xzf - -C ci/certs/restore
+rm -f backup.passphrase
+[ "$(tar xzf ci/certs/restore/assets.tar.gz -O ./assets/smoke.txt)" = 'smoke test file' ]
+echo 'uploaded files: in the backup'
+dc run --rm --no-deps -T -e MONGODB_DB=kpf_restored -v "$PWD/ci/certs/restore:/restore:ro" --user "$(id -u):$(id -g)" migrate \
+  node apps/api/scripts/restore-database.js --from /restore/database --yes </dev/null | tee ci/certs/restore.log
+grep -q '^restored into the database kpf_restored' ci/certs/restore.log
+echo 'database: restored from the backup'

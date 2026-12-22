@@ -1401,3 +1401,13 @@ place at a time, lowest level first.
 **Decision (mine).** The browser journey signs in again in each other engine and opens every menu page, with the accessibility checks. Safari's engine keeps the portal's "Secure" cookies only over https, so the run puts a small HTTPS front with a one-day certificate before the test website. It is a test tool and is not deployed.
 
 **Not covered.** Actions (saving, approving) are still exercised only in Chrome. Real Safari on a Mac or iPhone, and real devices, are not tested. The other engines run only in CI.
+
+## D-0322 — One script for the farm's own backup (2026-12-23)
+
+**Found.** The runbook asked for a daily copy of the database and the uploaded files, kept encrypted, but gave two separate commands, no encryption and no removal of old copies.
+
+**Decision (mine).** `deploy/backup.sh` writes one AES-256 encrypted file holding the database copy (checked file by file on restore) and the uploaded files, with a passphrase kept in `deploy/backup.passphrase` (not in `.env`, so the running application never holds it). Old files in the folder are removed after 30 days, only after a new one was written. The deployment check in CI runs it and restores the database into a new name.
+
+**For the owner.** Keep the passphrase away from the server, and move the files off the server: both are yours to set up.
+
+**Not covered.** No off-server upload (depends on the storage you choose). The nightly run is not monitored; read the log or check the folder.

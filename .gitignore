@@ -13,5 +13,8 @@ local.properties
 data/geography/reports/
 apps/web/AGENTS.md
 deploy/ci/certs/
+deploy/backups/
+deploy/logs/
+deploy/backup.passphrase
 apps/mobile/release.env
 __pycache__/

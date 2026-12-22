@@ -7,6 +7,10 @@
 apps/mobile
 evidence
 deploy/.env
+deploy/backups
+deploy/logs
+deploy/backup.passphrase
+deploy/ci/certs
 data/geography/reports
 *.keystore
 *.jks
