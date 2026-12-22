@@ -34,6 +34,7 @@ export function auditWorkbook({ events, banner, footer, maskIp }) {
     'Time (India)',
     'Time (UTC)',
     'Person',
+    'Username',
     'Person id',
     'Role',
     'Module',
@@ -44,12 +45,14 @@ export function auditWorkbook({ events, banner, footer, maskIp }) {
     'Before',
     'After',
     'Address (masked)',
+    'Browser or app',
     'Request id',
   ];
   const rows = events.map((e) => [
     INDIA.format(e.createdAt),
     e.createdAt.toISOString(),
     e.actorName ?? '',
+    e.actorUsername ?? '',
     e.actorUserId ?? '',
     e.actorRole,
     e.module,
@@ -60,13 +63,14 @@ export function auditWorkbook({ events, banner, footer, maskIp }) {
     json(e.before),
     json(e.after),
     maskIp(e.ip) ?? '',
+    e.userAgent ?? '',
     e.requestId ?? '',
   ]);
   return buildXlsx(
     [
       {
         name: 'Audit log',
-        widths: [22, 24, 24, 26, 18, 14, 28, 14, 26, 30, 50, 50, 16, 38],
+        widths: [22, 24, 24, 30, 26, 18, 14, 28, 14, 26, 30, 50, 50, 16, 40, 38],
         rows: [[bold(banner)], [], head.map(bold), ...rows],
       },
     ],

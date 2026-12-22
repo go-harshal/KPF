@@ -5,6 +5,7 @@
 //   4. body checks against the contract schema (415 wrong content type, 422 invalid), then the attempt limit;
 //   5. the handler. An operation with no handler yet answers 501 AFTER authorisation, never before.
 // A handler is { rateLimit?(req, { ip, principal }), load?(req, principal), purpose?(req), sensitive?(req), handle(ctx) } and returns { status, data, headers }.
+import { requestContext } from '../db/request-context.js';
 import express from 'express';
 import { authz, ApiError } from '@kpf/shared';
 import { describeErrors } from './validators.js';
@@ -131,8 +132,9 @@ export function buildOperationRouter({
       }
       return res.status(status).json({ data: await redact(principal, op, out?.data), requestId: req.id });
     };
-    gate.operationId = operationId;
-    router[op.m.toLowerCase()](toExpressPath(op.p), gate);
+    const inContext = (req, res) => requestContext.run({ userAgent: req.get('user-agent') }, () => gate(req, res));
+    inContext.operationId = operationId;
+    router[op.m.toLowerCase()](toExpressPath(op.p), inContext);
   }
   router.operationCount = entries.length;
   return router;

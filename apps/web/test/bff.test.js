@@ -108,7 +108,11 @@ test('login: success sets the session cookies, hides the token from the page, fo
     json(200, { data: { resultType: 'AUTHENTICATED', session: SESSION }, requestId: 'r1' }, { 'x-csrf-token': 'csrf-abc-123456789' }),
   );
   const res = await bff.login(
-    req('/bff/auth/login', { method: 'POST', body: { email: 'a@b.test', password: 'pw' }, headers: { 'x-forwarded-for': '203.0.113.9' } }),
+    req('/bff/auth/login', {
+      method: 'POST',
+      body: { email: 'a@b.test', password: 'pw' },
+      headers: { 'x-forwarded-for': '203.0.113.9', 'user-agent': 'Office-Browser/1.0' },
+    }),
   );
   assert.equal(res.status, 200);
   const body = await res.text();
@@ -121,6 +125,8 @@ test('login: success sets the session cookies, hides the token from the page, fo
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(calls[0].url, `${ORIGIN}/api/v1/auth/admin/login`);
   assert.equal(calls[0].headers['x-forwarded-for'], '203.0.113.9');
+  // PRD 19.2: the audit log records the person's browser, not the portal's own server.
+  assert.equal(calls[0].headers['user-agent'], 'Office-Browser/1.0');
   assert.equal(calls[0].headers.cookie, undefined);
 });
 

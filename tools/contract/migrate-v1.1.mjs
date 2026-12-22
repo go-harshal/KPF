@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.95';
+d.info.version = '1.1.0-draft.96';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4342,6 +4342,10 @@ d.paths['/admin/settings/{key}'].patch.description +=
 d.paths['/assets/{id}/content'].get.description +=
   ' A photograph behind a stock adjustment is served only to management users who may read stock.';
 note('N86 draft.95: upload purpose STOCK_EVIDENCE, the setting of the same name, and evidenceAssetIds on adjustments (D-0313)');
+// ---------------------------------------------------------------- draft.96: who and from what, on each audit event (PRD 19.2; D-0317)
+S.AuditEventResource.properties.actorUsername = { type: 'string', description: 'The username (email) of a staff actor.' };
+S.AuditEventResource.properties.application = { type: 'string', maxLength: 512, description: 'The browser or app that sent the request.' };
+note('N87 draft.96: AuditEventResource gains actorUsername and application (D-0317)');
 
 const az = annotateAuthz(d);
 note(
@@ -4791,7 +4795,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.95:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.96:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

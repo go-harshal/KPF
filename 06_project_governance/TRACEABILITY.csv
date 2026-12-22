@@ -86,7 +86,7 @@ PRD-18.2,Escalation chain,PRD v2.0 §18.2,,,Built,"Three levels, reassign and re
 PRD-18.3,Configurable workflow and SLA,PRD v2.0 §18.3,,,Partial,"Targets, working hours, escalation and reopening are settings. The list of ticket states is fixed."
 PRD-19,"Data import, audit, privacy and legal requirements",PRD v2.0 §19,,,Partial,See the rows below.
 PRD-19.1,Data import,PRD v2.0 §19.1,apps/api/src/services/import-service.js; apps/web/components/ImportsPanel.js; apps/api/src/imports/supplier-import-rules.js; apps/web/lib/reject-file.js,P1-654; P1-673; P1-674; P1-675; P1-700; P1-701; P1-702; P1-703,Partial,"Import of products, prices, opening stock, customer and supplier opening balances with preview and a reject file of refused rows. No customer or user import and no batch rollback."
-PRD-19.2,Audit trail,PRD v2.0 §19.2,,,Built,"Append-only audit log, masked, viewable and exportable."
+PRD-19.2,Audit trail,PRD v2.0 §19.2,,,Built,"Append-only audit log, masked, viewable and exportable. Staff username and browser or app on each entry (D-0317); customer email deliberately not copied."
 PRD-19.3,Indian privacy and legal basis,PRD v2.0 §19.3,,,Partial,Consent records and rights requests built. Legal texts and counsel review are the owner's.
 PRD-19.4,Statutory financial retention,PRD v2.0 §19.4,,,Not built,No retention setting; nothing financial is deleted by the application.
 PRD-20,Technology and architecture requirements,PRD v2.0 §20,,,Partial,See the rows below.

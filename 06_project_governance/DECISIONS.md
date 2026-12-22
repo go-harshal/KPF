@@ -1355,3 +1355,13 @@ place at a time, lowest level first.
 **Decision (mine).** The variant form has an attributes box, one "name: value" per line; an emptied box clears them. The app shows them under the chosen option, as typed.
 
 **For the owner.** A name uses English letters and digits only (an existing server rule) and there is one value, not one per language, so Hindi readers see the same text. Say if attributes must be bilingual.
+
+## D-0317 — Who and from what, on every audit entry (2026-12-23)
+
+**Found.** PRD 19.2 wants each entry to carry the username and the IP/device/application context. The log had fields for the username and the browser, but nothing ever filled them.
+
+**Decision (mine).** The log fills them itself. Staff entries record the sign-in email. Every entry made by a web or app request records the browser or app name it announced; the portal now passes the person's browser through instead of its own server's. The audit page and the Excel export show both.
+
+**Limit, for counsel.** A customer's email is not copied into the log: the log can never be edited or erased, so an email put there could never be removed (PRD 7.6, 19.4). Customer entries show the account id and name. Say if PRD 19.2 must include it.
+
+**Not covered.** Entries written before this change stay without these two values. No device fingerprint is collected.

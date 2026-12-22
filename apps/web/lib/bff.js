@@ -18,7 +18,7 @@ const METHODS_WITH_BODY = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 // Everything under auth/ has its own BFF route (login, mfa, claim, activate, forgot, reset, logout), except these two, which only need the session.
 const AUTH_PATHS_VIA_PROXY = new Set(['auth/admin/mfa/enrol', 'auth/admin/mfa/confirm']);
-const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'idempotency-key', 'if-match', 'x-request-id'];
+const FORWARD_REQUEST_HEADERS = ['content-type', 'accept', 'accept-language', 'idempotency-key', 'if-match', 'x-request-id', 'user-agent'];
 const RETURN_RESPONSE_HEADERS = ['content-type', 'etag', 'retry-after', 'content-disposition', 'x-request-id', 'content-language'];
 const TOKEN_KEYS = new Set(['accessToken', 'refreshToken', 'sessionToken']);
 

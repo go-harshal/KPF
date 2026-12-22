@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { ObjectId } from 'mongodb';
+import { requestContext } from './request-context.js';
 import { looksLikeSecretName } from '../security/secret-names.js';
 
 // Business audit log (Blueprint 4.7, 5.3.12). INSERT-ONLY: this module deliberately exports no update or delete path,
@@ -7,6 +9,15 @@ import { looksLikeSecretName } from '../security/secret-names.js';
 export const AUDIT_COLLECTION = 'auditEvents';
 
 const MAX_PAYLOAD_BYTES = 64 * 1024;
+
+// PRD 19.2 also asks for the username. A staff member's username is their email address; it is read here so no caller can forget it.
+// Customers are identified by id and name only: their email is not copied into a log that can never be erased (D-0317).
+const STAFF_ROLES = new Set(['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING']);
+async function staffUsername(db, input, session) {
+  if (!STAFF_ROLES.has(input.actorRole) || !ObjectId.isValid(input.actorUserId)) return null;
+  const user = await db.collection('users').findOne({ _id: new ObjectId(input.actorUserId) }, { session, projection: { email: 1 } });
+  return user?.email ?? null;
+}
 
 /** Refuse to write credentials or payment secrets into before/after. Redact in the caller; do not rely on this alone. */
 export function assertNoSecrets(value, path = 'payload') {
@@ -39,6 +50,8 @@ function snapshot(name, value) {
   return value;
 }
 
+const applicationContext = (v) => (v ? String(v).slice(0, 512) : null);
+
 /**
  * Append one audit event. Pass `session` to commit it in the same transaction as the change it records.
  * System actors (worker, webhook) use actorUserId null and actorRole 'SYSTEM'. Returns the new eventId.
@@ -49,7 +62,7 @@ export async function appendAuditEvent(db, input, { session, clock = () => new D
     actorUserId: text('actorUserId', input.actorUserId, 100, { required: false }),
     actorRole: text('actorRole', input.actorRole, 50),
     actorName: text('actorName', input.actorName, 200, { required: false }),
-    actorUsername: text('actorUsername', input.actorUsername, 200, { required: false }),
+    actorUsername: text('actorUsername', input.actorUsername ?? (await staffUsername(db, input, session)), 200, { required: false }),
     action: text('action', input.action, 100),
     module: text('module', input.module, 100),
     targetType: text('targetType', input.targetType, 100),
@@ -57,8 +70,7 @@ export async function appendAuditEvent(db, input, { session, clock = () => new D
     before: snapshot('before', input.before),
     after: snapshot('after', input.after),
     ip: text('ip', input.ip, 64, { required: false }),
-    userAgent:
-      input.userAgent === undefined || input.userAgent === null ? null : text('userAgent', String(input.userAgent).slice(0, 512), 512),
+    userAgent: applicationContext(input.userAgent ?? requestContext.getStore()?.userAgent),
     deviceId: text('deviceId', input.deviceId, 200, { required: false }),
     requestId: text('requestId', input.requestId, 100),
     approval: snapshot('approval', input.approval),

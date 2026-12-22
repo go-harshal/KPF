@@ -224,6 +224,35 @@ describe('audit log reads on a real replica set', { skip: URI ? false : 'MONGODB
     assert.ok(after.some((v) => v.targetId === one.id && v.actorRole === 'SUPER_ADMIN'));
   });
 
+  test('each entry carries the staff username and the browser or app, without the caller passing them', async () => {
+    const ua = 'KPF-Test-Browser/1.0 (office)';
+    const list = await call('GET', '/admin/audit-events?module=seedmodule', { token: T(), headers: { 'User-Agent': ua } });
+    assert.equal(list.status, 200);
+    const logged = await ctx.db
+      .collection('auditEvents')
+      .find({ action: 'AUDIT_LOG_VIEWED', actorRole: 'SUPER_ADMIN' })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(1)
+      .next();
+    assert.equal(logged.actorUsername, staff.SUPER_ADMIN.email);
+    assert.equal(logged.userAgent, ua);
+    const shown = await call('GET', `/admin/audit-events/${logged.eventId}`, { token: T() });
+    assert.equal(shown.json.data.actorUsername, staff.SUPER_ADMIN.email);
+    assert.equal(shown.json.data.application, ua);
+  });
+
+  test('a customer username is not copied into the log, and a worker entry has no browser', async () => {
+    for (const over of [
+      // A real account with an email: the role alone decides that it is not copied.
+      { actorUserId: staff.SUPER_ADMIN.id, actorRole: 'CUSTOMER' },
+      { actorUserId: null, actorRole: 'SYSTEM', actorName: null },
+    ]) {
+      const stored = await ctx.db.collection('auditEvents').findOne({ eventId: await seed(over) });
+      assert.equal(stored.actorUsername, null);
+      assert.equal(stored.userAgent, null);
+    }
+  });
+
   test('bad filters are refused, and no write operation exists for the log', async () => {
     assert.equal((await call('GET', '/admin/audit-events?from=yesterday', { token: T() })).status, 422);
     assert.equal((await call('GET', '/admin/audit-events?cursor=zzz', { token: T() })).status, 400);

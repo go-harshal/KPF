@@ -42,6 +42,8 @@ export function toAuditEventResource(e) {
     },
     action: e.action,
     module: e.module,
+    ...(e.actorUsername ? { actorUsername: e.actorUsername } : {}),
+    ...(e.userAgent ? { application: e.userAgent } : {}),
     ...(e.targetId ? { recordId: e.targetId } : {}),
     ...(e.before ? { oldValueHash: sha256(canonical(e.before)) } : {}),
     ...(e.after ? { newValueHash: sha256(canonical(e.after)) } : {}),

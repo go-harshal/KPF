@@ -325,6 +325,8 @@ export const messages = {
     audd_address: 'Network address (last part hidden)',
     audd_device: 'Device fingerprint',
     audd_request: 'Request number',
+    audd_username: 'Username',
+    audd_application: 'Browser or app',
     audd_hashHelp:
       'The log stores the values from before and after. The portal shows only a fingerprint of each, so you can see that something changed without seeing the value.',
     tkf_add: 'Add files (optional)',
@@ -3523,6 +3525,8 @@ export const messages = {
     audd_address: 'नेटवर्क पता (अंतिम भाग छिपा)',
     audd_device: 'डिवाइस फ़िंगरप्रिंट',
     audd_request: 'अनुरोध संख्या',
+    audd_username: 'उपयोगकर्ता नाम',
+    audd_application: 'ब्राउज़र या ऐप',
     audd_hashHelp: 'लॉग पहले और बाद के मान सहेजता है। पोर्टल केवल हर एक का फ़िंगरप्रिंट दिखाता है, ताकि आप मान देखे बिना जान सकें कि कुछ बदला।',
     tkf_add: 'फ़ाइलें जोड़ें (वैकल्पिक)',
     tkf_help: 'चित्र (JPEG, PNG, WebP) या PDF, हर एक 10 MB तक, अधिकतम 5।',

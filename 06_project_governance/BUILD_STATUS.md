@@ -853,3 +853,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: An offer can be given from the customer's page (D-0315). Local browser journey passed. CI result pending.
 
 2026-12-23: Variant attributes can be typed in the portal and show in the app (D-0316). CI result pending.
+
+2026-12-23: Audit entries now carry the staff username and the browser or app (D-0317). Local API database suite run. CI result pending.

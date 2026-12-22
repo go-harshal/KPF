@@ -73,6 +73,7 @@ export default function AuditDetail({ lang, id }) {
               t.aud_who,
               ev.actor ? `${ev.actor.displayName}${ev.actor.role ? ` (${t[`role_${ev.actor.role}`] ?? ev.actor.role})` : ''}` : '-',
             )}
+            {ev.actorUsername && fact(t.audd_username, ev.actorUsername)}
             {fact(t.aud_module, ev.module)}
             {fact(t.aud_action, ev.action)}
             {fact(t.aud_record, ev.recordId ?? '-')}
@@ -82,6 +83,7 @@ export default function AuditDetail({ lang, id }) {
             {ev.newValueHash && fact(t.audd_after, <code>{ev.newValueHash}</code>)}
             {fact(t.audd_address, ev.ipAddressMasked ?? '-')}
             {fact(t.audd_device, ev.deviceIdHash ? <code>{ev.deviceIdHash}</code> : '-')}
+            {fact(t.audd_application, ev.application ?? '-')}
             {fact(t.audd_request, <code>{ev.requestId}</code>)}
           </dl>
           <p className="table-note">{t.audd_hashHelp}</p>
