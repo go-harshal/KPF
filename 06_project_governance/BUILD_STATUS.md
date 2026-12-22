@@ -693,3 +693,6 @@ built). CI run 51009024463 passed.
 **D-0240 (2026-12-22).** Third fault found end to end and fixed: a customer could not set a new password from the reset e-mail link in a
 browser. The journey now also covers coupon, advertisement, support ticket and customer password reset. CI result pending.
 
+
+**D-0241 (2026-12-22).** Staff screen for assisted sign-up added. Two more faults found end to end and fixed: the customer's final step of
+an assisted sign-up was always refused, and the refusal shown to a person approving their own draft did not say why. CI result pending.

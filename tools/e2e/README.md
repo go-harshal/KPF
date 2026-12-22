@@ -6,7 +6,8 @@ It is the check that the parts fit each other; the unit and integration tests ch
 What it does, in order: first Super Admin set-up with the authenticator app, places down to one PIN code, unit, category, product
 (served PIN code and picture), publish, price rule, farm location, opening stock, placeholder Terms and Privacy Notice, customer
 sign-up and email check, approval, order, order approval, order status, a visit to every page of the portal, a coupon and an
-advertisement used in the app, a support ticket with a staff reply, and a customer password reset from the e-mail link. Then, for a General
+advertisement used in the app, a support ticket with a staff reply, a customer password reset from the e-mail link, and an assisted sign-up that the customer finishes from
+the one-time link and that the person who filled it in cannot approve (the General Manager approves it). Then, for a General
 Manager, an Assistant Manager and a Marketing user: invitation, activation link, sign-in (two-step where required), every page in that
 role's menu, and a forgotten-password reset.
 

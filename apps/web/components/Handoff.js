@@ -3,6 +3,7 @@
 // choose a password, accept the Terms and the Privacy Notice, send it for approval. The session is an HttpOnly cookie the page cannot read.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { newKey } from '../lib/api-client.js';
 import { useLinkToken } from '../lib/use-link-token.js';
 import { messages } from '../lib/i18n.js';
 import { EDITABLE, checkNewPassword, draftPatch, publicFailure, readPublicToken, submitBody } from '../lib/public-rules.js';
@@ -93,6 +94,7 @@ export default function Handoff({ lang, termsVersion, privacyVersion }) {
     if (!f.get('accept')) return setError(t.pub_chk_ACCEPT);
     setBusy(true);
     const res = await call('/bff/handoff/submit', {
+      idempotencyKey: newKey(),
       body: submitBody({ password: v.password, termsVersion, privacyVersion, language: lang, version: draft.version }),
     });
     setBusy(false);

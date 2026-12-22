@@ -26,6 +26,10 @@ export async function apiGet(path, { fetchImpl = fetch, onSignedOut = goToSignIn
   return { ok: false, status: res.status, data: null, code: body?.code ?? null, errors: reasonsOf(body), reason: reasonCodeOf(body) };
 }
 
+/** One value per attempt for the Idempotency-Key header. */
+export const newKey = () =>
+  globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
+
 /** Builds "?a=1&b=2" from the entries that have a value. Values are encoded. */
 export function query(params) {
   const q = Object.entries(params)

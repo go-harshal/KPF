@@ -440,3 +440,4 @@ REQ-android-release,"Android release build with the server address, version and 
 REQ-A07,"Super Admin gives, changes and ends the PIN codes of each Marketing user",Blueprint 5.3.5; screen A07,apps/web/components/PinAssignments.js,P1-574; P1-575; P1-576,implemented,"Not yet tried in a browser"
 D-0239,"Served PIN codes and pictures on the product form; location first save",PRD 6 and 11,apps/web/components/ProductForm.js,P1-577;P1-578;P1-579;P1-580,implemented,Found by the end-to-end run
 D-0240,"Customer password reset from the e-mail link",PRD 7.2,apps/web/components/PublicReset.js,P1-582;P1-583,implemented,Found by the end-to-end run
+D-0241,Staff screen for Marketing-assisted sign-up,PRD 7.3,apps/web/components/AssistedSignup.js; apps/web/lib/draft-rules.js,P1-584; P1-586,implemented,Hindi text not yet reviewed

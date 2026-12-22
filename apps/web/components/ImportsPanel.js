@@ -115,7 +115,9 @@ export default function ImportsPanel({ lang }) {
       }
       current = made.data;
     }
-    const checked = await apiSend('POST', `/admin/imports/${encodeURIComponent(current.id)}/validate`, request.body);
+    const checked = await apiSend('POST', `/admin/imports/${encodeURIComponent(current.id)}/validate`, request.body, {
+      idempotencyKey: newKey(),
+    });
     setBusy(false);
     if (!checked.ok) {
       setJob(current);

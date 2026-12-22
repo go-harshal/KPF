@@ -264,6 +264,55 @@ def approve_customer(page, watch, state):
     expect_clean(page, watch, 'customer approval')
     page.screenshot(path='/tmp/e2e-approval.png', full_page=True)
 
+def assisted(browser, page, watch, state):
+    """PRD 7.3: staff write a draft, the customer opens the one-time link on their own phone, confirms the email and submits; staff approve."""
+    since = len(mails())
+    page.goto(f'{WEB}/portal/onboarding/assisted'); settle(page)
+    button(page, 'New customer')
+    page.fill('#asg-fullName', 'Meena Verma'); page.fill('#asg-businessName', 'Verma Dhaba')
+    page.fill('#asg-mobile', '98765 00077'); page.fill('#asg-email', 'walkin@kpf.test'); page.fill('#asg-addressLine1', '4 Station Road')
+    page.get_by_role('checkbox', name='Restaurant').check()
+    for level in ('stateId', 'districtId', 'talukaId', 'villageCityId', 'pinCodeId'):
+        page.wait_for_selector(f'#asg-{level} option >> nth=1', state='attached')
+        page.select_option(f'#asg-{level}', index=1)
+    button(page, 'Save'); expect_clean(page, watch, 'assisted draft')
+    button(page, 'Customer link')
+    button(page, 'Make a link'); expect_clean(page, watch, 'assisted link')
+    url = page.input_value('#asg-url')
+
+    context = browser.new_context(viewport={'width': 390, 'height': 844})
+    customer = context.new_page(); theirs = Watch(customer)
+    customer.goto(url); settle(customer)
+    customer.locator('main button, body button').filter(has_not_text=re.compile('^(English|हिन्दी)$')).first.click(); settle(customer)
+    customer.wait_for_selector('#ho-password')
+    mail = context.new_page()
+    mail.goto(mail_link('walkin@kpf.test', '/handoff/verify-email', since)); settle(mail)
+    if mail.locator('main button, form button').count():
+        mail.locator('main button, form button').first.click(); settle(mail)
+    mail.close()
+    customer.reload(); settle(customer)
+    customer.wait_for_selector('#ho-password')
+    customer.fill('#ho-password', STAFF_PASSWORD); customer.fill('#ho-confirm', STAFF_PASSWORD)
+    customer.check('input[name=accept]')
+    customer.locator('#ho-confirm').press('Enter'); settle(customer)
+    expect_clean(customer, theirs, 'customer finishes the assisted sign-up')
+    print(customer.locator('body').inner_text()[:200].replace('\n', ' | '))
+    customer.screenshot(path='/tmp/e2e-handoff.png', full_page=True)
+    context.close()
+    # Whoever filled the form in may not approve it, not even the Super Admin. The General Manager step decides it.
+    page.goto(f'{WEB}/portal/onboarding'); settle(page)
+    page.locator('main table tbody a, main table tbody button').first.click(); settle(page)
+    button(page, re.compile('^Approve'))
+    if page.get_by_role('button', name=re.compile('^(Confirm|Yes|Approve)')).count():
+        button(page, re.compile('^(Confirm|Yes|Approve)'))
+    step_up(page, state)
+    said = page.locator('main').inner_text()
+    if 'filled it in yourself' not in said:
+        raise SystemExit('the person who filled in the draft was not told why they cannot approve it')
+    watch.take()
+    print('own draft cannot be approved: ok')
+    state['assistedPending'] = True
+
 def approve_order(page, watch, state):
     page.goto(f'{WEB}/portal/orders'); settle(page)
     page.locator('main table tbody a').first.click(); settle(page)
@@ -309,7 +358,7 @@ def invite(page, watch, state, who):
     watch.problems = [p for p in watch.problems if 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 POST' not in p]
     expect_clean(page, watch, f'invite {who}')
 
-def staff_joins(browser, who, since):
+def staff_joins(browser, who, since, state):
     """The invited person: the link from the mail, a password, the authenticator, then every page their menu shows."""
     role, email, _, _ = STAFF[who]
     context = browser.new_context(viewport={'width': 1280, 'height': 900})
@@ -331,6 +380,10 @@ def staff_joins(browser, who, since):
     watch.take()
     print(f'{role} signed in')
     found = tour(page, watch, who)
+    if who == 'gm' and state.pop('assistedPending', False):
+        page.goto(f'{WEB}/portal'); settle(page)
+        approve_customer(page, watch, mine)
+        watch.take()
     # forgotten password: ask, follow the link, choose a new one, sign in with it
     page.get_by_role('button', name='Sign out').click(); settle(page)
     page.goto(f'{WEB}/forgot-password'); settle(page)
@@ -445,7 +498,7 @@ def main(step):
                 who = sys.argv[2]
                 since = len(mails())
                 invite(page, watch, state, who)
-                found = staff_joins(browser, who, since)
+                found = staff_joins(browser, who, since, state)
                 found = [f for f in found if 'LOW_STOCK_THRESHOLD' not in f and 'Failed to load' not in f]
                 print(f'{len(found)} problems')
                 if found:
@@ -464,6 +517,8 @@ def main(step):
                 content(page, watch)
             if step == 'approve-customer':
                 approve_customer(page, watch, state)
+            if step == 'assisted':
+                assisted(browser, page, watch, state)
             if step == 'approve-order':
                 approve_order(page, watch, state)
             if step == 'live':
@@ -482,7 +537,10 @@ def main(step):
         finally:
             STATE.write_text(json.dumps(state))
             context.storage_state(path=str(cookies))
-            page.screenshot(path='/tmp/e2e-last.png', full_page=True)
+            try:
+                page.screenshot(path='/tmp/e2e-last.png', full_page=True, timeout=10000)
+            except Exception:
+                pass  # a picture for debugging must never hide the step's own result
             browser.close()
 
 if __name__ == '__main__':

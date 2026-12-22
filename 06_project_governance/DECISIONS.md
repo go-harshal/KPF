@@ -652,3 +652,19 @@ The public web page a customer reaches from the reset e-mail sent `resetToken`; 
 `token` (the staff operation is the one that says `resetToken`). Every attempt was refused with 422. Pasting the link into the app
 worked. Fixed, with a test that reads the field names from the contract. Found by extending the end-to-end journey, which now also
 covers a coupon applied in the app, an advertisement on the home screen, a support ticket with a staff reply and this reset.
+
+## D-0241 — Assisted sign-up screen; two launch bugs it uncovered (2026-12-22)
+The API and the customer's link page for Marketing-assisted sign-up (PRD 7.3) existed, but staff had no screen to start one. Added
+`/portal/onboarding/assisted`: list drafts, write or change one, make the one-time customer link, cancel it. Staff never type a password.
+- A saved draft is returned with masked mobile numbers and place names only, so changing it means typing the numbers and GSTIN and
+  choosing the place again. The screen says so.
+- Whoever filled in a draft cannot approve it, not even the Super Admin (existing rule). **A sign-up filled in by the only Super Admin
+  therefore needs a General Manager account to approve it.** The refusal message now says why; before, it said only that the role
+  could not decide.
+- Fixed: the customer's last step ("send for approval") was always refused (400), because the page did not send the Idempotency-Key the
+  contract requires. No assisted sign-up could have been completed.
+- Fixed: checking an import file and making or cancelling a customer link now send that header too, as the contract says.
+- New check: a test compares every literal portal call with the contract's required headers. It does not see calls built from a variable.
+- Contract oddity, left as it is: `If-Match` is marked required on creating a stock adjustment and a stock count, where there is no
+  version to send; the API does not read it there. To be removed in a later contract revision.
+- Hindi text on this screen is not yet reviewed by the owner.

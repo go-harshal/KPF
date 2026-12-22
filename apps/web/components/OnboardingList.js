@@ -57,6 +57,9 @@ export default function OnboardingList({ lang }) {
     <section aria-labelledby="onb-h">
       <h1 id="onb-h">{t.onb_title}</h1>
       <p>{t.onb_intro}</p>
+      <p>
+        <Link href="/portal/onboarding/assisted">{t.asg_open}</Link>
+      </p>
       <div className="filters">
         <label>
           {t.ord_status}

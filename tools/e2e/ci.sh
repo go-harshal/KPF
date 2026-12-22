@@ -66,6 +66,7 @@ app offer
 app forgot
 portal customer-reset
 app signin-new
+portal assisted
 portal staff gm
 portal staff am
 portal staff mk
