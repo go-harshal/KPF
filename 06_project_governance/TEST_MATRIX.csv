@@ -8,7 +8,7 @@ P0-006,Phase0,Package,FILE_MANIFEST_SHA256 hashes and sizes match files on disk,
 P0-007,Phase0,Package,No .ts/.tsx files in package,None found,static,PASS,find . -name *.ts -o -name *.tsx
 P0-008,Phase0,Package,Root CLAUDE.md identical to 05_claude_instructions/CLAUDE.md,No diff,static,PASS,diff
 P0-009,Phase0,Design,25 mobile + 25 admin SVGs present and match screen-manifest.csv,50/50,static,PASS,"ls + manifest read (only M20, M21, A17, A22 opened)"
-P0-010,Phase0,OpenAPI,Full OpenAPI standards lint (e.g. Spectral/Redocly),No errors,static,NOT RUN,No linter installed in this sandbox; required in CI (Phase 1)
+P0-010,Phase0,OpenAPI,Full OpenAPI standards lint (e.g. Spectral/Redocly),awaiting the CI run,static,NOT RUN,"CI verify job: npm run contract:lint:v1.1 (Spectral, 0 errors)"
 P0-011,Phase0,Toolchain,Verify React Native/Node LTS/Next.js/MongoDB driver/Razorpay SDK versions from official sources,Verified supported versions,static,NOT RUN,Deferred to Phase 1 per Master Prompt; PRD version claims unverified
 GAP-02-01,RBAC-01..12,RBAC,Role/action matrix: GM cannot delete users; AM read-only outside tickets; Marketing cannot publish/approve,passed in GitHub Actions run 51151190660,integration,PASS,packages/shared/test/role-matrix.test.js
 GAP-02-02,RBAC-01..12,RBAC,Field/object/geographic scope enforced in repositories and response DTOs,passed in GitHub Actions run 51151190660,security,PASS,apps/api/test/handoff.integration.test.js (P1-153 scope); apps/api/test/masking.test.js; apps/api/test/dto-conformance.test.js
@@ -16,21 +16,21 @@ GAP-03-01,AUTH/RBAC,Onboarding,"Replay, expiry and cross-draft handoff token tes
 GAP-03-02,AUTH/RBAC,Onboarding,"Marketing cannot set password, verify email or submit consent for customer",passed in GitHub Actions run 51151190660,integration,PASS,"apps/api/test/handoff.integration.test.js (staff, Marketing included, are refused the customer steps)"
 GAP-04-01,CAT-01..12,Favourites,Customer favourite CRUD only affects own list and valid products,passed in GitHub Actions run 51151190660,integration,PASS,apps/api/test/favourites.integration.test.js
 GAP-04-02,PROMO-01..10,Offers,Customer offers API lists only eligible general and assigned offers,passed in GitHub Actions run 51151190660,integration,PASS,apps/api/test/coupon-apply.integration.test.js (offer lists)
-GAP-04-03,NOTIF-01..06,Push,Device-token register/rotate/revoke and user/device isolation,Revoked token cannot receive future targeted notification,security,NOT RUN,Phase 1 notification tests
+GAP-04-03,NOTIF-01..06,Push,Device-token register/rotate/revoke and user/device isolation,awaiting the CI run,security,NOT RUN,"apps/api/test/devices.integration.test.js (register, rotate, revoke, one customer cannot touch another’s)"
 GAP-04-04,INV-01..10,Stock exception,Stock exception queue list and resolve workflow,Only authorised roles resolve; quantities and reasons audited,integration,NOT RUN,Phase 1 inventory tests
 GAP-04-05,PAY-01..14,Cash,Disputed/Reversed/correct/resubmit cash workflows,"State changes are authorised, reasoned, idempotent and ledger-safe",integration,NOT RUN,Phase 1 cash tests
 GAP-04-06,TICKET-01..08,Tickets,Customer ticket detail and permitted escalation/reopen,passed in GitHub Actions run 51151190660,integration,PASS,"apps/api/test/tickets.integration.test.js (reopen, escalation, somebody else’s ticket)"
 GAP-04-07,DATA-01..08,Privacy,Consent withdrawal and access/correction/erasure requests,passed in GitHub Actions run 51151190660,security,PASS,apps/api/test/privacy-requests.integration.test.js; apps/api/test/onboarding.integration.test.js (erasure)
-GAP-05-01,INV-01..10,API schema,Stock count submit schema accepts stock fields and rejects onboarding-only fields,Dedicated StockCountSubmitRequest validates only stock-count inputs,contract,NOT RUN,OpenAPI v1.1 lint/schema tests
-GAP-05-02,AUTH-01..10,API schema,Type-specific mandatory businessName validation,Business/shop customers cannot submit without required businessName,contract,NOT RUN,OpenAPI v1.1 schema tests
-GAP-05-03,PAY-01..14,API schema,Rejected cash decision without reason is rejected,REJECTED decision requires non-empty reason,contract,NOT RUN,OpenAPI v1.1 schema tests
+GAP-05-01,INV-01..10,API schema,Stock count submit schema accepts stock fields and rejects onboarding-only fields,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js
+GAP-05-02,AUTH-01..10,API schema,Type-specific mandatory businessName validation,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js
+GAP-05-03,PAY-01..14,API schema,Rejected cash decision without reason is rejected,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js (the rule in the contract; the cash decision itself is not built)
 GAP-05-04,PAY-01..14,API schema,Cash collection note is preserved,Cash request contains note and audit copy,contract,NOT RUN,OpenAPI v1.1 schema tests
-GAP-05-05,CMS-01..08,Settings,"Untyped settings payload cannot change tax, notification or invoice configuration",Only typed approved setting schema is accepted,security,NOT RUN,OpenAPI v1.1 schema tests
-GAP-06-01,ORD-01..16,Order,Order note is not accepted; On Hold supported; PARTIALLY_FULFILLED not an order status,Order enums and DTOs match PRD §12.3/G-23,contract,NOT RUN,OpenAPI v1.1 conformance
-GAP-06-02,AUTH-01..10,Account,Account states include Draft/Submitted/Pending Approval/Active/Rejected/Suspended/Deactivated,Transitions are valid; deleted is not an ordinary account status,contract,NOT RUN,OpenAPI v1.1 conformance
+GAP-05-05,CMS-01..08,Settings,"Untyped settings payload cannot change tax, notification or invoice configuration",awaiting the CI run,security,NOT RUN,"apps/api/test/dashboard.integration.test.js (unknown setting 404, extra fields 422)"
+GAP-06-01,ORD-01..16,Order,Order note is not accepted; On Hold supported; PARTIALLY_FULFILLED not an order status,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js
+GAP-06-02,AUTH-01..10,Account,Account states include Draft/Submitted/Pending Approval/Active/Rejected/Suspended/Deactivated,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js
 GAP-06-03,TICKET-01..08,Tickets,Ticket states and SLA are loaded from published configuration,Changing published config changes workflow; no fixed business SLA enum,integration,NOT RUN,Phase 1 ticket tests
-GAP-06-04,PRICE-01..12,Pricing,GST-inclusive invariant cannot be false; optional pricing class can be omitted,No duplicate mutable tax truth; immutable order tax snapshot,contract,NOT RUN,OpenAPI v1.1 pricing tests
-GAP-06-05,PRICE-01..12,Pricing,Manual weight source only; no scale integration path,Only Super Admin can set measured quantity,security,NOT RUN,OpenAPI v1.1 and RBAC tests
+GAP-06-04,PRICE-01..12,Pricing,GST-inclusive invariant cannot be false; optional pricing class can be omitted,awaiting the CI run,contract,NOT RUN,apps/api/test/contract-rules.test.js
+GAP-06-05,PRICE-01..12,Pricing,Manual weight source only; no scale integration path,awaiting the CI run,security,NOT RUN,apps/api/test/contract-rules.test.js (actual weight entry itself is not built)
 GAP-07-01,PRICE-11..12,Actual weight,GM/AM/Marketing attempt actual weight update,All denied; Super Admin allowed; event audited,security,NOT RUN,Phase 1 RBAC tests
 GAP-08-01,RBAC-01..12,Marketing web,Marketing role accesses responsive staff portal but not customer app modules,Management auth/scope applied; no customer-app privilege crossover,integration,NOT RUN,Phase 1 web/mobile tests
 GAP-09-01,PAY-01..14,Invoice,"Invoice/payment request cannot be created for unapproved, unweighed, unaccepted final amount",Invoice generation requires signed-off rule and accepted final price,integration,NOT RUN,After accountant sign-off
@@ -49,7 +49,7 @@ GAP-14-03,SEC-01..20,CERT-In readiness,"NTP, log retention location/period, POC 
 GAP-14-04,SEC-01..20,DPDP readiness,"Privacy notice, consent withdrawal, rights request and breach-response flows",Flows ready before applicable commencement; legal holds/retention respected,compliance,NOT RUN,Before public launch; counsel sign-off
 GAP-14-05,SEC-01..20,Security release,Critical/high findings and PRD security score,Zero open critical/high; score meets PRD threshold; pentest report or signed risk acceptance,security,NOT RUN,Pre-release gate
 GAP-15-01,NFR-01..10,Dark mode,"Contrast, focus, errors, disabled/selected states across dark mode",Dark mode present and accessible; only approved brand tokens in release,ui,NOT RUN,Design QA
-GAP-15-02,CAT/CMS,Demo data,Seed production without WELCOME/VOLUME sample coupons,No demo coupon or fake brand/legal data in production seed,static,NOT RUN,CI seed audit
+GAP-15-02,CAT/CMS,Demo data,Seed production without WELCOME/VOLUME sample coupons,awaiting the CI run,static,NOT RUN,apps/api/test/contract-rules.test.js
 GAP-16-01,All groups,Traceability,All 180 requirement IDs have approved or labelled derived statements,No fabricated PRD statements; every derived ID cites a specific PRD section and reviewer,governance,NOT RUN,Phase 1 traceability review
 GAP-17-01,All slices,Delivery process,Build one feature slice end-to-end before moving to next,Each slice has API/data/RBAC/UI/test/audit evidence,process,NOT RUN,Sprint/release review
 GAP-18-01,PAY-01..14,Idempotency,Replay all durable state-changing POSTs with same key and different payload,passed in GitHub Actions run 51151190660,concurrency,PASS,apps/api/test/idempotency-coverage.test.js (every built operation that needs a key hands it to its service; same key with a different request answers 422 in test/db.integration.test.js)
@@ -75,7 +75,7 @@ P1-023,Phase1; PRD 6.6,Web scaffold,Role-visibility helper transcribes PRD 6.6 p
 P1-024,Security baseline,Web scaffold,"Security headers served at runtime: nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer, Permissions-Policy, partial CSP, no X-Powered-By",headers present on 200 and 404,integration,PASS,evidence/M3/web-headers.txt
 P1-025,Phase1; CLAUDE.md,Mobile scaffold,"JS-only React Native 0.88.2 app: npm ci, ESLint, Jest (1 test) and Metro bundle for Android and iOS succeed",all exit 0; bundles written,unit,PASS,evidence/M3/mobile-ci.txt
 P1-026,Phase1,Mobile scaffold,npm audit --omit=dev for apps/mobile,0 vulnerabilities at run time,static,PASS,evidence/M3/mobile-audit.txt
-P1-027,Phase1; D-0044,Mobile scaffold,Android debug APK builds with Gradle on a machine with Android SDK,assembleDebug succeeds,device,NOT RUN,No Android SDK/emulator in this workspace; JS bundle only proven
+P1-027,Phase1; D-0044,Mobile scaffold,Android debug APK builds with Gradle on a machine with Android SDK,passed in GitHub Actions run 51151190660,device,PASS,CI android job: ./gradlew assembleRelease (unsigned release build)
 P1-028,Phase1; D-0044,Mobile scaffold,"iOS app builds with Xcode (pod install, xcodebuild)",build succeeds,device,NOT RUN,No macOS/Xcode in this workspace
 P1-029,PRD 14; NFR,Design system,Noto Sans / Noto Sans Devanagari bundled on web and mobile; Hindi line breaks and glyphs correct,Hindi renders correctly on target devices,manual,NOT RUN,Fonts not yet bundled; Phase 2
 P1-030,Security baseline,Web scaffold,Full CSP with script-src/default-src (nonce or hash) and no inline-script violations,passed in GitHub Actions run 51151190660,integration,PASS,apps/web/test/csp.test.js; tools/e2e/run.py (console errors fail the run)

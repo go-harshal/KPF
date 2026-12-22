@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ci
+      # the contract against the OpenAPI standard's rules (errors fail; warnings are listed)
+      - run: npm run contract:lint:v1.1
         env:
           NEXT_TELEMETRY_DISABLED: '1'
   security:
