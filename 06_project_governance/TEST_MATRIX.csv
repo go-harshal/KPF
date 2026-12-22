@@ -620,3 +620,6 @@ P1-567,D-0233,privacy requests in app,"A failed send keeps the form; an already 
 P1-568,D-0233,privacy requests in app,"An approved customer reaches the page from Account; results and reasons of earlier requests show; a failed list can be retried",passed in GitHub Actions run 51001331529,unit,PASS,apps/mobile/__tests__/privacy-flow.test.js
 P1-569,D-0234,deployment,"In production plain http to the API is accepted only when asked for and only for a one-word private host name",awaiting the CI run,unit,NOT RUN,apps/web/test/bff.test.js
 P1-570,D-0235,deployment,"The production images build and the whole stack starts: health, sign-in page, public pages, web-to-API call, bootstrap claim, worker",awaiting the CI run,integration,NOT RUN,deploy/ci/smoke.sh
+P1-571,D-0236,mobile release,"A release is refused while a setting is missing or wrong, and no value is repeated back",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/release-settings.test.js
+P1-572,D-0236,mobile release,"The committed build settings name no server",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/release-settings.test.js
+P1-573,D-0236,mobile release,"The Android release build compiles in CI (unsigned)",awaiting the CI run,integration,NOT RUN,.github/workflows/ci.yml

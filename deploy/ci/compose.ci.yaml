@@ -4,11 +4,11 @@ services:
     image: mongo:8.0
     command: ['--replSet', 'rs0', '--bind_ip_all', '--tlsMode', 'requireTLS', '--tlsCertificateKeyFile', '/certs/mongo.pem', '--tlsCAFile', '/certs/ca.pem', '--tlsAllowConnectionsWithoutCertificates']
     volumes:
-      - ./certs:/certs:ro
+      - ./ci/certs:/certs:ro   # relative to deploy/, the folder of the first compose file
   migrate:
     volumes: &certs
       - assets:/data/assets
-      - ./certs:/certs:ro
+      - ./ci/certs:/certs:ro   # relative to deploy/, the folder of the first compose file
   api:
     volumes: *certs
   worker:

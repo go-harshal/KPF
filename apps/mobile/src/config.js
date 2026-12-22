@@ -1,11 +1,13 @@
 // Build-time settings. Nothing here is a secret.
 //
-// API_BASE_URL is the address of the Kunal Poultry Farms API, for example "https://<api-host>/api/v1". It is NOT decided yet: there is
-// no domain or cloud account (OPEN-19), so it is null and the app says it is not connected to a server rather than guessing one.
-// Set it per environment before building. A release build only accepts an https address (see isUsableBaseUrl).
-export const API_BASE_URL = null;
+// The values come from release-config.json. It is committed with apiBaseUrl = null (there is no domain yet, OPEN-19), so a plain build says
+// it is not connected to a server rather than guessing one. scripts/build-release.js fills it in from release.env for a release build and
+// puts it back afterwards. A release build only accepts an https address (see isUsableBaseUrl).
+import release from './release-config.json';
 
-export const APP_VERSION = '0.0.1';
+export const API_BASE_URL = release.apiBaseUrl;
+
+export const APP_VERSION = release.appVersion;
 
 /** A usable base address is https, or plain http only in a development build. No trailing slash. */
 export function isUsableBaseUrl(

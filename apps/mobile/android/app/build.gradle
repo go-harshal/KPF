@@ -82,8 +82,9 @@ android {
         applicationId "com.kunalpoultryfarms.customer"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Every upload to Google Play needs a higher versionCode (release.env: KPF_VERSION_CODE).
+        versionCode((System.getenv("KPF_VERSION_CODE") ?: "1").toInteger())
+        versionName(System.getenv("KPF_APP_VERSION") ?: "1.0.0")
     }
     signingConfigs {
         debug {
@@ -92,15 +93,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // The owner's own upload key. It is never in the repository; the four values come from the environment (see release.env.example).
+        if (System.getenv("KPF_UPLOAD_STORE_FILE")) {
+            upload {
+                storeFile file(System.getenv("KPF_UPLOAD_STORE_FILE"))
+                storePassword System.getenv("KPF_UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("KPF_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("KPF_UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Without the owner's upload key the release output is UNSIGNED, so it cannot be installed or published by mistake.
+            signingConfig signingConfigs.findByName("upload")
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

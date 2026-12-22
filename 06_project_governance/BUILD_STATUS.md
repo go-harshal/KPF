@@ -680,3 +680,5 @@ Public customer web pages and fixed e-mail links (D-0232). Local tests pass, web
 "Privacy and my data" page in the customer app, with account deletion request (D-0233). Local mobile tests pass. CI run 51001331529 passed.
 
 Deployment package in `deploy/` (images, compose, HTTPS proxy, settings template, runbook). Not run on a real server. CI result pending.
+
+Android release build settings and signing (D-0236). No signed build made yet. CI result pending.

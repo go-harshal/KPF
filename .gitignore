@@ -13,3 +13,4 @@ local.properties
 data/geography/reports/
 apps/web/AGENTS.md
 deploy/ci/certs/
+apps/mobile/release.env

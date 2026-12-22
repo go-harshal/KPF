@@ -68,3 +68,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: deploy/ci/smoke.sh
+  android:
+    # Proves that the release build of the app compiles. The output is unsigned (no key here), so it cannot be installed or published.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --prefix apps/mobile
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: apps/mobile/android

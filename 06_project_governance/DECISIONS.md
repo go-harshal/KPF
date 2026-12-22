@@ -611,3 +611,10 @@ which cannot be a public address). Anything else is still refused.
 - **Why:** it can be set up by one person before 2027-01-05. The same container images run on ECS later.
 - **Owner approval:** not yet asked. Nothing has been deployed.
 
+## D-0236 — Android release build settings (2026-12-22)
+
+- Server address, version number and the signing key come from `apps/mobile/release.env` (ignored by Git). `node scripts/build-release.js`
+  checks them, builds the app bundle and APK, and puts the committed configuration back.
+- Without the owner's key the release output is unsigned (before this it was signed with the public debug key).
+- The key is created and kept by the owner. It is never stored in the repository.
+
