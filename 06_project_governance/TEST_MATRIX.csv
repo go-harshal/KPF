@@ -646,3 +646,4 @@ P1-593,D-0244,Catalogue,"Customers see Available or Unavailable from stock on ha
 P1-594,D-0245,Customers,"Only the Super Admin changes an approved customer's types and pricing class, against the version seen; the change is audited once",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
 P1-595,D-0245,Management web,"The form sends both values with the version and reason, and nothing when unchanged",awaiting the CI run,unit,NOT RUN,apps/web/test/customer-rules.test.js
 P1-596,D-0246,Management web,"The browser is named at sign-in so sessions can be told apart",awaiting the CI run,unit,NOT RUN,apps/web/test/browser-name.test.js
+P1-597,D-0247,Management web,"A new staff ticket needs a subject and details of the allowed length and names a customer only when chosen",awaiting the CI run,unit,NOT RUN,apps/web/test/ticket-create.test.js

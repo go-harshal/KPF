@@ -61,6 +61,9 @@ export default function TicketsList({ lang }) {
     <section aria-labelledby="tickets-h">
       <h1 id="tickets-h">{t.tk_title}</h1>
       <p>{t.tk_intro}</p>
+      <p>
+        <Link href="/portal/tickets/new">{t.tkn_title}</Link>
+      </p>
       <div className="filters">
         <label>
           {t.ord_status}

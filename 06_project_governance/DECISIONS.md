@@ -720,3 +720,12 @@ PRD 7.2: users can see and terminate their active sessions. The customer app had
 - The portal now sends a short browser name at sign-in. Sessions made before this show as "Unnamed device".
 - There is no "sign out everywhere" button for staff. Hindi wording is an unreviewed draft. Checked in a real browser by the `account` end-to-end step (local run).
 
+## D-0247 — Staff create support tickets in the portal (2026-12-22)
+
+PRD 18.1: Assistant Manager, Marketing and end users can create tickets. The API allowed staff; the portal had no screen.
+
+- `/portal/tickets/new`, for every role that has the tickets menu. Customer is optional; Marketing sees only its own customers.
+- Category is one of the four words the customer app sends. A Super Admin editing categories (18.1) and a configurable ticket policy (18.3)
+  are NOT built. Attachments are not supported.
+- No order or PIN code can be chosen on the form (the API accepts both).
+
