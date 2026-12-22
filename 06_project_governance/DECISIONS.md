@@ -1104,3 +1104,12 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** Every place that sets a password (registration, reset, change, assisted sign-up hand-off, staff invitation, staff recovery, Super Admin claim) also asks the Pwned Passwords range service. Only the first 5 characters of the password's SHA-1 are sent. The answer is the same `PASSWORD_REJECTED` code and on-screen words as for a common password. If the service does not answer within 2 seconds the password is accepted on the other rules, so an outage does not stop sign-up or recovery. `PASSWORD_BREACH_CHECK` is `none` by default and `hibp` in the production env example.
 
 **Not covered.** A bundled offline list; rechecking existing passwords. The privacy notice reviewer should know the server calls an outside service, although no personal data is sent.
+
+## D-0289 — Six more dashboard figures (2026-12-22)
+
+**Requirement.** PRD 16.2 lists approval or rejection rate, conversion from registration to first order, new onboardings (Marketing), stock issues and wastage, and first response time.
+
+**Decision (mine).** Registration approval rate = approvals divided by approval and rejection decisions made in the period. New customers who ordered = approved customers who registered in the period and have at least one order that was not cancelled or rejected. Customers onboarded by Marketing = submitted registrations Marketing prepared; Marketing sees only its own in its PIN codes. Hours to first response = mean for customer tickets opened in the period that have a staff reply. Rates are whole percent, rounded down, and 0 when there is nothing to divide by. Stock issues and wastage have their own cards and are no longer counted in Stock corrections.
+
+**Not covered.** Payment, invoice and collection figures; SLA compliance; average units per order (units differ between products); stock conflicts. The new Hindi card names are unreviewed.
+

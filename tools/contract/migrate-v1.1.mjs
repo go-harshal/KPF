@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.80';
+d.info.version = '1.1.0-draft.81';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3132,7 +3132,8 @@ note('N27 draft.36: new operation post_admin_tickets_id_messages lets staff repl
       'One selectable KPI card. The list is fixed in the server (the settings operations that would let Super Admin edit it are not built yet).',
   };
   pageEnvelope('KpiDefinitionResource');
-  S.KpiResource.properties.value.description = 'CURRENCY values are whole paise; NUMBER values are counts.';
+  S.KpiResource.properties.value.description =
+    'CURRENCY values are whole paise; NUMBER values are counts; PERCENT values are whole percent.';
   S.DashboardResource.properties.dateRange = {
     type: 'object',
     required: ['range', 'from', 'to', 'timeZone'],
@@ -3978,6 +3979,8 @@ note('N70 draft.79: import type LEDGER_OPENING, the opening balance of customer 
   walk(d);
 }
 note('N71 draft.80: wastage and stock issue are recorded as their own kinds of stock change (D-0287)');
+// ---------------------------------------------------------------- draft.81: more dashboard figures (PRD 16.2; D-0289)
+note('N72 draft.81: dashboard figures may be whole percentages (PERCENT) (D-0289)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4424,7 +4427,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.80:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.81:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

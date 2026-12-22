@@ -786,3 +786,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0287 (2026-12-22).** Wastage and stock issue can be recorded (PRD 11.2); contract draft.80. CI result pending.
 
 **D-0288 (2026-12-22).** Passwords from public breach lists are refused at every place a password is set (SEC-045), switched by `PASSWORD_BREACH_CHECK`. Security self-score 8.15 against the 9.0 gate. CI result pending.
+
+**D-0289 (2026-12-22).** Six more dashboard figures (PRD 16.2); contract draft.81. CI for D-0286 passed. CI result pending.

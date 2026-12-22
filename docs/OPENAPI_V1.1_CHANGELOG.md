@@ -409,3 +409,4 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - draft.78 (N69): statements carry the address label and customer name; the customer statement takes `limit` and `cursor` and returns `nextCursor`.
 - draft.79 (N70): import type `LEDGER_OPENING`, the opening balance of customer delivery addresses (D-0286).
 - draft.80 (N71): stock change `category` (adjustment, wastage, stock issue) and movement types `WASTAGE`, `STOCK_ISSUE` (D-0287).
+- draft.81 (N72): dashboard figures may be whole percentages (`PERCENT`); six more cards (D-0289).

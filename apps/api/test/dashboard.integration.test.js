@@ -232,7 +232,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal(r.json.nextCursor, null);
       assert.ok(r.json.items.every((k) => k.roles.includes(role)));
     }
-    assert.deepEqual(counts, { SUPER_ADMIN: 32, GENERAL_MANAGER: 32, ASSISTANT_MANAGER: 32, MARKETING: 15 });
+    assert.deepEqual(counts, { SUPER_ADMIN: 38, GENERAL_MANAGER: 38, ASSISTANT_MANAGER: 38, MARKETING: 16 });
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
@@ -265,7 +265,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       repeat_customers: 0,
     };
     for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
-    assert.equal(r.json.data.widgets.length, 32);
+    assert.equal(r.json.data.widgets.length, 38);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
     assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
@@ -319,9 +319,10 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     await tickets.deleteMany({ _id: { $exists: true }, title: { $exists: false } });
     const m = await dash('MARKETING');
     assert.equal(m.status, 200);
-    assert.equal(
-      m.json.data.widgets.some((w) => /\.(customers|support)$/.test(w.permissionKey)),
-      false,
+    assert.deepEqual(
+      m.json.data.widgets.filter((w) => /\.(customers|support)$/.test(w.permissionKey)).map((w) => w.id),
+      ['onboarded_customers'],
+      'the one customer card Marketing has: its own onboarding',
     );
   });
 
@@ -559,6 +560,72 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     });
     assert.equal(saved.status, 200, JSON.stringify(saved.json));
     assert.equal(kpi(saved, 'orders_placed'), 1, 'the answer to a save is scoped too');
+    await ctx.db.collection('dashboardPreferences').deleteMany({ userId: new ObjectId(staff.MARKETING.id) });
+  });
+
+  test('onboarding, approval rate, first orders, first response and stock issue or wastage cards (PRD 16.2)', async () => {
+    const profiles = ctx.db.collection('customerProfiles');
+    const all = async () => dash('SUPER_ADMIN', '?range=TODAY');
+    const mine = async () => kpi(await dash('MARKETING', '?range=TODAY'), 'onboarded_customers');
+    await orders().deleteMany({});
+    await ctx.db.collection('tickets').deleteMany({});
+    await profiles.deleteMany({});
+    await ctx.db.collection('inventoryMovements').deleteMany({});
+    const now = new Date();
+    const profile = (over = {}) =>
+      profiles.insertOne(
+        { userId: new ObjectId(), createdAt: now, approval: { status: 'PENDING', history: [] }, ...over },
+        { bypassDocumentValidation: true },
+      );
+    const me = new ObjectId(staff.MARKETING.id);
+    await profile({ createdByMarketingUserId: me, primaryPinCodeId: pinA });
+    await profile({ createdByMarketingUserId: me, primaryPinCodeId: new ObjectId() }); // not an assigned PIN code
+    await profile({ createdByMarketingUserId: new ObjectId(), primaryPinCodeId: pinA }); // somebody else's
+    await profile({ createdByMarketingUserId: me, primaryPinCodeId: pinA, approval: { status: 'DRAFT', history: [] } });
+    assert.equal(kpi(await all(), 'onboarded_customers'), 3);
+    assert.equal(await mine(), 1);
+
+    let r = await all();
+    assert.equal(kpi(r, 'registration_approval_rate'), 0);
+    assert.equal(kpi(r, 'first_order_rate'), 0);
+    assert.equal(kpi(r, 'ticket_first_response_hours'), 0);
+    const approved = (decision) => ({ status: 'APPROVED', history: [{ decision, at: now }] });
+    const buyer = new ObjectId();
+    await profile({ userId: buyer, approval: approved('APPROVED') });
+    await profile({ approval: approved('APPROVED') });
+    await profile({ approval: approved('APPROVED') });
+    await profile({ approval: { status: 'REJECTED', history: [{ decision: 'REJECTED', at: now }] } });
+    await seed({ customerUserId: buyer });
+    await seed({ customerUserId: buyer });
+    r = await all();
+    assert.equal(kpi(r, 'registration_approval_rate'), 75);
+    assert.equal(kpi(r, 'first_order_rate'), 33, 'one of three approved customers, however many orders');
+
+    const hoursAgo = (h) => new Date(now.getTime() - h * 3_600_000);
+    const ticket = async (createdByType, replyAfterHours) => {
+      const _id = new ObjectId();
+      const createdAt = hoursAgo(10);
+      await ctx.db
+        .collection('tickets')
+        .insertOne({ _id, status: 'ASSIGNED', createdByType, createdAt }, { bypassDocumentValidation: true });
+      for (const h of replyAfterHours)
+        await ctx.db
+          .collection('ticketMessages')
+          .insertOne({ ticketId: _id, authorType: 'STAFF', createdAt: hoursAgo(10 - h) }, { bypassDocumentValidation: true });
+    };
+    await ticket('CUSTOMER', [2, 9]);
+    await ticket('CUSTOMER', [5]);
+    await ticket('CUSTOMER', []);
+    await ticket('STAFF', [1]);
+    const spans = await dash('SUPER_ADMIN', '?range=WEEK');
+    assert.equal(kpi(spans, 'ticket_first_response_hours'), 3, 'mean of 2 and 5 hours, whole hours; staff and unanswered left out');
+
+    for (const movementType of ['STOCK_ISSUE', 'WASTAGE', 'WASTAGE', 'ADJUSTMENT_OUT'])
+      await ctx.db.collection('inventoryMovements').insertOne({ movementType, postedAt: new Date() }, { bypassDocumentValidation: true });
+    r = await all();
+    assert.equal(kpi(r, 'stock_issues'), 1);
+    assert.equal(kpi(r, 'stock_wastage'), 2);
+    assert.equal(kpi(r, 'stock_adjustments'), 1);
   });
 
   test('preferences: choose and order cards; only permitted cards; the version rules; each person has their own', async () => {
@@ -598,7 +665,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['orders_placed'],
     );
     assert.equal(read.headers.get('etag'), '"2"');
-    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 32, 'another user keeps the defaults');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 38, 'another user keeps the defaults');
     assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
   });
 
@@ -870,12 +937,12 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     // only roles with something switched off are kept, in the library's order
     assert.deepEqual(first.json.data.value, { hidden: { ASSISTANT_MANAGER: ['gross_order_value', 'net_order_value'] } });
     const am = await list('ASSISTANT_MANAGER');
-    assert.equal(am.length, 30);
+    assert.equal(am.length, 36);
     assert.ok(!am.includes('net_order_value') && !am.includes('gross_order_value'));
-    assert.equal((await list('GENERAL_MANAGER')).length, 32);
-    assert.equal((await list('SUPER_ADMIN')).length, 32);
+    assert.equal((await list('GENERAL_MANAGER')).length, 38);
+    assert.equal((await list('SUPER_ADMIN')).length, 38);
     const shown = (await dash('ASSISTANT_MANAGER')).json.data.widgets.map((w) => w.id);
-    assert.equal(shown.length, 30);
+    assert.equal(shown.length, 36);
     assert.ok(!shown.includes('net_order_value'));
     const put = await call('PUT', '/admin/dashboard/preferences', {
       token: as('ASSISTANT_MANAGER'),

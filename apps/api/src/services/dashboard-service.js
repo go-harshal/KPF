@@ -11,7 +11,7 @@ import { PRODUCTS } from '../db/catalogue.js';
 import { COUPON_ASSIGNMENTS } from '../db/coupons.js';
 import { ORDERS } from '../db/orders.js';
 import { PAYMENTS } from '../db/payments.js';
-import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
+import { TICKETS, TICKET_MESSAGES, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { USERS_COLLECTION } from '../db/users.js';
 import { salesBreakdown } from '../reports/sales-breakdown.js';
 import { ticketFigures } from '../reports/ticket-report.js';
@@ -192,7 +192,11 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       tickets.countDocuments({ resolvedAt: created }),
     ]);
     const assigned = await db.collection(COUPON_ASSIGNMENTS).countDocuments({ assignedAt: created });
+    const [converted, firstResponse] = await Promise.all([firstOrderRate(range), firstResponseHours(range)]);
     return {
+      registration_approval_rate: percent(approved, approved + rejected),
+      first_order_rate: converted,
+      ticket_first_response_hours: firstResponse,
       coupons_assigned: assigned,
       new_registrations: registrations,
       pending_customer_approvals: pending,
@@ -209,11 +213,67 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     };
   }
 
+  const percent = (part, whole) => (whole > 0 ? Math.floor((part * 100) / whole) : 0);
+
+  // Registrations that Marketing prepared. A Marketing user's own scope is the same as for orders: theirs, in their PIN codes.
+  async function onboardingFigures(range, scope) {
+    const mine = orderScope(scope);
+    let who = { createdByMarketingUserId: { $ne: null } };
+    if (mine._id) who = { _id: { $in: [] } };
+    else if (mine.onboardedBy) who = { createdByMarketingUserId: mine.onboardedBy, primaryPinCodeId: mine.pinCodeId };
+    const count = await profiles.countDocuments({
+      ...who,
+      'approval.status': { $ne: 'DRAFT' },
+      createdAt: { $gte: range.from, $lt: range.to },
+    });
+    return { onboarded_customers: count };
+  }
+
+  // Of the approved customers who registered in the period, how many have ordered at all.
+  async function firstOrderRate(range) {
+    const [row] = await profiles
+      .aggregate([
+        { $match: { 'approval.status': 'APPROVED', createdAt: { $gte: range.from, $lt: range.to } } },
+        {
+          $lookup: {
+            from: ORDERS,
+            localField: 'userId',
+            foreignField: 'customerUserId',
+            pipeline: [{ $match: { status: { $nin: NOT_SALES } } }, { $limit: 1 }, { $project: { _id: 1 } }],
+            as: 'ordered',
+          },
+        },
+        { $group: { _id: null, all: { $sum: 1 }, ordered: { $sum: { $size: '$ordered' } } } },
+      ])
+      .toArray();
+    return percent(row?.ordered ?? 0, row?.all ?? 0);
+  }
+
+  async function firstResponseHours(range) {
+    const [row] = await tickets
+      .aggregate([
+        { $match: { createdByType: 'CUSTOMER', createdAt: { $gte: range.from, $lt: range.to } } },
+        {
+          $lookup: {
+            from: TICKET_MESSAGES,
+            localField: '_id',
+            foreignField: 'ticketId',
+            pipeline: [{ $match: { authorType: 'STAFF' } }, { $sort: { createdAt: 1 } }, { $limit: 1 }, { $project: { createdAt: 1 } }],
+            as: 'reply',
+          },
+        },
+        { $unwind: '$reply' },
+        { $group: { _id: null, ms: { $avg: { $subtract: ['$reply.createdAt', '$createdAt'] } } } },
+      ])
+      .toArray();
+    return row ? Math.floor(row.ms / 3_600_000) : 0;
+  }
+
   // Available means what the customer app shows (PRD 9.3): stock on hand for the product, or for any option still on sale.
   async function inventoryFigures(range) {
     const movements = db.collection(INVENTORY_MOVEMENTS);
     const posted = { $gte: range.from, $lt: range.to };
-    const [published, stocked, receipts, adjustments] = await Promise.all([
+    const [published, stocked, receipts, adjustments, issues, wastage] = await Promise.all([
       db
         .collection(PRODUCTS)
         .find({ status: 'PUBLISHED', visibility: 'VISIBLE' }, { projection: { variants: 1 } })
@@ -222,10 +282,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         .find({ locationCode: LOCATION_CODE, onHandMicro: { $gt: 0 } }, { projection: { _id: 0, productId: 1, variantId: 1 } })
         .toArray(),
       movements.countDocuments({ movementType: 'RECEIPT', postedAt: posted }),
-      movements.countDocuments({
-        movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'WASTAGE', 'STOCK_ISSUE', 'COUNT_VARIANCE'] },
-        postedAt: posted,
-      }),
+      movements.countDocuments({ movementType: { $in: ['ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'COUNT_VARIANCE'] }, postedAt: posted }),
+      movements.countDocuments({ movementType: 'STOCK_ISSUE', postedAt: posted }),
+      movements.countDocuments({ movementType: 'WASTAGE', postedAt: posted }),
     ]);
     const keys = new Set(stocked.map((b) => `${b.productId}:${b.variantId ?? ''}`));
     const available = published.filter((p) => {
@@ -237,6 +296,8 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
       products_unavailable: published.length - available,
       stock_receipts: receipts,
       stock_adjustments: adjustments,
+      stock_issues: issues,
+      stock_wastage: wastage,
     };
   }
 
@@ -269,6 +330,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         ? await managerFigures(range)
         : {}),
       ...(role !== 'MARKETING' && widgets.some((k) => k.permissionKey === 'dashboard.inventory') ? await inventoryFigures(range) : {}),
+      ...(widgets.some((k) => k.id === 'onboarded_customers') ? await onboardingFigures(range, scope) : {}),
     };
     return {
       data: {

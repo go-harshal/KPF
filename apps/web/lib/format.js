@@ -30,6 +30,7 @@ export function formatCount(value, lang = 'en') {
 export function formatKpi(kpi, lang = 'en') {
   if (kpi.format === 'CURRENCY') return formatPaise(kpi.value, lang);
   if (kpi.format === 'NUMBER') return formatCount(kpi.value, lang);
+  if (kpi.format === 'PERCENT') return `${formatCount(kpi.value, lang)}%`;
   return String(kpi.value ?? '-');
 }
 

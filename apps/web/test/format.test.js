@@ -27,7 +27,7 @@ test('formatCount groups digits; formatKpi follows the declared format and does 
   assert.equal(formatCount(1234567), '12,34,567');
   assert.equal(formatKpi({ format: 'NUMBER', value: 128 }), '128');
   assert.equal(formatKpi({ format: 'CURRENCY', value: 240000 }), '₹2,400.00');
-  assert.equal(formatKpi({ format: 'PERCENT', value: 12.5 }), '12.5');
+  assert.equal(formatKpi({ format: 'PERCENT', value: 75 }), '75%');
   assert.equal(formatKpi({ format: 'DURATION', value: undefined }), '-');
 });
 
