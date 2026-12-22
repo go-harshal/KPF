@@ -16,6 +16,7 @@ const MANAGERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 export const DEFAULT_PICKUP_HOURS = Object.freeze({ opens: '10:00', closes: '18:00' });
 const CLOCK_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const MAX_CLOSURES = 60;
+const MAX_CATEGORIES = 12;
 const isDay = (v) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 // Today's date in India, as YYYY-MM-DD.
@@ -75,6 +76,19 @@ const KEYS = Object.freeze({
       return { dates: [...new Set(dates)].sort(), note: cleanLine(m, { required: false }) };
     },
   }),
+  // PRD 18.1, 25: the categories offered on a new support request (D-0257). A ticket stores the English name.
+  TICKET_CATEGORIES: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'categories') throw 'FIELDS_NOT_ALLOWED';
+      const list = value.categories;
+      if (!Array.isArray(list) || list.length < 1 || list.length > MAX_CATEGORIES) throw 'CATEGORIES_NOT_VALID';
+      const categories = list.map((c) => cleanLine(c, { required: true }));
+      if (categories.some((c) => c.en.length > 60 || (c.hi ?? '').length > 60)) throw 'CATEGORIES_NOT_VALID';
+      if (new Set(categories.map((c) => c.en.toLowerCase())).size !== categories.length) throw 'CATEGORIES_REPEAT';
+      return { categories };
+    },
+  }),
 });
 const WHATSAPP_NUMBER = /^\+[1-9][0-9]{9,14}$/;
 const validation = (path, message) =>
@@ -102,10 +116,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const [wa, hours, closures, place] = await Promise.all([
+      const [wa, hours, closures, kinds, place] = await Promise.all([
         rows.findOne({ key: 'WHATSAPP_CONTACT' }),
         rows.findOne({ key: 'PICKUP_HOURS' }),
         rows.findOne({ key: 'FARM_CLOSURES' }),
+        rows.findOne({ key: 'TICKET_CATEGORIES' }),
         // The farm's address is shown only after the Super Admin has confirmed it.
         db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
       ]);
@@ -120,9 +135,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
         // the message belongs to the closures: it goes when the last of them has passed
         ...(closedOn.length > 0 && note?.en ? { notice: { en: note.en, ...(note.hi ? { hi: note.hi } : {}) } } : {}),
       };
-      if (!wa) return { whatsapp: null, pickup };
+      // Absent until saved: the apps then offer their built-in list.
+      const extra = kinds ? { ticketCategories: kinds.value.categories.map((c) => ({ en: c.en, ...(c.hi ? { hi: c.hi } : {}) })) } : {};
+      if (!wa) return { whatsapp: null, pickup, ...extra };
       const { number, message } = wa.value;
-      return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } }, pickup };
+      return { whatsapp: { number, message: { en: message.en, ...(message.hi ? { hi: message.hi } : {}) } }, pickup, ...extra };
     },
     async list({ role }) {
       const mine = Object.keys(KEYS).filter((k) => allowed(k, role));

@@ -657,8 +657,8 @@ P1-604,D-0251,Management web,"The content preview shows each language as a reade
 P1-605,D-0252,API,"Collection hours default to 10:00 to 18:00, only the Super Admin changes them, and the farm address shows only once validated",passed in GitHub Actions run 51031609931,integration,PASS,apps/api/test/dashboard.integration.test.js
 P1-606,D-0252,Mobile app,"The farm and the collection hours are shown in the chosen language; nothing when not answered",passed in GitHub Actions run 51031609931,unit,PASS,apps/mobile/__tests__/pickup-info.test.js
 P1-607,D-0252,Management web,"Collection hours need two times with the first earlier",passed in GitHub Actions run 51031609931,unit,PASS,apps/web/test/contact-rules.test.js
-P1-608,D-0253,API,"Staff find a customer by name, business, e-mail or mobile digits, only inside their own scope; pattern text matches nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
-P1-609,D-0253,API,"Staff find an order by part of its number",awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js
+P1-608,D-0253,API,"Staff find a customer by name, business, e-mail or mobile digits, only inside their own scope; pattern text matches nothing",passed in GitHub Actions run 51032721454,integration,PASS,apps/api/test/onboarding.integration.test.js
+P1-609,D-0253,API,"Staff find an order by part of its number",passed in GitHub Actions run 51032721454,integration,PASS,apps/api/test/orders.integration.test.js
 P1-610,D-0254,API,"A price file is checked rule by rule without writing, then publishes flat prices and slabs once; a retry adds nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-611,D-0254,API,"Price rows: rupees to paise, India start days, own faults and slab grouping",awaiting the CI run,unit,NOT RUN,apps/api/test/price-import-rules.test.js
 P1-612,D-0254,Management web,"A price file has its own columns, template and required fields",awaiting the CI run,unit,NOT RUN,apps/web/test/import-rules.test.js
@@ -666,3 +666,6 @@ P1-613,D-0255,API,"Opening a customer record writes one audit event; a refusal a
 P1-614,D-0256,API,"Only the Super Admin sets closed days; customers see the coming ones and the message",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-615,D-0256,Management web,"Closed days are sorted without repeats and a Hindi note needs an English one",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
 P1-616,D-0256,Mobile app,"Closed days and the note show with the collection details, English when there is no Hindi",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/pickup-info.test.js
+P1-617,D-0257,API,"Only the Super Admin sets support categories; anyone reads them once saved",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
+P1-618,D-0257,Management web,"Categories are one per line with an optional Hindi name; repeats and empty lists are refused",awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-619,D-0257,Mobile app,"The saved categories are offered in the chosen language and the English name is sent",awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/support-flow.test.js

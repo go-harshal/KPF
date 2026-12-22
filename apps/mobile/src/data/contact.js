@@ -39,6 +39,13 @@ export function loadPickup(api, now = Date.now()) {
   });
 }
 
+/** The saved support categories [{ en, hi? }], or null to use the built-in ones. */
+export function loadCategories(api, now = Date.now()) {
+  return loadInfo(api, now).then(info =>
+    info?.ticketCategories?.length ? info.ticketCategories : null,
+  );
+}
+
 /** The click-to-chat address, with the first message in the chosen language (English when there is none in it). */
 export function chatLink(contact, language) {
   const text = contact.message?.[language] || contact.message?.en || '';

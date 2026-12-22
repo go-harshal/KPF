@@ -287,6 +287,11 @@ def content(page, watch):
     closed.locator('button[type=submit]').click(); settle(page)
     page.wait_for_selector('form[aria-labelledby=cl-h] >> text=Saved.')
     print('closed days setting: ok')
+    kinds = page.locator('form[aria-labelledby=ct-h]')
+    kinds.locator('textarea').fill('Order issue\nProduct question\nAccount help\nOther')
+    kinds.locator('button[type=submit]').click(); settle(page)
+    page.wait_for_selector('form[aria-labelledby=ct-h] >> text=Saved.')
+    print('support categories setting: ok')
     watch.problems = [p for p in watch.problems if '404' not in p]  # a setting never saved answers 404
     form = page.locator('form[aria-labelledby=wa-h]')
     form.locator('input[name=number]').fill('98765 43210')

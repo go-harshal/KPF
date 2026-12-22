@@ -14,7 +14,7 @@ test('WhatsApp setting: a ten-digit Indian mobile gets +91, English is required,
     assert.deepEqual(checkContactForm({ number: '9876543210', en }), { ok: false, problem: 'message' }, en);
 });
 
-import { checkClosuresForm, checkHoursForm } from '../lib/contact-rules.js';
+import { categoriesText, checkCategoriesForm, checkClosuresForm, checkHoursForm } from '../lib/contact-rules.js';
 
 test('collection hours need two times with the first earlier', () => {
   assert.deepEqual(checkHoursForm({ opens: '09:30', closes: '18:00' }), { ok: true, value: { opens: '09:30', closes: '18:00' } });
@@ -33,4 +33,11 @@ test('closed days are sorted without repeats; a Hindi note needs an English one'
   });
   assert.equal(checkClosuresForm({ dates: [], en: '', hi: 'बंद' }).problem, 'message');
   assert.equal(checkClosuresForm({ dates: ['soon'], en: '', hi: '' }).problem, 'date');
+});
+
+test('categories are one per line with an optional Hindi name; repeats and empty lists are refused', () => {
+  const ok = checkCategoriesForm(' Order issue | ऑर्डर \n\nFeed\n');
+  assert.deepEqual(ok.value.categories, [{ en: 'Order issue', hi: 'ऑर्डर' }, { en: 'Feed' }]);
+  assert.equal(categoriesText(ok.value.categories), 'Order issue | ऑर्डर\nFeed');
+  for (const bad of ['', 'a\nA', '| हिंदी', 'a|b|c', 'x'.repeat(61)]) assert.equal(checkCategoriesForm(bad).ok, false, bad);
 });

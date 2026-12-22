@@ -285,3 +285,21 @@ test('P1-553 pulling the support page down reads tickets and complaints again', 
   await act(async () => control().props.onRefresh());
   expect(calls(server, 'GET /tickets').length).toBe(n0 + 1);
 });
+
+test('the farm’s own categories are offered in the chosen language and the English name is sent', async () => {
+  const routes = {
+    'GET /contact': { data: { whatsapp: null, ticketCategories: [{ en: 'Feed supply', hi: 'दाना' }, { en: 'Billing' }] } },
+    'GET /tickets': page([]),
+    'GET /customers/me/grievances': page([]),
+    'POST /tickets': jsonResponse(201, { data: T1, requestId: 'r' }),
+    'GET /tickets/t1': { data: { ticket: T1, messages: [] } },
+  };
+  const { renderer, server } = await goForm(routes);
+  expect(textOf(renderer)).toContain('Billing');
+  expect(textOf(renderer)).not.toContain('Product question');
+  await type(renderer, 'supportform-title', 'Question about feed');
+  await type(renderer, 'supportform-description', 'When is the next supply due?');
+  await press(renderer, 'supportform-submit');
+  // nothing was chosen, so the first of the farm's list is sent
+  expect(calls(server, 'POST /tickets')[0].body.category).toBe('Feed supply');
+});

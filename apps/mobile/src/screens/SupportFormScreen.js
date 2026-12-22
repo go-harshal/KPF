@@ -10,6 +10,7 @@ import Notice from '../components/Notice.js';
 import PickerField from '../components/PickerField.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
+import { loadCategories } from '../data/contact.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { CATEGORIES, checkRequest, requestBody, supportFailure } from '../support/rules.js';
 import { createGrievance, createTicket, loadOrderChoices } from '../support/api.js';
@@ -22,10 +23,11 @@ import { createGrievance, createTicket, loadOrderChoices } from '../support/api.
 export default function SupportFormScreen({ navigation, route }) {
   // Opened from an order page: that order is already chosen and stays in the list even when it is older than the page of orders loaded.
   const from = typeof route?.params?.orderId === 'string' && route.params.orderId ? { id: route.params.orderId, label: String(route.params.orderNumber ?? route.params.orderId) } : null;
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { api } = useAuth();
   const [kind, setKind] = useState('ticket');
   const [category, setCategory] = useState('Order issue');
+  const [kinds, setKinds] = useState(null); // the farm's own categories, when it has saved some
   const [orderId, setOrderId] = useState(from?.id ?? '');
   const [orders, setOrders] = useState({ status: 'loading', items: [] });
   const [title, setTitle] = useState('');
@@ -49,6 +51,21 @@ export default function SupportFormScreen({ navigation, route }) {
       live = false;
     };
   }, [api]); // eslint-disable-line react-hooks/exhaustive-deps -- `from` comes from the route and does not change while the page is open
+
+  useEffect(() => {
+    let live = true;
+    loadCategories(api).then(list => {
+      if (!live || !list) return;
+      setKinds(list);
+      setCategory(now => (list.some(c => c.en === now) ? now : list[0].en));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  const categoryOptions = kinds
+    ? kinds.map(c => ({ value: c.en, label: (language === 'hi' && c.hi) || c.en }))
+    : CATEGORIES.map(c => ({ value: c.value, label: t(`sup_cat_${c.key}`) }));
 
   const edit = setter => v => {
     setter(v);
@@ -91,7 +108,7 @@ export default function SupportFormScreen({ navigation, route }) {
           {t('sup_grievanceNote')}
         </Notice>
       ) : null}
-      <ChoiceGroup label={t('sup_category')} options={CATEGORIES.map(c => ({ value: c.value, label: t(`sup_cat_${c.key}`) }))} value={category} onChange={edit(setCategory)} />
+      <ChoiceGroup label={t('sup_category')} options={categoryOptions} value={category} onChange={edit(setCategory)} />
       <PickerField
         label={t('sup_order')}
         testID="supportform-order"

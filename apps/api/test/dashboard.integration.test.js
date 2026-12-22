@@ -454,6 +454,24 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     await places.deleteMany({});
   });
 
+  test('support categories: only the Super Admin; anyone may read them once saved (PRD 18.1; D-0257)', async () => {
+    const save = (role, value) => call('PATCH', '/admin/settings/TICKET_CATEGORIES', { token: as(role), body: { value } });
+    const read = async () => (await call('GET', '/contact')).json.data.ticketCategories;
+    assert.equal(await read(), undefined, 'the apps use their own list until one is saved');
+    assert.equal((await save('GENERAL_MANAGER', { categories: [{ en: 'Order' }] })).status, 404);
+    for (const categories of [
+      [],
+      [{ hi: 'ऑर्डर' }],
+      [{ en: 'x'.repeat(61) }],
+      [{ en: 'Order' }, { en: 'order' }],
+      Array.from({ length: 13 }, (_, i) => ({ en: `Kind ${i}` })),
+    ])
+      assert.equal((await save('SUPER_ADMIN', { categories })).status, 422, JSON.stringify(categories).slice(0, 60));
+    const saved = await save('SUPER_ADMIN', { categories: [{ en: ' Order issue ', hi: 'ऑर्डर' }, { en: 'Feed' }] });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    assert.deepEqual(await read(), [{ en: 'Order issue', hi: 'ऑर्डर' }, { en: 'Feed' }]);
+  });
+
   test('closure dates: only the Super Admin; customers see the coming ones with the message (PRD 3.2; D-0256)', async () => {
     const save = (role, value) => call('PATCH', '/admin/settings/FARM_CLOSURES', { token: as(role), body: { value } });
     const read = async () => (await call('GET', '/contact')).json.data.pickup;

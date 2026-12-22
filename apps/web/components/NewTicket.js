@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiSend, newKey } from '../lib/api-client.js';
+import { apiGet, apiSend, newKey } from '../lib/api-client.js';
 import { loadAll } from '../lib/lookups.js';
 import { TICKET_CATEGORIES, TICKET_PRIORITY_CHOICES, ticketBody } from '../lib/ticket-create.js';
 import { messages } from '../lib/i18n.js';
@@ -17,6 +17,19 @@ export default function NewTicket({ lang }) {
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [categories, setCategories] = useState(TICKET_CATEGORIES);
+  useEffect(() => {
+    let live = true;
+    apiGet('/contact').then((res) => {
+      const saved = res.ok ? res.data.ticketCategories?.map((c) => c.en) : null;
+      if (!live || !saved?.length) return;
+      setCategories(saved);
+      setForm((f) => ({ ...f, category: saved.includes(f.category) ? f.category : saved[0] }));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // One key for one set of values, so pressing the button twice cannot make two tickets.
   const key = useRef(null);
 
@@ -76,7 +89,7 @@ export default function NewTicket({ lang }) {
         <label>
           {t.tk_category}
           <select value={form.category} onChange={set('category')}>
-            {TICKET_CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

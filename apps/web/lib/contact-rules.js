@@ -43,3 +43,17 @@ export function checkClosuresForm({ dates, en, hi }) {
   if (note.hi && !note.en) return { ok: false, problem: 'message' };
   return { ok: true, value: { dates: [...new Set(dates)].sort(), note } };
 }
+
+/** One category per line: "English" or "English | Hindi". { ok, value } or { ok: false }. */
+export function checkCategoriesForm(text) {
+  const categories = String(text ?? '')
+    .split('\n')
+    .map((line) => line.split('|').map((part) => part.trim()))
+    .filter((parts) => parts.some((part) => part !== ''));
+  if (categories.length < 1 || categories.length > 12) return { ok: false };
+  if (categories.some(([en, hi = '', ...rest]) => !en || rest.length > 0 || en.length > 60 || hi.length > 60)) return { ok: false };
+  if (new Set(categories.map(([en]) => en.toLowerCase())).size !== categories.length) return { ok: false };
+  return { ok: true, value: { categories: categories.map(([en, hi]) => (hi ? { en, hi } : { en })) } };
+}
+
+export const categoriesText = (list) => list.map((c) => (c.hi ? `${c.en} | ${c.hi}` : c.en)).join('\n');

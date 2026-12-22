@@ -800,3 +800,9 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built, needs an owner rule.** Same-day cut-off time and advance-order window: with no pickup slot chosen by the customer (PRD 3.2), these have nothing to act on. To be built they need to say what the app should do (for example, only show a message after a given time).
 
+## D-0257 — The Super Admin sets the support request categories (2026-12-22)
+
+**Decision (mine; PRD 18.1, 25).** A `TICKET_CATEGORIES` setting: 1 to 12 names, English with an optional Hindi name. The customer app and the staff form offer them and send the English name, which the ticket stores; until one is saved, the built-in four are offered. The server still accepts any category of 1 to 60 characters, so an older app keeps working and old tickets keep their word.
+
+**Not built.** Editable priorities and states, SLA targets, escalation intervals, working-hours calendar and the published ticket policy (PRD 18.3). No timer or auto-escalation runs, as 18.3 requires until a policy is published.
+

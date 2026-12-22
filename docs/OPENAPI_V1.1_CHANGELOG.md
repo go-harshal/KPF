@@ -338,3 +338,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - `GET /contact` `pickup` may carry `closedOn` and `notice`; new setting `FARM_CLOSURES`.
 
+## draft.64 (D-0257: support request categories)
+
+- `GET /contact` may carry `ticketCategories`; new setting `TICKET_CATEGORIES`.
+
