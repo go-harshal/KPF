@@ -49,6 +49,19 @@ Registration refuses every address until the location list is loaded. Prepare th
 In the web app open Content, fill in the final text and publish. The app and `https://YOUR-DOMAIN/legal/privacy` show the published
 version. Google Play asks for that address and for `https://YOUR-DOMAIN/legal/account-deletion`.
 
+## Set up the business data (once, in the web app)
+
+Do these in order. Each step needs the one before it.
+
+1. Settings: collection hours, WhatsApp number, low-stock threshold.
+2. Inventory > Opening: enter the farm's name and address and mark it validated. Customers see it only after this.
+3. Units, categories, then products. A product needs its GST rate, its PIN codes and customer types, and must be published.
+4. Prices: Imports and exports > Import from a file > "Prices" (download the template there), or one by one under Prices.
+   Read the check result before posting: posted prices are published.
+5. Stock on hand: the same page, "Opening stock". Products show "Unavailable" until this is done.
+6. Users: invite the General Manager and other staff. A registration the Super Admin fills in for a customer needs a second
+   person (the General Manager) to approve it.
+
 ## Update to a newer version
 
     cd kpf && git pull && cd deploy
