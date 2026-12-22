@@ -6,7 +6,7 @@ Release 1, Slice B (D-0103). Read this before you prepare the list of places the
 
 - **The master is empty.** The file shipped in the project, `data/geography/geo-master.csv`, holds the column header and no rows. The owner has supplied no PIN codes, and the PRD forbids placeholder PIN coverage (PRD 20.5), so none is made up.
 - **Until at least one full chain of active places exists, nobody can register.** Registration answers `422 PIN_NOT_SERVICEABLE`. That is correct for an empty master, not a fault.
-- Places are added in two ways: a Super Admin through the API (`POST /admin/geo/nodes`, there is no admin screen yet), or this import tool.
+- Places are added in two ways: a Super Admin on the portal's Geography screen (one at a time), or this import tool.
 
 ## The five levels
 
