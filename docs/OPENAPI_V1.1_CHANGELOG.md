@@ -345,3 +345,8 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 ## draft.65 (D-0259: masking for Assistant Managers)
 
 - New setting `AM_MASKING`. Chosen details are masked in the responses given to an Assistant Manager. No schema changes.
+
+## draft.66 (D-0260: sales report dimensions)
+
+- Sales report `breakdown` rows may have the dimensions PRODUCT, CATEGORY, CUSTOMER, DISTRICT, TALUKA, MARKETING_MEMBER and MANAGER, and an `id`.
+

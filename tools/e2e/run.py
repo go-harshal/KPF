@@ -311,6 +311,13 @@ def content(page, watch):
     if shown != {'number': '+919876543210', 'message': {'en': 'END-TO-END TEST. Hello.'}}:
         raise SystemExit(f'the app would not get the saved number: {shown}')
     print('public WhatsApp contact: ok')
+    watch.take()  # a setting that was never saved answers 404, which the settings page treats as "not set"
+    page.goto(f'{WEB}/portal/reports'); settle(page)
+    page.get_by_role('button', name='Show the report').click(); settle(page)
+    page.wait_for_selector('h2 >> text=By product')
+    expect_clean(page, watch, 'sales report')
+    print('sales report page: ok')
+
 
 def approve_customer(page, watch, state):
     page.goto(f'{WEB}/portal/onboarding'); settle(page)

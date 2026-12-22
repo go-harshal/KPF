@@ -659,4 +659,57 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       true,
     );
   });
+
+  test('sales report dimensions: product, category, customer, District, Taluka, Marketing member and manager add up', async () => {
+    await orders().deleteMany({});
+    const at = new Date('2026-07-10T06:00:00Z');
+    const [boss, member, buyer, categoryId, eggs, birds, addressId] = Array.from({ length: 7 }, () => new ObjectId());
+    const raw = (name, doc) => ctx.db.collection(name).insertOne(doc, { bypassDocumentValidation: true });
+    await raw('users', { _id: boss, principalType: 'MANAGEMENT', fullName: 'Boss B', emailKey: `b${boss}`, mobileKey: `b${boss}` });
+    await raw('users', {
+      _id: member,
+      principalType: 'MANAGEMENT',
+      fullName: 'Member M',
+      reportsToUserId: boss,
+      emailKey: `m${member}`,
+      mobileKey: `m${member}`,
+    });
+    await raw('categories', { _id: categoryId, code: `C${categoryId}`.slice(0, 30), name: { en: 'Eggs and birds' } });
+    await raw('products', { _id: eggs, categoryId, code: `E${eggs}`, sku: `E${eggs}`, slug: `e${eggs}`, name: { en: 'Eggs' } });
+    await raw('products', { _id: birds, categoryId, code: `B${birds}`, sku: `B${birds}`, slug: `b${birds}`, name: { en: 'Birds' } });
+    await raw('customerProfiles', { userId: buyer, fullName: 'Asha', businessName: 'Asha Stores' });
+    await raw('customerAddresses', { _id: addressId, customerUserId: buyer, talukaName: 'Tal', districtName: 'Dist' });
+    const line = (productId, en, lineTotalPaise, discountPaise = 0) => ({ productId, productName: { en }, lineTotalPaise, discountPaise });
+    const shared = { createdAt: at, customerUserId: buyer, addressId };
+    // two lines of one product in an order still count as one order of it
+    await seed({
+      ...shared,
+      onboardedBy: member,
+      lines: [line(eggs, 'Eggs', 60000, 10000), line(eggs, 'Eggs', 10000), line(birds, 'Birds', 30000)],
+      subtotalPaise: 100000,
+      discountPaise: 10000,
+      totalPaise: 90000,
+    });
+    await seed({ ...shared, lines: [line(eggs, 'Eggs', 5000)], subtotalPaise: 5000, discountPaise: 0, totalPaise: 5000 });
+    const r = await call('GET', '/admin/reports/sales/monthly?year=2026&month=7', { token: as('GENERAL_MANAGER') });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const rows = (dimension) =>
+      r.json.data.breakdown.filter((b) => b.dimension === dimension).map((b) => [b.key, b.orders, b.grossSalesPaise, b.netSalesPaise]);
+    assert.deepEqual(rows('PRODUCT'), [
+      ['Eggs', 2, 75000, 65000],
+      ['Birds', 1, 30000, 30000],
+    ]);
+    assert.deepEqual(rows('CATEGORY'), [['Eggs and birds', 2, 105000, 95000]]);
+    assert.deepEqual(rows('CUSTOMER'), [['Asha Stores - Asha', 2, 105000, 95000]]);
+    assert.deepEqual(rows('DISTRICT'), [['Dist', 2, 105000, 95000]]);
+    assert.deepEqual(rows('TALUKA'), [['Tal, Dist', 2, 105000, 95000]]);
+    assert.deepEqual(rows('MARKETING_MEMBER'), [
+      ['Member M', 1, 100000, 90000],
+      ['', 1, 5000, 5000],
+    ]);
+    assert.deepEqual(rows('MANAGER'), [
+      ['Boss B', 1, 100000, 90000],
+      ['', 1, 5000, 5000],
+    ]);
+  });
 });

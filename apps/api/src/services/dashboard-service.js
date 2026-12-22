@@ -10,6 +10,7 @@ import { ORDERS } from '../db/orders.js';
 import { PAYMENTS } from '../db/payments.js';
 import { TICKETS, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { USERS_COLLECTION } from '../db/users.js';
+import { salesBreakdown } from '../reports/sales-breakdown.js';
 import { parseIfMatch } from '../db/version.js';
 import { dashboardRange, describeRange, financialYearRange, monthRange, PeriodError } from '../reports/periods.js';
 import { KPI_LIBRARY, kpisFor } from '../reports/kpis.js';
@@ -386,7 +387,11 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         refundPaise: 0,
         netSalesPaise: num(t.net),
         currency: 'INR',
-        breakdown: [...facet.byType.map(row('CUSTOMER_TYPE')), ...facet.byPin.map(row('PIN_CODE'))],
+        breakdown: [
+          ...facet.byType.map(row('CUSTOMER_TYPE')),
+          ...facet.byPin.map(row('PIN_CODE')),
+          ...(await salesBreakdown(db, orders, filter)),
+        ],
         generatedAt: clock().toISOString(),
       };
     },

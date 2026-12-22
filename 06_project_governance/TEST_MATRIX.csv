@@ -673,3 +673,4 @@ P1-620,D-0258,Dashboard,"Repeat customers and orders with a coupon are counted f
 P1-621,D-0258,Dashboard,"Active customers, registration decisions by decision day, reopened tickets, average hours to resolve and age of the oldest open ticket",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-622,D-0259,Access control,"Masking hides the chosen kinds at any depth and leaves the rest",awaiting the CI run,unit,NOT RUN,apps/api/test/masking.test.js
 P1-623,D-0259,Access control,"Only the Super Admin chooses; an Assistant Manager gets masked customer, staff and audit answers and cannot search hidden details; others unchanged",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js
+P1-624,D-0260,Reports,"Sales by product, category, customer, District, Taluka, Marketing member and manager add up to the totals",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js

@@ -3,11 +3,13 @@
 // so the page asks only when the person presses the button, never on every change of a choice. Orders are counted by the day they
 // were placed; cancelled and rejected orders are left out; refunds show zero until refunds exist (all stated on the page).
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { apiGet, formatWhen, query } from '../lib/api-client.js';
 import { formatPaise } from '../lib/format.js';
 import { buildExportRequest, currentFinancialStart, CUSTOMER_TYPES, financialYearLabel, lastYears } from '../lib/export-rules.js';
 import { messages } from '../lib/i18n.js';
+
+const MORE = ['PRODUCT', 'CATEGORY', 'CUSTOMER', 'DISTRICT', 'TALUKA', 'MARKETING_MEMBER', 'MANAGER'];
 
 export default function SalesReport({ lang }) {
   const t = messages[lang];
@@ -65,8 +67,8 @@ export default function SalesReport({ lang }) {
               </thead>
               <tbody>
                 {list.map((r) => (
-                  <tr key={r.key}>
-                    <th scope="row">{dimension === 'CUSTOMER_TYPE' ? (t[`ctype_${r.key}`] ?? r.key) : r.key}</th>
+                  <tr key={r.id ?? r.key}>
+                    <th scope="row">{dimension === 'CUSTOMER_TYPE' ? (t[`ctype_${r.key}`] ?? r.key) : r.key || t.sl_unassigned}</th>
                     <td>{r.orders}</td>
                     <td>{money(r.grossSalesPaise)}</td>
                     <td>{money(r.discountPaise)}</td>
@@ -192,6 +194,9 @@ export default function SalesReport({ lang }) {
           </dl>
           {table('CUSTOMER_TYPE', t.sl_byType, t.ordl_type)}
           {table('PIN_CODE', t.sl_byPin, t.ord_pin)}
+          {MORE.map((d) => (
+            <Fragment key={d}>{table(d, t[`sl_by_${d}`], t[`sl_dim_${d}`])}</Fragment>
+          ))}
           <p>
             <Link href="/portal/data">{t.sl_toExcel}</Link>
           </p>

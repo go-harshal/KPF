@@ -823,3 +823,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Also fixed.** Saved settings answered `updatedBy` with `fullName`, which the contract does not allow; it is now `displayName`.
 
+## D-0260 — Sales report dimensions of PRD 16.4 (2026-12-22)
+
+**Gap.** PRD 16.4 lists product, category, user type, customer, PIN code, Taluka, District, Marketing member, manager, farm, branch and warehouse; only user type and PIN code were built.
+
+**Decision (mine).** Added product, category, customer, District, Taluka, Marketing member and manager, on screen and as sheets in the Excel export. "Manager" means the manager the Marketing member reports to (the PRD does not say). Category, District and Taluka are read from the product and saved address as they are now, not as they were when ordered. A product or category row counts orders containing it, so those order counts can add up to more than the total; amounts add up exactly. A list longer than 500 rows keeps the largest 499 and sums the rest as "Others". Farm, branch and warehouse are not shown (one farm, no branches).
+
+**Not built.** Invoiced and collected value (payments and invoices are waiting on the owner).
+

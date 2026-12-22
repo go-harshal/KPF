@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.65';
+d.info.version = '1.1.0-draft.66';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3849,6 +3849,27 @@ d.paths['/admin/onboarding/drafts'].post.description +=
 note(
   'N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is deleted 30 days after it was made (owner 2026-12-09 12:42 IST)',
 );
+// D-0260: the further dimensions of the sales reports (PRD 16.4).
+const salesRow = d.components.schemas.SalesReportResource?.properties?.breakdown?.items;
+must(salesRow?.properties?.dimension, 'sales breakdown row missing');
+salesRow.properties.dimension.enum = [
+  'CUSTOMER_TYPE',
+  'PIN_CODE',
+  'PRODUCT',
+  'CATEGORY',
+  'CUSTOMER',
+  'DISTRICT',
+  'TALUKA',
+  'MARKETING_MEMBER',
+  'MANAGER',
+];
+salesRow.properties.key.description =
+  'The name shown. Empty when there is none (for example a self-registered customer has no Marketing member).';
+salesRow.properties.id = {
+  type: 'string',
+  description: 'Tells two rows with the same name apart. OTHERS is the sum of the rows past 500.',
+};
+note('N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -3866,7 +3887,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.65:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.66:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

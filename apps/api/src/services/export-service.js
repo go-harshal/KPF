@@ -193,13 +193,26 @@ export function createExportService({ client, db, storage, dashboard, clock = ()
       [bold(label), bold('Orders'), bold('Gross sales'), bold('Discounts'), bold('Net sales')],
       ...report.breakdown
         .filter((b) => b.dimension === dimension)
-        .map((b) => [b.key, b.orders, money(b.grossSalesPaise), money(b.discountPaise), money(b.netSalesPaise)]),
+        .map((b) => [b.key || 'Not assigned', b.orders, money(b.grossSalesPaise), money(b.discountPaise), money(b.netSalesPaise)]),
     ];
     return buildXlsx(
       [
         { name: 'Summary', widths: [44, 60], rows: summary },
         { name: 'By customer type', widths: [24, 10, 16, 16, 16], rows: split('CUSTOMER_TYPE', 'Customer type') },
         { name: 'By PIN code', widths: [24, 10, 16, 16, 16], rows: split('PIN_CODE', 'PIN code') },
+        ...[
+          ['PRODUCT', 'Product'],
+          ['CATEGORY', 'Category'],
+          ['CUSTOMER', 'Customer'],
+          ['DISTRICT', 'District'],
+          ['TALUKA', 'Taluka'],
+          ['MARKETING_MEMBER', 'Marketing member'],
+          ['MANAGER', 'Manager'],
+        ].map(([dimension, label]) => ({
+          name: `By ${label.toLowerCase()}`,
+          widths: [40, 10, 16, 16, 16],
+          rows: split(dimension, label),
+        })),
       ],
       {
         title: `Sales report ${report.period}`,

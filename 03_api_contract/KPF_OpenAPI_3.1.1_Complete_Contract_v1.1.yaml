@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.65
+  version: 1.1.0-draft.66
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.65:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.66:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -22733,8 +22733,16 @@ components:
                 enum:
                   - CUSTOMER_TYPE
                   - PIN_CODE
+                  - PRODUCT
+                  - CATEGORY
+                  - CUSTOMER
+                  - DISTRICT
+                  - TALUKA
+                  - MARKETING_MEMBER
+                  - MANAGER
               key:
                 type: string
+                description: The name shown. Empty when there is none (for example a self-registered customer has no Marketing member).
               orders:
                 type: integer
               grossSalesPaise:
@@ -22743,6 +22751,9 @@ components:
                 type: integer
               netSalesPaise:
                 type: integer
+              id:
+                type: string
+                description: Tells two rows with the same name apart. OTHERS is the sum of the rows past 500.
             additionalProperties: false
         generatedAt:
           type: string
