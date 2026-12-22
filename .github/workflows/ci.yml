@@ -18,6 +18,27 @@ jobs:
       - run: npm run ci
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+  security:
+    # PRD 21.1 and 21.2: secrets scan, static analysis, pattern and dependency checks, and a list of every dependency (SBOM).
+    # Our own checks, not an independent assessment.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run security
+      - name: Software inventory (SBOM, including build tools)
+        run: |
+          npm sbom --package-lock-only --sbom-format cyclonedx > sbom-server-and-web.cdx.json
+          (cd apps/mobile && npm sbom --package-lock-only --sbom-format cyclonedx > ../../sbom-customer-app.cdx.json)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom-*.cdx.json
+          retention-days: 90
   mobile:
     runs-on: ubuntu-latest
     steps:

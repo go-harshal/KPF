@@ -61,7 +61,7 @@ test('env: staging and production require a TLS, non-local MONGODB_URI', () => {
 });
 
 test('client: connection strings are redacted from messages', () => {
-  const msg = redactUri('connect failed for mongodb+srv://admin:s3cret@cluster0.example.net/db and mongodb://u:p@h:1/x');
+  const msg = redactUri('connect failed for mongodb+srv://admin:s3cret@cluster0.example.net/db and mongodb://u:p@h:1/x'); // secretlint-disable-line -- made-up address, the test is that it is hidden
   assert.ok(!msg.includes('s3cret') && !msg.includes(':p@'));
   assert.match(msg, /mongodb\+srv:\/\/\*\*\*@cluster0/);
   assert.equal(new DbError('X', 'm').code, 'X');
@@ -279,7 +279,7 @@ test('indexes: every collection spec is well formed and names are unique', () =>
 test('client: an unreachable server fails with a DbError that does not leak credentials', async () => {
   const { connect } = await import('../src/db/client.js');
   await assert.rejects(
-    connect({ uri: 'mongodb://dbuser:Hunter2pw@127.0.0.1:1/?serverSelectionTimeoutMS=500', dbName: 'kpf_test_unreachable' }),
+    connect({ uri: 'mongodb://dbuser:Hunter2pw@127.0.0.1:1/?serverSelectionTimeoutMS=500', dbName: 'kpf_test_unreachable' }), // secretlint-disable-line -- made-up address, the test is that it is hidden
     (e) => e instanceof DbError && e.code === 'DB_CONNECT_FAILED' && !e.message.includes('Hunter2pw') && !e.message.includes('dbuser'),
   );
   await assert.rejects(connect({ uri: '', dbName: 'x' }), (e) => e.code === 'DB_NOT_CONFIGURED');

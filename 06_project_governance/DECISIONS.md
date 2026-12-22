@@ -905,3 +905,15 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** (1) One action on the customer page. Super Admin and General Manager change mobile number and business name. Only the Super Admin corrects the address, and only while the sign-up is rejected (an approved customer manages their own addresses). (2) Reason of 5 to 500 characters, critical re-authentication, version check, audit with the mobile number masked. (3) A new mobile number signs the customer out everywhere, because it is a sign-in name. (4) The registration page gives the Super Admin "Approve despite the rejection" (reason and authenticator code) and a link to correct the details first. All customer types that were asked for are approved; they can be changed afterwards.
 
 **Not built.** Changing the e-mail address: the new address has to be proved by a link sent to it, and e-mail sending still waits for your sender details. Correcting GSTIN or alternate mobile for the customer (they can add these themselves). The customer app still tells a rejected customer to contact the business, which is the re-submission route.
+
+## D-0270 — Automated security checks (2026-12-22)
+
+**Gap.** PRD 21.1 and 21.2 ask for static analysis, dependency and secrets scanning, and a dependency inventory. None ran automatically.
+
+**Decision (mine).** A `security` job in CI, and `npm run security` locally: secretlint over tracked files; ESLint with the security and no-unsanitized rules (every finding fails; tests excluded); an exact backtracking check of every regular expression in the shipped code, with a short reviewed list; `npm audit` (fails on high or critical) for the server/web and app lock files; a CycloneDX list of all dependencies kept for 90 days. Rules switched off, with the reason, are listed at the top of `eslint.security.config.js`.
+
+**Found and left.** 11 expressions slow down as the square of the input length. Each only sees text whose length is limited by the contract or written by our code, so none was changed. The secrets scan of the whole history found only the made-up connection addresses in one test file.
+
+**This is not a security certification.** PRD 21.3 asks for a 9/10 score with evidence; no independent assessment has been done.
+
+**For you to decide before the store release.** The app runs on Android 7 and later (the React Native default). The PRD recommends Android 14 and later, which is safer but shuts out older phones. I have left it at Android 7.

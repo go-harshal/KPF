@@ -29,14 +29,24 @@
     "design:build": "node tools/design/build-tokens.mjs",
     "design:check": "node tools/design/build-tokens.mjs --check",
     "web:build": "npm run build --workspace=@kpf/web",
-    "mobile:ci": "npm ci --prefix apps/mobile && npm run lint --prefix apps/mobile && npm test --prefix apps/mobile -- --ci && npm run bundle:android --prefix apps/mobile && npm run bundle:ios --prefix apps/mobile"
+    "mobile:ci": "npm ci --prefix apps/mobile && npm run lint --prefix apps/mobile && npm test --prefix apps/mobile -- --ci && npm run bundle:android --prefix apps/mobile && npm run bundle:ios --prefix apps/mobile",
+    "security:secrets": "git ls-files -z | xargs -0 secretlint",
+    "security:sast": "eslint -c eslint.security.config.js --quiet apps packages tools",
+    "security:regex": "node tools/security/check-regex.mjs",
+    "security:audit": "npm audit --audit-level=high && npm audit --audit-level=high --prefix apps/mobile",
+    "security": "npm run security:secrets && npm run security:sast && npm run security:regex && npm run security:audit"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@stoplight/spectral-cli": "6.17.1",
     "eslint": "10.16.0",
+    "eslint-plugin-no-unsanitized": "4.1.5",
+    "eslint-plugin-security": "4.2.1",
+    "espree": "11.2.0",
     "globals": "17.15.0",
     "prettier": "3.10.2",
+    "recheck": "4.6.2",
+    "secretlint": "15.1.0",
     "yaml": "2.9.1"
   },
   "workspaces": [

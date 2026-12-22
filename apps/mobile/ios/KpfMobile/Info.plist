@@ -36,8 +36,6 @@
 	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lets you add a photo to a help request.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
