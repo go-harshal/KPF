@@ -96,5 +96,40 @@ test('the shared discount adds up exactly for awkward amounts', () => {
 });
 
 test('an unsupported type is refused loudly', () => {
-  assert.throws(() => applyCoupons([line('a', 100)], [snap({ discountType: 'BUNDLE' })]), TypeError);
+  assert.throws(() => applyCoupons([line('a', 100)], [snap({ discountType: 'DELIVERY_DISCOUNT' })]), TypeError);
+});
+
+// ---- bundle and free item (D-0295) ------------------------------------------------------------------------------------------
+const qty = (productId, total, units) => ({ ...line(productId, total), quantityMicro: BigInt(Math.round(units * 1_000_000)) });
+const bundle = (o) => snap({ discountType: 'BUNDLE', discountValue: 1000, productIds: ['a', 'b'], ...o });
+const freeItem = (o) =>
+  snap({ discountType: 'FREE_ITEM', discountValue: 0, productIds: ['b'], requiredProductIds: ['a'], freeQuantity: 2, ...o });
+
+test('a bundle takes its percentage off the listed products only when every one of them is on the basket', () => {
+  const r = applyCoupons([qty('a', 10000, 1), qty('b', 5000, 1), qty('c', 7000, 1)], [bundle()]);
+  assert.equal(r.discountPaise, 1500);
+  assert.equal(r.lines[2].discountPaise, 0, 'a product outside the bundle pays full price');
+  const missing = applyCoupons([qty('a', 10000, 9)], [bundle()]);
+  assert.equal(missing.discountPaise, 0);
+  assert.deepEqual(missing.unused, [{ code: 'C1', reason: 'ITEMS_MISSING' }]);
+});
+
+test('a free item takes off the price of at most that many units, only with the required product', () => {
+  const r = applyCoupons([qty('a', 10000, 1), qty('b', 5000, 5)], [freeItem()]);
+  assert.equal(r.discountPaise, 2000, 'two of five units at 1000 each');
+  assert.equal(r.lines[0].discountPaise, 0);
+  assert.equal(r.lines[1].discountPaise, 2000);
+  assert.equal(applyCoupons([qty('a', 10000, 1), qty('b', 1000, 1)], [freeItem()]).discountPaise, 1000, 'only what is on the basket');
+  const alone = applyCoupons([qty('b', 5000, 5)], [freeItem()]);
+  assert.deepEqual(alone.unused, [{ code: 'C1', reason: 'ITEMS_MISSING' }]);
+  assert.deepEqual(applyCoupons([qty('a', 10000, 1)], [freeItem()]).unused, [{ code: 'C1', reason: 'NO_ELIGIBLE_LINES' }]);
+});
+
+test('with two lines of the free product the cheaper units are given first, part quantities round half up, and the cap holds', () => {
+  const r = applyCoupons([qty('a', 100, 1), qty('b', 3000, 1), qty('b', 1500, 1.5)], [freeItem()]);
+  assert.equal(r.lines[2].discountPaise, 1500, 'the cheaper line first: all 1.5 units');
+  assert.equal(r.lines[1].discountPaise, 1500, 'then half a unit of the dearer line');
+  const capped = applyCoupons([qty('a', 100, 1), qty('b', 5000, 5)], [freeItem({ maxDiscountPaise: 700 })]);
+  assert.equal(capped.discountPaise, 700);
+  assert.equal(capped.lines[1].discountPaise, 700);
 });

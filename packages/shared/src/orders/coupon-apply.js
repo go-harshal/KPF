@@ -3,12 +3,39 @@
 //
 // A snapshot is the part of a coupon that decides the amount, copied onto the order when it is placed so that later edits of the coupon
 // (or its expiry) cannot change an order that already holds it:
-//   { couponId, code, discountType, discountValue, productIds: string[], categoryIds: string[], maxDiscountPaise, stackingPolicy }
+//   { couponId, code, discountType, discountValue, productIds: string[], categoryIds: string[], maxDiscountPaise, stackingPolicy,
+//     requiredProductIds: string[], freeQuantity }
+// BUNDLE takes a percentage off the listed products, only when every one of them is on the basket. FREE_ITEM takes off the price of up to
+// `freeQuantity` of the listed product (which the customer puts on the basket like any other), only when every required product is there
+// too (PRD 15.1; D-0295). No least quantity of anything is asked for (PRD 15.2).
 import { gstIncludedPaise } from './order-rules.js';
 
 export const STACKING_POLICIES = Object.freeze(['STACKABLE', 'EXCLUSIVE']);
 // Types whose amount this module can compute. The others cannot be published (they have no defining fields yet).
-export const APPLICABLE_TYPES = Object.freeze(['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC']);
+export const APPLICABLE_TYPES = Object.freeze(['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC', 'BUNDLE', 'FREE_ITEM']);
+
+/** The products that must all be on the basket before the coupon takes anything off. */
+const neededFor = (s) => (s.discountType === 'BUNDLE' ? s.productIds : s.discountType === 'FREE_ITEM' ? (s.requiredProductIds ?? []) : []);
+const ONE_UNIT = 1_000_000n; // quantities are held in millionths of the sale unit
+
+/**
+ * The price of the free units: the cheapest lines of the free product are given first, each in proportion to the part of its quantity
+ * that is free, half up. Returns [line index, paise] pairs.
+ */
+function freeShares(snapshot, lines, covered, left) {
+  let free = BigInt(snapshot.freeQuantity ?? 0) * ONE_UNIT;
+  const quantity = (n) => BigInt(String(lines[n].quantityMicro));
+  const unit = (n) => Number(lines[n].lineTotalPaise) / Number(quantity(n));
+  const out = [];
+  for (const n of [...covered].sort((a, b) => unit(a) - unit(b) || a - b)) {
+    if (free <= 0n) break;
+    const given = quantity(n) < free ? quantity(n) : free;
+    free -= given;
+    const paise = Number((BigInt(left(n)) * given + quantity(n) / 2n) / quantity(n));
+    if (paise > 0) out.push({ n, whole: paise });
+  }
+  return out;
+}
 
 /** Percentage of a base, half up. */
 const percentOf = (base, bps) => Number((BigInt(base) * BigInt(bps) + 5000n) / 10000n);
@@ -50,16 +77,30 @@ export function applyCoupons(lines, snapshots) {
       unused.push({ code: s.code, reason: 'NO_ELIGIBLE_LINES' });
       continue;
     }
+    if (neededFor(s).some((id) => !lines.some((l) => String(l.productId) === id))) {
+      unused.push({ code: s.code, reason: 'ITEMS_MISSING' });
+      continue;
+    }
     const left = (n) => lines[n].lineTotalPaise - taken[n];
     const base = covered.reduce((sum, n) => sum + left(n), 0);
     let amount;
+    let free = null;
     if (s.discountType === 'FIXED_AMOUNT') amount = Math.min(s.discountValue, base);
-    else if (s.discountType === 'PERCENTAGE' || s.discountType === 'PRODUCT_SPECIFIC') amount = percentOf(base, s.discountValue);
-    else throw new TypeError(`coupon type ${s.discountType} cannot be applied`);
+    else if (['PERCENTAGE', 'PRODUCT_SPECIFIC', 'BUNDLE'].includes(s.discountType)) amount = percentOf(base, s.discountValue);
+    else if (s.discountType === 'FREE_ITEM') {
+      free = freeShares(s, lines, covered, left);
+      amount = free.reduce((sum, x) => sum + x.whole, 0);
+    } else throw new TypeError(`coupon type ${s.discountType} cannot be applied`);
     if (Number.isInteger(s.maxDiscountPaise)) amount = Math.min(amount, s.maxDiscountPaise);
     amount = Math.min(amount, base);
     if (amount <= 0) {
       unused.push({ code: s.code, reason: 'NOTHING_TO_DISCOUNT' });
+      continue;
+    }
+    // A free item stays on its own line, unless the coupon's maximum cut the amount; then it is shared like any other discount.
+    if (free && free.reduce((sum, x) => sum + x.whole, 0) === amount) {
+      for (const x of free) taken[x.n] += x.whole;
+      applied.push({ couponId: s.couponId, code: s.code, discountPaise: amount });
       continue;
     }
     // Largest-remainder share.

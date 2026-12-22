@@ -55,6 +55,8 @@ export const couponsSpec = spec(
     },
     productIds: bson('array', { maxItems: 100, items: bson('objectId') }),
     categoryIds: bson('array', { maxItems: 50, items: bson('objectId') }),
+    requiredProductIds: bson('array', { maxItems: 20, items: bson('objectId') }),
+    freeQuantity: int(1),
     validFrom: nullable('date'),
     validUntil: nullable('date'),
     usageLimit: int(1),

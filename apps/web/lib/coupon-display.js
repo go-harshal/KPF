@@ -6,9 +6,12 @@ import { fill, formatPaise } from './format.js';
 
 /** "10% off", "₹50.00 off" or "10% off the listed products". A type the screen cannot describe is shown by its code. */
 export function valueText(t, c, lang) {
+  if (c.discountType === 'FREE_ITEM')
+    return Number.isInteger(c.freeQuantity) ? fill(t.off_value_free, { n: c.freeQuantity }) : t.off_value_none;
   if (!Number.isInteger(c.discountValue)) return t.off_value_none;
   if (c.discountType === 'PERCENTAGE') return fill(t.off_value_percent, { percent: bpsToPercent(c.discountValue) });
   if (c.discountType === 'PRODUCT_SPECIFIC') return fill(t.off_value_products, { percent: bpsToPercent(c.discountValue) });
+  if (c.discountType === 'BUNDLE') return fill(t.off_value_bundle, { percent: bpsToPercent(c.discountValue) });
   if (c.discountType === 'FIXED_AMOUNT') return fill(t.off_value_fixed, { amount: formatPaise(c.discountValue, lang) });
   return c.discountType;
 }

@@ -67,6 +67,8 @@ const appliedCoupons = () =>
         discountValue: bson(['int', 'long', 'double']),
         productIds: bson('array', { items: bson('string') }),
         categoryIds: bson('array', { items: bson('string') }),
+        requiredProductIds: bson('array', { items: bson('string') }),
+        freeQuantity: nullable('number'),
         maxDiscountPaise: nullable('number'),
         stackingPolicy: bson('string'),
         discountPaise: bson(['int', 'long', 'double'], { minimum: 0 }),

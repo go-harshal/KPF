@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.84
+  version: 1.1.0-draft.85
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.84:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.85:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -22205,7 +22205,7 @@ components:
         discountValue:
           type: integer
           minimum: 0
-          description: "PERCENTAGE: basis points (1 to 10000; 1000 = 10%). FIXED_AMOUNT: paise. PRODUCT_SPECIFIC: basis points off the listed products. Other types are not supported yet."
+          description: "PERCENTAGE: basis points (1 to 10000; 1000 = 10%). FIXED_AMOUNT: paise. PRODUCT_SPECIFIC: basis points off the listed products. BUNDLE: basis points off the listed products (at least two), only when all are on the basket. FREE_ITEM: not used (listed product = the free one). DELIVERY_DISCOUNT: not supported (there is no delivery charge)."
         targeting:
           type: object
           properties:
@@ -22265,6 +22265,17 @@ components:
             type: string
           maxItems: 50
           description: "Product categories the discount covers, with any listed products. Both empty: every line of the basket (PRD 15.1)."
+        requiredProductIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: "FREE_ITEM: every one of these products must be on the basket before the free item is given."
+        freeQuantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: "FREE_ITEM: how many sale units of the listed product are free, at most. The customer puts it on the basket."
       additionalProperties: false
     CouponAssignmentRequest:
       type: object
@@ -24269,6 +24280,12 @@ components:
           type: array
           items:
             type: string
+        requiredProductIds:
+          type: array
+          items:
+            type: string
+        freeQuantity:
+          type: integer
       additionalProperties: false
     AdvertisementResource:
       type: object

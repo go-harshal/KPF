@@ -78,7 +78,11 @@ test('publish blockers: nothing is assumed, every missing item is listed, and th
     ),
   );
   assert.ok(publishBlockers({ ...full, productIds: [], validUntil: full.validFrom }, now).some((e) => e.message === 'END_BEFORE_START'));
-  assert.ok(publishBlockers({ ...full, productIds: [], discountType: 'BUNDLE' }, now).some((e) => e.message === 'TYPE_NOT_SUPPORTED_YET'));
+  assert.ok(
+    publishBlockers({ ...full, productIds: [], discountType: 'DELIVERY_DISCOUNT' }, now).some(
+      (e) => e.message === 'TYPE_NOT_SUPPORTED_YET',
+    ),
+  );
   assert.ok(
     publishBlockers({ ...full, productIds: [], discountType: 'PRODUCT_SPECIFIC' }, now).some((e) => e.message === 'PRODUCTS_REQUIRED'),
   );

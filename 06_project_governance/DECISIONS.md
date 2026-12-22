@@ -1154,3 +1154,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** The id must be a checked profile photograph uploaded by the customer (or by the staff member editing); an empty value removes it; erasure follows the id only to a profile photograph. The app's personal-details page lets the customer choose, change and remove the photo, saved at once. The existing upload check removes location and camera data.
 
 **Not covered.** Staff do not see the photograph in the portal. An id already stored on a draft made through assisted sign-up is not re-checked (only its owner can open a file). Not run on a real phone. The new Hindi words are unreviewed.
+
+## D-0295 — Bundle and free-item offers (2026-12-22)
+
+**Requirement.** PRD 15.1 lists bundle and free-item offers; 15.2 says no minimum value or quantity is required for eligibility.
+
+**Decision (mine).** Both are discounts on what the customer puts in the cart, so stock, orders and approval work as before; no zero-price line is added. **Bundle:** a percentage off the listed products (two or more), only while every one of them is in the cart. **Free item:** the price of up to N sale units of one product, only while every "must also be in the cart" product is there; the cheapest units of the free product are given first; the free product cannot also be a required one. No quantity of the required products is asked for, so this is "buy A, get B free", not "buy 10 of A". The maximum discount still applies. Delivery discount stays unavailable (there is no delivery charge).
+
+**Not covered.** "Buy N get M of the same product" (it needs a minimum quantity, which 15.2 rules out). The free item is not added to the cart by itself. **Please confirm with your GST adviser** how goods given free with a purchase must appear on an invoice before invoices are built. The new Hindi words are unreviewed.

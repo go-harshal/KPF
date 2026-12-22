@@ -3,6 +3,7 @@
 // type; an offer aimed at someone else (another type, PIN, named customer or new customers only) is not shown at all, so a personal
 // offer is never revealed to another customer.
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
+import { PRODUCTS } from '../db/catalogue.js';
 import { COUPON_ASSIGNMENTS, COUPON_USAGE, COUPONS } from '../db/coupons.js';
 import { ORDERS } from '../db/orders.js';
 import { eligibilityReasons } from './coupon-rules.js';
@@ -14,12 +15,27 @@ const TARGETING_REASONS = ['CUSTOMER_TYPE_NOT_TARGETED', 'CUSTOMER_NOT_TARGETED'
 const iso = (d) => (d ? new Date(d).toISOString() : undefined);
 const money = (n) => String(Number((n / 100).toFixed(2)));
 
-/** "10% off" / "₹50 off", in English or Hindi. */
-export function discountSummary(c, lang) {
+/** "10% off" / "₹50 off" / what to buy together, in English or Hindi. `nameOf` gives a product's name in that language. */
+export function discountSummary(c, lang, nameOf = () => undefined) {
+  const listed = (ids) => {
+    const names = (ids ?? []).map((id) => nameOf(String(id)));
+    return names.length && names.every(Boolean) ? names.join(' + ') : null;
+  };
+  if (c.discountType === 'FREE_ITEM') {
+    const buy = listed(c.requiredProductIds);
+    const free = listed(c.productIds);
+    if (!buy || !free || !c.freeQuantity) return undefined;
+    return lang === 'hi' ? `${buy} के साथ ${c.freeQuantity} ${free} मुफ़्त` : `Buy ${buy}, get ${c.freeQuantity} ${free} free`;
+  }
   const v = Number(c.discountValue);
   if (!Number.isFinite(v) || v <= 0) return undefined;
   const pct = c.discountType === 'PERCENTAGE' || c.discountType === 'PRODUCT_SPECIFIC';
   const amount = pct ? `${money(v)}%` : `₹${money(v)}`;
+  if (c.discountType === 'BUNDLE') {
+    const all = listed(c.productIds);
+    if (!all) return undefined;
+    return lang === 'hi' ? `${all} साथ खरीदने पर ${money(v)}% की छूट` : `${money(v)}% off when you buy ${all} together`;
+  }
   return lang === 'hi' ? `${amount} की छूट` : `${amount} off`;
 }
 
@@ -32,6 +48,17 @@ export function createOfferService({ db, clock = () => new Date() }) {
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
   const orders = db.collection(ORDERS);
+  const products = db.collection(PRODUCTS);
+
+  // The names a bundle or free-item offer is described with.
+  async function namesFor(shown, lang) {
+    const ids = shown
+      .filter((c) => c.discountType === 'BUNDLE' || c.discountType === 'FREE_ITEM')
+      .flatMap((c) => [...(c.productIds ?? []), ...(c.requiredProductIds ?? [])]);
+    const rows = ids.length ? await products.find({ _id: { $in: ids } }, { projection: { name: 1 } }).toArray() : [];
+    const byId = new Map(rows.map((p) => [String(p._id), p.name?.[lang] ?? p.name?.en]));
+    return (id) => byId.get(id);
+  }
 
   return Object.freeze({
     async list({ user, query, personalOnly, lang }) {
@@ -89,12 +116,16 @@ export function createOfferService({ db, clock = () => new Date() }) {
       const rows = rest.slice(0, limit + 1);
       const page = rows.slice(0, limit);
       const last = page[page.length - 1];
+      const nameOf = await namesFor(
+        page.map(({ c }) => c),
+        lang,
+      );
       return {
         items: page.map(({ c, best, isAssigned }) => ({
           couponId: String(c._id),
           ...(c.code ? { code: c.code } : {}),
           title: c.name[lang] ?? c.name.en,
-          ...(discountSummary(c, lang) ? { discountSummary: discountSummary(c, lang) } : {}),
+          ...(discountSummary(c, lang, nameOf) ? { discountSummary: discountSummary(c, lang, nameOf) } : {}),
           assignedToMe: isAssigned,
           ...(c.validFrom ? { validFrom: iso(c.validFrom) } : {}),
           ...(c.validUntil ? { validTo: iso(c.validUntil) } : {}),

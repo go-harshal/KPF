@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.84';
+d.info.version = '1.1.0-draft.85';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4155,6 +4155,26 @@ S.CustomerResource.properties.profileImageAssetId = {
 d.paths['/customers/me'].patch.description +=
   ' profileImageAssetId: a checked PROFILE_IMAGE file uploaded by the customer (or by the staff member editing), otherwise 422 ASSET_NOT_USABLE; an empty value removes the photograph.';
 note('N75 draft.84: the profile photograph is returned to its owner and must be a checked photograph of theirs (D-0294)');
+// ---------------------------------------------------------------- draft.85: bundle and free-item offers (PRD 15.1; D-0295)
+{
+  S.CouponMutationRequest.properties.requiredProductIds = {
+    type: 'array',
+    maxItems: 20,
+    items: { type: 'string' },
+    description: 'FREE_ITEM: every one of these products must be on the basket before the free item is given.',
+  };
+  S.CouponMutationRequest.properties.freeQuantity = {
+    type: 'integer',
+    minimum: 1,
+    maximum: 1000,
+    description: 'FREE_ITEM: how many sale units of the listed product are free, at most. The customer puts it on the basket.',
+  };
+  S.CouponResource.properties.requiredProductIds = { type: 'array', items: { type: 'string' } };
+  S.CouponResource.properties.freeQuantity = { type: 'integer' };
+  S.CouponMutationRequest.properties.discountValue.description =
+    'PERCENTAGE: basis points (1 to 10000; 1000 = 10%). FIXED_AMOUNT: paise. PRODUCT_SPECIFIC: basis points off the listed products. BUNDLE: basis points off the listed products (at least two), only when all are on the basket. FREE_ITEM: not used (listed product = the free one). DELIVERY_DISCOUNT: not supported (there is no delivery charge).';
+}
+note('N76 draft.85: bundle and free-item coupons; coupons carry requiredProductIds and freeQuantity (D-0295)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4601,7 +4621,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.84:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.85:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

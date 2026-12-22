@@ -25,6 +25,8 @@ export const snapshotOf = (c) => ({
   discountValue: Number(c.discountValue),
   productIds: (c.productIds ?? []).map(String),
   categoryIds: (c.categoryIds ?? []).map(String),
+  requiredProductIds: (c.requiredProductIds ?? []).map(String),
+  freeQuantity: c.freeQuantity === undefined || c.freeQuantity === null ? null : Number(c.freeQuantity),
   maxDiscountPaise: c.maxDiscountPaise === undefined || c.maxDiscountPaise === null ? null : Number(c.maxDiscountPaise),
   stackingPolicy: c.stackingPolicy,
 });
@@ -36,6 +38,8 @@ export const pureSnapshot = (s) => ({
   discountValue: Number(s.discountValue),
   productIds: (s.productIds ?? []).map(String),
   categoryIds: (s.categoryIds ?? []).map(String),
+  requiredProductIds: (s.requiredProductIds ?? []).map(String),
+  freeQuantity: s.freeQuantity === null || s.freeQuantity === undefined ? null : Number(s.freeQuantity),
   maxDiscountPaise: s.maxDiscountPaise === null || s.maxDiscountPaise === undefined ? null : Number(s.maxDiscountPaise),
   stackingPolicy: s.stackingPolicy,
 });
@@ -135,7 +139,9 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
     const out = await evaluate(args);
     const errors = out.results.flatMap((r, n) => {
       if (r.applicable) return [];
-      const reasons = lenient ? r.reasons.filter((x) => x !== 'NO_ELIGIBLE_LINES' && x !== 'NOTHING_TO_DISCOUNT') : r.reasons;
+      const reasons = lenient
+        ? r.reasons.filter((x) => !['NO_ELIGIBLE_LINES', 'NOTHING_TO_DISCOUNT', 'ITEMS_MISSING'].includes(x))
+        : r.reasons;
       return reasons.length ? [{ path: `couponCodes[${n}]`, message: reasons.join(',') }] : [];
     });
     if (errors.length) throw validation(errors);
@@ -214,6 +220,8 @@ export function createCouponPricing({ db, clock = () => new Date() }) {
       discountValue: s.discountValue,
       productIds: s.productIds ?? [],
       categoryIds: s.categoryIds ?? [],
+      requiredProductIds: s.requiredProductIds ?? [],
+      freeQuantity: s.freeQuantity ?? null,
       maxDiscountPaise: s.maxDiscountPaise ?? null,
       stackingPolicy: s.stackingPolicy,
       discountPaise: amounts.get(s.code) ?? 0,

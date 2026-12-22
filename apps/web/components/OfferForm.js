@@ -2,7 +2,7 @@
 // The offer (coupon) form of screen A11: name in both languages, code, discount, who it is for, the products, the time it runs, the
 // limits and how it combines with other coupons. It only shows boxes and problems; the checks are in lib/coupon-form.js and the server
 // repeats them. A draft may stay incomplete: publishing lists what is still missing.
-import { COUPON_TYPES, CUSTOMER_TYPES, STACKING_POLICIES } from '../lib/coupon-form.js';
+import { COUPON_TYPES, CUSTOMER_TYPES, productsOnly, STACKING_POLICIES } from '../lib/coupon-form.js';
 import { messages } from '../lib/i18n.js';
 import { textIn } from './ProductsList.js';
 import { Field, FormProblems, forField } from './CatalogueUi.js';
@@ -20,6 +20,8 @@ export const OFFER_BOXES = [
   'customerIds',
   'categoryIds',
   'productIds',
+  'requiredProductIds',
+  'freeQuantity',
   'from',
   'until',
   'usageLimit',
@@ -31,14 +33,19 @@ export const OFFER_BOXES = [
 /** `lookups`: { products, categories, districts, pins, customers, truncated, customersState }. `setField(name, value)` changes one box. */
 export default function OfferForm({ lang, form, problems, setField, lookups }) {
   const t = messages[lang];
-  const percent = form.discountType === 'PERCENTAGE' || form.discountType === 'PRODUCT_SPECIFIC';
+  const type = form.discountType;
+  const percent = type === 'PERCENTAGE' || type === 'PRODUCT_SPECIFIC' || type === 'BUNDLE';
+  const freeItem = type === 'FREE_ITEM';
+  const productsHint =
+    { PRODUCT_SPECIFIC: t.offf_products_needed, BUNDLE: t.offf_products_bundle, FREE_ITEM: t.offf_products_free }[type] ??
+    t.offf_products_hint;
   const toggleType = (type) =>
     setField(
       'customerTypes',
       form.customerTypes.includes(type) ? form.customerTypes.filter((x) => x !== type) : [...form.customerTypes, type],
     );
   const productItems = lookups.products
-    .filter((p) => p.status !== 'ARCHIVED' || form.productIds.includes(p.id))
+    .filter((p) => p.status !== 'ARCHIVED' || form.productIds.includes(p.id) || form.requiredProductIds.includes(p.id))
     .map((p) => ({ id: p.id, label: textIn(p.name, lang), detail: p.sku }));
   const pinItems = lookups.pins.map((p) => ({ id: p.id, label: p.code, detail: '' }));
   const customerItems = lookups.customers.map((c) => ({
@@ -82,17 +89,31 @@ export default function OfferForm({ lang, form, problems, setField, lookups }) {
             </select>
           )}
         </Field>
-        <Field
-          id="off-value"
-          label={form.discountType === 'FIXED_AMOUNT' ? t.offf_value_rupees : t.offf_value_percent}
-          hint={
-            percent ? t.offf_value_percent_hint : form.discountType === 'FIXED_AMOUNT' ? t.offf_value_rupees_hint : t.offf_value_pick_type
-          }
-          problems={forField(problems, 'value')}
-          t={t}
-        >
-          {(a) => <input {...a} type="text" inputMode="decimal" value={form.value} onChange={(e) => setField('value', e.target.value)} />}
-        </Field>
+        {freeItem ? (
+          <Field id="off-free" label={t.offf_free_qty} hint={t.offf_free_qty_hint} problems={forField(problems, 'freeQuantity')} t={t}>
+            {(a) => (
+              <input
+                {...a}
+                type="text"
+                inputMode="numeric"
+                value={form.freeQuantity}
+                onChange={(e) => setField('freeQuantity', e.target.value)}
+              />
+            )}
+          </Field>
+        ) : (
+          <Field
+            id="off-value"
+            label={form.discountType === 'FIXED_AMOUNT' ? t.offf_value_rupees : t.offf_value_percent}
+            hint={
+              percent ? t.offf_value_percent_hint : form.discountType === 'FIXED_AMOUNT' ? t.offf_value_rupees_hint : t.offf_value_pick_type
+            }
+            problems={forField(problems, 'value')}
+            t={t}
+          >
+            {(a) => <input {...a} type="text" inputMode="decimal" value={form.value} onChange={(e) => setField('value', e.target.value)} />}
+          </Field>
+        )}
       </div>
 
       <h2>{t.offf_s_who}</h2>
@@ -153,24 +174,26 @@ export default function OfferForm({ lang, form, problems, setField, lookups }) {
         loading={lookups.state === 'loading'}
         cut={lookups.truncated}
       />
-      <TickList
-        id="off-categories"
-        legend={t.offf_categories}
-        hint={t.offf_categories_hint}
-        items={(lookups.categories ?? [])
-          .filter((c) => c.status !== 'ARCHIVED' || form.categoryIds.includes(c.id))
-          .map((c) => ({ id: c.id, label: textIn(c.name, lang), detail: '' }))}
-        selected={form.categoryIds}
-        onChange={(v) => setField('categoryIds', v)}
-        lang={lang}
-        problems={forField(problems, 'categoryIds')}
-        loading={lookups.state === 'loading'}
-        cut={lookups.truncated}
-      />
+      {!productsOnly(type) && (
+        <TickList
+          id="off-categories"
+          legend={t.offf_categories}
+          hint={t.offf_categories_hint}
+          items={(lookups.categories ?? [])
+            .filter((c) => c.status !== 'ARCHIVED' || form.categoryIds.includes(c.id))
+            .map((c) => ({ id: c.id, label: textIn(c.name, lang), detail: '' }))}
+          selected={form.categoryIds}
+          onChange={(v) => setField('categoryIds', v)}
+          lang={lang}
+          problems={forField(problems, 'categoryIds')}
+          loading={lookups.state === 'loading'}
+          cut={lookups.truncated}
+        />
+      )}
       <TickList
         id="off-products"
         legend={t.offf_products}
-        hint={form.discountType === 'PRODUCT_SPECIFIC' ? t.offf_products_needed : t.offf_products_hint}
+        hint={productsHint}
         items={productItems}
         selected={form.productIds}
         onChange={(v) => setField('productIds', v)}
@@ -179,6 +202,21 @@ export default function OfferForm({ lang, form, problems, setField, lookups }) {
         loading={lookups.state === 'loading'}
         cut={lookups.truncated}
       />
+
+      {freeItem && (
+        <TickList
+          id="off-required"
+          legend={t.offf_required}
+          hint={t.offf_required_hint}
+          items={productItems}
+          selected={form.requiredProductIds}
+          onChange={(v) => setField('requiredProductIds', v)}
+          lang={lang}
+          problems={forField(problems, 'requiredProductIds')}
+          loading={lookups.state === 'loading'}
+          cut={lookups.truncated}
+        />
+      )}
 
       <h2>{t.offf_s_when}</h2>
       <div className="form-grid form-grid--2">

@@ -5,8 +5,10 @@ import { couponApply } from '@kpf/shared';
 
 const { STACKING_POLICIES } = couponApply;
 
-export const TYPES_WITH_VALUE = Object.freeze({ PERCENTAGE: 10000, FIXED_AMOUNT: Infinity, PRODUCT_SPECIFIC: 10000 });
-export const PUBLISHABLE_TYPES = Object.freeze(Object.keys(TYPES_WITH_VALUE));
+// A free item has no value of its own: it is the price of what is given.
+export const TYPES_WITH_VALUE = Object.freeze({ PERCENTAGE: 10000, FIXED_AMOUNT: Infinity, PRODUCT_SPECIFIC: 10000, BUNDLE: 10000 });
+export const PUBLISHABLE_TYPES = Object.freeze([...Object.keys(TYPES_WITH_VALUE), 'FREE_ITEM']);
+export const MAX_FREE_QUANTITY = 1000;
 const CUSTOMER_TYPES = ['TRADER', 'RESTAURANT', 'SHOP_OWNER', 'CUSTOMER'];
 const ALL_TYPES = ['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC', 'BUNDLE', 'FREE_ITEM', 'DELIVERY_DISCOUNT'];
 const oid = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
@@ -89,6 +91,15 @@ export function checkCouponFields(body) {
     if (!r.ok) return r;
     out.categoryIds = r.value;
   }
+  if (body.requiredProductIds !== undefined) {
+    const x = ids(body.requiredProductIds, 'requiredProductIds', 20);
+    if (!x.ok) return x;
+    out.requiredProductIds = x.value;
+  }
+  if (body.freeQuantity !== undefined) {
+    if (!isInt(body.freeQuantity) || body.freeQuantity > MAX_FREE_QUANTITY) return bad('freeQuantity', 'VALUE_NOT_VALID');
+    out.freeQuantity = body.freeQuantity;
+  }
   for (const f of ['validFrom', 'validUntil']) {
     if (body[f] === undefined) continue;
     const d = date(body[f]);
@@ -115,12 +126,23 @@ export function publishBlockers(c, now) {
   };
   need(c.name && c.name.en && c.name.hi, 'name', 'NAME_BOTH_LANGUAGES');
   need(PUBLISHABLE_TYPES.includes(c.discountType), 'discountType', 'TYPE_NOT_SUPPORTED_YET');
-  if (PUBLISHABLE_TYPES.includes(c.discountType)) {
+  if (Object.hasOwn(TYPES_WITH_VALUE, c.discountType)) {
     need(isInt(c.discountValue ?? 0), 'discountValue', 'VALUE_REQUIRED');
     if (isInt(c.discountValue ?? 0)) need(c.discountValue <= TYPES_WITH_VALUE[c.discountType], 'discountValue', 'VALUE_TOO_LARGE');
   }
   if (c.discountType === 'PRODUCT_SPECIFIC')
     need(c.productIds.length > 0 || (c.categoryIds?.length ?? 0) > 0, 'productIds', 'PRODUCTS_REQUIRED');
+  const products = (c.productIds ?? []).map(String);
+  const required = (c.requiredProductIds ?? []).map(String);
+  if (c.discountType === 'BUNDLE') need(products.length >= 2, 'productIds', 'BUNDLE_NEEDS_TWO_PRODUCTS');
+  if (c.discountType === 'FREE_ITEM') {
+    need(products.length === 1, 'productIds', 'ONE_FREE_PRODUCT');
+    need(required.length > 0, 'requiredProductIds', 'REQUIRED_PRODUCTS_NEEDED');
+    need(!required.some((id) => products.includes(id)), 'requiredProductIds', 'SAME_AS_FREE_PRODUCT');
+    need(isInt(c.freeQuantity ?? 0), 'freeQuantity', 'FREE_QUANTITY_REQUIRED');
+  }
+  if (c.discountType === 'BUNDLE' || c.discountType === 'FREE_ITEM')
+    need((c.categoryIds?.length ?? 0) === 0, 'categoryIds', 'PRODUCTS_ONLY');
   need(c.validFrom instanceof Date, 'validFrom', 'START_REQUIRED');
   need(c.validUntil instanceof Date, 'validUntil', 'END_REQUIRED');
   if (c.validFrom && c.validUntil) need(c.validUntil > c.validFrom, 'validUntil', 'END_BEFORE_START');
@@ -153,7 +175,7 @@ export function eligibilityReasons(c, ctx, now) {
   if (c.status !== 'PUBLISHED') return ['COUPON_NOT_AVAILABLE'];
   if (c.validFrom && c.validFrom > now) r.push('NOT_STARTED');
   if (c.validUntil && c.validUntil <= now) r.push('EXPIRED');
-  if (!['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC'].includes(c.discountType)) r.push('TYPE_NOT_SUPPORTED_YET');
+  if (!PUBLISHABLE_TYPES.includes(c.discountType)) r.push('TYPE_NOT_SUPPORTED_YET');
   if (Number(c.redeemedCount ?? 0) >= Number(c.usageLimit ?? 0)) r.push('TOTAL_CAP_REACHED');
   if (Number(ctx.usedByCustomer ?? 0) >= Number(c.perCustomerLimit ?? 0)) r.push('PER_CUSTOMER_CAP_REACHED');
   if (!ctx.assigned) {

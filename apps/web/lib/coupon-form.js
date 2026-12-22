@@ -8,13 +8,15 @@ import { istLocal, paiseToRupees, rupeesToPaise, CUSTOMER_TYPES } from './price-
 
 export { CUSTOMER_TYPES };
 
-/** The discount types that can be published today; the other three in the contract have no fields to define them (D-0122). */
-export const COUPON_TYPES = Object.freeze(['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC']);
+/** The discount types that can be published. A delivery discount is left out: there is no delivery charge (D-0295). */
+export const COUPON_TYPES = Object.freeze(['PERCENTAGE', 'FIXED_AMOUNT', 'PRODUCT_SPECIFIC', 'BUNDLE', 'FREE_ITEM']);
 export const STACKING_POLICIES = Object.freeze(['STACKABLE', 'EXCLUSIVE']);
 const HEX_ID = /^[0-9a-f]{24}$/;
 const CODE = /^[A-Z0-9_-]{3,30}$/;
 const trim = (v) => String(v ?? '').trim();
-const percentTyped = (type) => type === 'PERCENTAGE' || type === 'PRODUCT_SPECIFIC';
+const percentTyped = (type) => type === 'PERCENTAGE' || type === 'PRODUCT_SPECIFIC' || type === 'BUNDLE';
+/** Bundle and free-item offers name products one by one, never a category. */
+export const productsOnly = (type) => type === 'BUNDLE' || type === 'FREE_ITEM';
 
 export const emptyCoupon = () => ({
   nameEn: '',
@@ -29,7 +31,8 @@ export const emptyCoupon = () => ({
   newUsersOnly: false,
   productIds: [],
   categoryIds: [],
-  categoryIds: [],
+  requiredProductIds: [],
+  freeQuantity: '',
   from: '',
   until: '',
   usageLimit: '',
@@ -58,6 +61,8 @@ export const couponToForm = (c) => ({
   newUsersOnly: c.targeting?.newUsersOnly === true,
   productIds: [...(c.productIds ?? [])],
   categoryIds: [...(c.categoryIds ?? [])],
+  requiredProductIds: [...(c.requiredProductIds ?? [])],
+  freeQuantity: Number.isInteger(c.freeQuantity) ? String(c.freeQuantity) : '',
   from: c.validFrom ? istLocal(c.validFrom) : '',
   until: c.validUntil ? istLocal(c.validUntil) : '',
   usageLimit: Number.isInteger(c.usageLimit) ? String(c.usageLimit) : '',
@@ -86,6 +91,8 @@ export function couponWithNewEnd(c, untilLocal) {
     categoryIds: [...(c.categoryIds ?? [])],
     validUntil: until ?? trim(untilLocal),
   };
+  if (c.requiredProductIds) body.requiredProductIds = [...c.requiredProductIds];
+  if (c.freeQuantity !== undefined && c.freeQuantity !== null) body.freeQuantity = c.freeQuantity;
   for (const f of ['code', 'discountValue', 'validFrom', 'usageLimit', 'perCustomerLimit', 'maxDiscountPaise', 'stackingPolicy'])
     if (c[f] !== undefined && c[f] !== null) body[f] = c[f];
   return body;
@@ -104,6 +111,8 @@ const FIELDS = {
   'targeting.newUsersOnly': 'targeting',
   productIds: 'productIds',
   categoryIds: 'categoryIds',
+  requiredProductIds: 'requiredProductIds',
+  freeQuantity: 'freeQuantity',
   validFrom: 'from',
   validUntil: 'until',
   usageLimit: 'usageLimit',
@@ -156,7 +165,7 @@ export function checkCouponForm(form, stored = null) {
   else body.discountType = type;
 
   const value = trim(form.value);
-  if (value !== '' && COUPON_TYPES.includes(type)) {
+  if (value !== '' && type !== 'FREE_ITEM' && COUPON_TYPES.includes(type)) {
     if (percentTyped(type)) {
       const r = percentToBps(value);
       if (!r.ok) add('value', r.reason);
@@ -191,7 +200,16 @@ export function checkCouponForm(form, stored = null) {
     newUsersOnly: form.newUsersOnly === true,
   };
   body.productIds = [...form.productIds];
-  body.categoryIds = [...form.categoryIds];
+  body.categoryIds = productsOnly(type) ? [] : [...form.categoryIds];
+  if (type === 'FREE_ITEM') {
+    const required = form.requiredProductIds ?? [];
+    if (required.some((id) => !HEX_ID.test(id))) add('requiredProductIds', 'ID_NOT_VALID');
+    if (required.length > 20) add('requiredProductIds', 'LIST_TOO_LONG');
+    body.requiredProductIds = [...required];
+    const free = wholeNumber(form.freeQuantity);
+    if (!free.ok || free.value > 1000) add('freeQuantity', 'LIMIT_FORMAT');
+    else if (free.value !== undefined) body.freeQuantity = free.value;
+  }
 
   const dates = {};
   for (const [box, field] of [
@@ -241,8 +259,17 @@ export function checkCouponForm(form, stored = null) {
       ['perCustomerLimit', 'perCustomerLimit', 'perCustomerLimit'],
       ['maxDiscount', 'maxDiscountPaise', 'maxDiscountPaise'],
       ['stackingPolicy', 'stackingPolicy', 'stackingPolicy'],
+      ['freeQuantity', 'freeQuantity', 'freeQuantity'],
     ])
-      if (stored[key] !== undefined && stored[key] !== null && body[field] === undefined && !problems.some((p) => p.field === box))
+      if (
+        // A free item has no discount value, and only a free item has a free quantity.
+        !(box === 'value' && type === 'FREE_ITEM') &&
+        !(box === 'freeQuantity' && type !== 'FREE_ITEM') &&
+        stored[key] !== undefined &&
+        stored[key] !== null &&
+        body[field] === undefined &&
+        !problems.some((p) => p.field === box)
+      )
         add(box, 'CANNOT_CLEAR');
   }
 

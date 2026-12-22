@@ -30,7 +30,7 @@ test('a draft may be incomplete: only the name in both languages and the type ar
   });
   assert.deepEqual(problemsOf(emptyCoupon()), ['nameEn:NAME_BOTH_LANGUAGES', 'nameHi:NAME_BOTH_LANGUAGES', 'discountType:TYPE_REQUIRED']);
   assert.deepEqual(problemsOf(plain({ nameHi: '  ' })), ['nameHi:NAME_BOTH_LANGUAGES']);
-  assert.deepEqual(problemsOf(plain({ discountType: 'BUNDLE' })), ['discountType:TYPE_REQUIRED']);
+  assert.deepEqual(problemsOf(plain({ discountType: 'DELIVERY_DISCOUNT' })), ['discountType:TYPE_REQUIRED']);
 });
 
 test('a percent is sent as basis points and money as paise; nothing is rounded; zero and typing slips are refused', () => {
@@ -244,4 +244,31 @@ test('an offer is written in words in both languages; every word has a Hindi twi
       [...messages.en[key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(),
       key,
     );
+});
+
+test('a free-item offer sends its required products and free quantity, no value and no category (D-0295)', () => {
+  const a = 'a'.repeat(24);
+  const b = 'b'.repeat(24);
+  const form = {
+    ...emptyCoupon(),
+    nameEn: 'Free eggs',
+    nameHi: 'मुफ़्त अंडे',
+    discountType: 'FREE_ITEM',
+    value: '10',
+    productIds: [a],
+    requiredProductIds: [b],
+    categoryIds: [a],
+    freeQuantity: '6',
+  };
+  const out = checkCouponForm(form);
+  assert.equal(out.ok, true, JSON.stringify(out.problems));
+  assert.deepEqual(
+    [out.body.requiredProductIds, out.body.freeQuantity, out.body.categoryIds, out.body.discountValue],
+    [[b], 6, [], undefined],
+  );
+  assert.equal(checkCouponForm({ ...form, freeQuantity: '1001' }).ok, false);
+  assert.equal(couponToForm({ ...out.body }).freeQuantity, '6');
+  const bundle = checkCouponForm({ ...form, discountType: 'BUNDLE', value: '10', productIds: [a, b] });
+  assert.equal(bundle.body.discountValue, 1000);
+  assert.equal(bundle.body.freeQuantity, undefined);
 });

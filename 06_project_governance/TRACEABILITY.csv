@@ -67,7 +67,7 @@ PRD-14.1,Ledger categories,PRD v2.0 §14.1,apps/api/src/services/ledger-service.
 PRD-14.2,Accounting depth,PRD v2.0 §14.2,apps/api/src/services/ledger-posting.js,P1-668; P1-669,Partial,"Statements, opening balances and adjustments; no gateway fees yet. Accountant to check the direction rules."
 PRD-14.3,Customer statements and exports,PRD v2.0 §14.3,apps/api/src/services/ledger-service.js; apps/web/components/LedgersAdmin.js; apps/mobile/src/screens/StatementsScreen.js,P1-667; P1-670; P1-671; P1-672; P1-689; P1-690,Built,"One statement per address, an optional combined view switched by the Super Admin (D-0293), and Excel export of each statement for the Super Admin. The combined view has no download."
 PRD-15,Coupons and promotional offers,PRD v2.0 §15,,,Partial,See the rows below.
-PRD-15.1,Offer capability,PRD v2.0 §15.1,apps/api/src/services/coupon-rules.js;packages/shared/src/orders/coupon-apply.js,P1-662..666,Partial,"Percentage, fixed, product, category and district offers. No bundle or free-item offer."
+PRD-15.1,Offer capability,PRD v2.0 §15.1,apps/api/src/services/coupon-rules.js;packages/shared/src/orders/coupon-apply.js,P1-662..666; P1-693; P1-694; P1-695,Built,"Percentage, fixed, product, category, bundle and free-item offers with the listed targeting. No delivery discount: there is no delivery charge (D-0295)."
 PRD-15.2,Coupon rules,PRD v2.0 §15.2,,,Built,"Limits, dates, stacking, assignment and withdrawal."
 PRD-16,"Dashboard, KPIs and reports",PRD v2.0 §16,,,Partial,See the rows below.
 PRD-16.1,Role-oriented dashboards,PRD v2.0 §16.1,,,Built,"Cards by role, switched by the Super Admin, chosen by each user."

@@ -419,3 +419,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.84
 
 - `CustomerResource.profileImageAssetId` in the customer's own view. PATCH refuses a file that is not a checked profile photograph of the customer or the editing staff member (422 ASSET_NOT_USABLE); an empty value removes it (D-0294).
+
+## draft.85
+
+- Coupons of type BUNDLE and FREE_ITEM can be published. New fields `requiredProductIds` and `freeQuantity` (D-0295).

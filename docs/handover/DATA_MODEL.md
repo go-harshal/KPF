@@ -1015,6 +1015,8 @@ Offers and their rules.
 | targeting | object | yes |
 | productIds | array of objectId | yes |
 | categoryIds | array of objectId |  |
+| requiredProductIds | array of objectId |  |
+| freeQuantity | number or null |  |
 | validFrom | date or null |  |
 | validUntil | date or null |  |
 | usageLimit | number or null |  |

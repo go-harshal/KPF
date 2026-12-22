@@ -521,6 +521,88 @@ describe('coupons applied on a real replica set', { skip: URI ? false : 'MONGODB
     });
   });
 
+  describe('bundle and free-item offers (D-0295)', () => {
+    test('a bundle discounts an order only while every listed product is in it; it is described by the product names', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const c = await makeCoupon({ discountType: 'BUNDLE', productIds: [eggs, chicken], maxDiscountPaise: 100000 });
+      const q = await quoteWith(who, [c.code]);
+      assert.equal(q.status, 200, JSON.stringify(q.json));
+      assert.equal(q.json.data.discountPaise, 6850);
+      const only = await call('POST', '/orders/quote', {
+        token: who.token,
+        body: basket(who, { couponCodes: [c.code], lines: [{ productId: eggs, quantity: '10', unitCode: 'PCSO' }] }),
+      });
+      assert.equal(only.status, 422, JSON.stringify(only.json));
+      assert.deepEqual(reasons(only), ['couponCodes[0]:ITEMS_MISSING']);
+      const list = await call('GET', '/offers?limit=100', { token: who.token });
+      assert.equal(
+        list.json.items.find((o) => o.couponId === c.id).discountSummary,
+        '10% off when you buy ORD-EGGS + ORD-CHICKEN together',
+      );
+      const placed = await place(who, q.json.data);
+      assert.equal(placed.status, 201, JSON.stringify(placed.json));
+      assert.equal(placed.json.data.discountPaise, 6850);
+    });
+
+    test('a free item is the price of those units, carried to the order and kept when the order is approved', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const c = await makeCoupon({
+        discountType: 'FREE_ITEM',
+        discountValue: undefined,
+        productIds: [eggs],
+        requiredProductIds: [chicken],
+        freeQuantity: 4,
+        maxDiscountPaise: 100000,
+      });
+      const q = await quoteWith(who, [c.code]);
+      assert.equal(q.status, 200, JSON.stringify(q.json));
+      assert.equal(q.json.data.discountPaise, 2400, 'four eggs at 600 paise');
+      const placed = await place(who, q.json.data);
+      assert.equal(placed.status, 201, JSON.stringify(placed.json));
+      assert.equal(placed.json.data.discountPaise, 2400);
+      const done = await approve(as('GENERAL_MANAGER'), placed.json.data);
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal(done.json.data.discountPaise, 2400);
+      const list = await call('GET', '/offers?limit=100', { token: who.token });
+      assert.equal(list.json.items.find((o) => o.couponId === c.id).discountSummary, 'Buy ORD-CHICKEN, get 4 ORD-EGGS free');
+    });
+
+    test('publishing lists what a bundle or a free item still lacks', async () => {
+      const token = as('GENERAL_MANAGER');
+      const blocked = async (over) => {
+        const made = await call('POST', '/admin/coupons', {
+          token,
+          body: {
+            name: nameOk,
+            code: `T${rand(5).toUpperCase()}`,
+            targeting: { customerTypes: ['TRADER'] },
+            ...live(),
+            usageLimit: 1,
+            perCustomerLimit: 1,
+            maxDiscountPaise: 100,
+            stackingPolicy: 'STACKABLE',
+            ...over,
+          },
+        });
+        assert.equal(made.status, 201, JSON.stringify(made.json));
+        const pub = await call('POST', `/admin/coupons/${made.json.data.id}/publish`, {
+          token,
+          body: { publishNow: true },
+          headers: hdr(made),
+        });
+        assert.equal(pub.status, 409, JSON.stringify(pub.json));
+        return reasons(pub).sort();
+      };
+      assert.deepEqual(await blocked({ discountType: 'BUNDLE', discountValue: 1000, productIds: [eggs] }), [
+        'productIds:BUNDLE_NEEDS_TWO_PRODUCTS',
+      ]);
+      assert.deepEqual(await blocked({ discountType: 'FREE_ITEM', productIds: [eggs], requiredProductIds: [eggs] }), [
+        'freeQuantity:FREE_QUANTITY_REQUIRED',
+        'requiredProductIds:SAME_AS_FREE_PRODUCT',
+      ]);
+    });
+  });
+
   describe('cart, validation and the offer lists', () => {
     test('the cart shows the discount for codes that apply; an unusable code is refused when saved; codes that stop applying drop out', async () => {
       const who = await customer({ types: ['TRADER'] });
