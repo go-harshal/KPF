@@ -8,7 +8,7 @@ test('a content key is 1 to 64 lower-case letters, digits, hyphen or underscore,
   for (const bad of ['', 'Terms', '-x', '_x', 'a b', 'a/b', 'a.b', 'x'.repeat(65), undefined, 'हिन्दी'])
     assert.equal(cleanKey(bad), null, String(bad));
   assert.equal(cleanKey('x'.repeat(64)), 'x'.repeat(64));
-  assert.deepEqual([...KNOWN_KEYS], ['terms', 'privacy']);
+  assert.deepEqual([...KNOWN_KEYS], ['terms', 'privacy', 'contact']);
 });
 
 test('English is required, Hindi may be empty, both are limited to 50,000 characters and no control characters', () => {
