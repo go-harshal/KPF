@@ -59,6 +59,7 @@ import { createNotificationConfigService } from './services/notification-config-
 import { createDashboardService } from './services/dashboard-service.js';
 import { createDashboardHandlers } from './handlers/dashboard-handlers.js';
 import { CONTACT_READ_POLICY, createSettingsService } from './services/settings-service.js';
+import { maskBody } from './services/masking.js';
 import { createSettingsHandlers } from './handlers/settings-handlers.js';
 import { createCouponService } from './services/coupon-service.js';
 import { createCouponPricing } from './services/coupon-pricing-service.js';
@@ -163,6 +164,8 @@ export function buildApp({
   const cmsService = createCmsService({ client, db, clock });
   const settingsService = createSettingsService({ db, clock });
   const dashboardService = createDashboardService({ db, clock, settings: settingsService });
+  // What this person does not see of customers' personal details (D-0259).
+  const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
   const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
@@ -208,11 +211,11 @@ export function buildApp({
     ...createAssetHandlers({ assetService, assetRead, config: env }),
     ...createGeographyHandlers({ geography: geographyService }),
     ...createPinAssignmentHandlers({ pinAssignments, clock }),
-    ...createOnboardingHandlers({ onboarding }),
+    ...createOnboardingHandlers({ onboarding, hiddenFrom }),
     ...createDraftHandlers({ drafts, onboarding }),
     ...createHandoffHandlers({ handoffs, drafts }),
     ...createCustomerSelfHandlers({ customerSelf, customerPassword }),
-    ...createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus }),
+    ...createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus, hiddenFrom }),
     ...createAddressHandlers({ addressBook }),
     ...createUserAdminHandlers({ userAdmin, staffInvites }),
     ...createCatalogueMastersHandlers({ masters: catalogueMasters }),
@@ -268,6 +271,7 @@ export function buildApp({
       resolvePrincipal: createPrincipalResolver({ auth, config: env, handoff: handoffs }),
       validators: createBodyValidators(),
       limiter,
+      redact: async (principal, op, payload) => (op.kind === 'self' ? payload : maskBody(payload, await hiddenFrom(principal))),
     },
   });
 }

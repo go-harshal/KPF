@@ -1,6 +1,7 @@
 import CategoriesSetting from '../../../components/CategoriesSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
+import MaskingSetting from '../../../components/MaskingSetting.js';
 import PickupHoursSetting from '../../../components/PickupHoursSetting.js';
 import SettingsForm from '../../../components/SettingsForm.js';
 import { currentLanguage } from '../../../lib/server-lang.js';
@@ -19,6 +20,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <PickupHoursSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ClosuresSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <CategoriesSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <MaskingSetting lang={lang} />}
     </div>
   );
 }

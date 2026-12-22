@@ -17,6 +17,8 @@ export function createSettingsHandlers({ settings }) {
       handle: async ({ req, principal }) => withEtag(await settings.get({ role: principal.role, key: req.params.key })),
     },
     patch_admin_settings_key: {
+      // Who sees what is a permission change: it asks for a fresh authenticator code.
+      sensitive: (req) => req.params.key === 'AM_MASKING',
       handle: async ({ req, user, principal, ip }) =>
         withEtag(
           await settings.save({

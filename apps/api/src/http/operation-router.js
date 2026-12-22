@@ -46,6 +46,8 @@ export function buildOperationRouter({
   validators,
   limiter,
   clientIp = (req) => req.ip,
+  // (principal, operation, payload) -> the payload this person may see. Applied to every successful JSON answer of the handler.
+  redact = async (_principal, _op, payload) => payload,
 }) {
   if (!authorizer || !resolvePrincipal) throw new Error('buildOperationRouter needs an authorizer and a principal resolver');
   const router = express.Router();
@@ -123,8 +125,11 @@ export function buildOperationRouter({
       if (out?.headers) res.set(out.headers);
       if (status === 204) return res.status(204).end();
       // A list answers with the contract's page envelope (items, nextCursor, requestId) instead of { data }.
-      if (out?.page) return res.status(status).json({ items: out.page.items, nextCursor: out.page.nextCursor ?? null, requestId: req.id });
-      return res.status(status).json({ data: out?.data, requestId: req.id });
+      if (out?.page) {
+        const items = await redact(principal, op, out.page.items);
+        return res.status(status).json({ items, nextCursor: out.page.nextCursor ?? null, requestId: req.id });
+      }
+      return res.status(status).json({ data: await redact(principal, op, out?.data), requestId: req.id });
     };
     gate.operationId = operationId;
     router[op.m.toLowerCase()](toExpressPath(op.p), gate);

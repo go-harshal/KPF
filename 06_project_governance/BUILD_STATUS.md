@@ -732,3 +732,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0257 (2026-12-22).** The Super Admin sets the support request categories. Contract draft.64. CI result pending.
 
 **D-0258 (2026-12-22).** Eight more dashboard cards (customers, coupons, tickets). CI result pending.
+
+**D-0259 (2026-12-22).** Masking of personal details for Assistant Managers; settings response shape fixed. Contract draft.65. CI result pending.

@@ -191,12 +191,13 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
 
   // One page of profiles in one review state, oldest first, inside the caller's scope.
   // Name or business name; an e-mail address when the text has an @; a mobile number when it is mostly digits (D-0253).
-  async function matching(text) {
+  // A kind of detail that is hidden from the caller is not searched either: a search would otherwise confirm what it holds.
+  async function matching(text, hidden) {
     const digits = text.replace(/[\s-]/g, '');
-    const byMobile = /^\+?[0-9]{4,}$/.test(digits);
+    const byMobile = !hidden.includes('MOBILE') && /^\+?[0-9]{4,}$/.test(digits);
     const userWhere = byMobile
       ? [{ mobile: contains(digits) }, { alternateMobile: contains(digits) }]
-      : text.includes('@')
+      : !hidden.includes('EMAIL') && text.includes('@')
         ? [{ email: contains(text) }]
         : null;
     if (!userWhere) return { $or: [{ fullName: contains(text) }, { businessName: contains(text) }] };
@@ -207,7 +208,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     return { userId: { $in: found.map((u) => u._id) } };
   }
 
-  async function pageOf({ approval, query, scope }) {
+  async function pageOf({ approval, query, scope, hidden = [] }) {
     const limit = parseLimit(query.limit);
     const filter = { 'approval.status': approval, ...scopeQuery(scope) };
     if (query.pinCodeId !== undefined) {
@@ -224,7 +225,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
       and.push({ $or: [{ createdAt: { $gt: c.t } }, { createdAt: c.t, _id: { $gt: c.i } }] });
     }
     const text = searchText(query.q);
-    if (text !== null) and.push(await matching(text));
+    if (text !== null) and.push(await matching(text, hidden));
     if (and.length > 0) filter.$and = and;
     const rows = await profiles
       .find(filter)
@@ -238,12 +239,12 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
 
   return Object.freeze({
     // GET /admin/onboarding?status=&pinCodeId=&limit=&cursor=   Oldest first, so the longest-waiting registration is on top.
-    async list({ query = {}, scope = null }) {
+    async list({ query = {}, scope = null, hidden }) {
       const status = query.status === undefined ? 'PENDING_APPROVAL' : query.status;
       if (typeof status !== 'string' || !Object.hasOwn(STATUS_TO_APPROVAL, status)) {
         throw invalid('status', 'STATUS_NOT_VALID');
       }
-      return pageOf({ approval: STATUS_TO_APPROVAL[status], query, scope });
+      return pageOf({ approval: STATUS_TO_APPROVAL[status], query, scope, hidden });
     },
 
     // GET /admin/onboarding/drafts?limit=&cursor=   Marketing-assisted drafts the customer has not submitted. Never mixed into
@@ -254,8 +255,8 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
 
     // GET /admin/customers?limit=&cursor=   Every customer who has registered (any review state), never a draft. Same record scope as
     // the queue: a Marketing caller sees only customers they onboarded in their assigned PIN codes. Returns CustomerResource items.
-    async listCustomers({ query = {}, scope = null }) {
-      const page = await pageOf({ approval: { $ne: 'DRAFT' }, query, scope });
+    async listCustomers({ query = {}, scope = null, hidden }) {
+      const page = await pageOf({ approval: { $ne: 'DRAFT' }, query, scope, hidden });
       return { items: page.items.map((r) => ({ ...r.customer, version: r.version })), nextCursor: page.nextCursor };
     },
 

@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.64';
+d.info.version = '1.1.0-draft.65';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2232,6 +2232,11 @@ S.AppContactResource.properties.ticketCategories = {
 d.paths['/admin/settings/{key}'].patch.description +=
   ' TICKET_CATEGORIES: { categories: [{ en, hi? }] }, 1 to 12, up to 60 characters each, no repeats (Super Admin only; PRD 18.1).';
 note('N53 draft.64: GET /contact also answers ticketCategories; the TICKET_CATEGORIES setting (D-0257)');
+// D-0259: what an Assistant Manager does not see (PRD 6.3, 6.4).
+must(d.paths['/admin/settings/{key}']?.patch, 'settings save operation missing');
+d.paths['/admin/settings/{key}'].patch.description =
+  `${d.paths['/admin/settings/{key}'].patch.description ?? ''}\n\nKey \`AM_MASKING\` (Super Admin, needs step-up): \`{fields}\` from MOBILE, EMAIL, ADDRESS, GSTIN. Those details are masked in every response a management operation gives an Assistant Manager.`.trim();
+note('N54 draft.65: AM_MASKING setting; masked details for Assistant Managers (D-0259)');
 // ---------------------------------------------------------------- draft.57: read the Marketing PIN assignments, and remove an end date (D-0237)
 // D-0105 recorded that nothing could list or read an assignment, so no screen could show or change one. effectiveTo could only be replaced,
 // so access that had ended could not be given back without inventing an end date.
@@ -3861,7 +3866,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.64:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.65:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

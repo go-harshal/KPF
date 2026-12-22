@@ -342,3 +342,6 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 
 - `GET /contact` may carry `ticketCategories`; new setting `TICKET_CATEGORIES`.
 
+## draft.65 (D-0259: masking for Assistant Managers)
+
+- New setting `AM_MASKING`. Chosen details are masked in the responses given to an Assistant Manager. No schema changes.

@@ -521,7 +521,7 @@ test('the queue and the single read are given the record scope the engine return
   const scope = { kind: 'marketingScope', onboardedBy: 'm', pins: ['p'] };
   const page = await handlers.get_admin_onboarding.handle({ req: { query: { status: 'ACTIVE' } }, decision: { filter: scope } });
   assert.equal(page.status, 200);
-  assert.deepEqual(calls.at(-1), ['list', { query: { status: 'ACTIVE' }, scope }]);
+  assert.deepEqual(calls.at(-1), ['list', { query: { status: 'ACTIVE' }, scope, hidden: [] }]);
   await handlers.get_admin_onboarding.handle({ req: { query: {} }, decision: {} });
   assert.equal(calls.at(-1)[1].scope, null, 'no filter from the engine means no restriction');
   await handlers.get_admin_onboarding_id.handle({ req: { params: { id: hex(1) } }, decision: { filter: scope } });

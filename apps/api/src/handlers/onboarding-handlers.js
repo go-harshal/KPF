@@ -11,7 +11,7 @@ const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record w
 // else nothing is read and the engine refuses, so nobody learns from a 404 that a registration exists.
 const DECIDERS = Object.freeze(['SUPER_ADMIN', 'GENERAL_MANAGER']);
 
-export function createOnboardingHandlers({ onboarding }) {
+export function createOnboardingHandlers({ onboarding, hiddenFrom = async () => [] }) {
   const decide = (operationId) => ({
     // The engine needs the record (who requested it) to refuse a self-approval; without it every decision is refused.
     load: async (req, principal) => {
@@ -33,8 +33,9 @@ export function createOnboardingHandlers({ onboarding }) {
   });
   return {
     get_admin_onboarding: {
-      handle: async ({ req, decision }) => {
-        const page = await onboarding.list({ query: req.query, scope: decision.filter ?? null });
+      handle: async ({ req, decision, principal }) => {
+        const hidden = await hiddenFrom(principal);
+        const page = await onboarding.list({ query: req.query, scope: decision.filter ?? null, hidden });
         return { status: 200, page };
       },
     },
@@ -61,7 +62,7 @@ export function createOnboardingHandlers({ onboarding }) {
 
 // Staff view of customers (GET list, GET one, PATCH). The edit needs the engine to see the record only to refuse Marketing, which
 // has no write grant at all, so nothing is loaded for it. The version comes from If-Match (required; the contract's 428).
-export function createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus }) {
+export function createAdminCustomerHandlers({ onboarding, customerSelf, customerStatus, hiddenFrom = async () => [] }) {
   const status = (method) => ({
     handle: async ({ req, user, ip }) => {
       const r = await customerStatus[method]({ id: req.params.id, body: req.body, actor: actorOf(user), ip, requestId: req.id });
@@ -74,9 +75,13 @@ export function createAdminCustomerHandlers({ onboarding, customerSelf, customer
     post_admin_customers_id_deactivate: status('deactivate'),
     post_admin_customers_id_reactivate: status('reactivate'),
     get_admin_customers: {
-      handle: async ({ req, decision }) => ({
+      handle: async ({ req, decision, principal }) => ({
         status: 200,
-        page: await onboarding.listCustomers({ query: req.query, scope: decision.filter ?? null }),
+        page: await onboarding.listCustomers({
+          query: req.query,
+          scope: decision.filter ?? null,
+          hidden: await hiddenFrom(principal),
+        }),
       }),
     },
     get_admin_customers_id: {

@@ -6,6 +6,7 @@ import { appendAuditEvent } from '../db/audit.js';
 import { LOCATION_CODE } from '../db/inventory.js';
 import { SETTINGS } from '../db/settings.js';
 import { parseIfMatch } from '../db/version.js';
+import { MASK_FIELDS } from './masking.js';
 
 export const LOW_STOCK_MAX = 1_000_000;
 export const CONTACT_READ_POLICY = Object.freeze({
@@ -76,6 +77,16 @@ const KEYS = Object.freeze({
       return { dates: [...new Set(dates)].sort(), note: cleanLine(m, { required: false }) };
     },
   }),
+  // PRD 6.3, 6.4, 25: what an Assistant Manager does not see (D-0259).
+  AM_MASKING: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'fields') throw 'FIELDS_NOT_ALLOWED';
+      const { fields } = value;
+      if (!Array.isArray(fields) || !fields.every((f) => MASK_FIELDS.includes(f))) throw 'MASK_FIELDS_NOT_VALID';
+      return { fields: MASK_FIELDS.filter((f) => fields.includes(f)) };
+    },
+  }),
   // PRD 18.1, 25: the categories offered on a new support request (D-0257). A ticket stores the English name.
   TICKET_CATEGORIES: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -102,7 +113,7 @@ const toResource = (row) => ({
   value: row.value,
   version: row.version,
   updatedAt: row.updatedAt.toISOString(),
-  ...(row.updatedBy ? { updatedBy: row.updatedBy } : {}),
+  ...(row.updatedBy ? { updatedBy: { id: String(row.updatedBy.id), displayName: row.updatedBy.fullName, role: row.updatedBy.role } } : {}),
 });
 
 export function createSettingsService({ db, clock = () => new Date() }) {
@@ -113,6 +124,11 @@ export function createSettingsService({ db, clock = () => new Date() }) {
     async lowStockThreshold() {
       const row = await rows.findOne({ key: 'LOW_STOCK_THRESHOLD' });
       return row ? row.value.quantity : null;
+    },
+    /** The kinds of detail masked for Assistant Managers; none until the Super Admin chooses. */
+    async maskedFields() {
+      const row = await rows.findOne({ key: 'AM_MASKING' });
+      return row?.value.fields ?? [];
     },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {

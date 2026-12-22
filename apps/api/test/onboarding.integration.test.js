@@ -945,6 +945,51 @@ describe('onboarding review and the customer own profile on a real replica set',
       assert.equal((await call('GET', '/admin/customers?q=ab&q=cd', { token: gm })).status, 422, 'two values are not a text');
     });
 
+    test('masking for Assistant Managers: the Super Admin chooses, every staff answer is masked, hidden details cannot be searched', async () => {
+      const sa = staff.SUPER_ADMIN.token;
+      const am = staff.ASSISTANT_MANAGER.token;
+      const gm = staff.GENERAL_MANAGER.token;
+      const url = '/admin/settings/AM_MASKING';
+      const user = await ctx.db.collection('users').findOne({ _id: new ObjectId(cust.id) });
+      const read = async (token) => (await call('GET', `/admin/customers/${cust.id}`, { token })).json.data;
+      const before = await read(am);
+      assert.equal(before.email, user.email, 'nothing is masked until it is chosen');
+      for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+        assert.notEqual((await call('PATCH', url, { token: staff[role].token, body: { value: { fields: [] } } })).status, 200, role);
+      assert.equal((await call('PATCH', url, { token: sa, body: { value: { fields: ['NAME'] } } })).status, 422);
+      const saved = await call('PATCH', url, { token: sa, body: { value: { fields: ['EMAIL', 'MOBILE'] } } });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+      assert.deepEqual(saved.json.data.value.fields, ['MOBILE', 'EMAIL']);
+      assert.ok(saved.json.data.updatedBy.displayName);
+      try {
+        const masked = await read(am);
+        assert.match(before.mobileMasked, new RegExp(`${user.mobile.slice(-4)}$`));
+        assert.equal(masked.mobileMasked, '+91XXXXXXXXXX');
+        assert.equal(masked.email, `${user.email[0]}***${user.email.slice(user.email.indexOf('@'))}`);
+        assert.equal((await read(gm)).mobileMasked, before.mobileMasked, 'other roles see it as before');
+        const list = await call('GET', '/admin/customers?limit=100', { token: am });
+        assert.equal(JSON.stringify(list.json).includes(user.email), false);
+        const colleagues = await call('GET', '/admin/users?limit=100', { token: am });
+        assert.equal(colleagues.status, 200);
+        assert.ok(colleagues.json.items.every((u) => u.email.includes('***')));
+        const mine = await call('GET', '/me', { token: am });
+        assert.equal(JSON.stringify(mine.json).includes('***'), false, 'their own account is not masked');
+        const events = await call('GET', '/admin/audit-events?limit=100', { token: am });
+        assert.equal(JSON.stringify(events.json).includes(user.email), false);
+        for (const q of [user.mobile.slice(-6), user.email]) {
+          const found = await call('GET', `/admin/customers?limit=100&q=${encodeURIComponent(q)}`, { token: am });
+          assert.equal(found.status, 200);
+          assert.deepEqual(found.json.items, [], `${q} must not confirm a hidden detail`);
+          const forGm = await call('GET', `/admin/customers?limit=100&q=${encodeURIComponent(q)}`, { token: gm });
+          assert.ok(forGm.json.items.some((i) => i.id === cust.id));
+        }
+      } finally {
+        const off = await call('PATCH', url, { token: sa, body: { value: { fields: [] } }, headers: { 'If-Match': '"1"' } });
+        assert.equal(off.status, 200, JSON.stringify(off.json));
+      }
+      assert.equal((await read(am)).email, user.email);
+    });
+
     test('management users: three roles read, Marketing and customers are refused, a customer id is a 404', async () => {
       for (const role of ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER']) {
         const r = await call('GET', '/admin/users?role=MARKETING', { token: staff[role].token });

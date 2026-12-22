@@ -812,3 +812,14 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine; extends D-0137, which the owner approved in D-0138).** Added, each needing no business value: repeat customers (two or more counted orders in the period) and orders with a coupon (Marketing too, within its own PIN codes); active customers, registrations approved and rejected (by the day of the decision, an override counted as approved), reopened tickets, average whole hours to resolve a ticket, and whole days since the oldest open ticket was created. A ticket reopened and resolved again is measured from when it was first opened. Management roles who saved their own card selection keep it and can add the new ones from the chooser.
 
 **Not built.** The other PRD 16.2 KPIs: collection, outstanding and refund figures (payments excluded for now), stock values and turnover, pricing and stock-movement counts, campaign, banner and coupon performance, first-response time and reopened-ticket rate, average approval time.
+
+## D-0259 — Masking of personal details for Assistant Managers (2026-12-22)
+
+**Requirement.** PRD 6.3, 6.4 and 25: an Assistant Manager reads what the General Manager reads, except where the Super Admin has masked specific sensitive fields; Blueprint: masking happens on the server.
+
+**Decision (mine).** A `AM_MASKING` setting, Super Admin only, saving needs a fresh authenticator code. Four choices: mobile numbers (including the last four digits that staff screens show to every role), e-mail addresses, street address and landmark, GSTIN. Nothing is masked until chosen. The API masks by field name, at any depth, in every management response to an Assistant Manager, including audit events; the person's own account is not masked. It applies to staff colleagues' details too. While a detail is masked, an Assistant Manager's customer search does not match on it.
+
+**Not masked.** Names, business names, PIN code, village, taluka, district, and text that people typed (ticket messages, notes, reasons).
+
+**Also fixed.** Saved settings answered `updatedBy` with `fullName`, which the contract does not allow; it is now `displayName`.
+
