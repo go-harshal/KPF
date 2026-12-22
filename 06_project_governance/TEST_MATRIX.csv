@@ -772,11 +772,11 @@ P1-719,D-0313,Inventory,"A stock adjustment takes only the asker's own finished 
 P1-720,D-0313,Inventory,In the browser a photograph is attached to a stock change and shows with the request,passed in GitHub Actions run 51179913664,e2e,PASS,tools/e2e/run.py
 P1-721,D-0314,Advertisements,"An advertisement can be read as a customer would see it, in both languages",passed in GitHub Actions run 51183778272,e2e,PASS,tools/e2e/run.py
 P1-722,D-0315,Offers,An offer can be given from the customer's own page,passed in GitHub Actions run 51186034629,e2e,PASS,tools/e2e/run.py
-P1-723,D-0316,Catalogue,"Variant attributes typed one per line reach the request; a bad line is named; an emptied box clears them",awaiting the CI run,unit,NOT RUN,apps/web/test/catalogue-form.test.js
-P1-724,D-0316,Catalogue,"The app shows the chosen option's attributes",awaiting the CI run,integration,NOT RUN,apps/mobile/__tests__/catalogue-flow.test.js
-P1-725,D-0317,Audit,"A staff entry records the username and the browser, without the caller passing them; both show on the event",awaiting the CI run,integration,NOT RUN,apps/api/test/audit.integration.test.js
-P1-726,D-0317,Audit,"A customer username is not copied into the log, and an entry made outside a request has no browser",awaiting the CI run,integration,NOT RUN,apps/api/test/audit.integration.test.js
-P1-727,D-0317,Audit,"The portal passes the person's browser name to the service",awaiting the CI run,unit,NOT RUN,apps/web/test/bff.test.js
+P1-723,D-0316,Catalogue,Variant attributes typed one per line reach the request; a bad line is named; an emptied box clears them,passed in GitHub Actions run 51189466637,unit,PASS,apps/web/test/catalogue-form.test.js
+P1-724,D-0316,Catalogue,The app shows the chosen option's attributes,passed in GitHub Actions run 51189466637,integration,PASS,apps/mobile/__tests__/catalogue-flow.test.js
+P1-725,D-0317,Audit,"A staff entry records the username and the browser, without the caller passing them; both show on the event",passed in GitHub Actions run 51189466637,integration,PASS,apps/api/test/audit.integration.test.js
+P1-726,D-0317,Audit,"A customer username is not copied into the log, and an entry made outside a request has no browser",passed in GitHub Actions run 51189466637,integration,PASS,apps/api/test/audit.integration.test.js
+P1-727,D-0317,Audit,The portal passes the person's browser name to the service,passed in GitHub Actions run 51189466637,unit,PASS,apps/web/test/bff.test.js
 P1-728,D-0318,Imports,"A customer file is checked row by row without writing; each passing row becomes one draft with no password or consent, once",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-729,D-0318,Imports,"The customer file and its rows are deleted after posting, or after the draft period if never posted",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-730,D-0318,Imports,"The portal imports a customer file and the draft appears under Assisted sign-up",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
