@@ -16,6 +16,22 @@ const PRICE_FIELDS = Object.freeze([
   { id: 'maxQuantity', required: false },
   { id: 'effectiveFrom', required: false },
 ]);
+const PRODUCT_FIELDS = Object.freeze(
+  [
+    ['sku', true],
+    ['nameEn', true],
+    ['nameHi', true],
+    ['categoryCode', true],
+    ['unitCode', true],
+    ['visibility', false],
+    ['customerTypes', false],
+    ['pinCodes', false],
+    ['taxCode', false],
+    ['gstPercent', false],
+    ['descriptionEn', false],
+    ['descriptionHi', false],
+  ].map(([id, required]) => Object.freeze({ id, required })),
+);
 // The templates have the headings only. No sample rows: nothing here may be taken for real stock or a real price.
 export const TEMPLATE_HEADINGS = Object.freeze(['sku', 'variant_code', 'quantity']);
 export const TEMPLATE_CSV = `${TEMPLATE_HEADINGS.join(',')}\r\n`;
@@ -26,6 +42,12 @@ export const IMPORT_KINDS = Object.freeze({
     fields: PRICE_FIELDS,
     template: 'sku,variant_code,customer_type,pin_code,pricing_class,price,min_quantity,max_quantity,effective_from\r\n',
     fileName: 'price-template.csv',
+  },
+  PRODUCTS: {
+    fields: PRODUCT_FIELDS,
+    template:
+      'sku,name_en,name_hi,category_code,unit_code,visibility,customer_types,pin_codes,tax_code,gst_percent,description_en,description_hi\r\n',
+    fileName: 'product-template.csv',
   },
 });
 
@@ -40,6 +62,17 @@ const GUESS = {
   minQuantity: ['min_quantity', 'min_qty'],
   maxQuantity: ['max_quantity', 'max_qty'],
   effectiveFrom: ['effective_from', 'start_date', 'from'],
+  nameEn: ['name_en', 'name_english', 'name'],
+  nameHi: ['name_hi', 'name_hindi'],
+  categoryCode: ['category_code', 'category'],
+  unitCode: ['unit_code', 'unit'],
+  visibility: ['visibility'],
+  customerTypes: ['customer_types'],
+  pinCodes: ['pin_codes'],
+  taxCode: ['tax_code', 'hsn', 'hsn_code'],
+  gstPercent: ['gst_percent', 'gst'],
+  descriptionEn: ['description_en'],
+  descriptionHi: ['description_hi'],
 };
 
 /** Quick check of the chosen file. The type the browser reports for .csv is unreliable, so only the ending and the size are checked. */

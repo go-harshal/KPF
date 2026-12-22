@@ -146,7 +146,7 @@ export default function ImportsPanel({ lang }) {
         if (!res.ok) return say('danger', `im_msg_${importFailure(res.status, res.code)}`);
         setJob(res.data);
         setConfirmed(false);
-        say('ok', kind === 'PRICES' ? 'im_msg_posted_prices' : 'im_msg_posted');
+        say('ok', kind === 'OPENING_STOCK' ? 'im_msg_posted' : `im_msg_posted_${kind.toLowerCase()}`);
         loadRecent();
       },
     );
@@ -164,7 +164,7 @@ export default function ImportsPanel({ lang }) {
   }
 
   const done = job?.status === 'COMMITTED';
-  const prices = kind === 'PRICES';
+  const suffix = kind === 'OPENING_STOCK' ? '' : `_${kind.toLowerCase()}`; // the words that differ by kind
   const errors = job?.errors ?? [];
   return (
     <section aria-labelledby="im-h" className="panel">
@@ -186,7 +186,7 @@ export default function ImportsPanel({ lang }) {
           ))}
         </select>
       </label>
-      <p>{prices ? t.im_intro_prices : t.im_intro}</p>
+      <p>{t[`im_intro${suffix}`]}</p>
       <p>
         <button type="button" className="button--quiet" onClick={() => saveTemplate(IMPORT_KINDS[kind])}>
           {t.im_template}
@@ -281,7 +281,7 @@ export default function ImportsPanel({ lang }) {
           )}
           {job.status === 'VALIDATED' && (
             <>
-              <p className="table-note">{prices ? t.im_rejected_note_prices : t.im_rejected_note}</p>
+              <p className="table-note">{t[`im_rejected_note${suffix}`]}</p>
               <label className="check">
                 <input
                   type="checkbox"
@@ -289,7 +289,7 @@ export default function ImportsPanel({ lang }) {
                   onChange={(e) => setConfirmed(e.target.checked)}
                   disabled={busy || job.validRows < 1}
                 />
-                {(prices ? t.im_confirm_prices : t.im_confirm).replace('{n}', String(job.validRows ?? 0))}
+                {t[`im_confirm${suffix}`].replace('{n}', String(job.validRows ?? 0))}
               </label>
               <div className="actions">
                 <button

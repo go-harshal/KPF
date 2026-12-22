@@ -1,18 +1,20 @@
 // Data imports (D-0186; PRD 19.1). Super Admin only. Three steps: create a job for an uploaded file, validate it (a dry run that
 // writes nothing), commit it (posts the valid rows, needs a recent second check and the token the validation returned).
-// OPENING_STOCK (D-0186) and PRICES (D-0254) are built. Rows are posted through the inventory or price rule service, one at a time,
-// each with its own idempotency key made from the job and the file line, so a retry or a second commit never posts a row twice.
+// OPENING_STOCK (D-0186), PRICES (D-0254) and PRODUCTS (D-0263) are built. Rows are posted through the inventory, price rule or
+// product service, one at a time. Stock and prices have an idempotency key made from the job and the file line; a product's SKU is
+// recorded on the job in the same transaction that creates it. So a retry or a second commit never posts a row twice.
 // Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
 // adjustment, a posted price by ending its rule).
 import { ObjectId } from 'mongodb';
-import { ApiError, geographyRules } from '@kpf/shared';
+import { ApiError, geographyRules, productRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { IMPORT_JOBS, IMPORT_TYPES, IMPORT_TYPES_BUILT } from '../db/imports.js';
-import { PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
+import { CATEGORIES, PRICING_CLASSES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { GEO_NODES } from '../db/geo.js';
 import { constantTimeEqual, randomToken, sha256Hex } from '../security/tokens.js';
 import { StorageError } from '../uploads/storage.js';
+import { checkProductRow, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS, readProductRow } from '../imports/product-import-rules.js';
 import { checkMapping, checkRow, OPENING_STOCK_MAX_ROWS, readRow } from '../imports/opening-stock-rules.js';
 import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, readPriceRow } from '../imports/price-import-rules.js';
 import { parseLimit } from './session-service.js';
@@ -27,7 +29,7 @@ const validation = (errors) =>
 const oidOf = (v) => (typeof v === 'string' && /^[a-f0-9]{24}$/.test(v) ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createImportService({ client, db, storage, inventory, priceRules, clock = () => new Date() }) {
+export function createImportService({ client, db, storage, inventory, priceRules, productService, clock = () => new Date() }) {
   const jobs = db.collection(IMPORT_JOBS);
   const assets = db.collection('fileAssets');
   const products = db.collection(PRODUCTS);
@@ -158,6 +160,60 @@ export function createImportService({ client, db, storage, inventory, priceRules
         continue;
       }
       valid.push({ line: head.line, count: rows.length, spec });
+    }
+    return valid;
+  }
+
+  // Each row of a product file is one new draft product. Codes are looked up; nothing that is named but unknown is skipped.
+  async function checkProducts(records, reject) {
+    const passed = [];
+    for (const r of records) {
+      const res = checkProductRow(r);
+      if (res.ok) passed.push({ line: r.line, ...res.value });
+      else reject(r.line, res.field, res.code);
+    }
+    const inSet = (list) => ({ $in: [...new Set(list)] });
+    const [existing, categories, unitRows, pins] = await Promise.all([
+      products.find({ sku: inSet(passed.map((r) => r.sku)) }, { projection: { sku: 1 } }).toArray(),
+      db
+        .collection(CATEGORIES)
+        .find({ code: inSet(passed.map((r) => r.categoryCode)) })
+        .toArray(),
+      units.find({ code: inSet(passed.map((r) => r.unitCode)) }).toArray(),
+      db
+        .collection(GEO_NODES)
+        .find({ type: 'PIN_CODE', active: true, code: inSet(passed.flatMap((r) => r.pinCodes)) })
+        .toArray(),
+    ]);
+    const taken = new Set(existing.map((p) => p.sku));
+    const byCategory = new Map(categories.filter((c) => c.status !== 'INACTIVE').map((c) => [c.code, c]));
+    const byUnit = new Map(unitRows.filter((u) => u.isActive).map((u) => [u.code, u]));
+    const byPin = new Map(pins.map((n) => [n.code, n]));
+    const seen = new Set();
+    const valid = [];
+    for (const r of passed) {
+      const refuse = (field, code) => reject(r.line, field, code);
+      if (seen.has(r.sku)) {
+        refuse('sku', 'DUPLICATE_IN_FILE');
+        continue;
+      }
+      seen.add(r.sku);
+      if (taken.has(r.sku)) refuse('sku', 'SKU_IN_USE');
+      else if (!byCategory.has(r.categoryCode)) refuse('categoryCode', 'CATEGORY_NOT_FOUND');
+      else if (!byUnit.has(r.unitCode)) refuse('unitCode', 'UNIT_NOT_FOUND');
+      else if (!r.pinCodes.every((p) => byPin.has(p))) refuse('pinCodes', 'PIN_CODE_NOT_FOUND_OR_INACTIVE');
+      else {
+        const spec = {
+          ...r.body,
+          categoryId: String(byCategory.get(r.categoryCode)._id),
+          unitId: String(byUnit.get(r.unitCode)._id),
+          serviceability: { ...r.body.serviceability, pinCodeIds: r.pinCodes.map((p) => String(byPin.get(p)._id)) },
+        };
+        // the same rules the product form is held to
+        const checkedSpec = productRules.checkProduct(spec);
+        if (!checkedSpec.ok) refuse(checkedSpec.field, checkedSpec.reason);
+        else valid.push({ line: r.line, sku: r.sku, spec });
+      }
     }
     return valid;
   }
@@ -302,9 +358,11 @@ export function createImportService({ client, db, storage, inventory, priceRules
         if (body_.length === 0) return failFile('NO_ROWS');
         if (body_.length > OPENING_STOCK_MAX_ROWS) return failFile('TOO_MANY_ROWS');
         const isPrices = claimed.importType === 'PRICES';
-        const mapped = isPrices
-          ? checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS)
-          : checkMapping(body.mapping, head.cells);
+        const isProducts = claimed.importType === 'PRODUCTS';
+        let mapped;
+        if (isPrices) mapped = checkMapping(body.mapping, head.cells, PRICE_FIELDS, PRICE_REQUIRED_FIELDS);
+        else if (isProducts) mapped = checkMapping(body.mapping, head.cells, PRODUCT_FIELDS, PRODUCT_REQUIRED_FIELDS);
+        else mapped = checkMapping(body.mapping, head.cells);
         if (!mapped.ok) {
           await finish({ status: claimed.status === 'VALIDATING' ? job.status : 'UPLOADED' });
           throw validation(mapped.errors);
@@ -315,11 +373,16 @@ export function createImportService({ client, db, storage, inventory, priceRules
           rejected += 1;
           if (errors.length < MAX_ERRORS) errors.push({ line, field, code });
         };
-        const read = isPrices ? readPriceRow : readRow;
+        let read = readRow;
+        if (isPrices) read = readPriceRow;
+        else if (isProducts) read = readProductRow;
         const rowTexts = body_.map((r) => ({ line: r.line, ...read(r.cells, mapped.columns) }));
         let valid = [];
         if (isPrices) {
           valid = await checkPrices(rowTexts, reject);
+          errors.sort((x, y) => x.line - y.line);
+        } else if (isProducts) {
+          valid = await checkProducts(rowTexts, reject);
           errors.sort((x, y) => x.line - y.line);
         } else {
           const skus = [...new Set(rowTexts.map((r) => r.sku).filter(Boolean))];
@@ -409,18 +472,29 @@ export function createImportService({ client, db, storage, inventory, priceRules
         { returnDocument: 'after' },
       );
       if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
-      const label = job.importType === 'PRICES' ? 'Price import' : 'Opening stock import';
+      const label = { PRICES: 'Price import', PRODUCTS: 'Product import' }[job.importType] ?? 'Opening stock import';
       const reason = body.reason?.trim() ?? `${label} ${job._id}`;
       const errors = [...(job.errors ?? [])];
       let committed = 0;
       let rejected = job.rejectedRows ?? 0;
       try {
         const isPrices = claimed.importType === 'PRICES';
+        const isProducts = claimed.importType === 'PRODUCTS';
+        const posted = new Set(claimed.postedSkus ?? []);
         for (const r of claimed.rows) {
           const key = `imp-${job._id}-${r.line}`;
           try {
             if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
-            else
+            else if (isProducts) {
+              if (!posted.has(r.sku))
+                await productService.create({
+                  body: r.spec,
+                  actor,
+                  ip,
+                  requestId,
+                  within: (session) => jobs.updateOne({ _id: job._id }, { $push: { postedSkus: r.sku } }, { session }),
+                });
+            } else
               await inventory.openingBalance({
                 body: {
                   productId: r.productId,
@@ -443,7 +517,7 @@ export function createImportService({ client, db, storage, inventory, priceRules
             // a blocked publish carries its reason; the code alone would not say what to fix
             const code = err.meta?.errors?.[0]?.message;
             if (errors.length < MAX_ERRORS)
-              errors.push({ line: r.line, field: isPrices ? 'price' : 'sku', code: isPrices && code ? code : err.code });
+              errors.push({ line: r.line, field: isPrices ? 'price' : 'sku', code: (isPrices || isProducts) && code ? code : err.code });
           }
         }
         const done = await jobs.findOneAndUpdate(

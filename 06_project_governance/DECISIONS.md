@@ -847,3 +847,11 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Not built.** SLA compliance (no ticket policy is published, PRD 18.3); Excel export of this report.
 
+## D-0263 — Product import from CSV (2026-12-22)
+
+**Gap.** PRD 19.1 asks for product imports; the type was declared and refused.
+
+**Decision (mine).** `PRODUCTS` imports are built on the same three steps as prices: one row is one new product, always a draft, held to the same rules as the product form. Nothing is assumed: an empty tax code, GST rate, customer type list or PIN list stays empty, which blocks publishing until filled. Existing products are never changed. Description at most 1,000 characters per language; no variants or pictures in the file. The SKU of each created product is recorded on the job in the same transaction, so a repeated commit neither duplicates nor reports it as failed. Columns are described in `docs/IMPORT_TEMPLATES.md`.
+
+**Not built.** Customer import (needs e-mail activation), user and ledger imports, XLSX (D-0102 item 2), batch rollback.
+

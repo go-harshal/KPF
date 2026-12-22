@@ -413,6 +413,87 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal((await validate(next.id, map)).json.data.errors[0].code, 'PRICE_WINDOW_OVERLAP');
   });
 
+  test('a product file is checked row by row, then each passing row becomes one draft product, once (D-0263)', async () => {
+    const raw = (name, doc) => ctx.db.collection(name).insertOne(doc, { bypassDocumentValidation: true });
+    await raw('categories', { code: 'EGGS', name: bi('Eggs'), status: 'PUBLISHED' });
+    await raw('categories', { code: 'OLD', name: bi('Old'), status: 'INACTIVE' });
+    await raw('geoNodes', { type: 'PIN_CODE', code: '990077', name: bi('Pin'), active: true, parentId: new ObjectId() });
+    const head =
+      'sku,name_en,name_hi,category_code,unit_code,visibility,customer_types,pin_codes,tax_code,gst_percent,description_en,description_hi';
+    const rows = [
+      'new-eggs,Brown eggs,भूरे अंडे,eggs,tray,,trader; shop owner,990077,0407,0,Fresh,ताज़े', // 2
+      'NEW-HEN,Hen,मुर्गी,EGGS,KG,HIDDEN,,,,,,', // 3
+      'NEW-HEN,Hen again,मुर्गी,EGGS,KG,,,,,,,', // 4
+      'EGG-TRAY,Taken,लिया,EGGS,TRAY,,,,,,,', // 5
+      'X-1,No category,कोई,OLD,TRAY,,,,,,,', // 6
+      'X-2,No unit,कोई,EGGS,BOX,,,,,,,', // 7
+      'X-3,No pin,कोई,EGGS,TRAY,,,990078,,,,', // 8
+      'X-4,Bad type,कोई,EGGS,TRAY,,WHOLESALER,,,,,', // 9
+      'X-5,Bad rate,कोई,EGGS,TRAY,,,,,101,,', // 10
+      'X-6,One language,कोई,EGGS,TRAY,,,,,,Only English,', // 11
+      'X-7,,,EGGS,TRAY,,,,,,,', // 12
+    ];
+    const f = await file(`${head}\n${rows.join('\n')}\n`);
+    const made = await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRODUCTS', fileAssetId: f }, headers: idem() });
+    assert.equal(made.status, 202, JSON.stringify(made.json));
+    const id = made.json.data.id;
+    const mapping = Object.fromEntries([
+      ['sku', 'sku'],
+      ['nameEn', 'name_en'],
+      ['nameHi', 'name_hi'],
+      ['categoryCode', 'category_code'],
+      ['unitCode', 'unit_code'],
+      ['visibility', 'visibility'],
+      ['customerTypes', 'customer_types'],
+      ['pinCodes', 'pin_codes'],
+      ['taxCode', 'tax_code'],
+      ['gstPercent', 'gst_percent'],
+      ['descriptionEn', 'description_en'],
+      ['descriptionHi', 'description_hi'],
+    ]);
+    const count = () => ctx.db.collection('products').countDocuments({});
+    const before = await count();
+    const v = (await validate(id, { mapping })).json.data;
+    assert.equal(v.status, 'VALIDATED', JSON.stringify(v));
+    assert.deepEqual([v.rowCount, v.validRows, v.rejectedRows], [11, 2, 9]);
+    assert.deepEqual(Object.fromEntries(v.errors.map((e) => [e.line, e.code])), {
+      4: 'DUPLICATE_IN_FILE',
+      5: 'SKU_IN_USE',
+      6: 'CATEGORY_NOT_FOUND',
+      7: 'UNIT_NOT_FOUND',
+      8: 'PIN_CODE_NOT_FOUND_OR_INACTIVE',
+      9: 'CUSTOMER_TYPES_NOT_VALID',
+      10: 'RATE_RANGE',
+      11: 'NAME_BOTH_LANGUAGES',
+      12: 'FIELD_REQUIRED',
+    });
+    assert.equal(await count(), before, 'validation created nothing');
+    const body = { validationToken: v.validationToken, confirmed: true };
+    const done = await commit(id, body);
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    assert.deepEqual([done.json.data.committedRows, done.json.data.rejectedRows], [2, 9]);
+    assert.equal(await count(), before + 2);
+    const eggs = await ctx.db.collection('products').findOne({ sku: 'NEW-EGGS' });
+    assert.deepEqual(
+      [eggs.status, eggs.unitCode, eggs.gstRateBps, eggs.taxCode, eggs.serviceability.customerTypes, eggs.serviceability.pinCodeIds.length],
+      ['DRAFT', 'TRAY', 0, '0407', ['TRADER', 'SHOP_OWNER'], 1],
+    );
+    const hen = await ctx.db.collection('products').findOne({ sku: 'NEW-HEN' });
+    assert.deepEqual([hen.visibility, hen.gstRateBps, hen.taxCode, hen.serviceability.customerTypes], ['HIDDEN', null, null, []]);
+    assert.equal((await commit(id, body)).json.data.committedRows, 2, 'a retry answers the same');
+    // a commit that stopped half way is run again: what was already created is not reported as a failure
+    await ctx.db
+      .collection('importJobs')
+      .updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { status: 'VALIDATED', tokenHash: crypto.createHash('sha256').update(v.validationToken).digest('hex') } },
+      );
+    const replay = await commit(id, body);
+    assert.equal(replay.status, 200, JSON.stringify(replay.json));
+    assert.deepEqual([replay.json.data.committedRows, replay.json.data.rejectedRows], [2, 9]);
+    assert.equal(await count(), before + 2);
+  });
+
   test('the job list shows the newest first and pages', async () => {
     const page1 = await call('GET', '/admin/imports?limit=2', { token: SA() });
     assert.equal(page1.status, 200, JSON.stringify(page1.json));

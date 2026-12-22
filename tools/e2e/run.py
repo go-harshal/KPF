@@ -255,6 +255,21 @@ def price_import(page, watch, state):
     page.wait_for_selector('text=The prices were published.')
     watch.problems = [p for p in watch.problems if '403' not in p]
     expect_clean(page, watch, 'price import')
+    product_import(page, watch, state)
+
+def product_import(page, watch, state):
+    page.goto(f'{WEB}/portal/data'); settle(page)
+    page.get_by_label('What the file holds').select_option('PRODUCTS')
+    text = 'sku,name_en,name_hi,category_code,unit_code\r\nEGG-LOOSE,Loose eggs,खुले अंडे,EGGS,KG\r\n'
+    page.set_input_files('main input[type=file]', files=[{'name': 'products.csv', 'mimeType': 'text/csv', 'buffer': text.encode()}])
+    button(page, 'Upload and check the file')
+    page.wait_for_selector('text=1 rows read: 1 can be posted')
+    page.get_by_label(re.compile('^I have read the result')).check()
+    button(page, 'Post 1 rows')
+    step_up(page, state)
+    page.wait_for_selector('text=The products were created as drafts.')
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'product import')
 
 def content(page, watch):
     """Placeholder Terms, Privacy Notice and contact text, so sign-up can be tried. NOT the business's text."""

@@ -1,10 +1,10 @@
-// Import jobs (D-0186; PRD 19.1). A job reads one uploaded CSV file. Only opening stock can be imported today.
+// Import jobs (D-0186; PRD 19.1). A job reads one uploaded CSV file. Opening stock, prices and products can be imported.
 const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 
 export const IMPORT_JOBS = 'importJobs';
 export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK']);
-export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK']);
+export const IMPORT_TYPES_BUILT = Object.freeze(['PRICES', 'OPENING_STOCK', 'PRODUCTS']);
 export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'FAILED']);
 
 export const importJobsSpec = Object.freeze({
@@ -26,6 +26,8 @@ export const importJobsSpec = Object.freeze({
         errors: bson('array', { maxItems: 100 }),
         // the rows that passed validation (at most OPENING_STOCK_MAX_ROWS), posted by the commit
         rows: bson('array', { maxItems: 600 }),
+        // products already created by the commit, so a repeated commit does not report them as failures
+        postedSkus: bson('array', { maxItems: 600 }),
         tokenHash: nullable('string', { maxLength: 64 }),
         validatedAt: nullable('date'),
         lockUntil: nullable('date'),

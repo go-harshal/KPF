@@ -735,8 +735,10 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0259 (2026-12-22).** Masking of personal details for Assistant Managers; settings response shape fixed. Contract draft.65. CI run 51039675645 passed.
 
-**D-0260 (2026-12-22).** Sales reports by product, category, customer, District, Taluka, Marketing member and manager. Contract draft.66. CI result pending.
+**D-0260 (2026-12-22).** Sales reports by product, category, customer, District, Taluka, Marketing member and manager. Contract draft.66. CI run 51041928426 passed.
 
-**D-0261 (2026-12-22).** Files on support tickets: portal view and upload, photos from the customer app. Contract draft.67. CI result pending.
+**D-0261 (2026-12-22).** Files on support tickets: portal view and upload, photos from the customer app. Contract draft.67. CI run 51044020910 passed.
 
 **D-0262 (2026-12-22).** Support ticket report in the portal. Contract draft.68, 266 operations. CI result pending.
+
+**D-0263 (2026-12-22).** Product import from CSV, and a column guide for all import files. CI result pending.

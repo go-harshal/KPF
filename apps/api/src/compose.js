@@ -169,7 +169,15 @@ export function buildApp({
   const notificationService = createNotificationService({ db, clock });
   const notificationConfigService = createNotificationConfigService({ db, clock });
   const exportService = createExportService({ client, db, storage, dashboard: dashboardService, clock });
-  const importService = createImportService({ client, db, storage, inventory, priceRules: priceRuleService, clock });
+  const importService = createImportService({
+    client,
+    db,
+    storage,
+    inventory,
+    priceRules: priceRuleService,
+    productService,
+    clock,
+  });
   const assetRead = createAssetReadService({ db, storage, adService });
   const offerService = createOfferService({ db, clock });
   const favourites = createFavouriteService({ db, clock });

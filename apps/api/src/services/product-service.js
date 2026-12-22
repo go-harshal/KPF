@@ -195,7 +195,8 @@ export function createProductService({ client, db, clock = () => new Date() }) {
       return { status: 200, data: toProductResource(p), version: p.version };
     },
 
-    async create({ body, actor, ip, requestId }) {
+    // `within(session)` lets a caller record something in the same transaction as the new product (the product import).
+    async create({ body, actor, ip, requestId, within }) {
       const v = checked(rules.checkProduct(body));
       return runInTransaction(client, async (session) => {
         const unit = await linksOf(v, session);
@@ -216,6 +217,7 @@ export function createProductService({ client, db, clock = () => new Date() }) {
           duplicate(err);
         }
         await audit('catalogue.product.create', doc._id, null, snap(doc), actor, null, { ip, requestId }, session);
+        if (within) await within(session);
         return { status: 201, data: toProductResource(doc), version: 1 };
       });
     },

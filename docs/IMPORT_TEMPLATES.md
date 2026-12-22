@@ -1,0 +1,54 @@
+# Import files: what each column means (PRD 19.1)
+
+In the web app: Imports and exports > Import from a file. Super Admin only. Download the empty template there.
+
+All files: CSV saved as UTF-8, headings on the first line, at most 500 data rows, at most 10 MB. You say which column is which, then
+"Upload and check the file" writes nothing and lists every row that would be refused. Only the rows that passed are posted, after you
+tick the box and enter your authenticator code. There is no batch undo.
+
+## Products (creates drafts; publish each one from the Products page)
+
+| Column | Needed | What to write |
+|---|---|---|
+| sku | yes | Product code: 2 to 64 of A-Z, 0-9, hyphen, underscore. Must not exist yet |
+| name_en, name_hi | yes | Name in English and in Hindi |
+| category_code | yes | Code of a category that exists (Categories page) |
+| unit_code | yes | Code of an active unit (Units page) |
+| visibility | no | VISIBLE (used when empty) or HIDDEN |
+| customer_types | no | TRADER, RESTAURANT, SHOP_OWNER, CUSTOMER, separated by `;` |
+| pin_codes | no | 6-digit PIN codes already in the area list, separated by `;` |
+| tax_code | no | HSN code from your accountant |
+| gst_percent | no | 0 to 100, from your accountant |
+| description_en, description_hi | no | Both or neither; at most 1,000 characters each |
+
+A product cannot be published until it has a tax code, a GST rate, at least one customer type and at least one PIN code, and its
+category is published. Variants and pictures are added on the product page.
+
+## Prices (published as soon as they are posted; customers are charged them)
+
+| Column | Needed | What to write |
+|---|---|---|
+| sku | yes | An existing product |
+| variant_code | no | Needed when the price is for one variant |
+| customer_type | yes | TRADER, RESTAURANT, SHOP_OWNER or CUSTOMER |
+| pin_code | yes | A PIN code the product serves |
+| pricing_class | no | Code of an active pricing class |
+| price | yes | Rupees including GST, such as 182 or 182.50; no commas |
+| min_quantity, max_quantity | no | For quantity slabs: one row per slab; only the last may have no maximum |
+| effective_from | no | YYYY-MM-DD; empty means now |
+
+The product must already have a GST rate. An existing published price for the same time must be ended first.
+
+## Opening stock (once per product or variant)
+
+| Column | Needed | What to write |
+|---|---|---|
+| sku | yes | An existing product |
+| variant_code | if the product has variants | The variant code |
+| quantity | yes | Above zero, with no more decimals than the unit allows |
+
+The farm location must be marked validated first (Inventory page).
+
+## Not built
+
+Imports of customers, users, customer ledgers and supplier opening balances; XLSX files.
