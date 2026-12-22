@@ -12,6 +12,8 @@ import { buildXlsx } from '../reports/xlsx.js';
 import { indiaDay } from './ledger-service.js';
 import { StorageError } from '../uploads/storage.js';
 import { maskIp } from './audit-read-service.js';
+import { createBookService } from './book-service.js';
+import { createLedgerService } from './ledger-service.js';
 
 export const EXPORT_TTL_MS = 15 * 60 * 1000;
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -41,7 +43,16 @@ const validation = (path, message) =>
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => new Date(d).toISOString();
 
-export function createExportService({ client, db, storage, dashboard, ledger, books, clock = () => new Date() }) {
+export function createExportService({
+  client,
+  db,
+  storage,
+  dashboard,
+  clock = () => new Date(),
+  // Built here unless given, so the worker (which does the building) cannot be left without one.
+  ledger = createLedgerService({ client, db, clock }),
+  books = createBookService({ client, db, clock }),
+}) {
   const jobs = db.collection(EXPORT_JOBS);
 
   const audit = (action, job, actor, { ip, requestId }, after = null) =>

@@ -66,6 +66,7 @@ portal cash-ready
 app collect
 app statement
 portal statements
+portal books
 portal tour
 portal offers
 app support

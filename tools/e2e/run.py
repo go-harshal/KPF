@@ -705,6 +705,35 @@ def statements(page, watch, state):
     watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
     expect_clean(page, watch, 'customer statement')
 
+def books(page, watch, state):
+    """A bank statement is added with its opening balance, and the cash statement shows the counter cash by itself (D-0290)."""
+    page.goto(f'{WEB}/portal/books'); settle(page)
+    button(page, 'Add a statement')
+    page.get_by_label('Name', exact=True).fill('E2E current account')
+    page.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('main >> text=Saved.', timeout=15000)
+    row = page.get_by_role('row', name=re.compile('E2E current account'))
+    row.get_by_role('button', name='Open statement').click(); settle(page)
+    button(page, 'Add an entry')
+    entry = page.locator('form[aria-labelledby=bk-form-h]')
+    entry.locator('select').first.select_option('OPENING_BALANCE')
+    entry.get_by_label('Amount').fill('2500')
+    entry.get_by_label('Date').fill('2026-04-01')
+    entry.get_by_label('What it was for').fill('balance brought forward')
+    entry.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    page.wait_for_selector('main >> text=₹2,500.00 held', timeout=15000)
+    page.get_by_role('row', name=re.compile('^Cash')).get_by_role('button', name='Open statement').click()
+    page.wait_for_selector('main >> text=Counter cash received', timeout=15000)
+    with page.expect_download(timeout=90000) as got:
+        page.get_by_role('button', name='Download as Excel').click()
+        page.wait_for_timeout(4000)
+        step_up(page, state)
+    assert got.value.suggested_filename.endswith('.xlsx'), got.value.suggested_filename
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
+    expect_clean(page, watch, 'business statements')
+
 def wait_for_price(state):
     """The price rule made by `money` starts a little in the future; an order can be priced only after that."""
     time.sleep(max(0, state.get('priceStarts', 0) + 2 - time.time()))
@@ -955,6 +984,8 @@ def main(step):
                 cash_ready(page, watch, state)
             if step == 'statements':
                 statements(page, watch, state)
+            if step == 'books':
+                books(page, watch, state)
             if step == 'live':
                 go_live(page, watch)
             if step == 'money':

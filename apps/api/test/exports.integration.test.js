@@ -12,8 +12,6 @@ import { appendAuditEvent } from '../src/db/audit.js';
 import { createFileStorage } from '../src/uploads/storage.js';
 import { createExportService } from '../src/services/export-service.js';
 import { createDashboardService } from '../src/services/dashboard-service.js';
-import { createLedgerService } from '../src/services/ledger-service.js';
-import { createBookService } from '../src/services/book-service.js';
 import { totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
@@ -203,14 +201,13 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     pinAcode = '888001';
   });
   const storage = createFileStorage({ rootDir: path.join(os.tmpdir(), 'kpf-assets-dev') });
+  // Built with exactly what worker/run.js passes.
   const worker = () =>
     createExportService({
       client: ctx.client,
       db: ctx.db,
       storage,
       dashboard: createDashboardService({ db: ctx.db }),
-      ledger: createLedgerService({ client: null, db: ctx.db }),
-      books: createBookService({ client: null, db: ctx.db }),
     });
   const idem = () => ({ 'Idempotency-Key': `idem-${rand(10)}` });
   const jobs = () => ctx.db.collection('exportJobs');
