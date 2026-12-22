@@ -207,7 +207,8 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
 
     // GET /me
     async me({ user }) {
-      if (user.principalType === 'MANAGEMENT') return { status: 200, data: (await resourcesFor([user]))[0] };
+      const language = user.language === 'en' || user.language === 'hi' ? { preferredLanguage: user.language } : {};
+      if (user.principalType === 'MANAGEMENT') return { status: 200, data: { ...(await resourcesFor([user]))[0], ...language } };
       const profile = await profiles.findOne({ userId: user._id });
       const data = {
         id: String(user._id),
@@ -220,7 +221,13 @@ export function createUserAdminService({ client, db, clock = () => new Date(), a
       };
       const masked = onboardingRules.maskMobile(user.mobile);
       if (masked) data.mobileMasked = masked;
-      return { status: 200, data };
+      return { status: 200, data: { ...data, ...language } };
+    },
+
+    // PUT /me/language (D-0249). A preference of the person's own: no audit event, and the account's version stays as it is.
+    async setLanguage({ user, language }) {
+      await users.updateOne({ _id: user._id }, { $set: { language } });
+      return { status: 200, data: { language } };
     },
 
     // GET /admin/users?role=&status=&pinCodeId=&limit=&cursor=

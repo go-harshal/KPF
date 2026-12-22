@@ -398,6 +398,25 @@ describe('accounts, sessions, MFA, bank number and purge on a real replica set',
       return r.json.data.accessToken;
     };
 
+    test('the chosen language is saved to the account and comes back on another device; the version stays; only en and hi', async () => {
+      const a = await register();
+      const other = await register();
+      const phone = await signIn(a, 'phone-1');
+      const before = await users().findOne({ email: a.email });
+      for (const body of [{ language: 'fr' }, {}, { language: 'hi', userId: 'x' }])
+        assert.equal((await call('PUT', '/me/language', { token: phone, body })).status, 422, JSON.stringify(body));
+      assert.equal((await call('PUT', '/me/language', { body: { language: 'hi' } })).status, 401);
+      const saved = await call('PUT', '/me/language', { token: phone, body: { language: 'hi' } });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+      assert.deepEqual(saved.json.data, { language: 'hi' });
+      const second = await call('POST', '/auth/login', { body: { identifier: a.email, password: PASSWORD, deviceName: 'phone-2' } });
+      assert.equal(second.json.data.user.preferredLanguage, 'hi');
+      assert.equal((await call('GET', '/me', { token: second.json.data.accessToken })).json.data.preferredLanguage, 'hi');
+      const after = await users().findOne({ email: a.email });
+      assert.equal(after.version, before.version);
+      assert.equal((await users().findOne({ email: other.email })).language, before.language, 'nobody else changes');
+    });
+
     test('a person lists only their own sessions, the calling one is marked, and no secret is shown', async () => {
       const mine = await register();
       const theirs = await register();

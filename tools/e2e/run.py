@@ -313,6 +313,16 @@ def account(page, watch, state):
     step_up(page, state)
     page.wait_for_selector('text=The file was saved to your device.', timeout=30000)
     expect_clean(page, watch, 'audit log export')
+    page.goto(f'{WEB}/portal/tickets'); settle(page)
+    language = page.locator('.prefs select').first
+    with page.expect_response(lambda r: r.url.endswith('/bff/api/me/language') and r.request.method == 'PUT') as saved:
+        language.select_option('hi')
+    assert saved.value.status == 200, saved.value.status
+    page.wait_for_selector('.shell[lang=hi]')
+    with page.expect_response(lambda r: r.url.endswith('/bff/api/me/language') and r.request.method == 'PUT'):
+        page.locator('.prefs select').first.select_option('en')
+    page.wait_for_selector('.shell[lang=en]')
+    expect_clean(page, watch, 'account language')
     page.get_by_role('link', name='Signed-in devices').click()
     page.wait_for_selector('text=This device'); settle(page)
     expect_clean(page, watch, 'signed-in devices')

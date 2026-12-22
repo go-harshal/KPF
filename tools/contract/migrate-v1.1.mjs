@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.59';
+d.info.version = '1.1.0-draft.60';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -2044,6 +2044,36 @@ d.paths['/admin/tickets/{id}/reopen'].post.description =
 note(
   'N22 draft.29: ticket create operations lose stray query parameters and gain Idempotency-Key; admin detail returns the thread; operations describe the decided behaviour (D-0130)',
 );
+// ---------------------------------------------------------------- draft.60: the language a person chose follows the account (PRD 17.3; D-0249)
+// An account's language was only set when a customer registered; nothing could change it or give it back to another device.
+defs({
+  MeLanguageRequest: {
+    type: 'object',
+    required: ['language'],
+    properties: { language: { type: 'string', enum: ['en', 'hi'] } },
+    additionalProperties: false,
+  },
+  MeLanguageResult: {
+    type: 'object',
+    required: ['language'],
+    properties: { language: { type: 'string', enum: ['en', 'hi'] } },
+    additionalProperties: false,
+  },
+});
+envelope('MeLanguageResult');
+add({
+  method: 'put',
+  path: '/me/language',
+  id: 'put_me_language',
+  tag: 'Identity',
+  summary: "Set the signed-in person's own language",
+  desc: "Any signed-in customer or staff member, for their own account only. The choice is returned as preferredLanguage by sign-in and GET /me, so another device can use it, and messages to the person are written in it. It does not change the account's version. Staff sessions send the CSRF header as for any other write.",
+  sec: 'cust',
+  req: 'MeLanguageRequest',
+  res: 'MeLanguageResult',
+});
+d.paths['/me/language'].put.security = [{ bearerAuth: [] }, { adminSession: [] }];
+note('N49 draft.60: PUT /me/language; UserResource.preferredLanguage (D-0249)');
 // ---------------------------------------------------------------- draft.59: allowed types and pricing class after approval (PRD 7.5, 10.1; D-0245)
 // Both could only be set while approving a registration. PRD 7.5 gives the Super Admin the account's allowed types afterwards too.
 defs({
@@ -2579,6 +2609,12 @@ defs({
   },
 });
 Object.assign(S.UserResource.properties, {
+  preferredLanguage: {
+    type: 'string',
+    enum: ['en', 'hi'],
+    description:
+      'Only for the signed-in person, in sign-in answers and GET /me: the language saved on the account. Absent when none was saved.',
+  },
   mfaRequired: {
     type: 'boolean',
     description:
@@ -3744,7 +3780,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.59:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.60:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

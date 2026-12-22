@@ -27,7 +27,7 @@ export default async function PortalLayout({ children }) {
       <header className="shell__bar">
         <strong className="shell__brand">{t.appName}</strong>
         <InboxBell lang={lang} />
-        <Preferences lang={lang} />
+        <Preferences lang={lang} signedIn />
         <span className="shell__who">
           {user.fullName || user.email}{' '}
           <span className="status status--info">{t[`role_${user.managementRole}`] ?? user.managementRole}</span>

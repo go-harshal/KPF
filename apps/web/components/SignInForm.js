@@ -4,8 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { apiSend } from '../lib/api-client.js';
 import { browserName } from '../lib/browser-name.js';
 import { errorKey, messages } from '../lib/i18n.js';
+import { languageAfterSignIn, setLanguageCookie, takePick } from '../lib/lang-choice.js';
 
 async function post(path, body) {
   try {
@@ -55,6 +57,9 @@ export default function SignInForm({ lang }) {
       router.replace('/setup/authenticator');
       return;
     }
+    const next = languageAfterSignIn({ picked: takePick(), current: lang, saved: result?.session?.user?.preferredLanguage });
+    if (next.apply) setLanguageCookie(next.apply);
+    if (next.save) apiSend('PUT', '/me/language', { language: next.save });
     router.replace('/portal');
     router.refresh();
   }

@@ -739,3 +739,12 @@ PRD 19.2: the Super Admin can view and export audit logs. `POST /admin/audit-eve
 - Asking for an export is itself recorded in the audit log.
 - The portal offers it on the data centre screen beside the sales reports. The screen has no person filter.
 
+## D-0249 — The chosen language follows the account (2026-12-22)
+
+PRD 17.3: the chosen language persists per account across devices. Until now it was only recorded at registration.
+- `PUT /me/language` (contract draft.60, N49) for customers and staff, own account only. Sign-in and `GET /me` return
+  `preferredLanguage`. No audit event; the account version does not change. E-mails to the person use the same field.
+- App: on sign-in the saved language is applied; a language tapped on the phone before signing in wins and is saved. Taps while
+  signed in are saved. A failed save is silent and the next tap tries again.
+- Portal: the same rule.
+

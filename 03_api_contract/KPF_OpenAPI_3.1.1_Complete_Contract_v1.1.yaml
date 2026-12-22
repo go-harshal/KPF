@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.59
+  version: 1.1.0-draft.60
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.59:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.60:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -18264,6 +18264,51 @@ paths:
       x-authz-level: configure
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /me/language:
+    put:
+      tags:
+        - Identity
+      operationId: put_me_language
+      summary: Set the signed-in person's own language
+      description: Any signed-in customer or staff member, for their own account only. The choice is returned as preferredLanguage by sign-in and GET /me, so another device can use it, and messages to the person are written in it. It does not change the account's version. Staff sessions send the CSRF header as for any other write.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeLanguageResultEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security:
+        - bearerAuth: []
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeLanguageRequest"
+      x-permission-action: self:language:update
+      x-record-scope: customer-owned
+      x-authz-kind: self
+      x-authz-principals:
+        - management
+        - customer
   /admin/customers/{id}/classification:
     put:
       tags:
@@ -21564,6 +21609,12 @@ components:
           format: date-time
         version:
           type: integer
+        preferredLanguage:
+          type: string
+          enum:
+            - en
+            - hi
+          description: "Only for the signed-in person, in sign-in answers and GET /me: the language saved on the account. Absent when none was saved."
         mfaRequired:
           type: boolean
           description: "Management users only, and only in the answers Super Admin gets from the staff list, one staff member, an edit, deactivate, reactivate and the switch itself. Absent for every other caller, in /me, and in the answers to inviting a staff member or sending a new link. True when the person must use two-step verification: always for SUPER_ADMIN and GENERAL_MANAGER, and for ASSISTANT_MANAGER and MARKETING when Super Admin switched it on."
@@ -26372,6 +26423,39 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/InventoryLocationResource"
+        requestId:
+          type: string
+      additionalProperties: false
+    MeLanguageRequest:
+      type: object
+      required:
+        - language
+      properties:
+        language:
+          type: string
+          enum:
+            - en
+            - hi
+      additionalProperties: false
+    MeLanguageResult:
+      type: object
+      required:
+        - language
+      properties:
+        language:
+          type: string
+          enum:
+            - en
+            - hi
+      additionalProperties: false
+    MeLanguageResultEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/MeLanguageResult"
         requestId:
           type: string
       additionalProperties: false

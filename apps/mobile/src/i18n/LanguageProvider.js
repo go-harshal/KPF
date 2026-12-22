@@ -26,6 +26,7 @@ export function PreferencesProvider({ children, initial }) {
       theme: 'system',
       loaded: false,
       chose: false,
+      picks: 0,
     },
   );
 
@@ -51,13 +52,27 @@ export function PreferencesProvider({ children, initial }) {
     };
   }, [initial]);
 
-  const { language, theme, loaded } = state;
+  const { language, theme, loaded, picks = 0 } = state;
   useEffect(() => {
     if (loaded) prefsStore.save({ language, theme });
   }, [language, theme, loaded]);
 
   const setLanguage = useCallback(
-    next => setState(s => ({ ...s, language: next, chose: true })),
+    next =>
+      setState(s => ({
+        ...s,
+        language: next,
+        chose: true,
+        picks: (s.picks ?? 0) + 1,
+      })),
+    [],
+  );
+  // The language saved on the account: applied here, but it is not a choice made on this phone.
+  const adoptLanguage = useCallback(
+    next =>
+      setState(s =>
+        next === 'en' || next === 'hi' ? { ...s, language: next } : s,
+      ),
     [],
   );
   const setTheme = useCallback(
@@ -70,12 +85,14 @@ export function PreferencesProvider({ children, initial }) {
       language,
       theme,
       loaded,
+      picks,
       setLanguage,
+      adoptLanguage,
       setTheme,
       t: (key, params) => translate(language, key, params),
       reason: code => reasonText(language, code),
     }),
-    [language, theme, loaded, setLanguage, setTheme],
+    [language, theme, loaded, picks, setLanguage, adoptLanguage, setTheme],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

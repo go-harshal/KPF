@@ -2,11 +2,13 @@
 // Language and theme choice. Language is kept in a plain cookie (not secret). Theme is kept in the browser, applied as data-theme.
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { LANG_COOKIE, messages } from '../lib/i18n.js';
+import { apiSend } from '../lib/api-client.js';
+import { messages } from '../lib/i18n.js';
+import { notePick, setLanguageCookie } from '../lib/lang-choice.js';
 
 const THEME_KEY = 'kpf-theme';
 
-export default function Preferences({ lang }) {
+export default function Preferences({ lang, signedIn = false }) {
   const t = messages[lang];
   const router = useRouter();
   const themeSelect = useRef(null);
@@ -38,7 +40,10 @@ export default function Preferences({ lang }) {
   }
 
   function chooseLanguage(value) {
-    document.cookie = `${LANG_COOKIE}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    setLanguageCookie(value);
+    // Signed in: keep it with the account for other devices. Signed out: remember that it was chosen, for the sign-in that follows.
+    if (signedIn) apiSend('PUT', '/me/language', { language: value });
+    else notePick();
     router.refresh();
   }
 

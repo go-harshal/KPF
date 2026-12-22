@@ -88,6 +88,7 @@ export const OPERATIONS = Object.freeze({
     principals: ['anonymous', 'management', 'customer', 'handoff'],
   },
   get_me: { m: 'GET', p: '/me', kind: 'self', principals: ['management', 'customer'], gate: 'session', preMfa: true },
+  put_me_language: { m: 'PUT', p: '/me/language', kind: 'self', principals: ['management', 'customer'], gate: 'session' },
   get_me_sessions: { m: 'GET', p: '/me/sessions', kind: 'self', principals: ['management', 'customer'], gate: 'session', preMfa: true },
   delete_me_sessions_sessionId: {
     m: 'DELETE',

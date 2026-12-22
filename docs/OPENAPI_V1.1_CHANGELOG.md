@@ -319,3 +319,8 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 - New `PUT /admin/customers/{id}/classification` (Super Admin, recent second step): `approvedCustomerTypes`, `pricingClassId` (null removes
   it), `reason`, `expectedVersion`. 264 operations.
 
+
+## draft.60 (D-0249: the chosen language follows the account)
+
+- New `PUT /me/language` (`en` or `hi`), the signed-in person only, customers and staff. `UserResource.preferredLanguage` is returned by
+  sign-in and `GET /me` when saved. 265 operations.

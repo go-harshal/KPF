@@ -32,6 +32,7 @@ export function createUserAdminHandlers({ userAdmin, staffInvites }) {
   });
   return {
     get_me: { handle: async ({ user }) => userAdmin.me({ user }) },
+    put_me_language: { handle: async ({ req, user }) => userAdmin.setLanguage({ user, language: req.body.language }) },
     // Only Super Admin is shown whether a colleague has an authenticator set up (D-0190), so the service is told who is asking.
     get_admin_users: {
       handle: async ({ req, user }) => ({ status: 200, page: await userAdmin.list({ query: req.query, viewer: actorOf(user) }) }),

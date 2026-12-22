@@ -39,6 +39,7 @@ export function toUserResource(user) {
   const mm = maskMobile(user.mobile);
   if (mm) out.mobileMasked = mm;
   if (user.managementRole) out.managementRole = user.managementRole;
+  if (user.language === 'en' || user.language === 'hi') out.preferredLanguage = user.language;
   return out;
 }
 

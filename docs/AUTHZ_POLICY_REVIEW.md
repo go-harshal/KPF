@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 23, self 10, customer 54, management 172, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
+Operations by kind: public 23, self 11, customer 54, management 172, deprecated 1, handoff 4. Policy grants by basis: PRD 57, OWNER 28, PRD-INTERPRETED 6, INFERRED 6.
 
 ## 2. Policy table
 
@@ -325,6 +325,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_auth_admin_mfa_confirm | self |  | any session | step-up pre-MFA |
 | post_auth_admin_mfa_challenge | public |  | public |  |
 | get_me | self |  | any session | pre-MFA |
+| put_me_language | self |  | any session |  |
 | get_me_sessions | self |  | any session | pre-MFA |
 | delete_me_sessions_sessionId | self |  | any session | owned |
 | get_geo_states | public |  | public |  |

@@ -705,10 +705,12 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **D-0244 (2026-12-22).** Product availability label (PRD 9.3) built in the catalogue read and the app. CI run 51022278362 passed.
 
-**D-0245 (2026-12-22).** Super Admin can change an approved customer's types and pricing class. Contract draft.59 (264 operations). CI result pending.
+**D-0245 (2026-12-22).** Super Admin can change an approved customer's types and pricing class. Contract draft.59 (264 operations). CI run 51023457998 passed.
 
-**D-0246 (2026-12-22).** Signed-in devices page for staff in the portal. CI result pending.
+**D-0246 (2026-12-22).** Signed-in devices page for staff in the portal. CI run 51024098167 passed.
 
 **D-0247 (2026-12-22).** Staff can create a support ticket in the portal. CI result pending.
 
 **D-0248 (2026-12-22).** The Super Admin can export the audit log to Excel from the data centre screen. CI result pending.
+
+**D-0249 (2026-12-22).** The chosen language is saved to the account and follows it to other devices (app and portal). Contract draft.60 (265 operations). CI result pending.
