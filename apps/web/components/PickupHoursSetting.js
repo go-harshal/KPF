@@ -12,7 +12,7 @@ export default function PickupHoursSetting({ lang }) {
   const t = messages[lang];
   const { save, panel } = useSettingSave(lang);
   const [saved, setSaved] = useState(undefined); // undefined = loading, null = never saved, false = could not be read
-  const [note, setNote] = useState(''); // '' | saved | hours | changed | cancelled | failed
+  const [note, setNote] = useState(''); // '' | saved | hours | cutoff | changed | cancelled | failed
   const [busy, setBusy] = useState(false);
   const said = useRef(null);
 
@@ -35,8 +35,8 @@ export default function PickupHoursSetting({ lang }) {
   async function submit(e) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const checked = checkHoursForm({ opens: f.get('opens'), closes: f.get('closes') });
-    if (!checked.ok) return setNote('hours');
+    const checked = checkHoursForm({ opens: f.get('opens'), closes: f.get('closes'), sameDayCutoff: f.get('cutoff') });
+    if (!checked.ok) return setNote(checked.problem);
     setBusy(true);
     const res = await save(KEY, { value: checked.value }, saved?.etag);
     setBusy(false);
@@ -67,6 +67,10 @@ export default function PickupHoursSetting({ lang }) {
         <label>
           {t.pk_closes}
           <input name="closes" type="time" defaultValue={saved?.closes ?? '18:00'} />
+        </label>
+        <label>
+          {t.pk_cutoff}
+          <input name="cutoff" type="time" defaultValue={saved?.sameDayCutoff ?? ''} />
         </label>
         <button type="submit" disabled={busy} aria-disabled={busy}>
           {t.set_save}

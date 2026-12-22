@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.97
+  version: 1.1.0-draft.98
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.97:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.98:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -12369,7 +12369,7 @@ paths:
         - Settings
       operationId: patch_admin_settings_key
       summary: Update configurable settings
-      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2).'
+      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.'
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -28211,6 +28211,10 @@ components:
                   type: string
               additionalProperties: false
               description: The message for customers about those closures.
+            sameDayCutoff:
+              type: string
+              pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+              description: India time. An order placed after this time is not ready the same day. Absent until the Super Admin gives one.
           additionalProperties: false
         ticketCategories:
           type: array

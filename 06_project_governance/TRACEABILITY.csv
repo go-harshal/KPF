@@ -6,7 +6,7 @@ PRD-2.2,Intended business outcomes,PRD v2.0 §2.2,,,Information,Business outcome
 PRD-2.3,Measures,PRD v2.0 §2.3,,,Information,No numeric targets were supplied; the dashboard and sales reports give the figures.
 PRD-3,Business profile and operating context,PRD v2.0 §3,,,Information,Operating context.
 PRD-3.1,Farm and stock-location baseline,PRD v2.0 §3.1,,,Built,One central stock location; the physical farm and opening stock are for the owner to verify and load.
-PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. Same-day cut-off and advance-order window are not built: they conflict with there being no time slot (PRD 3.2). Owner decision needed.
+PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). No advance-order window: orders carry no requested date; owner decision needed.
 PRD-4,Release 1 scope,PRD v2.0 §4,,,Partial,See the rows below.
 PRD-4.1,Included,PRD v2.0 §4.1,,,Partial,"Online payment, invoices, refunds, and push, SMS and e-mail notification delivery are not built (credentials awaited)."
 PRD-4.2,Excluded from Release 1,PRD v2.0 §4.2,,,Built,The excluded items are not built.

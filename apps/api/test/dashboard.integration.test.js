@@ -505,6 +505,20 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
     assert.equal((await save('SUPER_ADMIN', { opens: '09:00', closes: '17:30' })).status, 200);
     assert.deepEqual((await read()).hours, { opens: '09:00', closes: '17:30' });
+    // PRD 3.2: the optional same-day cut-off (D-0320)
+    assert.equal((await read()).sameDayCutoff, undefined);
+    const held = await call('GET', '/admin/settings/PICKUP_HOURS', { token: as('SUPER_ADMIN') });
+    const next = (value, etag) =>
+      call('PATCH', '/admin/settings/PICKUP_HOURS', { token: as('SUPER_ADMIN'), body: { value }, headers: { 'If-Match': etag } });
+    const tag = held.headers.get('etag');
+    for (const sameDayCutoff of ['17:30', '23:00', '4pm', 16])
+      assert.equal((await next({ opens: '09:00', closes: '17:30', sameDayCutoff }, tag)).status, 422, String(sameDayCutoff));
+    const cut = await next({ opens: '09:00', closes: '17:30', sameDayCutoff: '15:00' }, tag);
+    assert.equal(cut.status, 200, JSON.stringify(cut.json));
+    assert.equal((await read()).sameDayCutoff, '15:00');
+    const none = await next({ opens: '09:00', closes: '17:30', sameDayCutoff: null }, cut.headers.get('etag'));
+    assert.equal(none.status, 200, JSON.stringify(none.json));
+    assert.equal((await read()).sameDayCutoff, undefined);
     await places.deleteMany({});
   });
 

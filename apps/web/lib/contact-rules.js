@@ -21,11 +21,13 @@ export function checkContactForm({ number, en, hi }) {
   return { ok: true, value: { number: digits, message } };
 }
 
-/** The collection hours form: two HH:MM times, the first earlier. */
-export function checkHoursForm({ opens, closes }) {
+/** The collection hours form: two HH:MM times, the first earlier, and an optional same-day cut-off before closing. */
+export function checkHoursForm({ opens, closes, sameDayCutoff = '' }) {
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
-  if (!time.test(opens ?? '') || !time.test(closes ?? '') || opens >= closes) return { ok: false };
-  return { ok: true, value: { opens, closes } };
+  if (!time.test(opens ?? '') || !time.test(closes ?? '') || opens >= closes) return { ok: false, problem: 'hours' };
+  if (!sameDayCutoff) return { ok: true, value: { opens, closes } };
+  if (!time.test(sameDayCutoff) || sameDayCutoff >= closes) return { ok: false, problem: 'cutoff' };
+  return { ok: true, value: { opens, closes, sameDayCutoff } };
 }
 
 /** The closure form: days as YYYY-MM-DD and one line per language. { ok, value } or { ok: false, problem: 'date' | 'message' }. */

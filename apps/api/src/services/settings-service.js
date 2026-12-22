@@ -108,10 +108,13 @@ const KEYS = Object.freeze({
   PICKUP_HOURS: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
     clean(value) {
-      if (Object.keys(value).sort().join() !== 'closes,opens') throw 'FIELDS_NOT_ALLOWED';
-      const { opens, closes } = value;
-      if (![opens, closes].every((v) => typeof v === 'string' && CLOCK_TIME.test(v)) || opens >= closes) throw 'HOURS_NOT_VALID';
-      return { opens, closes };
+      if (!['closes,opens', 'closes,opens,sameDayCutoff'].includes(Object.keys(value).sort().join())) throw 'FIELDS_NOT_ALLOWED';
+      const { opens, closes, sameDayCutoff = null } = value;
+      const time = (v) => typeof v === 'string' && CLOCK_TIME.test(v);
+      if (!time(opens) || !time(closes) || opens >= closes) throw 'HOURS_NOT_VALID';
+      // PRD 3.2: orders placed after this time are not ready the same day (D-0320). None until the Super Admin gives one.
+      if (sameDayCutoff !== null && (!time(sameDayCutoff) || sameDayCutoff >= closes)) throw 'CUTOFF_NOT_VALID';
+      return { opens, closes, ...(sameDayCutoff ? { sameDayCutoff } : {}) };
     },
   }),
   // PRD 3.2, 12.5: days the farm is closed, and the message shown with them (D-0256).
@@ -321,12 +324,13 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
         rows.findOne({ key: 'BRAND_COLOURS' }),
       ]);
       const palette = colours?.value.primary ? brandColours.brandPalette(colours.value) : null;
-      const { opens, closes } = hours?.value ?? DEFAULT_PICKUP_HOURS;
+      const { opens, closes, sameDayCutoff } = hours?.value ?? DEFAULT_PICKUP_HOURS;
       const today = indiaDay(clock());
       const closedOn = (closures?.value.dates ?? []).filter((d) => d >= today);
       const note = closures?.value.note;
       const pickup = {
         hours: { opens, closes },
+        ...(sameDayCutoff ? { sameDayCutoff } : {}),
         ...(place ? { place: { name: place.name, address: place.address } } : {}),
         ...(closedOn.length > 0 ? { closedOn } : {}),
         // the message belongs to the closures: it goes when the last of them has passed

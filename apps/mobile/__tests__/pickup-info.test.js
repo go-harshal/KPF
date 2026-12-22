@@ -47,6 +47,9 @@ test('the farm and the hours are shown; without a confirmed address only "the fa
   expect(full).toContain('Collection hours: 10:00 to 18:00');
   const bare = await show({ data: { whatsapp: null, pickup: { hours } } });
   expect(bare).toContain('The farm');
+  expect(bare).not.toContain('same day');
+  const cut = { data: { whatsapp: null, pickup: { hours, sameDayCutoff: '15:00' } } };
+  expect(await show(cut)).toContain('after 15:00 will not be ready the same day');
   const hindi = await show(
     { data: { whatsapp: null, pickup: { hours } } },
     'hi',

@@ -24,6 +24,9 @@ test('collection hours need two times with the first earlier', () => {
     { opens: '9:00', closes: '18:00' },
   ])
     assert.equal(checkHoursForm(bad).ok, false);
+  const hours = { opens: '09:00', closes: '18:00' };
+  assert.deepEqual(checkHoursForm({ ...hours, sameDayCutoff: '15:00' }).value, { ...hours, sameDayCutoff: '15:00' });
+  assert.deepEqual(checkHoursForm({ ...hours, sameDayCutoff: '18:00' }), { ok: false, problem: 'cutoff' });
 });
 
 test('closed days are sorted without repeats; a Hindi note needs an English one', () => {

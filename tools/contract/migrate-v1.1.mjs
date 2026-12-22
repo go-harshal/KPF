@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.97';
+d.info.version = '1.1.0-draft.98';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4800,6 +4800,15 @@ fileRead.responses['200'].content['application/pdf'] = fileRead.responses['200']
 fileRead.description +=
   ' A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download.';
 note('N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download');
+// ---------------------------------------------------------------- draft.98: same-day cut-off time (PRD 3.2; D-0320)
+S.AppContactResource.properties.pickup.properties.sameDayCutoff = {
+  type: 'string',
+  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+  description: 'India time. An order placed after this time is not ready the same day. Absent until the Super Admin gives one.',
+};
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.';
+note('N89 draft.98: optional same-day cut-off time on PICKUP_HOURS and GET /contact (D-0320)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -4817,7 +4826,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.97:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.98:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

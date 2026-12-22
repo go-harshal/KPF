@@ -785,3 +785,4 @@ P1-732,D-0319,Branding,Only the Super Admin sets the colours; /contact carries t
 P1-733,D-0319,Branding,The website writes only checked hex values into its nonce style,awaiting the CI run,unit,NOT RUN,apps/web/test/brand-theme.test.js
 P1-734,D-0319,Branding,The app lays the chosen colours over its light and dark palettes,awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/brand-theme.test.js
 P1-735,D-0319,Branding,"The portal saves colours, the website shows them under its content policy, and the built-in ones come back",awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-736,D-0320,Collection,"A same-day cut-off before closing time can be set and removed, and customers are told of it",awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js; apps/web/test/contact-rules.test.js; apps/mobile/__tests__/pickup-info.test.js

@@ -86,6 +86,7 @@ export const messages = {
     pk_title: 'Collect your order from',
     pk_farm: 'The farm',
     pk_hours: 'Collection hours: {opens} to {closes}',
+    pk_cutoff: 'An order placed after {time} will not be ready the same day.',
     pk_closed: 'The farm is closed on: {days}',
     pickupNote:
       'Orders are collected from the farm. This address is for your account only.',
@@ -782,6 +783,7 @@ export const messages = {
     pk_title: 'अपना ऑर्डर यहाँ से लें',
     pk_farm: 'फार्म',
     pk_hours: 'ऑर्डर लेने का समय: {opens} से {closes} तक',
+    pk_cutoff: '{time} के बाद दिया गया ऑर्डर उसी दिन तैयार नहीं होगा।',
     pk_closed: 'बंद रहेगा: {days}',
     pickupNote:
       'ऑर्डर फार्म से स्वयं उठाए जाते हैं। यह पता केवल आपके खाते के लिए है।',

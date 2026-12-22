@@ -145,7 +145,7 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 |---|---|
 | Low-stock alert | the number at which a product counts as low |
 | WhatsApp button | the number customers can message |
-| Collection hours, Closed days | shown to customers |
+| Collection hours, Closed days | shown to customers. An optional same-day cut-off time tells them that later orders are not ready the same day; it blocks nothing |
 | Support request categories | the choices customers see |
 | Support response and resolution targets | when a ticket counts as late |
 | Support policy | automatic escalation, reopening time limits, working hours. Nothing happens until saved |

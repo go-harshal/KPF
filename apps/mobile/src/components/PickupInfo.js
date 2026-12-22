@@ -46,6 +46,11 @@ export default function PickupInfo() {
       <AppText variant="small" tone="muted">
         {t('pk_hours', pickup.hours)}
       </AppText>
+      {pickup.sameDayCutoff ? (
+        <AppText variant="small">
+          {t('pk_cutoff', { time: pickup.sameDayCutoff })}
+        </AppText>
+      ) : null}
       {pickup.closedOn?.length ? (
         <AppText variant="small" style={styles.title}>
           {t('pk_closed', { days: pickup.closedOn.map(dayText).join(', ') })}

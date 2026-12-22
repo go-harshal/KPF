@@ -1385,3 +1385,11 @@ place at a time, lowest level first.
 **For the owner.** The dark look is computed from your colour and can look paler than the built-in one. A light or bright main colour (yellow, light green) is refused. The phone app's icon and opening screen do not change; they need a new app build. The app shows the built-in colours for a moment on opening, until it has read your choice.
 
 **Not covered.** No preview before saving; "Use the built-in colours" takes a choice back. Fonts and the designed layout are not editable.
+
+## D-0320 — Optional same-day cut-off time (2026-12-23)
+
+**Found.** PRD 3.2 lets the Super Admin configure same-day cut-off times and advance-order windows. Release 1 has no time slot and no requested date, and no fixed default is allowed (G-24).
+
+**Decision (mine).** `PICKUP_HOURS` takes an optional `sameDayCutoff` before the closing time. The app shows customers, wherever collection hours are shown: "An order placed after HH:MM will not be ready the same day." It promises nothing for earlier orders and blocks nothing. Empty until the owner gives a time.
+
+**Not built.** An advance-order window: without a requested date on an order there is nothing for it to limit. The owner can say if customers should choose a date.
