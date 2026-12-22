@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.83
+  version: 1.1.0-draft.84
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.83:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.84:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -1424,7 +1424,7 @@ paths:
         - Customers
       operationId: patch_customers_me
       summary: Customer self-edit allowed fields only
-      description: "Customer self-edit allowed fields only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. ACTIVE accounts only (403 otherwise). Only the fields in CustomerProfilePatch can be sent; mobile number, email address and business name cannot be changed here (PRD 7.5). Nothing differing from what is stored means no new version and no audit event. There is no If-Match: two simultaneous edits are both applied."
+      description: "Customer self-edit allowed fields only. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. profileImageAssetId: a checked PROFILE_IMAGE file uploaded by the customer (or by the staff member editing), otherwise 422 ASSET_NOT_USABLE; an empty value removes the photograph. ACTIVE accounts only (403 otherwise). Only the fields in CustomerProfilePatch can be sent; mobile number, email address and business name cannot be changed here (PRD 7.5). Nothing differing from what is stored means no new version and no audit event. There is no If-Match: two simultaneous edits are both applied."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -23015,6 +23015,9 @@ components:
           type: string
           maxLength: 1000
           description: "Only in the customer's own view: the extra note they gave. Absent when none was given."
+        profileImageAssetId:
+          type: string
+          description: "Only in the customer's own view (GET and PATCH /customers/me): the id of their profile photograph. Absent when there is none."
         rejectionReason:
           type: string
           maxLength: 1000

@@ -6,6 +6,7 @@ import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
 import Notice from '../components/Notice.js';
+import ProfilePhoto from '../components/ProfilePhoto.js';
 import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { saveDetails } from '../account/api.js';
@@ -102,6 +103,7 @@ export default function PersonalScreen({ navigation }) {
           <TextField testID="personal-alt" label={t('alternateMobile')} optional prefix={t('mobilePrefix')} value={alt} onChangeText={v => { setAlt(v.replace(/[^0-9]/g, '')); setSaved(false); setDetailErrors(e => ({ ...e, alternateMobile: null })); }} error={detailErrors.alternateMobile ?? undefined} keyboardType="number-pad" maxLength={10} />
           <TextField testID="personal-gstin" label={t('gstin')} optional value={gstin} onChangeText={v => { setGstin(v.toUpperCase()); setSaved(false); setDetailErrors(e => ({ ...e, gstin: null })); }} error={detailErrors.gstin ?? undefined} autoCapitalize="characters" autoCorrect={false} maxLength={15} />
           <TextField testID="personal-note" label={t('acc_note')} optional value={note} onChangeText={v => { setNote(v); setSaved(false); }} multiline maxLength={1000} />
+          <ProfilePhoto assetId={me.profileImageAssetId} onSaved={setMe} />
           {fixed.map(([label, value]) => (
             <View key={label} style={styles.fixed}>
               <AppText variant="small" tone="muted">

@@ -89,7 +89,9 @@ export function createCustomerErasureService({ client, db, storage, clock = () =
 
         // The customer's own files, and the profile picture a staff member may have added for them.
         const own = [{ ownerId: userId }];
-        if (ObjectId.isValid(profile.profilePhotoAssetId ?? '')) own.push({ _id: new ObjectId(profile.profilePhotoAssetId) });
+        // Only a profile photograph is followed this way: a stored id pointing at any other file must not remove it (D-0294).
+        if (ObjectId.isValid(profile.profilePhotoAssetId ?? ''))
+          own.push({ _id: new ObjectId(profile.profilePhotoAssetId), purpose: 'PROFILE_IMAGE' });
         const rows = await assets.find({ $or: own }, { session }).toArray();
         if (rows.length > 0)
           await assets.updateMany(

@@ -136,3 +136,42 @@ test('choosing nothing changes nothing; a failed pick is said', async () => {
   await press(app.renderer, 'supportform-attach-add');
   expect(textOf(app.renderer)).toContain('The photo could not be added.');
 });
+
+test('the profile photo is picked, sent for that purpose, saved on its own and can be removed (D-0294)', async () => {
+  launchImageLibrary.mockResolvedValue({ assets: [PHOTO] });
+  const { createServices } = require('../src/app/services.js');
+  const { fakeServer } = require('../test-utils/harness.js');
+  const App = require('../App').default;
+  const ReactTestRenderer = require('react-test-renderer');
+  const me = { ...user, requestedCustomerTypes: ['TRADER'], approvedCustomerTypes: ['TRADER'], addresses: [] };
+  const saved = [];
+  const server = fakeServer(
+    routes({
+      [`POST /assets/${ID}/complete`]: { data: { id: ID, status: 'AVAILABLE' } },
+      'PATCH /customers/me': ({ body }) => {
+        saved.push(body);
+        return { data: { ...me, ...(body.profileImageAssetId ? { profileImageAssetId: body.profileImageAssetId } : {}) } };
+      },
+    }),
+  );
+  const fetchImpl = async (url, init) =>
+    init.method === 'PUT' && String(url).endsWith('/content') ? jsonResponse(200, { data: { status: 'UPLOADED' } }) : server.fetchImpl(url, init);
+  const services = createServices({ baseUrl: 'https://api.example.test/api/v1', store: memoryStore('REF-0'), fetchImpl });
+  let renderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(<App services={services} />);
+  });
+  const settle = () => act(async () => new Promise(r => setTimeout(r, 0)));
+  await settle();
+  await press(renderer, 'home-account');
+  await press(renderer, 'account-personal');
+  expect(byTestId(renderer, 'personal-photo')).toHaveLength(0);
+  await press(renderer, 'personal-photo-choose');
+  await settle();
+  expect(server.calls.find(c => c.key === 'POST /assets/upload-intents').body.purpose).toBe('PROFILE_IMAGE');
+  expect(byTestId(renderer, 'personal-photo').length).toBeGreaterThan(0);
+  await press(renderer, 'personal-photo-remove');
+  await settle();
+  expect(saved).toEqual([{ profileImageAssetId: ID }, { profileImageAssetId: '' }]);
+  expect(byTestId(renderer, 'personal-photo')).toHaveLength(0);
+});

@@ -22,7 +22,7 @@ PRD-6.4,Assistant Manager,PRD v2.0 §6.4,,,Built,Read access with optional maski
 PRD-6.5,Marketing Team,PRD v2.0 §6.5,,,Partial,"Assisted sign-up, own customers, offers built. Cash collection against an invoice waits for invoices."
 PRD-6.6,Permission and approval matrix,PRD v2.0 §6.6,,,Partial,Built for what exists; refunds and cash approval wait for payments and invoices.
 PRD-7,"Customer onboarding, verification and account lifecycle",PRD v2.0 §7,,,Built,See the rows below.
-PRD-7.1,Customer registration fields,PRD v2.0 §7.1,,,Partial,Fields and duplicate checks. Additional information is editable in the app; there is no profile photograph in any screen yet.
+PRD-7.1,Customer registration fields,PRD v2.0 §7.1,apps/api/src/services/customer-self-service.js; apps/mobile/src/components/ProfilePhoto.js,P1-691; P1-692,Built,"Fields, duplicate checks, editable additional information and an optional profile photograph in the app (D-0294). Staff do not see the photograph."
 PRD-7.2,Verification and login constraints,PRD v2.0 §7.2,,,Partial,"No OTP; e-mail verification, resets, MFA and sessions are built. Real e-mail delivery needs the sender account."
 PRD-7.3,Standard self-registration and Marketing-assisted onboarding flow,PRD v2.0 §7.3,,,Built,Self-registration and Marketing hand-off.
 PRD-7.4,Customer statuses,PRD v2.0 §7.4,,,Built,"Statuses, rejection and re-submission."

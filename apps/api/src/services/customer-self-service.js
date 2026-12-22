@@ -11,6 +11,7 @@
 import { ObjectId } from 'mongodb';
 import { ApiError, uniquenessKeys } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
+import { FILE_ASSETS } from '../db/assets.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
 import { runInTransaction } from '../db/transaction.js';
 import { toOnboardingResource } from './onboarding-service.js';
@@ -27,6 +28,7 @@ export function toSelfResource({ profile, user, addresses }) {
   if (profile.alternateMobile) own.alternateMobile = profile.alternateMobile;
   if (profile.gstin) own.gstin = profile.gstin;
   if (profile.additionalInfo) own.additionalInformation = profile.additionalInfo;
+  if (profile.profilePhotoAssetId) own.profileImageAssetId = String(profile.profilePhotoAssetId);
   return own;
 }
 
@@ -34,6 +36,7 @@ export function createCustomerSelfService({ client, db, clock = () => new Date()
   const users = db.collection('users');
   const profiles = db.collection(CUSTOMER_PROFILES);
   const addresses = db.collection(CUSTOMER_ADDRESSES);
+  const assets = db.collection(FILE_ASSETS);
 
   async function read(userId, session) {
     // One after another: inside a transaction the first operation starts it, and two operations on one session must not overlap.
@@ -81,6 +84,19 @@ export function createCustomerSelfService({ client, db, clock = () => new Date()
     },
   });
 
+  async function checkPhoto(id, owners) {
+    const found =
+      /^[a-f0-9]{24}$/i.test(id) &&
+      (await assets.countDocuments(
+        { _id: new ObjectId(id), ownerId: { $in: owners }, purpose: 'PROFILE_IMAGE', status: 'AVAILABLE' },
+        { limit: 1 },
+      )) === 1;
+    if (!found)
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The photograph is not available.', {
+        meta: { errors: [{ path: 'profileImageAssetId', message: 'ASSET_NOT_USABLE' }] },
+      });
+  }
+
   async function core({ userId, body, actor, expectedVersion, action, ip, requestId }) {
     const changes = {};
     if (body.fullName !== undefined) changes.fullName = body.fullName.trim();
@@ -90,7 +106,10 @@ export function createCustomerSelfService({ client, db, clock = () => new Date()
       changes.alternateMobile = stored;
     }
     if (body.gstin !== undefined) changes.gstin = body.gstin;
-    if (body.profileImageAssetId !== undefined) changes.profilePhotoAssetId = body.profileImageAssetId;
+    // An empty value takes the photograph off. Any other must be a checked photograph that this customer, or the person editing,
+    // uploaded for this purpose: an id of somebody else's file is refused (D-0294).
+    if (body.profileImageAssetId !== undefined) changes.profilePhotoAssetId = body.profileImageAssetId || null;
+    if (changes.profilePhotoAssetId) await checkPhoto(changes.profilePhotoAssetId, [userId, new ObjectId(actor.id)]);
     if (body.additionalInformation !== undefined) changes.additionalInfo = body.additionalInformation;
     if (changes.fullName !== undefined && changes.fullName.length < 2) {
       throw new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The full name must have at least 2 characters.', {

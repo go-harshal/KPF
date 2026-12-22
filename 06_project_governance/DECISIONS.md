@@ -1144,3 +1144,13 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 **Decision (mine).** A setting, off by default, that only the Super Admin changes. While on, a customer (and staff who may read the ledgers, for one customer) sees every address's entries in one list with one balance. It is worked out when read; nothing is stored or merged, and while off the route answers 404. A removed address is included, so money still due or held is not left out.
 
 **Not covered.** No Excel download of the combined view (each statement still downloads by itself). The new Hindi words are unreviewed.
+
+## D-0294 — Profile photograph (2026-12-22)
+
+**Requirement.** PRD 7.1: an optional profile photograph.
+
+**Found.** The server stored any text the customer sent as the photograph id. Erasing a customer removes the file that id points at, so a wrong id could have removed another file.
+
+**Decision (mine).** The id must be a checked profile photograph uploaded by the customer (or by the staff member editing); an empty value removes it; erasure follows the id only to a profile photograph. The app's personal-details page lets the customer choose, change and remove the photo, saved at once. The existing upload check removes location and camera data.
+
+**Not covered.** Staff do not see the photograph in the portal. An id already stored on a draft made through assisted sign-up is not re-checked (only its owner can open a file). Not run on a real phone. The new Hindi words are unreviewed.

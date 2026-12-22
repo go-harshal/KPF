@@ -798,3 +798,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 **D-0292 (2026-12-22).** Customers can edit their additional information in the app. TRACEABILITY.csv rewritten from evidence: see its status column for what is built, partial, not built or blocked. CI result pending.
 
 **D-0293 (2026-12-22).** Optional view of all a customer's addresses together (PRD 14.3), switched by the Super Admin; contract draft.83 (284 operations). CI result pending.
+
+**D-0294 (2026-12-22).** Profile photograph in the app (PRD 7.1); the server now accepts only the customer's own profile photograph as the id. The full end-to-end journey passed on the D-0293 code. Contract draft.84. CI result pending.

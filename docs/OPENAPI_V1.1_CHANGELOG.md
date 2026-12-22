@@ -415,3 +415,7 @@ New `GET /admin/marketing-pin-assignments` (Super Admin; `marketingUserId`, `lim
 ## v1.1.0-draft.83
 
 Two read operations for a customer's statements viewed together (`GET /customers/me/statement`, `GET /admin/customers/{id}/statement`), a `ConsolidatedStatementResource` and the `CONSOLIDATED_STATEMENT` setting. 284 operations.
+
+## draft.84
+
+- `CustomerResource.profileImageAssetId` in the customer's own view. PATCH refuses a file that is not a checked profile photograph of the customer or the editing staff member (422 ASSET_NOT_USABLE); an empty value removes it (D-0294).

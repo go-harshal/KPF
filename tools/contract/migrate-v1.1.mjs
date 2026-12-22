@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.83';
+d.info.version = '1.1.0-draft.84';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4146,6 +4146,15 @@ note("N73 draft.82: the business's cash, bank, expense and supplier statements (
   d.paths['/admin/customers/{id}/statement'].get['x-permission-action'] = 'ledgers:view';
 }
 note("N74 draft.83: a customer's statements viewed together, switched by the Super Admin (D-0293)");
+// ---------------------------------------------------------------- draft.84: the customer's profile photograph (PRD 7.1; D-0294)
+S.CustomerResource.properties.profileImageAssetId = {
+  type: 'string',
+  description:
+    "Only in the customer's own view (GET and PATCH /customers/me): the id of their profile photograph. Absent when there is none.",
+};
+d.paths['/customers/me'].patch.description +=
+  ' profileImageAssetId: a checked PROFILE_IMAGE file uploaded by the customer (or by the staff member editing), otherwise 422 ASSET_NOT_USABLE; an empty value removes the photograph.';
+note('N75 draft.84: the profile photograph is returned to its owner and must be a checked photograph of theirs (D-0294)');
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4592,7 +4601,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.83:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.84:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

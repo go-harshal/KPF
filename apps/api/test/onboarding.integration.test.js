@@ -619,6 +619,25 @@ describe('onboarding review and the customer own profile on a real replica set',
   // ---- the customer's own profile -------------------------------------------------------------------------------------------------
   describe('GET and PATCH /customers/me', () => {
     let c;
+    const photoOf = async (ownerId, extra = {}) =>
+      (
+        await ctx.db.collection('fileAssets').insertOne({
+          ownerId: new ObjectId(ownerId),
+          ownerType: 'CUSTOMER',
+          purpose: 'PROFILE_IMAGE',
+          displayName: 'me.jpg',
+          declaredType: 'image/jpeg',
+          declaredSize: 10,
+          maxBytes: 100,
+          status: 'AVAILABLE',
+          tokenHash: rand(32),
+          storageKey: rand(16),
+          expiresAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          ...extra,
+        })
+      ).insertedId;
     before(async () => {
       c = await newCustomer({ alternateMobile: '9123456780' });
     });
@@ -646,13 +665,14 @@ describe('onboarding review and the customer own profile on a real replica set',
       const approve = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
       assert.equal(approve.status, 200);
       const before = await profiles().findOne({ userId: new ObjectId(c.id) });
+      const photo = String(await photoOf(c.id));
       const r = await call('PATCH', '/customers/me', {
         token: c.token,
         body: {
           fullName: '  Asha Verma  ',
           alternateMobile: '+919876500001',
           gstin: '27AAPFU0939F1ZV',
-          profileImageAssetId: 'asset-1',
+          profileImageAssetId: photo,
           additionalInformation: 'Delivery contact is my brother',
         },
       });
@@ -664,7 +684,8 @@ describe('onboarding review and the customer own profile on a real replica set',
       const after = await profiles().findOne({ userId: new ObjectId(c.id) });
       assert.equal(after.alternateMobile, '+919876500001');
       assert.equal(after.gstin, '27AAPFU0939F1ZV');
-      assert.equal(after.profilePhotoAssetId, 'asset-1');
+      assert.equal(after.profilePhotoAssetId, photo);
+      assert.equal(r.json.data.profileImageAssetId, photo, 'the customer reads it back');
       assert.equal(after.additionalInfo, 'Delivery contact is my brother');
       assert.equal(after.businessName, before.businessName, 'the business name is not editable here');
       assert.deepEqual(after.customerTypes, ['TRADER']);
@@ -709,7 +730,6 @@ describe('onboarding review and the customer own profile on a real replica set',
         token: c.token,
         body: {
           fullName: 'N'.repeat(120),
-          profileImageAssetId: 'a'.repeat(64),
           additionalInformation: 'i'.repeat(1000),
           gstin: '29ABCDE1234F1Z5',
         },
@@ -718,6 +738,27 @@ describe('onboarding review and the customer own profile on a real replica set',
       const stored = await profiles().findOne({ userId: new ObjectId(c.id) });
       assert.equal(stored.fullName.length, 120);
       assert.equal(stored.additionalInfo.length, 1000);
+    });
+
+    test("a photograph must be the customer's own checked profile photograph; an empty value takes it off (D-0294)", async () => {
+      const send = (profileImageAssetId) => call('PATCH', '/customers/me', { token: c.token, body: { profileImageAssetId } });
+      const before = (await profiles().findOne({ userId: new ObjectId(c.id) })).profilePhotoAssetId;
+      for (const bad of [
+        'asset-1',
+        'a'.repeat(64),
+        String(new ObjectId()),
+        String(await photoOf(new ObjectId())),
+        String(await photoOf(c.id, { purpose: 'TICKET_ATTACHMENT' })),
+        String(await photoOf(c.id, { status: 'PENDING_UPLOAD' })),
+      ]) {
+        const r = await send(bad);
+        assert.equal(r.status, 422, `${bad}: ${JSON.stringify(r.json)}`);
+      }
+      assert.equal((await profiles().findOne({ userId: new ObjectId(c.id) })).profilePhotoAssetId, before, 'nothing changed');
+      const off = await send('');
+      assert.equal(off.status, 200, JSON.stringify(off.json));
+      assert.equal(off.json.data.profileImageAssetId, undefined);
+      assert.equal((await profiles().findOne({ userId: new ObjectId(c.id) })).profilePhotoAssetId, null);
     });
 
     test('a customer changes only their own profile: the token decides, not any id in the request', async () => {

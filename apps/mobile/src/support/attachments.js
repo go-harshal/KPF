@@ -45,7 +45,7 @@ const failureKey = res => {
 };
 
 /** Sends one picked photo. `name` is what staff see the file as. Resolves to { ok: true, assetId } or { ok: false, key }. */
-export async function uploadPhoto(api, photo, name) {
+export async function uploadPhoto(api, photo, name, purpose = 'TICKET_ATTACHMENT') {
   const declared = String(photo.type ?? '').toLowerCase();
   const ext = TYPES[declared];
   if (!ext) return { ok: false, key: 'sup_up_type' };
@@ -54,7 +54,7 @@ export async function uploadPhoto(api, photo, name) {
   const bytes = bytesFromBase64(photo.base64);
   const intent = await api.post(
     '/assets/upload-intents',
-    { fileName: `${name}.${ext}`, contentType, sizeBytes: bytes.length, purpose: 'TICKET_ATTACHMENT' },
+    { fileName: `${name}.${ext}`, contentType, sizeBytes: bytes.length, purpose },
     { auth: 'required' },
   );
   if (!intent.ok) return { ok: false, key: failureKey(intent) };

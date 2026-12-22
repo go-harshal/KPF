@@ -703,6 +703,16 @@ def statements(page, watch, state):
         step_up(page, state)  # asks only when the last code is too old
     assert got.value.suggested_filename.endswith('.xlsx'), got.value.suggested_filename
     watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
+    # D-0293: the Super Admin switches the combined view on; it is read back as saved.
+    page.goto(f'{WEB}/portal/settings'); settle(page)
+    combined = page.locator('form[aria-labelledby=cv-h]')
+    combined.get_by_label('Show the combined view').check()
+    combined.get_by_role('button', name='Save').click()
+    step_up(page, state)
+    combined.get_by_text('Saved.').wait_for(timeout=15000)
+    page.reload(); settle(page)
+    assert page.locator('form[aria-labelledby=cv-h]').get_by_label('Show the combined view').is_checked()
+    watch.problems = [p for p in watch.problems if '404' not in p and 'MFA_STEP_UP' not in p and 'status of 403' not in p and '403 P' not in p]
     expect_clean(page, watch, 'customer statement')
 
 def books(page, watch, state):
