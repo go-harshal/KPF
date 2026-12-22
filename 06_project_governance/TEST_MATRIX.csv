@@ -662,3 +662,4 @@ P1-609,D-0253,API,"Staff find an order by part of its number",awaiting the CI ru
 P1-610,D-0254,API,"A price file is checked rule by rule without writing, then publishes flat prices and slabs once; a retry adds nothing",awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-611,D-0254,API,"Price rows: rupees to paise, India start days, own faults and slab grouping",awaiting the CI run,unit,NOT RUN,apps/api/test/price-import-rules.test.js
 P1-612,D-0254,Management web,"A price file has its own columns, template and required fields",awaiting the CI run,unit,NOT RUN,apps/web/test/import-rules.test.js
+P1-613,D-0255,API,"Opening a customer record writes one audit event; a refusal and the list do not",awaiting the CI run,integration,NOT RUN,apps/api/test/onboarding.integration.test.js

@@ -788,3 +788,9 @@ PRD 12.5: the customer is shown the pickup location and the configured operating
 
 **Alternative.** Post drafts and publish them one by one (safer against a wrong file, but unworkable for a full price table).
 
+## D-0255 — Opening a customer record is audited (2026-12-22)
+
+**Decision (mine; PRD 19.2 "sensitive data access").** Each successful `GET /admin/customers/{id}` writes `CUSTOMER_VIEWED` (who, when, which customer, address). Lists and refused requests are not recorded, to keep the log readable. Order, ticket and grievance views are not recorded either.
+
+**Alternative.** Record every read of any personal data (large volume, little signal). Owner to say if lists or orders should count.
+

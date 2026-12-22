@@ -85,8 +85,10 @@ export function createAdminCustomerHandlers({ onboarding, customerSelf, customer
         const scopeRecord = (await onboarding.scopeRecordOf(req.params.id)) ?? { onboardedBy: '', pins: [] };
         return { resource: { id: String(req.params.id) }, scopeRecord };
       },
-      handle: async ({ req, decision }) => {
-        const { status, data, version } = await onboarding.getCustomer({ id: req.params.id, scope: decision.filter ?? null });
+      handle: async ({ req, decision, user, ip }) => {
+        const viewer = { id: user._id, role: user.managementRole, fullName: user.fullName };
+        const scope = decision.filter ?? null;
+        const { status, data, version } = await onboarding.getCustomer({ id: req.params.id, scope, viewer, ip, requestId: req.id });
         return { status, data, headers: { ETag: etagFor(version) } };
       },
     },

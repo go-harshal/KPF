@@ -260,13 +260,29 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     },
 
     // GET /admin/customers/{id}. A draft, a missing record and a record outside the caller's scope are all the same 404.
-    async getCustomer({ id, scope = null }) {
+    // Opening a customer's record is itself recorded (PRD 19.2, sensitive data access; D-0255). The list is not.
+    async getCustomer({ id, scope = null, viewer, ip, requestId }) {
       const userId = objectIdOf(id);
       if (!userId) throw notFound();
       const profile = await profiles.findOne({ userId, 'approval.status': { $ne: 'DRAFT' }, ...scopeQuery(scope) });
       if (!profile) throw notFound();
       const [resource] = await resourcesFor([profile], undefined, scope === null);
       if (!resource) throw notFound();
+      await appendAuditEvent(
+        db,
+        {
+          actorUserId: String(viewer.id),
+          actorRole: viewer.role,
+          actorName: viewer.fullName,
+          action: 'CUSTOMER_VIEWED',
+          module: 'customers',
+          targetType: 'customer',
+          targetId: String(userId),
+          ip: ip ?? null,
+          requestId,
+        },
+        { clock },
+      );
       return { status: 200, data: { ...resource.customer, version: resource.version }, version: profile.version };
     },
 

@@ -895,6 +895,9 @@ describe('onboarding review and the customer own profile on a real replica set',
       const one = await call('GET', `/admin/customers/${cust.id}`, { token: staff.GENERAL_MANAGER.token });
       assert.equal(one.status, 200);
       assert.equal(etag(one), `"${one.json.data.version}"`);
+      const viewed = await audit('CUSTOMER_VIEWED', cust.id);
+      assert.equal(viewed.length, 1, 'opening the record is recorded; a refusal and the list are not');
+      assert.equal(viewed[0].actorRole, 'GENERAL_MANAGER');
       const url = `/admin/customers/${cust.id}`;
       const body = { additionalInformation: 'Called the office, confirmed the shop name' };
       assert.equal((await call('PATCH', url, { token: staff.GENERAL_MANAGER.token, body })).status, 428);
