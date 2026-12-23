@@ -41,7 +41,12 @@ async function find(wanted) {
   throw new Error(`not on the screen: ${wanted}`);
 }
 
-const shot = (name) => writeFileSync(`${out}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+/** Keeps a picture of the screen, and prints its words so that the build log says what was there. */
+function shot(name) {
+  writeFileSync(`${out}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+  const words = [...screen().matchAll(/ text="([^"]+)"/g)].map((m) => m[1]);
+  console.log(`${name}: ${words.join(' | ')}`);
+}
 async function tap(wanted) {
   const [x, y] = await find(wanted);
   adb('shell', 'input', 'tap', String(x), String(y));

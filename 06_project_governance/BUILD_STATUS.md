@@ -879,3 +879,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: A signed Android build can be made on GitHub from the owner's key; CI builds one with a throwaway key (D-0330). The signed build passed in CI run 51237336489.
 
 2026-12-23: An OWASP ZAP scan of the running stack is part of the deployment check (D-0331); CI run on b3862af had no finding rated medium or high that is not explained. Signed-in pages and operations are not scanned.
+
+2026-12-23: The signed Android build was opened on an Android 14 emulator in CI (run 51258692641): welcome, sign-up, sign-in with no server, Hindi, dark mode, reopen. No crash. Screens after sign-in and real phones are untested.

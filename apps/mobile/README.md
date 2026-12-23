@@ -41,7 +41,8 @@ Raise `KPF_VERSION_CODE` by one for every new upload to Google Play. The store i
 ## What has and has not been verified
 - Jest, ESLint and the Android and iOS Metro bundles run in CI (job `mobile`).
 - CI (job `android`) runs `scripts/build-release.js` with a throwaway key and checks the signature (passed, run 51237336489).
-- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone or emulator, and the native iOS build (needs macOS and Xcode).
+- CI also installs that build on an Android 14 emulator and opens the welcome, sign-up and sign-in screens, in English, Hindi and dark mode (`scripts/device-smoke.mjs`; passed in run 51258692641). The screenshots are attached to the run as `app-screens`.
+- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone, any screen after sign-in on a device, and the native iOS build (needs macOS and Xcode).
 - Jest replaces `react-native-keychain`, `@react-native-async-storage/async-storage` and `react-native-image-picker` with in-memory versions (`jest/`), so storage and the photo picker on a real device are not tested.
 
 ## What is built

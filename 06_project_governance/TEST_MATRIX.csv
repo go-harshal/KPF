@@ -814,3 +814,4 @@ P1-761,PRD-22,Performance,Every staff page shows its largest part within 2.5 sec
 P1-762,D-0331,Security,Every form in the portal is sent as POST when the browser sends it by itself,passed in GitHub Actions run 51242970462,unit,PASS,apps/web/test/forms.test.js
 P1-763,D-0332,Security,An upload purpose that is only the name of a built-in object property is refused and not an error,passed in GitHub Actions run 51249724015,unit,PASS,packages/shared/test/authz-engine.test.js
 P1-764,D-0332,Logging,A long operation name stays readable in the operationId field and a token does not,passed in GitHub Actions run 51249724015,unit,PASS,apps/api/test/logging.test.js
+P1-765,PRD-23.3,Mobile,The signed release build installs on an Android 14 emulator and shows the screens before sign-in without crashing,passed in GitHub Actions run 51258692641,device,PASS,apps/mobile/scripts/device-smoke.mjs
