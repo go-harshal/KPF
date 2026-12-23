@@ -20,7 +20,7 @@ const BIRD = {
   unitCode: 'BIRD',
   variants: [
     { id: 'v1', code: 'STD', name: { en: 'Standard', hi: 'सामान्य' } },
-    { id: 'v2', code: 'LRG', name: { en: 'Large', hi: 'बड़ा' }, attributes: { Grade: 'A' } },
+    { id: 'v2', code: 'LRG', name: { en: 'Large', hi: 'बड़ा' }, attributes: { Grade: 'A' }, attributesHi: { Grade: { name: 'ग्रेड', value: 'ए' } } },
   ],
 };
 const base = approved => ({

@@ -126,7 +126,7 @@ test('product form: an existing product round-trips unchanged (so an edit cannot
 
 test('variants: rows check like the server list, existing variants keep their attributes, a bad row is named', () => {
   const rows = variantsToRows([
-    { code: 'STD', name: { en: 'Standard', hi: 'मानक' }, isActive: true, attributes: { weight: '2 kg' } },
+    { code: 'STD', name: { en: 'Standard', hi: 'मानक' }, isActive: true, attributes: { weight: '2 kg' }, attributesHi: { weight: { name: 'वज़न', value: '2 किलो' } } },
     { code: 'BIG', name: { en: 'Large', hi: 'बड़ा' }, isActive: false },
   ]);
   const ok = checkVariantRows(rows);
@@ -140,9 +140,11 @@ test('variants: rows check like the server list, existing variants keep their at
   assert.deepEqual([lower.problems[0].reason, lower.problems[0].row], ['CODE_FORMAT', 0]);
   assert.equal(checkVariantRows([]).problems[0].reason, 'VARIANT_COUNT');
   // the attributes box: one "name: value" per line, a value may hold a colon, an emptied box clears
-  const typed = checkVariantRows([{ ...rows[0], details: 'Grade: A\n\nPacked at: 6:30' }]);
+  const typed = checkVariantRows([{ ...rows[0], details: 'Grade: A\n\nPacked at: 6:30', detailsHi: 'ग्रेड: ए\nपैकिंग: 6:30' }]);
   assert.deepEqual(typed.body[0].attributes, { Grade: 'A', 'Packed at': '6:30' });
-  assert.equal('attributes' in checkVariantRows([{ ...rows[0], details: ' ' }]).body[0], false);
+  assert.deepEqual(typed.body[0].attributesHi.Grade, { name: 'ग्रेड', value: 'ए' });
+  assert.equal(checkVariantRows([{ ...rows[0], details: 'Grade: A', detailsHi: '' }]).problems[0].reason, 'ATTRIBUTE_HINDI');
+  assert.equal('attributes' in checkVariantRows([{ ...rows[0], details: ' ', detailsHi: '' }]).body[0], false);
   for (const details of ['Grade', 'Grade:', ': A', 'Grade: A\nGrade: B']) {
     const bad = checkVariantRows([rows[1], { ...rows[0], details }]);
     assert.deepEqual([bad.ok, bad.problems[0].reason, bad.problems[0].row], [false, 'ATTRIBUTE_LINE', 1], details);

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.102
+  version: 1.1.0-draft.103
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.102:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.103:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -22013,6 +22013,24 @@ components:
                 type: object
               isActive:
                 type: boolean
+              attributesHi:
+                type: object
+                description: The Hindi name and value of each attribute, under the same keys as attributes. Both languages are required.
+                additionalProperties:
+                  type: object
+                  required:
+                    - name
+                    - value
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 40
+                    value:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                  additionalProperties: false
             additionalProperties: false
         expectedVersion:
           type: integer
@@ -23626,6 +23644,24 @@ components:
         isActive:
           type: boolean
           description: "Whether the variant can be chosen. Staff reads only: customers are never shown an inactive variant."
+        attributesHi:
+          type: object
+          description: The Hindi name and value of each attribute, under the same keys as attributes. Both languages are required.
+          additionalProperties:
+            type: object
+            required:
+              - name
+              - value
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 40
+              value:
+                type: string
+                minLength: 1
+                maxLength: 100
+            additionalProperties: false
       additionalProperties: false
     ProductResource:
       type: object

@@ -120,6 +120,7 @@ N11 draft.18: POST /admin/onboarding/drafts says that an unsubmitted draft is de
 N55 draft.66: sales report breakdown by product, category, customer, District, Taluka, Marketing member and manager (D-0260)
 N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves them, a PDF as a download
 N89 draft.98: optional same-day cut-off time on PICKUP_HOURS and GET /contact (D-0320)
+N94 draft.103: attributesHi on product variants (D-0333)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 102
 post_handoff_redeem

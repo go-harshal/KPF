@@ -32,7 +32,21 @@ export function checkVariant(v, path = 'variants') {
       attributes[k] = val.trim();
     }
   }
-  return { ok: true, value: { code: v.code, name, attributes, isActive: v.isActive ?? true } };
+  // Both languages, like every other text a customer reads (owner, 2026-12-23): the Hindi map has the same names, each with the
+  // Hindi name and value.
+  const attributesHi = {};
+  const names = Object.keys(attributes);
+  const hindi = v.attributesHi;
+  if (hindi !== undefined && (!hindi || typeof hindi !== 'object' || Array.isArray(hindi))) return bad(`${path}.attributesHi`, 'NOT_AN_OBJECT');
+  if (Object.keys(hindi ?? {}).length !== names.length) return bad(`${path}.attributesHi`, 'ATTRIBUTE_HINDI');
+  for (const k of names) {
+    const pair = hindi && Object.hasOwn(hindi, k) ? hindi[k] : null;
+    const label = typeof pair?.name === 'string' ? pair.name.trim() : '';
+    const value = typeof pair?.value === 'string' ? pair.value.trim() : '';
+    if (!label || !value || label.length > 40 || value.length > 100) return bad(`${path}.attributesHi`, 'ATTRIBUTE_HINDI');
+    attributesHi[k] = { name: label, value };
+  }
+  return { ok: true, value: { code: v.code, name, attributes, attributesHi, isActive: v.isActive ?? true } };
 }
 
 /** A list of variants (the variants operation, or the definitions on create). Codes are unique inside the list. */
@@ -120,8 +134,8 @@ export function mergeVariants(current, incoming, newId) {
   for (const v of incoming) {
     if (byCode.has(v.code)) {
       const i = out.findIndex((x) => x.code === v.code);
-      out[i] = { ...out[i], name: v.name, attributes: v.attributes, isActive: v.isActive };
-    } else out.push({ _id: newId(), code: v.code, name: v.name, attributes: v.attributes, isActive: v.isActive });
+      out[i] = { ...out[i], name: v.name, attributes: v.attributes, attributesHi: v.attributesHi, isActive: v.isActive };
+    } else out.push({ _id: newId(), code: v.code, name: v.name, attributes: v.attributes, attributesHi: v.attributesHi, isActive: v.isActive });
   }
   return out.length > MAX_VARIANTS ? null : out;
 }

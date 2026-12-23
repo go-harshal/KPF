@@ -22,6 +22,12 @@ import { usePreferences } from '../i18n/LanguageProvider.js';
  * comes from the server for this account's type and address; there is no price on the phone to fall back to. The cart is the server's:
  * adding reads it, adds the line and saves it back, and the cart screen shows what the server priced.
  */
+const attributeLines = (variant, language) =>
+  Object.entries(variant?.attributes ?? {}).map(([name, value]) => {
+    const hindi = language === 'hi' ? variant.attributesHi?.[name] : null;
+    return hindi ? `${hindi.name}: ${hindi.value}` : `${name}: ${value}`;
+  });
+
 export default function ProductScreen({ navigation, route }) {
   const { t, language } = usePreferences();
   const { api } = useAuth();
@@ -189,9 +195,11 @@ export default function ProductScreen({ navigation, route }) {
             />
           ) : null}
           {variants.length === 1 ? <AppText>{`${t('cat_option')}: ${pickText(variants[0].name, language)}`}</AppText> : null}
-          {/* The chosen option's attributes, as the farm typed them (PRD 9.2). */}
-          {Object.entries(variants.find(v => v.id === variantId)?.attributes ?? {}).map(([name, value]) => (
-            <AppText key={name} variant="small">{`${name}: ${value}`}</AppText>
+          {/* The chosen option's attributes, as the farm typed them in each language (PRD 9.2). */}
+          {attributeLines(variants.find(v => v.id === variantId), language).map(line => (
+            <AppText key={line} variant="small">
+              {line}
+            </AppText>
           ))}
 
           <TextField

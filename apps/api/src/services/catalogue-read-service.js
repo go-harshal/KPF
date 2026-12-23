@@ -40,6 +40,7 @@ export function toCustomerProductResource(p) {
         code: v.code,
         name: v.name,
         ...(v.attributes && Object.keys(v.attributes).length > 0 ? { attributes: v.attributes } : {}),
+        ...(v.attributesHi && Object.keys(v.attributesHi).length > 0 ? { attributesHi: v.attributesHi } : {}),
         unitCode: p.unitCode,
       })),
     visibility: p.visibility,

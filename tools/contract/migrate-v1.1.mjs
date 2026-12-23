@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.102';
+d.info.version = '1.1.0-draft.103';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4944,6 +4944,30 @@ S.AppContactResource.properties.pickup.properties.sameDayCutoff = {
 d.paths['/admin/settings/{key}'].patch.description +=
   ' PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.';
 note('N89 draft.98: optional same-day cut-off time on PICKUP_HOURS and GET /contact (D-0320)');
+// ---------------------------------------------------------------- draft.103: variant attributes in Hindi (owner, 2026-12-23; D-0333)
+const attributesHi = {
+  type: 'object',
+  description: 'The Hindi name and value of each attribute, under the same keys as attributes. Both languages are required.',
+  additionalProperties: {
+    type: 'object',
+    required: ['name', 'value'],
+    properties: { name: { type: 'string', minLength: 1, maxLength: 40 }, value: { type: 'string', minLength: 1, maxLength: 100 } },
+    additionalProperties: false,
+  },
+};
+let variantShapes = 0;
+(function addHindi(n) {
+  if (Array.isArray(n)) return n.forEach(addHindi);
+  if (!n || typeof n !== 'object') return;
+  if (n.properties?.attributes && n.properties.isActive) {
+    n.properties.attributesHi = structuredClone(attributesHi);
+    variantShapes++;
+    return;
+  }
+  Object.values(n).forEach(addHindi);
+})(d);
+must(variantShapes >= 2, 'expected the variant request and resource, got ' + variantShapes);
+note('N94 draft.103: attributesHi on product variants (D-0333)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -4961,7 +4985,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.102:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.103:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

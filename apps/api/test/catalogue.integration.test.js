@@ -640,7 +640,7 @@ describe('catalogue masters on a real replica set', { skip: URI ? false : 'MONGO
         body: {
           variants: [
             { code: 'A', name: bi('Alpha'), isActive: true },
-            { code: 'B', name: bi('Beta'), attributes: { weight: 'above 2 kg' }, isActive: true },
+            { code: 'B', name: bi('Beta'), attributes: { weight: 'above 2 kg' }, attributesHi: { weight: { name: 'वज़न', value: '2 किलो से ऊपर' } }, isActive: true },
           ],
           expectedVersion: v,
         },

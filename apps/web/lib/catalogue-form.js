@@ -130,7 +130,7 @@ export function checkProductForm(form) {
 }
 
 // ---------------------------------------------------------------- variants
-export const emptyVariant = () => ({ code: '', nameEn: '', nameHi: '', active: true, existing: false, details: '' });
+export const emptyVariant = () => ({ code: '', nameEn: '', nameHi: '', active: true, existing: false, details: '', detailsHi: '' });
 
 // A variant's attributes (PRD 9.2) are typed one per line as "name: value". The limits are the server's.
 const detailsText = (attributes) =>
@@ -159,19 +159,30 @@ export const variantsToRows = (list) =>
     active: v.isActive !== false,
     existing: true,
     details: detailsText(v.attributes),
+    detailsHi: detailsText(
+      Object.fromEntries(Object.keys(v.attributes ?? {}).flatMap((k) => (v.attributesHi?.[k] ? [[v.attributesHi[k].name, v.attributesHi[k].value]] : []))),
+    ),
   }));
 
 /** The rows -> the variants request. The attributes box is what is kept: an emptied box clears them. */
 export function checkVariantRows(rows) {
   const parsed = rows.map((r) => parseDetails(r.details));
-  const bad = parsed.findIndex((p) => p.reason);
-  if (bad >= 0) return { ok: false, problems: [{ field: 'variants', row: bad, reason: parsed[bad].reason }] };
-  const list = rows.map((r, i) => ({
-    code: trim(r.code),
-    name: bilingual(r.nameEn, r.nameHi),
-    isActive: r.active === true,
-    ...(Object.keys(parsed[i].attributes).length > 0 ? { attributes: parsed[i].attributes } : {}),
-  }));
+  const hindi = rows.map((r) => parseDetails(r.detailsHi));
+  const bad = rows.findIndex((_, i) => parsed[i].reason || hindi[i].reason);
+  if (bad >= 0) return { ok: false, problems: [{ field: 'variants', row: bad, reason: 'ATTRIBUTE_LINE' }] };
+  // The two boxes are read line by line: the first Hindi line is the first English one.
+  const list = rows.map((r, i) => {
+    const names = Object.keys(parsed[i].attributes);
+    const pairs = Object.entries(hindi[i].attributes);
+    const attributesHi = Object.fromEntries(pairs.map(([name, value], n) => [names[n] ?? `extra-${n}`, { name, value }]));
+    return {
+      code: trim(r.code),
+      name: bilingual(r.nameEn, r.nameHi),
+      isActive: r.active === true,
+      ...(names.length > 0 ? { attributes: parsed[i].attributes } : {}),
+      ...(pairs.length > 0 ? { attributesHi } : {}),
+    };
+  });
   const checked = checkVariantList(list);
   if (checked.ok) return { ok: true, body: list };
   const row = /\[(\d+)\]/.exec(checked.field);

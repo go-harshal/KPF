@@ -124,6 +124,7 @@ export const productsSpec = spec(
           code: bson('string', { pattern: '^[A-Z0-9_-]{1,30}$' }),
           name: bilingual(),
           attributes: bson('object'),
+          attributesHi: bson('object'),
           isActive: bson('bool'),
         },
       },

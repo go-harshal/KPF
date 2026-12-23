@@ -53,7 +53,7 @@ test('variants: unique codes, both languages, bounded attributes', () => {
   assert.equal(
     r.checkVariantList([
       { code: 'A', name: bi },
-      { code: 'B', name: bi, attributes: { weight: '2 kg' } },
+      { code: 'B', name: bi, attributes: { weight: '2 kg' }, attributesHi: { weight: { name: 'वज़न', value: '2 किलो' } } },
     ]).ok,
     true,
   );
@@ -68,6 +68,10 @@ test('variants: unique codes, both languages, bounded attributes', () => {
   assert.equal(r.checkVariantList([{ code: 'a', name: bi }]).reason, 'CODE_FORMAT');
   assert.equal(r.checkVariantList([{ code: 'A', name: bi, attributes: { w: 2 } }]).reason, 'ATTRIBUTE_FORMAT');
   assert.equal(r.checkVariantList([{ code: 'A', name: bi, isActive: 'yes' }]).reason, 'NOT_BOOLEAN');
+  // Hindi is required for every attribute, under the same name, and nothing extra.
+  const hi = { name: 'वज़न', value: '2 किलो' };
+  for (const attributesHi of [undefined, {}, { other: hi }, { weight: { name: 'वज़न', value: ' ' } }, { weight: hi, more: hi }])
+    assert.equal(r.checkVariantList([{ code: 'A', name: bi, attributes: { weight: '2 kg' }, attributesHi }]).reason, 'ATTRIBUTE_HINDI');
 });
 
 test('publish: every missing piece is listed; a zero GST rate is fine; variants need one active', () => {

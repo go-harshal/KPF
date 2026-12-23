@@ -72,7 +72,7 @@ function valueText(t, lang, content, field, names) {
             {x.isActive ? '' : ` (${t.cv_off})`}
             {x.attributes
               ? ` · ${Object.entries(x.attributes)
-                  .map(([k, a]) => `${k}: ${a}`)
+                  .map(([k, a]) => (lang === 'hi' && x.attributesHi?.[k] ? `${x.attributesHi[k].name}: ${x.attributesHi[k].value}` : `${k}: ${a}`))
                   .join(', ')}`
               : ''}
           </li>

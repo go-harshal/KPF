@@ -74,6 +74,7 @@ const variantsForAudit = (list) =>
     name: canonical(v.name),
     isActive: v.isActive !== false,
     attributes: Object.entries(v.attributes ?? {}).map(([k, x]) => `${k}=${x}`),
+    attributesHi: Object.entries(v.attributesHi ?? {}).map(([k, x]) => `${k}=${x.name}: ${x.value}`),
   }));
 
 /** Old or new values of the changed fields for the audit record. Long texts are cut; the version history keeps the full content. */

@@ -203,7 +203,7 @@ export default function ProductDetail({ lang, id, canWrite = false, canArchive =
                       <td>{textIn(v.name, lang)}</td>
                       <td>
                         {Object.entries(v.attributes ?? {})
-                          .map(([k, x]) => `${k}: ${x}`)
+                          .map(([k, x]) => (lang === 'hi' && v.attributesHi?.[k] ? `${v.attributesHi[k].name}: ${v.attributesHi[k].value}` : `${k}: ${x}`))
                           .join(', ') || '-'}
                       </td>
                     </tr>
