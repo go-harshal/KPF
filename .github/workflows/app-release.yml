@@ -43,7 +43,7 @@ jobs:
           node scripts/build-release.js
       - uses: actions/upload-artifact@v4
         with:
-          name: kpf-app-${{ github.ref_name }}
+          name: kpf-app-${{ vars.KPF_APP_VERSION }}-${{ vars.KPF_VERSION_CODE }}
           path: |
             apps/mobile/android/app/build/outputs/apk/release/app-release.apk
             apps/mobile/android/app/build/outputs/bundle/release/app-release.aab

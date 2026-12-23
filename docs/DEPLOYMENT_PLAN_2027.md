@@ -41,7 +41,7 @@ In order of urgency. "By" is the last safe day, leaving time to test before 5 Ja
 | 2 | **Decision: how the Android app reaches customers.** A *new personal* Google Play account must first run a 14-day closed test with 12 testers, then apply. Starting 23 December that ends on 6 January at the earliest, so it cannot meet 5 January. Use an organisation account (business verification takes time, start now), an existing account that is exempt, or give the APK file to customers directly for the first weeks. | 23 Dec | Fixed waiting times that nobody can shorten. |
 | 3 | Email account: SMTP host, user, password, sender address on your domain, with SPF and DKIM | 26 Dec | The server refuses to start without it. Sign-up, activation and password reset all need it. |
 | 4 | Server, domain name, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
-| 5 | Android upload key (`apps/mobile/release.env`) | 27 Dec | Needed to build the release app. |
+| 5 | Android upload key, in `apps/mobile/release.env` or as GitHub secrets (`apps/mobile/README.md`, "Signed build on GitHub") | 27 Dec | Needed to build the release app. |
 | 6 | **The list of places and PIN codes you serve** | 28 Dec | The list is empty on purpose. **Until it is loaded nobody can register.** |
 | 7 | Terms, Privacy Notice (its `[Insert …]` blanks), Contact and complaints text | 29 Dec | Sign-up cannot go on without Terms and Privacy Notice. Published in the portal. |
 | 8 | A General Manager account for a second person | 29 Dec | Whoever fills in a sign-up cannot approve it, not even the Super Admin. |
