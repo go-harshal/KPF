@@ -14,6 +14,8 @@ export const collectionDay = (date, lang) =>
     new Date(`${date}T00:00:00Z`),
   );
 
+const MONEY_GONE = ['REFUNDED', 'CASH_REVERSED'];
+const CASH_HOLDS = ['CASH_AWAITING_CONFIRMATION', 'CASH_PENDING_APPROVAL', 'CASH_DISPUTED'];
 export const actionPath = (kind) => PATH[kind] ?? kind;
 export const needsReason = (kind) => NEEDS_REASON.includes(kind);
 export const isUnpaid = (order) => PAYMENT_NOT_PAID.includes(order?.paymentStatus);
@@ -26,9 +28,13 @@ export const isUnpaid = (order) => PAYMENT_NOT_PAID.includes(order?.paymentStatu
 export function orderActions(order, { canWrite, canWeigh = false }) {
   if (!canWrite || !order) return [];
   const unpaid = isUnpaid(order);
-  // All the money has gone back: nothing more is prepared or handed over, so the only step left is to cancel.
-  if (order.paymentStatus === 'REFUNDED' && ['PROCESSING', 'STOCK_EXCEPTION', 'ON_HOLD', 'READY_FOR_PICKUP'].includes(order.status))
+  // All the money has gone back (or a cash entry was reversed): nothing more is prepared or handed over; only cancelling is left.
+  if (MONEY_GONE.includes(order.paymentStatus) && ['PROCESSING', 'STOCK_EXCEPTION', 'ON_HOLD', 'READY_FOR_PICKUP'].includes(order.status))
     return ['cancel'];
+  // While a cash entry is open the order stays where it is; one already collected can still be closed.
+  if (CASH_HOLDS.includes(order.paymentStatus) && order.status !== 'COLLECTED') return [];
+  // An invoiced, unpaid order is not changed any more; it can be cancelled.
+  if (order.invoiceId && unpaid && ['CONFIRMED', 'PAYMENT_PENDING'].includes(order.status)) return ['cancel'];
   switch (order.status) {
     case 'PENDING_APPROVAL':
       return ['cancel'];
@@ -92,6 +98,8 @@ export function failureKey(status, code) {
       'ORDER_STATUS_NOT_ALLOWED',
       'PAID_ORDER_NEEDS_REFUND',
       'ORDER_REFUNDED',
+      'ORDER_INVOICED',
+      'CASH_ENTRY_OPEN',
       'NOTHING_TO_CHANGE',
       'ORDER_CANNOT_BE_REPRICED',
       'INSUFFICIENT_STOCK',

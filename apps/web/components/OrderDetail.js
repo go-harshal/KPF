@@ -10,6 +10,7 @@ import CollectionDate from './CollectionDate.js';
 import { collectionDay } from '../lib/order-actions.js';
 import OrderActions from './OrderActions.js';
 import OrderCash from './OrderCash.js';
+import OrderCollect from './OrderCollect.js';
 import InvoiceDownload from './InvoiceDownload.js';
 
 const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
@@ -17,7 +18,15 @@ const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
-export default function OrderDetail({ lang, id, canDecide = false, canWrite = false, canWeigh = false, canCash = false }) {
+export default function OrderDetail({
+  lang,
+  id,
+  canDecide = false,
+  canWrite = false,
+  canWeigh = false,
+  canCash = false,
+  canCollect = false,
+}) {
   const t = messages[lang];
   const [order, setOrder] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed
@@ -234,6 +243,7 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
           <InvoiceDownload lang={lang} order={order} />
 
           <OrderCash lang={lang} order={order} canCash={canCash} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />
+          {canCollect && <OrderCollect lang={lang} order={order} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />}
 
           <CollectionDate lang={lang} order={order} canWrite={canWrite} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />
 

@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CASH_AWAITING, bankBody, canRecordCash, cashBody, cashFailure, withdrawBody } from '../lib/cash-rules.js';
+import {
+  CASH_AWAITING,
+  bankBody,
+  canRecordCash,
+  cashBody,
+  cashFailure,
+  collectBody,
+  decisionRequest,
+  entryActions,
+  withdrawBody,
+} from '../lib/cash-rules.js';
+import { orderActions } from '../lib/order-actions.js';
 
 const order = { id: 'o1', status: 'PAYMENT_PENDING', totalPaise: 68500 };
 
@@ -45,4 +56,35 @@ test('each failure has its own message', () => {
   assert.equal(cashFailure({ status: 403 }), 'denied');
   assert.equal(cashFailure({ status: 422 }), 'invalid');
   assert.equal(cashFailure({ status: 500 }), 'failed');
+});
+
+test('collected cash names the invoice; decisions carry what the server needs', () => {
+  const o = { id: 'o1', totalPaise: 5000, invoiceId: 'i1' };
+  const made = collectBody(o, { receipt: 'MK-1', note: '', evidence: ['a1'], location: { latitude: 22.9, longitude: 76 } }).body;
+  assert.deepEqual([made.invoiceId, made.amountPaise, made.evidenceAssetIds], ['i1', 5000, ['a1']]);
+  assert.equal(collectBody(o, { receipt: ' ' }).problem, 'receipt');
+  const row = { status: 'PENDING_APPROVAL', version: 3, approvalMode: 'APPROVER_REQUIRED' };
+  assert.deepEqual(decisionRequest('approve', row), { body: { decision: 'APPROVE' }, ifMatch: '"3"' });
+  assert.deepEqual(decisionRequest('reject', row, { text: ' not in ' }).body, { decision: 'REJECT', reason: 'not in' });
+  assert.deepEqual(decisionRequest('reverse', row, { text: 'fake' }).body, { reason: 'fake', expectedVersion: 3 });
+  assert.equal(decisionRequest('dispute', row, { text: 'no' }).problem, 'reason');
+  assert.equal(decisionRequest('correct', row, { text: 'fixed', receipt: '' }).problem, 'receipt');
+});
+
+test('each role is offered only its own steps on an entry', () => {
+  const gm = { canDecide: true };
+  const sa = { canDecide: true, canCorrect: true, canWithdraw: true, canBank: true };
+  assert.deepEqual(entryActions({ status: 'PENDING_APPROVAL' }, gm), ['approve', 'reject', 'dispute']);
+  assert.deepEqual(entryActions({ status: 'DISPUTED' }, sa), ['reject', 'correct']);
+  assert.deepEqual(entryActions({ status: 'APPROVED', approvalMode: 'WAIVED_SUPER_ADMIN_COUNTER' }, sa), ['reverse', 'bank']);
+  assert.deepEqual(entryActions({ status: 'PENDING_CUSTOMER_CONFIRMATION' }, sa), ['withdraw']);
+  assert.deepEqual(entryActions({ status: 'PENDING_APPROVAL' }, {}), []);
+});
+
+test('an open or reversed cash entry and an issued invoice limit what staff can do with the order', () => {
+  const can = (order) => orderActions(order, { canWrite: true });
+  assert.deepEqual(can({ status: 'PAYMENT_PENDING', paymentStatus: 'CASH_PENDING_APPROVAL' }), []);
+  assert.deepEqual(can({ status: 'ON_HOLD', paymentStatus: 'CASH_REVERSED' }), ['cancel']);
+  assert.deepEqual(can({ status: 'PAYMENT_PENDING', invoiceId: 'i1' }), ['cancel']);
+  assert.deepEqual(can({ status: 'COLLECTED', paymentStatus: 'CASH_DISPUTED' }), ['complete']);
 });

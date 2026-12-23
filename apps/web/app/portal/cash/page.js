@@ -14,6 +14,8 @@ export default async function CashPage() {
       <CashList
         lang={lang}
         canWithdraw={canOpen(access, 'cashCollection', ['override'])}
+        canCorrect={canOpen(access, 'cashCollection', ['override'])}
+        canDecide={canOpen(access, 'cashCollection', ['decide'])}
         canBank={canOpen(access, 'cashBankReference', ['write'])}
       />
     </div>
