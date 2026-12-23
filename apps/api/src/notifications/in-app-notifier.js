@@ -1,12 +1,16 @@
-// Writes a customer's in-app notice when their order, ticket or complaint changes (D-0202, D-0204).
-// The wording and on/off switch are the Super Admin's: a notice is written only when the event is switched on for IN_APP in the routing
-// table and the IN_APP text is published in both languages. With nothing set up, nothing is written and no wording of ours is used.
+// Writes a customer's in-app notice, and queues the e-mail, when their order, ticket or complaint changes (D-0202, D-0204, D-0337).
+// The wording and on/off switch are the Super Admin's: a notice is written only when the event is switched on for that channel in the
+// routing table and the channel's text is published in both languages; e-mail also needs the e-mail provider switched on. With nothing
+// set up, nothing is written or sent and no wording of ours is used.
 // A notice is best effort and written after the change has committed, so it can never block or undo an order, ticket or complaint
 // change; a failure is logged and swallowed. The same change never writes twice (dedupe key event:subject:version).
 import { ObjectId } from 'mongodb';
+import { createOutbox } from '../email/outbox.js';
 import { STAFF, eventOf } from './events.js';
 
 const LANGS = ['en', 'hi'];
+// Account decisions already have their own fixed e-mails (templates.js), so no second one is made from the routing table.
+const OWN_EMAIL = new Set(['ACCOUNT_REGISTERED', 'ACCOUNT_APPROVED', 'ACCOUNT_REJECTED', 'ACCOUNT_DEACTIVATED']);
 // The link forms the contract allows (draft.46). Built here from an id the server itself holds, never from request text.
 const WEB = {
   order: (id) => `/portal/orders/${id}`,
@@ -53,35 +57,64 @@ const fill = (text, values) =>
   String(text).replace(/\{\{([^{}]*)\}\}/g, (_, name) => (values[name] === undefined ? '' : String(values[name])));
 const clip = (text, n) => (text.length <= n ? text : `${text.slice(0, n - 1)}…`);
 
-export function createInAppNotifier({ db, clock = () => new Date(), log = () => {} }) {
+export function createInAppNotifier({ db, clock = () => new Date(), log = () => {}, outbox = createOutbox({ db, clock }) }) {
   const config = db.collection('notificationConfig');
   const templates = db.collection('notificationTemplates');
   const notices = db.collection('notifications');
 
-  // The routing and wording for an event, as { title, body } in both languages, or { reason } when it is off or unpublished.
-  async function wording(event, audience, details, name) {
+  // The routing and published wording for an event on one channel, filled in for both languages, or { reason } when it is not sent.
+  async function wording(event, audience, details, name, channel = 'IN_APP') {
     const ev = eventOf(event);
     if (!ev || ev.audience !== audience) return { reason: 'NOT_APPLICABLE' };
     const route = ((await config.findOne({ _id: 'ROUTING' }))?.routes ?? []).find((r) => r.event === event);
-    if (!route?.enabled || !route.channels.includes('IN_APP')) return { reason: 'OFF' };
-    const rows = await templates.find({ key: event, channel: 'IN_APP', language: { $in: LANGS } }).toArray();
+    if (!route?.enabled || !route.channels.includes(channel)) return { reason: 'OFF' };
+    const rows = await templates.find({ key: event, channel, language: { $in: LANGS } }).toArray();
     const snap = Object.fromEntries(rows.map((r) => [r.language, r.publishedSnapshot]));
     if (!snap.en || !snap.hi) return { reason: 'NOT_PUBLISHED' };
-    const title = {};
+    const subject = {};
     const body = {};
     for (const lang of LANGS) {
       const values = { customerName: name ?? '', ...details(lang) };
       const allowed = Object.fromEntries(ev.placeholders.map((p) => [p, values[p]]));
-      const text = fill(snap[lang].body, allowed);
-      if (snap[lang].subject) {
-        title[lang] = clip(fill(snap[lang].subject, allowed), 500);
-        body[lang] = clip(text, 500);
-      } else {
-        title[lang] = clip(text, 120);
-        body[lang] = clip(text, 500);
-      }
+      body[lang] = fill(snap[lang].body, allowed);
+      if (snap[lang].subject) subject[lang] = fill(snap[lang].subject, allowed);
     }
-    return { title, body };
+    return { subject, body };
+  }
+
+  // The inbox form of the wording: a title is made from the text when the template has no subject.
+  const inbox = ({ subject, body }) => ({
+    title: Object.fromEntries(LANGS.map((l) => [l, subject[l] ? clip(subject[l], 500) : clip(body[l], 120)])),
+    body: Object.fromEntries(LANGS.map((l) => [l, clip(body[l], 500)])),
+  });
+
+  /**
+   * Queues the e-mail for one person, if the event is switched on for e-mail. Never throws. A customer gets their own language and only
+   * at a verified address; staff have no language setting, so they get both.
+   */
+  async function mail({ event, audience, person, details, name, key }) {
+    try {
+      const customer = audience === 'CUSTOMER';
+      if (OWN_EMAIL.has(event) || !person?.email || (customer && !person.emailVerifiedAt)) return false;
+      if (!(await config.findOne({ _id: 'PROVIDER:EMAIL' }))?.enabled) return false;
+      const w = await wording(event, audience, details, name, 'EMAIL');
+      if (w.reason) return false;
+      const line = (l) => w.subject[l] ?? clip(w.body[l], 120);
+      const lang = person.language === 'hi' ? 'hi' : 'en';
+      await outbox.enqueue({
+        to: person.email,
+        template: 'event_notice',
+        locale: customer ? lang : 'en',
+        payload: customer
+          ? { subject: line(lang), body: w.body[lang] }
+          : { subject: `${line('en')} / ${line('hi')}`, body: `${w.body.en}\n\n----------\n\n${w.body.hi}` },
+        dedupeKey: `${key}:${person._id}`,
+      });
+      return true;
+    } catch (err) {
+      if (err?.code !== 11000) log('warn', { message: 'notice e-mail not queued', event, error: err?.name });
+      return false;
+    }
   }
 
   async function insert(doc) {
@@ -98,14 +131,23 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
   async function deliver({ event, customerUserId, link, subjectId, version, details }) {
     try {
       if (!customerUserId) return { written: false, reason: 'NOT_APPLICABLE' };
-      const user = await db.collection('users').findOne({ _id: customerUserId }, { projection: { fullName: 1 } });
+      const user = await db
+        .collection('users')
+        .findOne({ _id: customerUserId }, { projection: { fullName: 1, email: 1, emailVerifiedAt: 1, language: 1 } });
+      await mail({
+        event,
+        audience: 'CUSTOMER',
+        person: user,
+        details,
+        name: user?.fullName,
+        key: `${event}:${subjectId}:${version}`,
+      });
       const w = await wording(event, 'CUSTOMER', details, user?.fullName);
       if (w.reason) return { written: false, reason: w.reason };
       const done = await insert({
         customerUserId,
         event,
-        title: w.title,
-        body: w.body,
+        ...inbox(w),
         actionUrl: link,
         dedupeKey: `${event}:${subjectId}:${version}`,
       });
@@ -119,8 +161,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
   /** Writes one notice for every active Super Admin and General Manager (the staff audience, PRD 11.4 and 17.5). Never throws. */
   async function deliverStaff({ event, link, subjectId, version, details, customerName, only = null }) {
     try {
-      const w = await wording(event, 'STAFF', details, customerName);
-      if (w.reason) return { written: 0, reason: w.reason };
+      if (eventOf(event)?.audience !== 'STAFF') return { written: 0, reason: 'NOT_APPLICABLE' };
       const people = await db
         .collection('users')
         .find(
@@ -130,22 +171,16 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
             managementRole: { $in: STAFF },
             ...(only ? { _id: { $in: only } } : {}),
           },
-          { projection: { _id: 1 } },
+          { projection: { _id: 1, email: 1 } },
         )
         .toArray();
+      const key = `${event}:${subjectId}:${version}`;
+      for (const p of people) await mail({ event, audience: 'STAFF', person: p, details, name: customerName, key });
+      const w = await wording(event, 'STAFF', details, customerName);
+      if (w.reason) return { written: 0, reason: w.reason };
       let written = 0;
       for (const p of people) {
-        if (
-          await insert({
-            staffUserId: p._id,
-            event,
-            title: w.title,
-            body: w.body,
-            actionUrl: link,
-            dedupeKey: `${event}:${subjectId}:${version}`,
-          })
-        )
-          written += 1;
+        if (await insert({ staffUserId: p._id, event, ...inbox(w), actionUrl: link, dedupeKey: key })) written += 1;
       }
       return { written };
     } catch (err) {
@@ -175,6 +210,24 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         version: version ?? o.version,
         customerName: c?.fullName,
         details: () => ({ orderNumber: o.orderNumber }),
+      });
+    },
+
+    /** Cash collected for an order is waiting for a General Manager or Super Admin: to approve it, or to look at a customer's "no". */
+    async cashAwaitingDecision(orderId, { entry } = {}) {
+      const _id = oid(orderId);
+      const o = _id
+        ? await db.collection('orders').findOne({ _id }, { projection: { customerUserId: 1, orderNumber: 1, totalPaise: 1 } })
+        : null;
+      if (!o) return { written: 0, reason: 'NOT_FOUND' };
+      const c = await db.collection('users').findOne({ _id: o.customerUserId }, { projection: { fullName: 1 } });
+      return deliverStaff({
+        event: 'CASH_REQUEST_PENDING',
+        link: WEB.order(String(_id)),
+        subjectId: String(_id),
+        version: entry,
+        customerName: c?.fullName,
+        details: () => ({ orderNumber: o.orderNumber, amount: rupees(o.totalPaise) }),
       });
     },
 
@@ -440,8 +493,19 @@ export function withNotices({
               notifier.order('CASH_REQUEST_DECIDED', dataOf(r)?.orderId, { statusKey: 'CASH_TO_CONFIRM' }),
             ),
             confirm: after(cash, 'confirm', async (r) => {
-              if (dataOf(r)?.status === 'APPROVED') await notifier.order('PAYMENT_CONFIRMED', dataOf(r)?.orderId);
+              const d = dataOf(r);
+              if (d?.status === 'APPROVED') await notifier.order('PAYMENT_CONFIRMED', d.orderId);
+              else if (d?.status === 'PENDING_APPROVAL' || d?.status === 'DISPUTED')
+                await notifier.cashAwaitingDecision(d.orderId, { entry: `${d.id}:${d.version}` });
             }),
+            ...(cash.correct
+              ? {
+                  correct: after(cash, 'correct', async (r) => {
+                    const d = dataOf(r);
+                    if (d?.status === 'PENDING_APPROVAL') await notifier.cashAwaitingDecision(d.orderId, { entry: `${d.id}:${d.version}` });
+                  }),
+                }
+              : {}),
             ...(cash.approve ? { approve: after(cash, 'approve', (r) => notifier.order('PAYMENT_CONFIRMED', dataOf(r)?.orderId)) } : {}),
             ...(cash.reject
               ? {

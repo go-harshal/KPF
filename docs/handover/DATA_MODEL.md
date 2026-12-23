@@ -1468,6 +1468,7 @@ E-mail waiting to be sent; removed after sending and a short period.
 | template | string | yes |
 | locale | `en`, `hi` | yes |
 | payload | object or null |  |
+| dedupeKey | string |  |
 | status | `PENDING`, `SENDING`, `SENT`, `FAILED` | yes |
 | attempts | int | yes |
 | nextAttemptAt | date | yes |
@@ -1480,6 +1481,7 @@ E-mail waiting to be sent; removed after sending and a short period.
 Indexes:
 
 - `queue_status_next`: status, nextAttemptAt
+- `uniq_dedupeKey`: dedupeKey — unique; only rows that have the value
 - `ttl_purgeAt`: purgeAt — rows removed 0 s after this time
 
 ## Files, jobs and protection

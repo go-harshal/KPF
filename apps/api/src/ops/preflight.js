@@ -5,6 +5,7 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadEnv } from '../config/env.js';
 import { connect } from '../db/client.js';
+import { NOTIFICATION_CONFIG } from '../db/notification-config.js';
 import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createScanner } from '../uploads/scanner.js';
 
@@ -14,6 +15,8 @@ async function database(env) {
   const { db, close } = await connect({ uri: env.mongodbUri, dbName: env.mongodbDb, appName: 'kpf-preflight' });
   try {
     await db.command({ ping: 1 });
+    const routing = await db.collection(NOTIFICATION_CONFIG).findOne({ _id: 'ROUTING' }, { projection: { routes: 1 } });
+    return { noticesOn: Boolean(routing?.routes?.some((r) => r.enabled)) };
   } finally {
     await close();
   }
@@ -72,9 +75,10 @@ export async function runPreflight({ source = process.env, sendTo = '', print = 
       print(`FAIL  ${what} (${code(err)}). ${help}`);
     }
   };
-  await check('database: connected, a replica set', 'Check MONGODB_URI, its password and the server address allowed there.', () =>
-    run.database(env),
-  );
+  let found;
+  await check('database: connected, a replica set', 'Check MONGODB_URI, its password and the server address allowed there.', async () => {
+    found = await run.database(env);
+  });
   await check('folder for uploaded files can be written', 'Check the assets volume.', () => run.storage(env));
   if (env.emailTransport === 'smtp')
     await check(
@@ -91,6 +95,8 @@ export async function runPreflight({ source = process.env, sendTo = '', print = 
   else print('note  uploaded files are not scanned (UPLOAD_SCANNER=none)');
   if (!String(source.KPF_CONTACT_EMAIL ?? '').trim())
     print('note  KPF_CONTACT_EMAIL is empty: the account-deletion page shows no address (app stores expect one)');
+  if (found?.noticesOn === false)
+    print('note  no customer notices are switched on: after the first sign-in, use the button on the Notifications page');
   if (!env.razorpay.keyId) print('note  online payment is off: the RAZORPAY_ lines are empty');
   print(failed ? `${failed} check(s) failed.` : 'Ready: nothing failed.');
   return failed === 0;

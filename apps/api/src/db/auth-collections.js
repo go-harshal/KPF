@@ -148,6 +148,7 @@ export const emailOutboxSpec = spec(
     template: bson('string'),
     locale: { enum: ['en', 'hi'] },
     payload: nullable('object'),
+    dedupeKey: bson('string', { maxLength: 200 }),
     status: { enum: ['PENDING', 'SENDING', 'SENT', 'FAILED'] },
     attempts: bson('int'),
     nextAttemptAt: bson('date'),
@@ -159,6 +160,10 @@ export const emailOutboxSpec = spec(
   },
   [
     { key: { status: 1, nextAttemptAt: 1 }, options: { name: 'queue_status_next' } },
+    {
+      key: { dedupeKey: 1 },
+      options: { name: 'uniq_dedupeKey', unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } },
+    },
     { key: { purgeAt: 1 }, options: { name: 'ttl_purgeAt', expireAfterSeconds: 0 } },
   ],
 );

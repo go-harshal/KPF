@@ -35,6 +35,10 @@ test('P1-757 the pre-deployment check names a bad setting and each service that 
   assert.equal(good.ok, true, good.text);
   assert.match(good.text, /Ready: nothing failed/);
   assert.match(good.text, /online payment is off/);
+  assert.doesNotMatch(good.text, /notices are switched on/);
+  const quiet = await run({}, { ...fine, database: async () => ({ noticesOn: false }) });
+  assert.equal(quiet.ok, true, quiet.text);
+  assert.match(quiet.text, /no customer notices are switched on/);
 
   const unset = await run({ SESSION_HMAC_SECRET: '' });
   assert.equal(unset.ok, false);

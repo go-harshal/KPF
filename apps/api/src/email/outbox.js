@@ -7,7 +7,7 @@ export function createOutbox({ db, clock = () => new Date() }) {
   return {
     // `session` lets a caller queue the message in the same transaction as the change that needs it (an invitation is then never
     // lost or sent for a change that rolled back).
-    async enqueue({ to, template, locale = 'en', payload = null, session }) {
+    async enqueue({ to, template, locale = 'en', payload = null, dedupeKey, session }) {
       const t = clock();
       await coll.insertOne(
         {
@@ -15,6 +15,7 @@ export function createOutbox({ db, clock = () => new Date() }) {
           template,
           locale: locale === 'hi' ? 'hi' : 'en',
           payload,
+          ...(dedupeKey ? { dedupeKey } : {}), // unique: the same notice is never queued twice
           status: 'PENDING',
           attempts: 0,
           nextAttemptAt: t,

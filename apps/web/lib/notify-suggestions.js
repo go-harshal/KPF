@@ -1,5 +1,5 @@
 // Suggested first wording for each event, in both languages. It is only a starting point the Super Admin may use, edit and publish;
-// nothing is sent from here. The Hindi is an unreviewed draft (the owner approves Hindi text). No phone number, address or other
+// nothing is sent from here. The owner approved the Hindi on 2026-12-23 (D-0333). No phone number, address or other
 // business detail is written into any suggestion.
 const S = (enSub, enBody, hiSub, hiBody) => ({ en: { subject: enSub, body: enBody }, hi: { subject: hiSub, body: hiBody } });
 
@@ -107,10 +107,10 @@ export const SUGGESTIONS = {
     '{{customerName}} का ऑर्डर {{orderNumber}} आपकी जाँच की प्रतीक्षा में है।',
   ),
   CASH_REQUEST_PENDING: S(
-    'A cash request needs approval',
-    '{{customerName}} has asked to pay {{amount}} in cash for order {{orderNumber}}. It needs approval.',
-    'एक नकद अनुरोध को स्वीकृति चाहिए',
-    '{{customerName}} ने ऑर्डर {{orderNumber}} के लिए {{amount}} नकद देने का अनुरोध किया है। इसे स्वीकृति चाहिए।',
+    'A cash payment needs your decision',
+    'Cash of {{amount}} recorded for order {{orderNumber}} ({{customerName}}) is waiting for you to check and decide.',
+    'एक नकद भुगतान पर आपका निर्णय चाहिए',
+    'ऑर्डर {{orderNumber}} ({{customerName}}) के लिए दर्ज {{amount}} नकद आपकी जाँच और निर्णय की प्रतीक्षा में है।',
   ),
   TICKET_ESCALATED: S(
     'A ticket has been escalated',

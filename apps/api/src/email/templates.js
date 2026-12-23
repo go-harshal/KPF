@@ -246,6 +246,12 @@ export function humanDuration(minutes, locale) {
 }
 
 export function render(template, locale, payload = {}) {
+  // An order, ticket, complaint, coupon or stock notice (D-0337): the words are the Super Admin's published text, already filled in.
+  if (template === 'event_notice')
+    return {
+      subject: `${BRAND}: ${String(payload.subject ?? '').replace(/[\r\n]+/g, ' ')}`,
+      text: `${payload.body ?? ''}\n\n${BRAND}\n`,
+    };
   const t = T[template]?.[locale === 'hi' ? 'hi' : 'en'];
   if (!t) throw new Error(`unknown email template ${template}`);
   return { subject: t.subject, text: t.body(payload) };

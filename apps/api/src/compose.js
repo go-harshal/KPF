@@ -203,7 +203,12 @@ export function buildApp({
   // What this person does not see of customers' personal details (D-0259).
   const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);
   const notificationService = createNotificationService({ db, clock });
-  const notificationConfigService = createNotificationConfigService({ db, clock });
+  // e-mail can be switched on only where a real mail server is set up (staging and production require one at start-up)
+  const notificationConfigService = createNotificationConfigService({
+    db,
+    clock,
+    credentialsPresent: (channel) => channel === 'EMAIL' && env.emailTransport === 'smtp',
+  });
   const ledgerService = createLedgerService({
     client,
     db,

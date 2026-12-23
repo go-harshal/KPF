@@ -92,6 +92,10 @@ prominently. Have your adviser confirm this and the other points in `docs/LEGAL_
 
 Do these in order. Each step needs the one before it.
 
+First, once: open **Notifications** and press the button that switches on the suggested in-app notices (English and Hindi). Until
+then customers are told nothing inside the app when their order, ticket or complaint changes. Read or edit the wording there first if
+you wish. `preflight.js` prints a note while nothing is switched on.
+
 1. Settings: collection hours, WhatsApp number, low-stock threshold.
 2. Inventory > Opening: enter the farm's name and address and mark it validated. Customers see it only after this.
 3. Units, categories, then products. Many products can be loaded from one file ("Products" on the Imports page; columns in

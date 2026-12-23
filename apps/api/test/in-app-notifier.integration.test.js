@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { createInAppNotifier } from '../src/notifications/in-app-notifier.js';
-import { sweepCouponExpiry, sweepLowStock } from '../src/worker/jobs.js';
+import { sendQueuedEmails, sweepCouponExpiry, sweepLowStock } from '../src/worker/jobs.js';
+import { createCaptureTransport } from '../src/email/outbox.js';
 import { createNotificationService } from '../src/services/notification-service.js';
 
 const URI = process.env.MONGODB_URI;
@@ -210,5 +211,93 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     assert.equal(inbox.items.length, 3);
     const links = inbox.items.map((i) => i.actionUrl ?? 'none').sort();
     assert.deepEqual(links, ['app:/offers', 'app:/offers', 'none']);
+  });
+
+  test("P1-766 an event switched on for e-mail is queued once, in the customer's language and in both for staff, only with the provider on", async () => {
+    const db = ctx.db;
+    const at = new Date();
+    const [customer, unverified, admin, orderId, otherOrder] = [0, 1, 2, 3, 4].map(() => new ObjectId());
+    await db.collection('users').insertMany(
+      [
+        { _id: customer, fullName: 'Meena', email: 'meena@example.test', emailVerifiedAt: at, language: 'hi' },
+        { _id: unverified, fullName: 'Om', email: 'om@example.test', emailVerifiedAt: null, language: 'en' },
+        {
+          _id: admin,
+          principalType: 'MANAGEMENT',
+          accountStatus: 'ACTIVE',
+          managementRole: 'GENERAL_MANAGER',
+          email: 'gm@example.test',
+        },
+      ],
+      { bypassDocumentValidation: true },
+    );
+    const order = (_id, customerUserId) => ({
+      _id,
+      quoteId: new ObjectId(),
+      customerUserId,
+      orderNumber: _id.equals(orderId) ? 'KPF-9' : 'KPF-10',
+      status: 'CONFIRMED',
+      totalPaise: 12345,
+      version: 1,
+    });
+    await db.collection('orders').insertMany([order(orderId, customer), order(otherOrder, unverified)], {
+      bypassDocumentValidation: true,
+    });
+    const events = ['ORDER_APPROVED', 'CASH_REQUEST_PENDING'];
+    await db.collection('notificationConfig').updateOne(
+      { _id: 'ROUTING' },
+      {
+        $set: { routes: events.map((event) => ({ event, channels: ['EMAIL'], enabled: true })), version: 9, updatedAt: at },
+        $setOnInsert: { createdAt: at },
+      },
+      { upsert: true, bypassDocumentValidation: true },
+    );
+    await db.collection('notificationTemplates').insertMany(
+      events.flatMap((key) =>
+        ['en', 'hi'].map((language) => ({
+          key,
+          channel: 'EMAIL',
+          language,
+          body: 'x',
+          status: 'PUBLISHED',
+          publishedSnapshot: { subject: `${language} {{orderNumber}}`, body: `${language} {{amount}}`, version: 1, publishedAt: at },
+          version: 1,
+          createdAt: at,
+          updatedAt: at,
+        })),
+      ),
+      { bypassDocumentValidation: true },
+    );
+    const notifier = createInAppNotifier({ db });
+    const mails = () => db.collection('emailOutbox').find({ template: 'event_notice' }).sort({ to: 1 }).toArray();
+
+    await notifier.order('ORDER_APPROVED', String(orderId));
+    assert.equal((await mails()).length, 0, 'the e-mail provider is not on yet');
+    await db
+      .collection('notificationConfig')
+      .insertOne({ _id: 'PROVIDER:EMAIL', channel: 'EMAIL', enabled: true }, { bypassDocumentValidation: true });
+
+    await notifier.order('ORDER_APPROVED', String(orderId));
+    await notifier.order('ORDER_APPROVED', String(orderId));
+    await notifier.order('ORDER_APPROVED', String(otherOrder));
+    await notifier.cashAwaitingDecision(String(orderId), { entry: 'c1:2' });
+    const queued = await mails();
+    assert.deepEqual(
+      queued.map((m) => [m.to, m.locale]),
+      [
+        ['gm@example.test', 'en'],
+        ['meena@example.test', 'hi'],
+      ],
+      'one each, none to the unverified address',
+    );
+    assert.deepEqual(queued[1].payload, { subject: 'hi KPF-9', body: 'hi ₹123.45' });
+    assert.equal(queued[0].payload.subject, 'en KPF-9 / hi KPF-9');
+    assert.equal(await db.collection('notifications').countDocuments({ customerUserId: customer }), 0, 'e-mail only');
+
+    const sent = createCaptureTransport();
+    await sendQueuedEmails({ db, transport: sent });
+    const mail = sent.sent.find((m) => m.to === 'meena@example.test');
+    assert.equal(mail.subject, 'Kunal Poultry Farms: hi KPF-9');
+    assert.match(mail.text, /^hi ₹123\.45\n\nKunal Poultry Farms/);
   });
 });
