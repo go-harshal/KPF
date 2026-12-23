@@ -9,5 +9,6 @@ module.exports = {
     '^@react-native-async-storage/async-storage$': '<rootDir>/jest/async-storage.js',
     '^react-native-keychain$': '<rootDir>/jest/keychain.js',
     '^react-native-image-picker$': '<rootDir>/jest/image-picker.js',
+    '^react-native-razorpay$': '<rootDir>/jest/razorpay.js',
   },
 };

@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-66 collections.
+67 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -805,7 +805,7 @@ Running numbers (order and reference numbers).
 
 ### payments
 
-Online payment attempts (the provider is not yet connected).
+Online payment attempts and what the provider reported for each.
 
 | Field | Type | Required |
 |---|---|---|
@@ -831,6 +831,34 @@ Indexes:
 - `uniq_provider_order`: providerOrderId — unique
 - `uniq_provider_payment`: providerPaymentId — unique; only rows that have the value
 - `by_order_time`: orderId, createdAt (newest first)
+- `by_time`: createdAt (newest first), _id (newest first)
+- `by_status_time`: status, createdAt (newest first)
+
+### refunds
+
+Money sent back through the provider, and whether it went through.
+
+| Field | Type | Required |
+|---|---|---|
+| paymentId | objectId | yes |
+| orderId | objectId | yes |
+| customerUserId | objectId | yes |
+| amountPaise | int or long or double | yes |
+| currency | `INR` | yes |
+| reason | string | yes |
+| status | `PENDING`, `PROCESSED`, `FAILED` | yes |
+| providerRefundId | string or null |  |
+| approvedBy | object | yes |
+| processedAt | date or null |  |
+| version | int | yes |
+| createdAt | date | yes |
+| updatedAt | date | yes |
+
+Indexes:
+
+- `uniq_provider_refund`: providerRefundId — unique; only rows that have the value
+- `by_payment`: paymentId
+- `by_time`: createdAt (newest first), _id (newest first)
 
 ### paymentEvents
 
@@ -947,7 +975,7 @@ Append-only statement entries: opening balance, sale, money received and correct
 |---|---|---|
 | accountId | objectId | yes |
 | customerUserId | objectId | yes |
-| entryType | `OPENING_BALANCE`, `SALE`, `PAYMENT_CASH`, `PAYMENT_ONLINE`, `ADJUSTMENT` | yes |
+| entryType | `OPENING_BALANCE`, `SALE`, `PAYMENT_CASH`, `PAYMENT_ONLINE`, `REFUND`, `ADJUSTMENT` | yes |
 | side | `DEBIT`, `CREDIT` | yes |
 | amountPaise | int or long or double | yes |
 | txnAt | date | yes |

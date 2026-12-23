@@ -47,7 +47,8 @@ Raise `KPF_VERSION_CODE` by one for every new upload to Google Play. The store i
 
 ## What is built
 - Screens M01 to M16, M20, M21 and M23 to M25 of `04_design_reference/mobile_screens/`.
-- Not built: M17 to M19 (online payment, payment result, cash confirmation) and M22 (invoice and statement). They wait for payment and invoicing.
+- M17 to M19: online payment (Razorpay's own window, `react-native-razorpay`), the result checked with the server, and cash confirmation. The payment window has only been exercised against a stand-in in tests: it needs real test keys and a phone.
+- Not built: M22 (invoice and statement). It waits for invoicing.
 - Push notifications are not built. Notices are read inside the app.
 - English and Hindi, light and dark. Noto Sans and Noto Sans Devanagari are bundled for Android; iOS still uses the system font.
 

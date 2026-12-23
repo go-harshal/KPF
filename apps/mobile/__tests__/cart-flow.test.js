@@ -58,6 +58,7 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
     id: 'o1', orderNumber: 'KPF-ORD-00000001', status: st.orderStatus, customerId: 'u1', addressId: st.orders[0].addressId, pinCode: '455001',
     selectedCustomerType: st.orders[0].selectedCustomerType, lines: st.orders[0].lines, subtotalPaise: st.orders[0].subtotalPaise,
     discountPaise: st.orders[0].discountPaise, gstIncludedPaise: st.orders[0].gstIncludedPaise, totalPaise: st.orders[0].totalPaise, currency: 'INR',
+    ...(st.orderStatus === 'PAYMENT_PENDING' ? { priceHash: 'c'.repeat(64) } : {}),
     ...(st.quoteGstin ? { buyerGstin: st.quoteGstin } : {}), createdAt: '2026-12-18T09:25:00.000Z', ...(st.pending && st.orderStatus === 'CONFIRMED' ? { pendingPrice: st.pending } : {}), ...(st.orderStatus === 'CONFIRMED' || st.orderStatus === 'PAYMENT_PENDING' ? { approvedAt: '2026-12-18T09:43:00.000Z' } : {}),
     ...(st.orderStatus === 'REJECTED' ? { statusReason: 'Out of season' } : {}), ...(st.cancelled ? { statusReason: st.cancelled.reason } : {}), version: 4,
     ...(st.collectOn ? { collectionDate: st.collectOn } : {}),
@@ -482,7 +483,7 @@ test('statuses the app cannot act on say so honestly; a rejection shows its reas
   st.orderStatus = 'PAYMENT_PENDING';
   await press(renderer, 'order-back');
   await press(renderer, 'placed-view');
-  expect(textOf(renderer)).toContain('Paying in the app is not available in this version yet.');
+  expect(textOf(renderer)).toContain('Pay ₹501.00 now');
   st.orderStatus = 'REJECTED';
   await press(renderer, 'order-back');
   await press(renderer, 'placed-view');
@@ -543,7 +544,7 @@ test('a confirmed order with a changed total shows old and new totals, and accep
   expect(call.body).toEqual({ quoteId: 'pq1', quoteHash: 'ph1', accepted: true });
   expect(call.headers['idempotency-key']).toBeTruthy();
   expect(textOf(renderer)).toContain('You accepted the new total.');
-  expect(textOf(renderer)).toContain('Paying in the app is not available in this version yet.');
+  expect(byTestId(renderer, 'order-pay')).toHaveLength(st.orderStatus === 'PAYMENT_PENDING' ? 1 : 0);
   expect(byTestId(renderer, 'order-price-change')).toHaveLength(0);
 });
 

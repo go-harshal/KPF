@@ -92,6 +92,8 @@ export function toOrderResource(o) {
     currency: 'INR',
     ...((o.appliedCoupons ?? []).length ? { couponCodes: o.appliedCoupons.map((c) => c.code) } : {}),
     ...(o.paymentStatus ? { paymentStatus: o.paymentStatus } : {}),
+    // What a payment must quote (PRD 13.1): the price this order was approved at.
+    ...(o.status === 'PAYMENT_PENDING' && o.priceHash ? { priceHash: o.priceHash } : {}),
     ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
     ...(o.statusReason ? { statusReason: o.statusReason } : {}),

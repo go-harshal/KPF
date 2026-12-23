@@ -26,6 +26,7 @@ import SupportScreen from '../screens/SupportScreen.js';
 import TicketScreen from '../screens/TicketScreen.js';
 import OffersScreen from '../screens/OffersScreen.js';
 import OrderPlacedScreen from '../screens/OrderPlacedScreen.js';
+import PaymentScreen from '../screens/PaymentScreen.js';
 import OrderScreen from '../screens/OrderScreen.js';
 import PrivacyScreen from '../screens/PrivacyScreen.js';
 import OrdersScreen from '../screens/OrdersScreen.js';
@@ -110,6 +111,7 @@ export default function RootNavigator() {
             <Stack.Screen name="Checkout" component={CheckoutScreen} />
             <Stack.Screen name="OrderPlaced" component={OrderPlacedScreen} />
             <Stack.Screen name="Order" component={OrderScreen} />
+            <Stack.Screen name="Payment" component={PaymentScreen} />
             <Stack.Screen name="Orders" component={OrdersScreen} />
             <Stack.Screen name="Account" component={AccountScreen} />
             <Stack.Screen name="Personal" component={PersonalScreen} />

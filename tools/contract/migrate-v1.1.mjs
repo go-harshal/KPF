@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.104';
+d.info.version = '1.1.0-draft.105';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4981,6 +4981,12 @@ Object.assign(S.PaymentResource.properties, {
 d.paths['/admin/inventory/exceptions/{id}/resolve'].post.description =
   'Only ADJUST_AND_FULFIL is offered (PRD 11.3, owner amendment D-0177): add the stock first. Other values answer 409 RESOLUTION_NOT_OFFERED.';
 note('N95 draft.104: PaymentResource gains orderNumber, refundRequired, refundedPaise, checkoutKeyId; exception resolve limited (D-0334)');
+// ---------------------------------------------------------------- draft.105: the price hash a payment quotes (D-0334)
+S.OrderResource.properties.priceHash = {
+  type: 'string',
+  description: 'Present while the order waits for payment: sent back as quoteHash when paying.',
+};
+note('N96 draft.105: Order.priceHash (D-0334)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -4998,7 +5004,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.104:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.105:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -42,8 +42,8 @@ const OVER = ['CANCELLED', 'REJECTED', 'COLLECTED', 'COMPLETED'];
 /**
  * M15. One order: where it stands, the steps it goes through, its lines and its totals. Everything is read from the server each time the
  * screen opens (the farm changes the status). Times are shown only where the server gave one. A confirmed order with a changed total shows
- * old and new totals and an accept button (M16); an unpaid order can be cancelled with a reason. Paying online (M17, M18) is not in this
- * version: Payment Pending says so and sends the person to the farm. Cash the farm has recorded is answered here: paid or not paid (PRD 13.3).
+ * old and new totals and an accept button (M16); an unpaid order can be cancelled with a reason. Payment Pending offers to pay online
+ * (PaymentScreen, M17 and M18). Cash the farm has recorded is answered here: paid or not paid (PRD 13.3).
  */
 export default function OrderScreen({ navigation, route }) {
   const { t } = usePreferences();
@@ -238,7 +238,13 @@ export default function OrderScreen({ navigation, route }) {
               <Button label={t('od_accept')} onPress={accept} busy={busy} testID="order-accept" />
             </View>
           ) : null}
-          {order.status === 'PAYMENT_PENDING' && !cashWaiting ? <Notice kind="info" testID="order-pay-later">{t('od_notYetPay')}</Notice> : null}
+          {order.status === 'PAYMENT_PENDING' && !cashWaiting && order.priceHash ? (
+            <Button
+              label={t('od_pay', { amount: formatPaise(order.totalPaise) })}
+              onPress={() => navigation.navigate('Payment', { orderId: order.id, orderNumber: order.orderNumber, priceHash: order.priceHash, totalPaise: order.totalPaise })}
+              testID="order-pay"
+            />
+          ) : null}
           {cashWaiting ? (
             <View style={[styles.card, { borderColor: colors.line, backgroundColor: colors.surface, borderRadius: layout.radius }]} testID="order-cash">
               <AppText variant="heading">{t('od_cashTitle')}</AppText>

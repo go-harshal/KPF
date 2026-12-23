@@ -11,6 +11,7 @@ const user = { id: 'u1', fullName: 'Asha Sharma', email: 'asha@example.in', stat
 const session = { data: { user, accessToken: 'ACC', refreshToken: 'REF-1', expiresInSeconds: 600 } };
 const A1 = { id: 'a1', addressLine1: 'Shop 4', villageCity: 'Dewas', pinCode: '455001', isDefault: true, isActive: true };
 const order = (n, status, total, extra = {}) => ({
+  ...(status === 'PAYMENT_PENDING' ? { priceHash: 'b'.repeat(64) } : {}),
   id: `o${n}`, orderNumber: `KPF-ORD-0000000${n}`, status, totalPaise: total, subtotalPaise: total, discountPaise: 0, gstIncludedPaise: 0, currency: 'INR',
   customerId: 'u1', addressId: 'a1', pinCode: '455001', selectedCustomerType: 'TRADER', lines: [], createdAt: '2026-12-18T09:25:00.000Z', version: 1, ...extra,
 });
@@ -274,7 +275,7 @@ describe('cash the farm recorded', () => {
     const { renderer, server } = await open();
     expect(textOf(renderer)).toContain('₹685.00 in cash');
     expect(byTestId(renderer, 'order-cancel')).toHaveLength(0);
-    expect(byTestId(renderer, 'order-pay-later')).toHaveLength(0);
+    expect(byTestId(renderer, 'order-pay')).toHaveLength(0);
     await press(renderer, 'order-cash-yes');
     expect(textOf(renderer)).toContain('Confirm only if you handed ₹685.00');
     expect(sent(server)).toHaveLength(0);
@@ -295,7 +296,7 @@ describe('cash the farm recorded', () => {
     await press(renderer, 'order-cash-send');
     expect(sent(server)[0].body).toEqual({ confirmed: false, amountPaise: 68500 });
     expect(textOf(renderer)).toContain('still waiting for payment');
-    expect(byTestId(renderer, 'order-pay-later').length).toBeGreaterThan(0);
+    expect(byTestId(renderer, 'order-pay').length).toBeGreaterThan(0);
   });
 
   test('after no connection the same key is sent again', async () => {

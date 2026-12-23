@@ -18,6 +18,7 @@ const BELONGS_TO = Object.freeze({
   Checkout: 'Catalogue',
   OrderPlaced: 'Orders',
   Order: 'Orders',
+  Payment: 'Orders',
   Favourites: 'Catalogue',
   Personal: 'Account',
   Addresses: 'Account',

@@ -122,6 +122,7 @@ N56 draft.67: ticket attachments (D-0261); GET /assets/{id}/content also serves 
 N89 draft.98: optional same-day cut-off time on PICKUP_HOURS and GET /contact (D-0320)
 N94 draft.103: attributesHi on product variants (D-0333)
 N95 draft.104: PaymentResource gains orderNumber, refundRequired, refundedPaise, checkoutKeyId; exception resolve limited (D-0334)
+N96 draft.105: Order.priceHash (D-0334)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 102
 post_handoff_redeem
