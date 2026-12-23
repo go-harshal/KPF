@@ -1614,3 +1614,12 @@ PRD 12.1. Replaces the refusal of D-0116 now that invoices exist.
 - Typed (address, city or town, state, PIN code), anywhere in India: it need not be a served PIN.
 - It is kept on that order only and changes no price, tax or pickup. CGST + SGST stays because goods are collected at the farm (D-0335; accountant to confirm).
 - It is not saved to the account and cannot be changed after the order is placed. The new Hindi wording needs the owner's review.
+
+## D-0348 (2026-12-23) The iPhone app, and the app's name
+
+PRD 20.2 requires Android and iOS for the first release.
+
+- The iPhone app had no icon images and no fonts; both are added. The icon is the interim "KPF" one (D-0238).
+- Both phones showed "KpfMobile", the project's name. They now show **KPF**. The owner may choose another name before the first copy is given out.
+- iPhone only: tablets are not required (PRD 20.2), so the iPad target is removed.
+- CI builds it for a simulated iPhone and reads the first screen (run 51331470204). This is not a real iPhone and not a copy customers can install: that needs the owner's Apple Developer account and Apple's review. No push messages on iPhone.

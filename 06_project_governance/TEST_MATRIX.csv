@@ -842,3 +842,5 @@ P1-789,PRD-23.3,Mobile,The app comes back after a font size change and after bei
 P1-790,D-0346,Invoices,An invoice PDF drawn for an Assistant Manager does not show details masked from that role,passed in GitHub Actions run 51323295002,integration,PASS,apps/api/test/payments.integration.test.js
 P1-791,D-0347,Orders,"A billing address is optional, tidied and kept on the order; a wrong one is refused",passed in GitHub Actions run 51323295002,integration,PASS,apps/api/test/orders.integration.test.js
 P1-792,D-0347,Mobile,"Checkout asks for a billing address only when ticked, checks it and sends it with the quote",passed in GitHub Actions run 51323295002,unit,PASS,apps/mobile/__tests__/cart-flow.test.js
+P1-793,D-0348,Mobile,The iPhone project carries and lists the four Noto font files,waiting for its build run,unit,NOT RUN,apps/mobile/__tests__/fonts.test.js
+P1-794,PRD-20.2,Mobile,"The app builds for a simulated iPhone, starts and shows the first screen",passed in GitHub Actions run 51331470204,device,PASS,apps/mobile/scripts/ios-smoke.sh
