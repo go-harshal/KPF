@@ -808,6 +808,6 @@ P1-755,D-0328,Customer app,A customer-visible stage appears on the support list 
 P1-756,D-0328,Support,The Super Admin saves stages and staff set one from the portal and the page passes the accessibility checks,passed in GitHub Actions run 51233643042,e2e,PASS,tools/e2e/run.py
 P1-757,D-0329,Deployment,The pre-deployment check names a bad setting and each failing service and prints no secret,passed in GitHub Actions run 51233643042,unit,PASS,apps/api/test/preflight.test.js
 P1-758,D-0329,Deployment,The folder check removes its own file and a test message goes only when asked for,passed in GitHub Actions run 51233643042,unit,PASS,apps/api/test/preflight.test.js
-P1-759,D-0330,Deployment,The release script builds a signed APK and bundle with a given key and leaves the settings file as it was,awaiting the CI run,build,NOT RUN,.github/workflows/ci.yml
-P1-760,D-0322,Deployment,Uploaded files removed from the file store come back with the runbook's restore command,awaiting the CI run,deployment,NOT RUN,deploy/ci/smoke.sh
+P1-759,D-0330,Deployment,The release script builds a signed APK and bundle with a given key and leaves the settings file as it was,passed in GitHub Actions run 51237336489,build,PASS,.github/workflows/ci.yml
+P1-760,D-0322,Deployment,Uploaded files removed from the file store come back with the runbook's restore command,passed in GitHub Actions run 51237336489,deployment,PASS,deploy/ci/smoke.sh
 P1-761,PRD-22,Performance,Every staff page shows its largest part within 2.5 seconds on the test machine (no network delay),awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py

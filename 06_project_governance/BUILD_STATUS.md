@@ -876,4 +876,4 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 2026-12-23: One command checks a filled deploy/.env, the database and the e-mail login before the first start (D-0329). CI result pending.
 
-2026-12-23: A signed Android build can be made on GitHub from the owner's key; CI builds one with a throwaway key (D-0330). CI result pending.
+2026-12-23: A signed Android build can be made on GitHub from the owner's key; CI builds one with a throwaway key (D-0330). The signed build passed in CI run 51237336489.
