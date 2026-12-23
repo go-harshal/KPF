@@ -110,7 +110,11 @@ try {
 }
 const log = adb('logcat', '-d').toString();
 writeFileSync(`${out}/logcat.txt`, log);
-const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|Fatal signal|E ReactNativeJS/.test(line));
+// Only this app's processes count: the emulator's own apps crash now and then. Their ids are in the system's "Start proc" lines; a
+// log line carries its process id third. If none is found, every crash counts.
+const ours = new Set([...log.matchAll(new RegExp(`Start proc (\\d+):${APP.replaceAll('.', '\\.')}/`, 'g'))].map((m) => m[1]));
+const isOurs = (line) => ours.size === 0 || ours.has(line.trim().split(/\s+/)[2]);
+const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|Fatal signal|E ReactNativeJS/.test(line) && isOurs(line));
 if (crashes.length) console.log(crashes.slice(0, 40).join('\n'));
 if (failure) console.log(String(failure));
 if (failure || crashes.some((line) => /FATAL EXCEPTION|Fatal signal/.test(line))) process.exit(1);
