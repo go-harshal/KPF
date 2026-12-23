@@ -865,3 +865,7 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: Signed-in portal pages are opened in Safari's engine, Firefox and Edge in the browser journey (D-0321). CI result pending.
 
 2026-12-23: `deploy/backup.sh` makes an encrypted backup of the database and uploaded files; the deployment check restores from it (D-0322). CI result pending.
+
+2026-12-23: Staff set the collection date of an approved order; the customer sees it in the app and is told (D-0323). The dashboard states that orders are counted by the day placed. 50,000 made-up places import in seconds.
+
+2026-12-23: CI run 51214826375 (commit 3bef479) passed in full; it covers D-0317 to D-0323, so the "CI result pending" notes above are closed.
