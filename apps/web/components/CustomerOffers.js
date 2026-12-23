@@ -53,7 +53,7 @@ export default function CustomerOffers({ lang, customerId }) {
   }
 
   return (
-    <form className="panel" onSubmit={give} noValidate aria-labelledby="cuof-h">
+    <form method="post" className="panel" onSubmit={give} noValidate aria-labelledby="cuof-h">
       <h2 id="cuof-h">{t.cuof_title}</h2>
       {offers === null && <p role="status">{t.users_loading}</p>}
       {offers?.length === 0 && <p className="table-note">{t.cuof_none}</p>}

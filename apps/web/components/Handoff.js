@@ -133,7 +133,7 @@ export default function Handoff({ lang, termsVersion, privacyVersion }) {
     <section>
       <h2 className="form-title">{t.pub_handoffTitle}</h2>
       {alert}
-      <form onSubmit={save} noValidate key={draft.version}>
+      <form method="post" onSubmit={save} noValidate key={draft.version}>
         <h3>{t.pub_yourDetails}</h3>
         {EDITABLE.map((name) => (
           <p key={name}>
@@ -158,7 +158,7 @@ export default function Handoff({ lang, termsVersion, privacyVersion }) {
         </button>
       ) : null}
       {termsVersion && privacyVersion ? (
-        <form onSubmit={submit} noValidate>
+        <form method="post" onSubmit={submit} noValidate>
           <h3>{t.pub_finish}</h3>
           <label htmlFor="ho-password">{t.pub_newPassword}</label>
           <input id="ho-password" name="password" type="password" autoComplete="new-password" maxLength={257} />

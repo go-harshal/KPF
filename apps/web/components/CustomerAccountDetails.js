@@ -87,7 +87,7 @@ export default function CustomerAccountDetails({ lang, id, customer, isSuper, on
       </div>
     );
   return (
-    <form className="panel" onSubmit={submit} noValidate aria-labelledby="cad-h">
+    <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="cad-h">
       <h2 id="cad-h">{t.cad_title}</h2>
       <p>{withAddress ? t.cad_helpRejected : t.cad_help}</p>
       {box('mobile', t.cad_newMobile, 13, 'tel')}

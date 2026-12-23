@@ -79,7 +79,7 @@ export default function OrderCash({ lang, order, canCash = false, onChanged }) {
   return (
     <>
       {offered && on && (
-        <form className="panel" onSubmit={record} noValidate aria-labelledby="cash-h">
+        <form method="post" className="panel" onSubmit={record} noValidate aria-labelledby="cash-h">
           <h2 id="cash-h">{t.cash_title}</h2>
           <p>
             {t.cash_help} <strong>{formatPaise(order.totalPaise, lang)}</strong>
@@ -98,7 +98,7 @@ export default function OrderCash({ lang, order, canCash = false, onChanged }) {
         </form>
       )}
       {waiting && (
-        <form className="panel" onSubmit={withdraw} noValidate aria-labelledby="cash-w">
+        <form method="post" className="panel" onSubmit={withdraw} noValidate aria-labelledby="cash-w">
           <h2 id="cash-w">{t.cash_waitingTitle}</h2>
           <p>
             {t.cash_waiting} <strong>{formatPaise(order.cashConfirmation.amountPaise, lang)}</strong>

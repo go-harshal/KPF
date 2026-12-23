@@ -41,7 +41,7 @@ export default function PublicReset({ lang }) {
   if (step === 'nolink') return <p>{t.pub_noLink}</p>;
   if (step === 'done') return <p role="status">{t.pub_resetDone}</p>;
   return (
-    <form onSubmit={submit} noValidate>
+    <form method="post" onSubmit={submit} noValidate>
       <h2 className="form-title">{t.pub_resetTitle}</h2>
       <div role="alert" className={error ? 'form-error' : undefined}>
         {error ? <p>{error}</p> : null}

@@ -352,7 +352,7 @@ export default function LedgersAdmin({ lang, canConfigure = false, canExport = f
             )}
           </div>
           {form && (
-            <form onSubmit={save} noValidate aria-labelledby="led-form-h">
+            <form method="post" onSubmit={save} noValidate aria-labelledby="led-form-h">
               <h3 id="led-form-h">{form.kind === 'opening' ? t.led_addOpening : t.led_addAdjust}</h3>
               <p className="table-note">{t.led_formHelp}</p>
               <label>

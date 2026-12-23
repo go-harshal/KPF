@@ -118,7 +118,7 @@ export default function OrderActions({ lang, order, canWrite = false, canWeigh =
         </div>
       )}
       {kind && (
-        <form className="panel" onSubmit={submit} noValidate aria-labelledby="oa-h">
+        <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="oa-h">
           <h2 id="oa-h" tabIndex={-1} ref={panel}>
             {label(kind)}
           </h2>

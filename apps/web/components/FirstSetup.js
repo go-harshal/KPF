@@ -152,7 +152,7 @@ export default function FirstSetup({ lang, start = 'claim' }) {
 
   if (step === 'claim')
     return (
-      <form onSubmit={submitClaim} noValidate>
+      <form method="post" onSubmit={submitClaim} noValidate>
         {heading('fs_claimTitle')}
         {steps}
         <p>{t.fs_claimHelp}</p>
@@ -218,7 +218,7 @@ export default function FirstSetup({ lang, start = 'claim' }) {
 
   if (step === 'confirm')
     return (
-      <form onSubmit={submitConfirm}>
+      <form method="post" onSubmit={submitConfirm}>
         {heading('fs_confirmTitle')}
         {steps}
         <p>{t.fs_confirmHelp}</p>

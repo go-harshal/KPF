@@ -286,7 +286,7 @@ export default function AdsAdmin({ lang, canCreate = false, canWrite = false, ca
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {editing.id === null ? t.ad_new_title : editing.endOnly ? t.ad_end_title : t.ad_edit_title}
           </h2>
@@ -340,7 +340,7 @@ export default function AdsAdmin({ lang, canCreate = false, canWrite = false, ca
       )}
 
       {acting && (
-        <form className="panel" onSubmit={act} noValidate>
+        <form method="post" className="panel" onSubmit={act} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {t[`ad_${acting.kind}_title`]}
           </h2>

@@ -1,7 +1,10 @@
-// Security headers are a baseline. A full Content-Security-Policy with nonces is a Phase 2 task.
+// Security headers for every response. Pages also get the Content-Security-Policy of lib/csp.js, set per request by proxy.js.
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
+  // nothing here is meant to be embedded or opened by another site's page
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
   { key: 'Referrer-Policy', value: 'no-referrer' },
   { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(self), microphone=()' },
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },

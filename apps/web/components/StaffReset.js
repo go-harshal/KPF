@@ -117,7 +117,7 @@ export default function StaffReset({ lang }) {
     );
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form method="post" onSubmit={submit} noValidate>
       {heading('rp_title')}
       <p>{t.rp_help}</p>
       <div ref={errorRef} tabIndex={-1} role="alert" className={error || problems.length ? 'form-error' : undefined}>

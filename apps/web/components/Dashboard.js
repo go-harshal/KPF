@@ -87,6 +87,7 @@ export default function Dashboard({ lang }) {
         </label>
         {range === 'CUSTOM' && (
           <form
+            method="post"
             className="filters"
             onSubmit={(e) => {
               e.preventDefault();

@@ -811,3 +811,4 @@ P1-758,D-0329,Deployment,The folder check removes its own file and a test messag
 P1-759,D-0330,Deployment,The release script builds a signed APK and bundle with a given key and leaves the settings file as it was,passed in GitHub Actions run 51237336489,build,PASS,.github/workflows/ci.yml
 P1-760,D-0322,Deployment,Uploaded files removed from the file store come back with the runbook's restore command,passed in GitHub Actions run 51237336489,deployment,PASS,deploy/ci/smoke.sh
 P1-761,PRD-22,Performance,Every staff page shows its largest part within 2.5 seconds on the test machine (no network delay),awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-762,D-0331,Security,Every form in the portal is sent as POST when the browser sends it by itself,awaiting the CI run,unit,NOT RUN,apps/web/test/forms.test.js

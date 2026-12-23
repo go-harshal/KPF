@@ -76,7 +76,7 @@ export default function SettingsForm({ lang }) {
         </p>
       )}
       {state === 'ready' && (
-        <form className="panel" onSubmit={submit} noValidate>
+        <form method="post" className="panel" onSubmit={submit} noValidate>
           <h2>{t.set_lowStock}</h2>
           <p>{t.set_lowStockHelp}</p>
           <label>

@@ -206,7 +206,7 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
             </p>
           )}
 
-          <form className="panel" onSubmit={saveDraft} noValidate>
+          <form method="post" className="panel" onSubmit={saveDraft} noValidate>
             <h2>{hasDraft ? t.cms_draft_saved : t.cms_draft_none}</h2>
             {[
               ['en', t.cms_en],
@@ -284,7 +284,7 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
           </form>
 
           {publishing && (
-            <form className="panel" onSubmit={publish} noValidate>
+            <form method="post" className="panel" onSubmit={publish} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {t.cms_publish_title}
               </h2>
@@ -355,7 +355,7 @@ export default function ContentEditor({ lang, contentKey, canWrite = false }) {
           )}
 
           {restoring && (
-            <form className="panel" onSubmit={restore} noValidate>
+            <form method="post" className="panel" onSubmit={restore} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {t.cms_restore_title.replace('{n}', String(restoring.number))}
               </h2>

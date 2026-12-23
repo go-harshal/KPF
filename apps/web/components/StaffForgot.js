@@ -77,7 +77,7 @@ export default function StaffForgot({ lang }) {
     );
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form method="post" onSubmit={submit} noValidate>
       <h2 className="form-title">{t.fp_title}</h2>
       <p>{t.fp_help}</p>
       <div ref={errorRef} tabIndex={-1} role="alert" className={error || problems.length ? 'form-error' : undefined}>

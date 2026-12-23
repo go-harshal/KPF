@@ -109,7 +109,7 @@ export default function StaffInvite({ lang, actorRole }) {
           {t.users_denied}
         </p>
       ) : (
-        <form className="panel" onSubmit={submit} noValidate aria-labelledby="sf-h">
+        <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="sf-h">
           <p>{t.sf_help}</p>
           <label htmlFor="sf-name">{t.sf_name}</label>
           <input

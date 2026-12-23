@@ -62,7 +62,7 @@ export default function ContactSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved?.etag ?? 'new'} aria-labelledby="wa-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved?.etag ?? 'new'} aria-labelledby="wa-h">
         <h2 id="wa-h">{t.wa_title}</h2>
         <p>{t.wa_help}</p>
         <label>

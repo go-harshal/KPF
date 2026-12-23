@@ -168,7 +168,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
       <p>{t.sa_intro}</p>
 
       {canCreate && (
-        <form className="panel" onSubmit={ask} noValidate aria-labelledby="sa-form-h">
+        <form method="post" className="panel" onSubmit={ask} noValidate aria-labelledby="sa-form-h">
           <h2 id="sa-form-h">{t.sa_formTitle}</h2>
           <label>
             {t.sr_product}
@@ -374,7 +374,7 @@ export default function StockAdjustments({ lang, canCreate = false, canDecide = 
       )}
 
       {approving && (
-        <form className="panel" onSubmit={approve} noValidate aria-labelledby="sa-approve-h">
+        <form method="post" className="panel" onSubmit={approve} noValidate aria-labelledby="sa-approve-h">
           <h2 id="sa-approve-h" tabIndex={-1} ref={(el) => el?.focus()}>
             {t.sa_approveTitle}
           </h2>

@@ -41,7 +41,7 @@ export default function StepUpPanel({ lang, onDone, onCancel }) {
   }
 
   return (
-    <form className="panel" onSubmit={submit} noValidate>
+    <form method="post" className="panel" onSubmit={submit} noValidate>
       <h2 ref={heading} tabIndex={-1}>
         {t.su_title}
       </h2>

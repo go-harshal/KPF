@@ -17,6 +17,7 @@ export function createApp({ version = '0.0.0', log = () => {}, operations, trust
   if (responseCheck) app.use(responseCheck);
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+    res.set('Cross-Origin-Resource-Policy', 'same-origin'); // for browsers; the phone app is not affected
     next();
   });
   // The Razorpay webhook is signed over the exact bytes sent, so those bytes are kept (for that one path only) next to the parsed body.

@@ -86,7 +86,7 @@ export default function TicketReport({ lang }) {
       </p>
       <h1 id="tr-h">{t.tr_title}</h1>
       <p>{t.tr_intro}</p>
-      <form className="filters" onSubmit={show} noValidate>
+      <form method="post" className="filters" onSubmit={show} noValidate>
         <label>
           {t.tr_from}
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

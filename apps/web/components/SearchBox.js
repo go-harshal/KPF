@@ -17,7 +17,7 @@ export default function SearchBox({ lang, label, onSearch }) {
   }
 
   return (
-    <form className="filters" role="search" onSubmit={submit}>
+    <form method="post" className="filters" role="search" onSubmit={submit}>
       <label>
         {label}
         <input type="search" value={text} maxLength={60} onChange={(e) => setText(e.target.value)} />

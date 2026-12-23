@@ -40,6 +40,7 @@ export default function CollectionDate({ lang, order, canWrite = false, onChange
   const good = result === 'cd_saved' || result === 'cd_removed';
   return (
     <form
+      method="post"
       className="panel"
       aria-labelledby="cd-h"
       noValidate

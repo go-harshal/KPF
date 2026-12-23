@@ -242,7 +242,7 @@ export default function TicketDetail({ lang, id, role }) {
           )}
 
           {mayAct && !resolved && !mode && (
-            <form onSubmit={send} noValidate>
+            <form method="post" onSubmit={send} noValidate>
               <h2>{t.tact_replyTitle}</h2>
               <label>
                 {t.tact_replyLabel}
@@ -284,7 +284,7 @@ export default function TicketDetail({ lang, id, role }) {
           )}
 
           {mode && (
-            <form className="panel" onSubmit={submit} noValidate>
+            <form method="post" className="panel" onSubmit={submit} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {t[`tact_${mode}Title`]}
               </h2>

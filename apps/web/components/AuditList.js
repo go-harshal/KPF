@@ -76,7 +76,7 @@ export default function AuditList({ lang }) {
     <section aria-labelledby="audit-h">
       <h1 id="audit-h">{t.aud_title}</h1>
       <p>{t.aud_intro}</p>
-      <form className="filters" onSubmit={search}>
+      <form method="post" className="filters" onSubmit={search}>
         <label>
           {t.aud_module}
           <input type="text" value={draft.module} onChange={edit('module')} maxLength={100} />

@@ -80,7 +80,7 @@ export default function NewTicket({ lang }) {
       </p>
       <h1 id="newtk-h">{t.tkn_title}</h1>
       <p>{t.tkn_intro}</p>
-      <form className="panel" onSubmit={submit} noValidate aria-labelledby="newtk-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="newtk-h">
         <label>
           {t.tk_subject}
           <input type="text" value={form.title} onChange={set('title')} maxLength={160} autoComplete="off" />

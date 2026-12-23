@@ -63,7 +63,7 @@ export default function CategoriesSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="ct-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="ct-h">
         <h2 id="ct-h">{t.ct_title}</h2>
         <p>{t.ct_help}</p>
         <label>

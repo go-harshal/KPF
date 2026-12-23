@@ -62,7 +62,7 @@ export default function PickupHoursSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved?.etag ?? 'new'} aria-labelledby="pk-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved?.etag ?? 'new'} aria-labelledby="pk-h">
         <h2 id="pk-h">{t.pk_title}</h2>
         <p>{t.pk_help}</p>
         <label>

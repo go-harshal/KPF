@@ -186,7 +186,7 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
             </div>
           )}
           {action && (
-            <form className="panel" onSubmit={confirm} noValidate>
+            <form method="post" className="panel" onSubmit={confirm} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {action === 'approve' ? t.od_approveTitle : t.od_rejectTitle}
               </h2>

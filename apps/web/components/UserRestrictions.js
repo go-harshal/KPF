@@ -59,7 +59,7 @@ export default function UserRestrictions({ lang, id }) {
   }
 
   return (
-    <form className="panel" onSubmit={submit} noValidate aria-labelledby="ur-h">
+    <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="ur-h">
       <h2 id="ur-h">{t.ur_title}</h2>
       <p>{t.ur_help}</p>
       {data.areas.map((a) => (

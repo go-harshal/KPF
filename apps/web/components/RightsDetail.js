@@ -204,7 +204,7 @@ export default function RightsDetail({ lang, kind, id, canAct = false }) {
             </div>
           )}
           {action && (
-            <form className="panel" onSubmit={submit} noValidate aria-labelledby="rd-ph">
+            <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="rd-ph">
               <h2 id="rd-ph" tabIndex={-1} ref={panel}>
                 {label(action)}
               </h2>

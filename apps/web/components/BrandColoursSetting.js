@@ -79,7 +79,7 @@ export default function BrandColoursSetting({ lang }) {
   const good = ['saved', 'removed'].includes(note);
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate aria-labelledby="bc-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="bc-h">
         <h2 id="bc-h">{t.bc_title}</h2>
         <p>{t.bc_help}</p>
         {['primary', 'accent'].map((name) => (

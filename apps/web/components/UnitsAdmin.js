@@ -126,7 +126,7 @@ export default function UnitsAdmin({ lang, canWrite = false }) {
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {isNew ? t.unit_new_title : t.unit_edit_title}
           </h2>

@@ -203,7 +203,7 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {editing.id === null ? t.catg_new_title : t.catg_edit_title}
           </h2>
@@ -308,7 +308,7 @@ export default function CategoriesAdmin({ lang, canWrite = false, canArchive = f
       )}
 
       {archiving && (
-        <form className="panel" onSubmit={archive} noValidate>
+        <form method="post" className="panel" onSubmit={archive} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {t.catg_archive_title}
           </h2>

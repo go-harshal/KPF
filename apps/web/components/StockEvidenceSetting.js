@@ -59,7 +59,7 @@ export default function StockEvidenceSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="se-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="se-h">
         <h2 id="se-h">{t.se_title}</h2>
         <p>{t.se_help}</p>
         <label className="check">

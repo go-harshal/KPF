@@ -1478,3 +1478,9 @@ The server already refuses to start on a missing or badly formed setting, but a 
 ## D-0330 (2026-12-23) A signed Android build from GitHub
 
 With the deployment date near and a signed build never tried, `.github/workflows/app-release.yml` builds and signs the app on GitHub from the owner's own key, so no Android tools are needed on the owner's computer. It runs only for a tag beginning `app-v` (or by hand once the file is on `main`). The key and passwords are repository secrets the owner adds; none is in the repository. The CI `android` job now builds a signed release with a throwaway key and checks the signature, in place of the unsigned build. While the repository is public the built files can be downloaded by any signed-in GitHub user.
+
+## D-0331 (2026-12-23) Attack scan of the running stack, and what the first one found
+
+The deployment check now runs OWASP ZAP against the throwaway stack, as a stranger: the web pages are crawled and checked, and every contract operation is attacked. It fails on a finding rated medium or high that is not accepted with a reason in `deploy/ci/zap-report.mjs`. It is not a penetration test and reaches nothing behind a sign-in.
+
+The first scan (CI run 51240575386) showed that a form sent by the browser before the page's script had loaded went as GET, putting e-mail and password into the address. Every form now says `method="post"` (test P1-762). `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` headers were added. `Cross-Origin-Embedder-Policy` is left out: nothing here needs cross-origin isolation.

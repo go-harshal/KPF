@@ -45,7 +45,7 @@ export default function CustomerDelete({ lang, id, onDeleted }) {
         </div>
       )}
       {open && (
-        <form className="panel" onSubmit={submit} noValidate aria-labelledby="custdel-h">
+        <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="custdel-h">
           <h2 id="custdel-h">{t.custdel_title}</h2>
           <p>{t.custdel_help}</p>
           <label>

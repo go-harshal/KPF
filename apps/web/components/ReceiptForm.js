@@ -97,7 +97,7 @@ export default function ReceiptForm({ lang, index, ready, onRecorded }) {
         </button>
       )}
       {open && (
-        <form className="panel" onSubmit={submit} noValidate aria-labelledby="rc-h">
+        <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="rc-h">
           <h2 id="rc-h" tabIndex={-1} ref={panel}>
             {t.rc_title}
           </h2>

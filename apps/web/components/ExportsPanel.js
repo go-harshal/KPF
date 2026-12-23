@@ -103,7 +103,7 @@ export default function ExportsPanel({ lang }) {
     <section aria-labelledby="ex-h">
       <h1 id="ex-h">{t.xp_title}</h1>
       <p>{t.xp_intro}</p>
-      <form className="panel" onSubmit={submit} noValidate aria-labelledby="ex-form-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="ex-form-h">
         <h2 id="ex-form-h">{t.xp_new}</h2>
         <label>
           {t.xp_report}

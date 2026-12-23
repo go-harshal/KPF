@@ -130,7 +130,7 @@ export default function PricingClassesAdmin({ lang, canCreate = false, canWrite 
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {editing.id === null ? t.prcc_new_title : t.prcc_edit_title}
           </h2>

@@ -308,7 +308,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
       )}
 
       {form && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {form.kind === 'create' ? `${t.geo_addTitle}: ${t[`glevel_${level}`]}` : `${t.geo_editTitle}: ${placeName(form.node)}`}
           </h2>
@@ -369,7 +369,7 @@ export default function GeographyBrowser({ lang, canWrite = false }) {
         </form>
       )}
       {removing && (
-        <form className="panel" onSubmit={remove} noValidate>
+        <form method="post" className="panel" onSubmit={remove} noValidate>
           <h2 ref={removePanel} tabIndex={-1}>
             {t.geo_removeTitle}: {placeName(removing)} ({removing.code})
           </h2>

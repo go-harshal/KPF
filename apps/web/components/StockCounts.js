@@ -174,7 +174,7 @@ export default function StockCounts({ lang, canCreate = false, canDecide = false
         </div>
       )}
       {form && (
-        <form className="panel" onSubmit={create} noValidate aria-labelledby="sc-form-h">
+        <form method="post" className="panel" onSubmit={create} noValidate aria-labelledby="sc-form-h">
           <h2 id="sc-form-h" tabIndex={-1} ref={(el) => el?.focus()}>
             {t.sc_formTitle}
           </h2>
@@ -423,7 +423,7 @@ export default function StockCounts({ lang, canCreate = false, canDecide = false
       )}
 
       {acting && (
-        <form className="panel" onSubmit={act} noValidate aria-labelledby="sc-act-h">
+        <form method="post" className="panel" onSubmit={act} noValidate aria-labelledby="sc-act-h">
           <h2 id="sc-act-h" tabIndex={-1} ref={(el) => el?.focus()}>
             {acting.kind === 'submit' ? t.sc_submitTitle : t.sc_reconcileTitle}
           </h2>

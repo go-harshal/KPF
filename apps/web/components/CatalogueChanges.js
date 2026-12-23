@@ -272,7 +272,7 @@ export default function CatalogueChanges({ lang, kind, record, canWrite = false,
       )}
 
       {mode && (
-        <form className="panel" onSubmit={confirm} noValidate>
+        <form method="post" className="panel" onSubmit={confirm} noValidate>
           <Heading ref={panel} tabIndex={-1}>
             {mode.kind === 'later'
               ? t.cv_publishLater

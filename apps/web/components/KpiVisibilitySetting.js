@@ -63,7 +63,7 @@ export default function KpiVisibilitySetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={data.etag ?? 'new'} aria-labelledby="kv-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={data.etag ?? 'new'} aria-labelledby="kv-h">
         <h2 id="kv-h">{t.kv_title}</h2>
         <p>{t.kv_help}</p>
         <div className="table-wrap" tabIndex={0} role="region" aria-labelledby="kv-h">

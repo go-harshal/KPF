@@ -157,7 +157,7 @@ export default function CashList({ lang, canWithdraw = false, canBank = false })
                     <td>{c.bankTransactionNumber ?? (c.reconciliationStatus === 'AWAITING_BANK_NUMBER' ? t.cashl_bankMissing : '-')}</td>
                     <td>
                       {open?.id === c.id ? (
-                        <form onSubmit={(e) => submit(e, c)} noValidate>
+                        <form method="post" onSubmit={(e) => submit(e, c)} noValidate>
                           <label>
                             {open.kind === 'withdraw' ? t.cash_reason : t.cashl_bankNumber}
                             <input name="text" maxLength={open.kind === 'withdraw' ? 500 : 64} autoComplete="off" />

@@ -184,7 +184,7 @@ export default function BooksAdmin({ lang }) {
         </button>
       )}
       {adding && (
-        <form onSubmit={saveStatement} noValidate aria-labelledby="bk-new-h" className="panel">
+        <form method="post" onSubmit={saveStatement} noValidate aria-labelledby="bk-new-h" className="panel">
           <h2 id="bk-new-h">{t.bk_add}</h2>
           <label>
             {t.bk_kind}
@@ -280,7 +280,7 @@ export default function BooksAdmin({ lang }) {
             </button>
           </div>
           {form && (
-            <form onSubmit={saveEntry} noValidate aria-labelledby="bk-form-h">
+            <form method="post" onSubmit={saveEntry} noValidate aria-labelledby="bk-form-h">
               <h3 id="bk-form-h">{t.bk_addEntry}</h3>
               <p className="table-note">{t.bk_formHelp}</p>
               {!hasOpening && (

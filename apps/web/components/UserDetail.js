@@ -272,7 +272,7 @@ export default function UserDetail({
   const rolesToGive = rolesTheActorMayGive(actorRole);
   const managers = managerChoices(form.role, staff, id);
   const reasonForm = (onSubmit, label, submit) => (
-    <form className="panel" onSubmit={onSubmit} noValidate aria-labelledby="ud-act-h">
+    <form method="post" className="panel" onSubmit={onSubmit} noValidate aria-labelledby="ud-act-h">
       <h2 id="ud-act-h" tabIndex={-1} ref={panel}>
         {label}
       </h2>
@@ -400,7 +400,7 @@ export default function UserDetail({
           {!mode && ruleAction === 'needsReset' && <p className="table-note">{t.mq_needsReset}</p>}
 
           {mode === 'edit' && (
-            <form className="panel" onSubmit={save} noValidate aria-labelledby="ud-edit-h">
+            <form method="post" className="panel" onSubmit={save} noValidate aria-labelledby="ud-edit-h">
               <h2 id="ud-edit-h" tabIndex={-1} ref={panel}>
                 {t.ud_editTitle}
               </h2>
@@ -452,7 +452,7 @@ export default function UserDetail({
           {mode === 'deactivate' && reasonForm(changeStatus, t.ud_deactivateTitle, t.ud_deactivateGo)}
           {mode === 'reactivate' && reasonForm(changeStatus, t.ud_reactivateTitle, t.ud_reactivateGo)}
           {mode === 'remove' && (
-            <form className="panel" onSubmit={remove} noValidate aria-labelledby="ud-del-h">
+            <form method="post" className="panel" onSubmit={remove} noValidate aria-labelledby="ud-del-h">
               <h2 id="ud-del-h" tabIndex={-1} ref={panel}>
                 {t.ud_deleteTitle}
               </h2>
@@ -494,7 +494,7 @@ export default function UserDetail({
           {mode === 'mfaOn' && reasonForm(changeRule, t.mq_goOn, t.mq_goOn)}
           {mode === 'mfaOff' && reasonForm(changeRule, t.mq_goOff, t.mq_goOff)}
           {mode === 'resend' && (
-            <form className="panel" onSubmit={resend} aria-labelledby="ud-act-h">
+            <form method="post" className="panel" onSubmit={resend} aria-labelledby="ud-act-h">
               <h2 id="ud-act-h" tabIndex={-1} ref={panel}>
                 {t.sf_resend}
               </h2>
@@ -510,7 +510,7 @@ export default function UserDetail({
             </form>
           )}
           {mode === 'email' && (
-            <form className="panel" onSubmit={changeEmail} noValidate aria-labelledby="ud-email-h">
+            <form method="post" className="panel" onSubmit={changeEmail} noValidate aria-labelledby="ud-email-h">
               <h2 id="ud-email-h" tabIndex={-1} ref={panel}>
                 {t.sf_changeEmail}
               </h2>

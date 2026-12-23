@@ -59,7 +59,7 @@ export default function ConsolidatedSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="cv-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="cv-h">
         <h2 id="cv-h">{t.cv_title}</h2>
         <p>{t.cv_help}</p>
         <label className="check">

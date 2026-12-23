@@ -66,7 +66,7 @@ export default function MaskingSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="msk-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="msk-h">
         <h2 id="msk-h">{t.msk_title}</h2>
         <p>{t.msk_help}</p>
         <fieldset>

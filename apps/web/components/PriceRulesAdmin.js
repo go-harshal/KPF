@@ -331,7 +331,7 @@ export default function PriceRulesAdmin({ lang, canCreate = false, canWrite = fa
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {editing.id === null ? t.prc_new_title : editing.endOnly ? t.prc_end_title : t.prc_edit_title}
           </h2>
@@ -579,7 +579,7 @@ export default function PriceRulesAdmin({ lang, canCreate = false, canWrite = fa
       )}
 
       {publishing && (
-        <form className="panel" onSubmit={publish} noValidate>
+        <form method="post" className="panel" onSubmit={publish} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {t.prc_publish_title}
           </h2>

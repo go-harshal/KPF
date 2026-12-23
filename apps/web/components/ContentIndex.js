@@ -36,7 +36,7 @@ export default function ContentIndex({ lang }) {
           </li>
         ))}
       </ul>
-      <form className="panel" onSubmit={open} noValidate>
+      <form method="post" className="panel" onSubmit={open} noValidate>
         <h2>{t.cms_open}</h2>
         <label>
           {t.cms_open_label}

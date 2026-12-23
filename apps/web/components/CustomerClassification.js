@@ -79,7 +79,7 @@ export default function CustomerClassification({ lang, customer, onSaved }) {
         </div>
       )}
       {open && (
-        <form className="panel" onSubmit={save} noValidate aria-labelledby="custd-class-h">
+        <form method="post" className="panel" onSubmit={save} noValidate aria-labelledby="custd-class-h">
           <h2 id="custd-class-h">{t.custd_class_open}</h2>
           <p>{t.custd_class_help}</p>
           <fieldset>

@@ -74,7 +74,7 @@ export default function AdvanceOrdersSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate aria-labelledby="ao-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="ao-h">
         <h2 id="ao-h">{t.ao_title}</h2>
         <p>{t.ao_help}</p>
         <label className="check">

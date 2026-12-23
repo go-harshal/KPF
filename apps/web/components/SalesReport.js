@@ -92,7 +92,7 @@ export default function SalesReport({ lang }) {
     <section aria-labelledby="sr-h">
       <h1 id="sr-h">{t.sl_title}</h1>
       <p>{t.sl_intro}</p>
-      <form className="filters" onSubmit={show} noValidate>
+      <form method="post" className="filters" onSubmit={show} noValidate>
         <label>
           {t.xp_report}
           <select value={type} onChange={(e) => setType(e.target.value)}>

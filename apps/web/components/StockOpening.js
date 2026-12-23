@@ -178,7 +178,7 @@ export default function StockOpening({ lang, canConfigure = false }) {
             </div>
           )}
           {locForm && (
-            <form className="panel" onSubmit={saveLocation} noValidate aria-labelledby="sr-loc-h">
+            <form method="post" className="panel" onSubmit={saveLocation} noValidate aria-labelledby="sr-loc-h">
               <h3 id="sr-loc-h">{t.sr_locFormTitle}</h3>
               <p>{t.sr_locHelp}</p>
               <label>
@@ -240,7 +240,7 @@ export default function StockOpening({ lang, canConfigure = false }) {
       {canConfigure ? (
         <>
           <h2>{t.sr_formTitle}</h2>
-          <form className="panel" onSubmit={submit} noValidate aria-labelledby="sr-form-h">
+          <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="sr-form-h">
             <h3 id="sr-form-h">{t.sr_openingTitle}</h3>
             <p>{t.sr_openingHelp}</p>
             {loc && !loc.validated && <p className="form-error">{t.sr_needLocation}</p>}

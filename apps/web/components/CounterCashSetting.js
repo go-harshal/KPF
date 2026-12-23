@@ -59,7 +59,7 @@ export default function CounterCashSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="cc-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="cc-h">
         <h2 id="cc-h">{t.cc_title}</h2>
         <p>{t.cc_help}</p>
         <label className="check">

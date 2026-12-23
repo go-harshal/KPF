@@ -243,7 +243,7 @@ export default function ProductDetail({ lang, id, canWrite = false, canArchive =
             </div>
           )}
           {mode && (
-            <form className="panel" onSubmit={confirm} noValidate>
+            <form method="post" className="panel" onSubmit={confirm} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {t[`prdd_${mode}Title`]}
               </h2>

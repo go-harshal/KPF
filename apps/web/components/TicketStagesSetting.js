@@ -64,7 +64,7 @@ export default function TicketStagesSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="ts-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="ts-h">
         <h2 id="ts-h">{t.ts_title}</h2>
         <p>{t.ts_help}</p>
         <label>

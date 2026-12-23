@@ -74,7 +74,7 @@ export default function TicketPolicySetting({ lang }) {
   );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="tp-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="tp-h">
         <h2 id="tp-h">{t.tp_title}</h2>
         <p>{t.tp_help}</p>
         {escalationSince && <p className="table-note">{t.tp_since.replace('{when}', formatWhen(escalationSince, lang))}</p>}

@@ -73,7 +73,7 @@ export default function ClosuresSetting({ lang }) {
     );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate aria-labelledby="cl-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate aria-labelledby="cl-h">
         <h2 id="cl-h">{t.cl_title}</h2>
         <p>{t.cl_help}</p>
         <label>

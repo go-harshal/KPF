@@ -122,6 +122,7 @@ export default function PinAssignments({ lang, canWrite = false }) {
             )}
             {editing === u.id && (
               <form
+                method="post"
                 onSubmit={(e) => {
                   e.preventDefault();
                   send(existing, assignmentBody({ userId: u.id, pinIds: chosen, until, existing }));

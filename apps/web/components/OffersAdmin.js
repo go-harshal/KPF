@@ -282,7 +282,7 @@ export default function OffersAdmin({
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {editing.id === null ? t.off_new_title : editing.endOnly ? t.off_end_title : t.off_edit_title}
           </h2>
@@ -329,7 +329,7 @@ export default function OffersAdmin({
       )}
 
       {publishing && (
-        <form className="panel" onSubmit={publish} noValidate>
+        <form method="post" className="panel" onSubmit={publish} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {t.off_publish_title}
           </h2>

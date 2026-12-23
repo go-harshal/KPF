@@ -98,7 +98,7 @@ export default function SignInForm({ lang }) {
 
   if (step === 'code')
     return (
-      <form onSubmit={submitCode} noValidate={false}>
+      <form method="post" onSubmit={submitCode} noValidate={false}>
         <h2 className="form-title">{t.mfaTitle}</h2>
         <p id="mfa-help">{t.mfaHelp}</p>
         {errorBox}
@@ -131,7 +131,7 @@ export default function SignInForm({ lang }) {
     );
 
   return (
-    <form onSubmit={submitPassword}>
+    <form method="post" onSubmit={submitPassword}>
       {errorBox}
       <label htmlFor="email">{t.email}</label>
       <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} />

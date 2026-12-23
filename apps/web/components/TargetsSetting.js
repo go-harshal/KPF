@@ -76,7 +76,7 @@ export default function TargetsSetting({ lang }) {
   );
   return (
     <>
-      <form className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="tt-h">
+      <form method="post" className="panel" onSubmit={submit} noValidate key={saved.etag ?? 'new'} aria-labelledby="tt-h">
         <h2 id="tt-h">{t.tt_title}</h2>
         <p>{t.tt_help}</p>
         {TARGET_PRIORITIES.map((priority) => (

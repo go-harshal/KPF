@@ -216,7 +216,7 @@ export default function CustomerDetail({
             </div>
           )}
           {canWrite && verb && statusActions(c.status).includes(verb) && (
-            <form className="panel" onSubmit={changeStatus} noValidate aria-labelledby="custd-status-h">
+            <form method="post" className="panel" onSubmit={changeStatus} noValidate aria-labelledby="custd-status-h">
               <h2 id="custd-status-h">{t[`custd_do_${verb}`]}</h2>
               <p>{t[`custd_help_${verb}`]}</p>
               <label>
@@ -275,7 +275,7 @@ export default function CustomerDetail({
             />
           )}
           {editing && (
-            <form className="panel" onSubmit={save} noValidate aria-labelledby="custd-edit-h">
+            <form method="post" className="panel" onSubmit={save} noValidate aria-labelledby="custd-edit-h">
               <h2 id="custd-edit-h" tabIndex={-1} ref={panel}>
                 {t.custd_editTitle}
               </h2>

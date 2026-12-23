@@ -206,7 +206,7 @@ export default function ImportsPanel({ lang }) {
         </button>
       </p>
       {!done && (
-        <form onSubmit={upload} noValidate aria-labelledby="im-h">
+        <form method="post" onSubmit={upload} noValidate aria-labelledby="im-h">
           <label>
             {t.im_file}
             <input

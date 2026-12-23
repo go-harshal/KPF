@@ -194,7 +194,7 @@ export default function OnboardingDetail({ lang, id, canDecide = false, canOverr
             </div>
           )}
           {action && (
-            <form className="panel" onSubmit={confirm} noValidate>
+            <form method="post" className="panel" onSubmit={confirm} noValidate>
               <h2 ref={panel} tabIndex={-1}>
                 {t[`onbd_${action}Title`]}
               </h2>

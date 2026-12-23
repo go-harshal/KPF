@@ -13,6 +13,12 @@ for (const file of process.argv.slice(2)) {
     const risk = Number(alert.riskcode);
     const reason = ACCEPTED.get(alert.pluginid);
     console.log(`${alert.riskdesc} | ${alert.pluginid} ${alert.alert} | ${alert.count} place(s)${reason ? ` | accepted: ${reason}` : ''}`);
+    if (risk >= 2)
+      console.log(
+        `    ${String(alert.otherinfo ?? '')
+          .replace(/<[^>]*>/g, ' ')
+          .slice(0, 600)}`,
+      );
     for (const i of (alert.instances ?? []).slice(0, 3))
       console.log(`    ${i.method} ${i.uri} ${i.param ?? ''} ${(i.evidence ?? '').slice(0, 120)}`);
     if (risk >= 2 && !reason) failures += 1;

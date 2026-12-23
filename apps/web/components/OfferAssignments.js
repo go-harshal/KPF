@@ -141,7 +141,7 @@ export default function OfferAssignments({
 
       {/* the give form waits for the list below, so a customer who already has the offer is not offered again */}
       {assignable && state === 'ready' && (
-        <form onSubmit={give} noValidate>
+        <form method="post" onSubmit={give} noValidate>
           <TickList
             id="offa-pick"
             legend={t.offa_give}
@@ -167,7 +167,7 @@ export default function OfferAssignments({
       {canAssign && !assignable && <p>{t.offa_not_assignable}</p>}
 
       {revoking && (
-        <form onSubmit={takeBack} noValidate className="panel">
+        <form method="post" onSubmit={takeBack} noValidate className="panel">
           <h3>{fill(t.offa_revoke_title, { name: nameOf(revoking.row.customerId) })}</h3>
           <label>
             {t.offa_revoke_reason}

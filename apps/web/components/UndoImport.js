@@ -50,7 +50,7 @@ export default function UndoImport({ lang, job, onDone, onClose }) {
         {t.im_undo_title.replace('{kind}', t[`im_kind_${job.importType}`] ?? job.importType)} ({formatWhen(job.createdAt, lang)})
       </h3>
       {!result && (
-        <form onSubmit={undo} noValidate aria-labelledby="im-undo">
+        <form method="post" onSubmit={undo} noValidate aria-labelledby="im-undo">
           <p>{t[`im_undo_intro_${job.importType.toLowerCase()}`]}</p>
           <label>
             {t.im_undo_reason}

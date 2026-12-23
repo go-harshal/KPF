@@ -175,7 +175,7 @@ export default function AssistedSignup({ lang, canWrite = false }) {
       )}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate aria-labelledby="asg-form-h">
+        <form method="post" className="panel" onSubmit={save} noValidate aria-labelledby="asg-form-h">
           <h2 id="asg-form-h" ref={panel} tabIndex={-1}>
             {editing.id === null ? t.asg_new : t.asg_edit}
           </h2>
@@ -284,7 +284,7 @@ export default function AssistedSignup({ lang, canWrite = false }) {
             </div>
           )}
           {canWrite && canRevokeLink(handoff.state) && (
-            <form onSubmit={revoke} noValidate>
+            <form method="post" onSubmit={revoke} noValidate>
               <label htmlFor="asg-reason">{t.asg_reason}</label>
               <input id="asg-reason" type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
               <button type="submit" className="button--secondary" disabled={busy}>

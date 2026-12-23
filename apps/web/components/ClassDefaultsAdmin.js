@@ -173,7 +173,7 @@ export default function ClassDefaultsAdmin({ lang, canWrite = false }) {
       {lookups.truncated && <p className="hint">{t.pcd_cut}</p>}
 
       {editing && (
-        <form className="panel" onSubmit={save} noValidate>
+        <form method="post" className="panel" onSubmit={save} noValidate>
           <h2 ref={panel} tabIndex={-1}>
             {t.pcd_form_title}
           </h2>

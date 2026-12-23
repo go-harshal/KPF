@@ -208,7 +208,7 @@ export default function ProductForm({ lang, id = null, created = false, canTax =
         )}
       </div>
 
-      <form className="panel" onSubmit={save} noValidate>
+      <form method="post" className="panel" onSubmit={save} noValidate>
         <h2>{t.prdf_s_basics}</h2>
         <div className="form-grid form-grid--2">
           <Field id="prd-sku" label={t.prdf_sku} hint={isNew ? t.prdf_sku_hint : undefined} problems={forField(problems, 'sku')} t={t}>
@@ -449,7 +449,7 @@ export default function ProductForm({ lang, id = null, created = false, canTax =
       </form>
 
       {!isNew && (
-        <form className="panel" onSubmit={saveVariants} noValidate>
+        <form method="post" className="panel" onSubmit={saveVariants} noValidate>
           <h2>{t.prdf_v_title}</h2>
           <p>{t.prdf_v_intro}</p>
           <div ref={vNote} tabIndex={-1} role={vMessage?.good ? 'status' : 'alert'} hidden={!vMessage}>
