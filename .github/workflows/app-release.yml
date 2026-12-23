@@ -1,0 +1,51 @@
+# Builds the signed Android app with the owner's own upload key (apps/mobile/README.md, "Signed build on GitHub"). Nothing runs until
+# someone pushes a tag beginning app-v, or starts it by hand once this file is on the default branch. The key and its passwords are
+# repository secrets; they are never written to the log, and the key file is removed when the build ends.
+name: app release
+on:
+  push:
+    tags: ['app-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --prefix apps/mobile
+      - name: Build and sign
+        working-directory: apps/mobile
+        env:
+          KPF_API_BASE_URL: ${{ vars.KPF_API_BASE_URL }}
+          KPF_APP_VERSION: ${{ vars.KPF_APP_VERSION }}
+          KPF_VERSION_CODE: ${{ vars.KPF_VERSION_CODE }}
+          KEYSTORE_BASE64: ${{ secrets.KPF_UPLOAD_KEYSTORE_BASE64 }}
+          KPF_UPLOAD_STORE_PASSWORD: ${{ secrets.KPF_UPLOAD_STORE_PASSWORD }}
+          KPF_UPLOAD_KEY_ALIAS: ${{ secrets.KPF_UPLOAD_KEY_ALIAS }}
+          KPF_UPLOAD_KEY_PASSWORD: ${{ secrets.KPF_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ]; then echo 'The secret KPF_UPLOAD_KEYSTORE_BASE64 is empty.'; exit 1; fi
+          export KPF_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$KPF_UPLOAD_STORE_FILE"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KPF_UPLOAD_STORE_FILE")
+          unset KEYSTORE_BASE64
+          node scripts/build-release.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kpf-app-${{ github.ref_name }}
+          path: |
+            apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

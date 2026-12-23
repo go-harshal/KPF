@@ -1474,3 +1474,7 @@ The requirement wants configurable ticket states and recommends ones such as "In
 ## D-0329 (2026-12-23) A pre-deployment check of the settings
 
 The server already refuses to start on a missing or badly formed setting, but a wrong database password or e-mail password only showed once something used it. `apps/api/scripts/preflight.js` (runbook, "First start") reads the settings, connects to the database, logs in to the e-mail server (optionally sends one test message), writes a file where uploads go and asks the file scanner for an answer. It prints one line per check and no secret. It changes nothing in the database.
+
+## D-0330 (2026-12-23) A signed Android build from GitHub
+
+With the deployment date near and a signed build never tried, `.github/workflows/app-release.yml` builds and signs the app on GitHub from the owner's own key, so no Android tools are needed on the owner's computer. It runs only for a tag beginning `app-v` (or by hand once the file is on `main`). The key and passwords are repository secrets the owner adds; none is in the repository. The CI `android` job now builds a signed release with a throwaway key and checks the signature, in place of the unsigned build. While the repository is public the built files can be downloaded by any signed-in GitHub user.

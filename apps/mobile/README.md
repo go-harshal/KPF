@@ -19,12 +19,29 @@ Do this on a computer with the Android SDK and JDK 17 or newer.
 3. Copy `release.env.example` to `release.env` and fill it in. `KPF_API_BASE_URL` is `https://<your-domain>/api/v1`.
 4. `node scripts/build-release.js`. It refuses to start if a value is missing, and prints where the `.aab` (Google Play) and `.apk` (direct install) are.
 
+### Signed build on GitHub (no Android tools needed on your computer)
+`.github/workflows/app-release.yml` does the same on GitHub's machines. Once, in the repository: Settings, "Secrets and variables", "Actions".
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `KPF_UPLOAD_KEYSTORE_BASE64` | the key file as text: `base64 -w0 kpf-upload.jks` (macOS: `base64 -i kpf-upload.jks`) |
+| Secret | `KPF_UPLOAD_STORE_PASSWORD` | the key file's password |
+| Secret | `KPF_UPLOAD_KEY_ALIAS` | `upload` |
+| Secret | `KPF_UPLOAD_KEY_PASSWORD` | the key's password |
+| Variable | `KPF_API_BASE_URL` | `https://<your-domain>/api/v1` |
+| Variable | `KPF_APP_VERSION` | for example `1.0.0` |
+| Variable | `KPF_VERSION_CODE` | a whole number |
+
+Then create a tag whose name begins with `app-v` (for example `app-v1.0.0`) on the branch to be released: on GitHub, "Releases", "Draft a new release". When the run named "app release" under "Actions" has finished, download the `.apk` and `.aab` from the bottom of its page; they are kept for 30 days. While the repository is public, any signed-in GitHub user can download them too.
+
+You still create the key yourself (step 2) and keep the only copy of it safe: without it you cannot publish an update.
+
 Raise `KPF_VERSION_CODE` by one for every new upload to Google Play. The store icon is `store/play-icon-512.png`; the launcher icon is an interim one until a logo is supplied.
 
 ## What has and has not been verified
 - Jest, ESLint and the Android and iOS Metro bundles run in CI (job `mobile`).
-- The native Android release build (`./gradlew assembleRelease`, unsigned) runs in CI (job `android`).
-- NOT verified: a signed release with a real upload key, any run on a real phone or emulator, and the native iOS build (needs macOS and Xcode).
+- CI (job `android`) runs `scripts/build-release.js` with a throwaway key and checks the signature.
+- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone or emulator, and the native iOS build (needs macOS and Xcode).
 - Jest replaces `react-native-keychain`, `@react-native-async-storage/async-storage` and `react-native-image-picker` with in-memory versions (`jest/`), so storage and the photo picker on a real device are not tested.
 
 ## What is built

@@ -109,7 +109,8 @@ jobs:
           exit 1
       - run: node apps/api/scripts/check-scanner.js
   android:
-    # Proves that the release build of the app compiles. The output is unsigned (no key here), so it cannot be installed or published.
+    # Builds a signed release exactly as app-release.yml does, but with a throwaway key made here and an address that does not
+    # exist, so the output is of no use to anyone and is not kept.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -123,9 +124,26 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm ci --prefix apps/mobile
-      # Tried twice: the build downloads its plugins, and the plugin site sometimes does not answer. A real build error fails both times.
-      - run: ./gradlew assembleRelease --no-daemon || { sleep 30; ./gradlew assembleRelease --no-daemon; }
-        working-directory: apps/mobile/android
+      - name: Signed release build with a throwaway key
+        working-directory: apps/mobile
+        env:
+          KPF_API_BASE_URL: https://ci.kpf.test/api/v1
+          KPF_APP_VERSION: 0.0.1
+          KPF_VERSION_CODE: '1'
+          KPF_UPLOAD_KEY_ALIAS: upload
+        run: |
+          set -euo pipefail
+          export KPF_UPLOAD_STORE_FILE="$RUNNER_TEMP/throwaway.jks"
+          KPF_UPLOAD_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export KPF_UPLOAD_STORE_PASSWORD KPF_UPLOAD_KEY_PASSWORD="$KPF_UPLOAD_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$KPF_UPLOAD_STORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass:env KPF_UPLOAD_STORE_PASSWORD -keypass:env KPF_UPLOAD_KEY_PASSWORD -dname CN=ci-throwaway
+          # Tried twice: the build downloads its plugins, and the plugin site sometimes does not answer. A real error fails both times.
+          node scripts/build-release.js || { sleep 30; node scripts/build-release.js; }
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep 'CN=ci-throwaway'
+          test -s android/app/build/outputs/bundle/release/app-release.aab
+          git diff --exit-code src/release-config.json
   e2e:
     # The whole system on a throwaway database: first set-up, catalogue, price, stock, sign-up, approval and an order, driving the
     # real portal in Chrome and the real customer-app screens (tools/e2e/README.md). Test data only.
