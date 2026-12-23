@@ -6,6 +6,12 @@ cd "$(dirname "$0")/.."
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 APP=com.kunalpoultryfarms.customer
 
+# A release build shows nothing but a notice without a server address. This one need not exist: the first screen calls no server.
+CONFIG=src/release-config.json
+cp "$CONFIG" "$OUT/release-config.json.before"
+trap 'cp "$OUT/release-config.json.before" "$CONFIG"; rm "$OUT/release-config.json.before"' EXIT
+printf '{\n  "apiBaseUrl": "https://ci.kpf.test/api/v1",\n  "appVersion": "0.0.1"\n}\n' >"$CONFIG"
+
 (cd ios && pod install)
 xcodebuild -workspace ios/KpfMobile.xcworkspace -scheme KpfMobile -configuration Release -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build

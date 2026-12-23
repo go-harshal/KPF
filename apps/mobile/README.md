@@ -38,11 +38,14 @@ You still create the key yourself (step 2) and keep the only copy of it safe: wi
 
 The app is **not** published on Google Play (owner, 23 December 2026): customers install the `.apk` from your own site (`deploy/RUNBOOK.md`, "Give customers the Android app"). Ignore the `.aab`. Raise `KPF_VERSION_CODE` by one for every new version and always sign with the same key. The launcher icon is an interim one until a logo is supplied; `store/play-icon-512.png` is only needed if the app is ever published on Play.
 
+## iPhone
+CI builds the app for a simulated iPhone, opens it and reads the first screen (`.github/workflows/ios.yml`, `scripts/ios-smoke.sh`). Giving it to customers needs the owner's Apple Developer account, a Mac with Xcode (or a signing set-up on GitHub, not built), and Apple's review. Before archiving, put the server address in `src/release-config.json` (`scripts/build-release.js` does this for Android only). iPhone only, iOS 15.1 or newer; no push messages.
+
 ## What has and has not been verified
 - Jest, ESLint and the Android and iOS Metro bundles run in CI (job `mobile`).
 - CI (job `android`) runs `scripts/build-release.js` with a throwaway key and checks the signature (passed, run 51237336489).
 - CI also installs that build on an Android 14 emulator and opens the welcome, sign-up and sign-in screens, in English, Hindi and dark mode (`scripts/device-smoke.mjs`; passed in run 51258692641). The screenshots are attached to the run as `app-screens`.
-- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone, any screen after sign-in on a device, and the native iOS build (needs macOS and Xcode).
+- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone, any screen after sign-in on a device, and anything on a real iPhone.
 - Jest replaces `react-native-keychain`, `@react-native-async-storage/async-storage` and `react-native-image-picker` with in-memory versions (`jest/`), so storage and the photo picker on a real device are not tested.
 
 ## What is built
@@ -50,7 +53,7 @@ The app is **not** published on Google Play (owner, 23 December 2026): customers
 - M17 to M19: online payment (Razorpay's own window, `react-native-razorpay`), the result checked with the server, and cash confirmation. The payment window has only been exercised against a stand-in in tests: it needs real test keys and a phone.
 - M22: the order page offers its GST invoice as a PDF, in English or Hindi, opened in the phone's viewer (`react-native-blob-util`). Not yet tried on a real phone.
 - Push messages (Android): an approved customer who allows notifications is registered with the server, and tapping a message opens its order, ticket or complaint (`src/push/`). They work only in a build that has the owner's `android/app/google-services.json` (`deploy/RUNBOOK.md`, "Push messages"). Not yet tried with a real Firebase project or a phone. iOS has no push.
-- English and Hindi, light and dark. Noto Sans and Noto Sans Devanagari are bundled for Android; iOS still uses the system font.
+- English and Hindi, light and dark. Noto Sans and Noto Sans Devanagari are bundled for Android and iOS.
 
 ## Open items
 - `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046). Once customers have installed the app it cannot change without everyone installing afresh. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first copy is handed out.
