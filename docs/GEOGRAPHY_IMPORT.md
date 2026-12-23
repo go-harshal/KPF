@@ -95,13 +95,17 @@ MONGODB_URI=... npm run geo:import -w @kpf/api -- --file <list.csv> --operator "
 
 `0` done, or a clean dry run. `1` unexpected error. `2` wrong usage or a file that cannot be used at all. `3` some lines were refused. `4` done, but some corrections were skipped because the place was edited meanwhile.
 
-## Not built in this slice
+## What has changed since this tool was written
 
-- The web import screens and the import job described in PRD 19.1 (the contract's import types do not include the geography master).
-- Marketing Team PIN assignments (PRD 8.2).
-- Serviceability that varies by product and customer type within a PIN code (PRD 8.2): Release 1 so far knows only whether a PIN is served, not which products. That belongs with the catalogue.
-- The wider effects of deactivation in PRD 8.3 (customers, Marketing assignments, products, carts). Those modules do not exist. The protection against deactivating an area that has pending orders is a **stand-in that always says "no pending orders"** until the orders module exists (SEC-059).
-- Any real place name or PIN code.
+- Marketing Team PIN assignments are built (portal, PRD 8.2).
+- Deactivating a Taluka or PIN code is built in the portal, with a preview: it is refused while orders there are pending, and it switches off the customers who live only there (PRD 8.3).
+- Which products and customer types a PIN code can buy is decided by the published prices: a price rule names the PIN code.
+
+Still not built: web import screens for the place list (PRD 19.1). No real place name or PIN code is shipped.
+
+## Size test (2026-12-23)
+
+A made-up list of 50,000 lines (the limit) was imported into an empty database on the development machine (2 CPU cores, local MongoDB): dry run 1 second, apply 3 seconds, a second dry run 1 second and nothing to change. The village picker under one Taluka and the first page of the portal list each read only the records they returned. This says nothing about the speed of your server.
 
 ## Known limitation: a place under the wrong parent cannot be corrected
 
