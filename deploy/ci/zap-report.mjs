@@ -1,7 +1,14 @@
 // Prints what the ZAP scans found and fails on anything rated medium or high that is not listed, with its reason, below.
 import { readFileSync } from 'node:fs';
 
-const ACCEPTED = new Map(); // ZAP rule id -> why it is not a fault here
+// ZAP rule id -> why it is not a fault here
+const ACCEPTED = new Map([
+  [
+    '10202',
+    'the forms are handled by script and change nothing if the browser posts one itself; signed-in changes go through /bff, which ' +
+      'checks the request origin and a CSRF token (apps/web/lib/bff.js, tested in apps/web/test/bff.test.js)',
+  ],
+]);
 
 let failures = 0;
 for (const file of process.argv.slice(2)) {
