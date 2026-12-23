@@ -1044,8 +1044,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           const to = typeof rule.to === 'function' ? rule.to(o) : rule.to;
           if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus) && o.paymentStatus !== 'REFUNDED')
             throw conflict('PAID_ORDER_NEEDS_REFUND', 'Refund the whole payment first (Refunds), then cancel the order.');
-          // Money that has all gone back: the order is not prepared or handed over any more.
-          if (o.paymentStatus === 'REFUNDED' && to !== 'CANCELLED')
+          // Money that has all gone back: the order is not prepared or handed over any more. One already collected is still closed.
+          if (o.paymentStatus === 'REFUNDED' && to !== 'CANCELLED' && !(o.status === 'COLLECTED' && to === 'COMPLETED'))
             throw conflict('ORDER_REFUNDED', 'This order has been refunded. Cancel it.');
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();

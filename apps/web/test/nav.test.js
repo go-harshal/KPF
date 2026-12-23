@@ -50,6 +50,8 @@ test('an unknown role sees nothing; only the screens that exist are marked built
       'inventory',
       'orders',
       'cash',
+      'payments',
+      'refunds',
       'ledgers',
       'books',
       'reports',

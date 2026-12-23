@@ -89,6 +89,7 @@ test('failures map to a stable text key', () => {
   assert.equal(failureKey(403, 'SELF_APPROVAL'), 'SELF_APPROVAL');
   assert.equal(failureKey(403, 'FORBIDDEN'), 'denied');
   assert.equal(failureKey(409, 'PAID_ORDER_NEEDS_REFUND'), 'PAID_ORDER_NEEDS_REFUND');
+  assert.equal(failureKey(409, 'ORDER_REFUNDED'), 'ORDER_REFUNDED');
   assert.equal(failureKey(409, 'WHATEVER'), 'conflict');
   assert.equal(failureKey(422, ''), 'invalid');
   assert.equal(failureKey(500, ''), 'failed');
@@ -139,4 +140,14 @@ test('a collection date can be set on an approved order that is not yet collecte
     assert.equal(canSchedule(order(s), true), false, s);
   assert.equal(canSchedule(order('CONFIRMED'), false), false);
   assert.match(collectionDay('2027-01-05', 'en'), /5 Jan 2027/);
+});
+
+test('an order whose money has all gone back can only be cancelled; a collected one is still completed', () => {
+  for (const status of ['PROCESSING', 'STOCK_EXCEPTION', 'ON_HOLD', 'READY_FOR_PICKUP'])
+    assert.deepEqual(orderActions({ ...order(status), paymentStatus: 'REFUNDED' }, { canWrite: true }), ['cancel']);
+  assert.deepEqual(orderActions({ ...order('COLLECTED'), paymentStatus: 'REFUNDED' }, { canWrite: true }), ['complete']);
+  assert.deepEqual(orderActions({ ...order('PROCESSING'), paymentStatus: 'PARTIALLY_REFUNDED' }, { canWrite: true }), [
+    'ready_for_pickup',
+    'hold',
+  ]);
 });

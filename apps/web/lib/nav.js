@@ -44,8 +44,8 @@ export const NAV_GROUPS = Object.freeze([
     items: [
       { id: 'orders', fn: 'orders', href: '/portal/orders', built: true, screen: 'A15' },
       { id: 'cash', fn: 'cashCollection', href: '/portal/cash', built: true, screen: 'A17' },
-      { id: 'payments', fn: 'payments', href: '/portal/payments', screen: 'A17' },
-      { id: 'refunds', fn: 'refunds', href: '/portal/refunds', screen: 'A18' },
+      { id: 'payments', fn: 'payments', href: '/portal/payments', built: true, screen: 'A17' },
+      { id: 'refunds', fn: 'refunds', href: '/portal/refunds', built: true, screen: 'A18' },
       { id: 'ledgers', fn: 'ledgers', href: '/portal/ledgers', built: true, screen: 'A19' },
       { id: 'books', fn: 'books', href: '/portal/books', built: true },
       { id: 'reports', fn: 'reports', href: '/portal/reports', built: true, screen: 'A20' },

@@ -1414,6 +1414,24 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(cancel.json.data.status, 'CANCELLED');
     });
 
+    test('money sent back after collection does not stop the order being closed', async () => {
+      const { order, payment } = await paid();
+      const step = async (path, body = {}) => {
+        const o = await orderNow(order.id);
+        return call('POST', `/admin/orders/${order.id}/${path}`, {
+          token: T(),
+          body: { expectedVersion: o.version, ...body },
+          headers: idem(),
+        });
+      };
+      assert.equal((await step('ready-for-pickup')).status, 200);
+      assert.equal((await step('collected')).status, 200);
+      assert.equal((await refund(payment.id, 68500)).status, 201);
+      const done = await step('complete');
+      assert.equal(done.status, 200, JSON.stringify(done.json));
+      assert.equal(done.json.data.status, 'COMPLETED');
+    });
+
     test('a refund the provider has not finished, refused, or could not be reached about', async () => {
       const { order, payment, payId } = await paid();
       refundMode = 'refused';

@@ -26,6 +26,9 @@ export const isUnpaid = (order) => PAYMENT_NOT_PAID.includes(order?.paymentStatu
 export function orderActions(order, { canWrite, canWeigh = false }) {
   if (!canWrite || !order) return [];
   const unpaid = isUnpaid(order);
+  // All the money has gone back: nothing more is prepared or handed over, so the only step left is to cancel.
+  if (order.paymentStatus === 'REFUNDED' && ['PROCESSING', 'STOCK_EXCEPTION', 'ON_HOLD', 'READY_FOR_PICKUP'].includes(order.status))
+    return ['cancel'];
   switch (order.status) {
     case 'PENDING_APPROVAL':
       return ['cancel'];
@@ -88,6 +91,7 @@ export function failureKey(status, code) {
     return [
       'ORDER_STATUS_NOT_ALLOWED',
       'PAID_ORDER_NEEDS_REFUND',
+      'ORDER_REFUNDED',
       'NOTHING_TO_CHANGE',
       'ORDER_CANNOT_BE_REPRICED',
       'INSUFFICIENT_STOCK',
