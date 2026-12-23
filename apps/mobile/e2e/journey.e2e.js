@@ -176,6 +176,9 @@ const stages = {
     await shown(renderer, 'cart-total');
     await press(renderer, 'cart-checkout');
     await shown(renderer, 'checkout-confirm');
+    // ask to collect in three days (India), offered because the portal switched advance orders on
+    const wanted = new Date(Date.now() + 330 * 60_000 + 3 * 86_400_000).toISOString().slice(0, 10);
+    await choose(renderer, 'checkout-date', wanted.split('-').reverse().join('-'));
     const [row] = renderer.root.findAll(n => n.props.testID === 'checkout-confirm' && typeof n.props.onChange === 'function');
     await ReactTestRenderer.act(async () => row.props.onChange(true));
     await until(renderer, 'place to be allowed', () => pressable(renderer, p => p.testID === 'checkout-place' && !p.disabled).length > 0);

@@ -30,6 +30,23 @@ export function checkHoursForm({ opens, closes, sameDayCutoff = '' }) {
   return { ok: true, value: { opens, closes, sameDayCutoff } };
 }
 
+/** The advance-order form: on or off, 1 to 60 days ahead, and an optional line for customers. */
+export function checkAdvanceForm({ enabled, days, en = '', hi = '' }) {
+  const n = Number(days);
+  if (!/^\d{1,2}$/.test(String(days).trim()) || n < 1 || n > 60) return { ok: false, problem: 'days' };
+  const note = {};
+  for (const [lang, raw] of [
+    ['en', en],
+    ['hi', hi],
+  ]) {
+    const text = String(raw ?? '').trim();
+    if (text.length > MAX_MESSAGE || CONTROL.test(text)) return { ok: false, problem: 'message' };
+    if (text !== '') note[lang] = text;
+  }
+  if (note.hi && !note.en) return { ok: false, problem: 'message' };
+  return { ok: true, value: { enabled, maxDaysAhead: n, note } };
+}
+
 /** The closure form: days as YYYY-MM-DD and one line per language. { ok, value } or { ok: false, problem: 'date' | 'message' }. */
 export function checkClosuresForm({ dates, en, hi }) {
   if (dates.length > 60 || !dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return { ok: false, problem: 'date' };

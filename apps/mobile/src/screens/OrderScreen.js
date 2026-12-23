@@ -15,7 +15,7 @@ import { addLinesToCart } from '../cart/add.js';
 import { refusal } from '../cart/messages.js';
 import { acceptPrice, cancelOrder, collectOrder, confirmCash, loadOrder } from '../cart/api.js';
 import LineSummary from '../cart/LineSummary.js';
-import { PROGRESS, cartFailure, progressIndex, statusKey } from '../cart/rules.js';
+import { PROGRESS, cartFailure, progressIndex, statusKey, dayText } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
@@ -203,7 +203,10 @@ export default function OrderScreen({ navigation, route }) {
             <AppText testID="order-message">{t(message)}</AppText>
             {/* the day the farm set for collection (YYYY-MM-DD, the same in both languages) */}
             {order.collectionDate && !OVER.includes(order.status) ? (
-              <AppText testID="order-collect-on" style={styles.bold}>{`${t('od_collectOn')}: ${order.collectionDate}`}</AppText>
+              <AppText testID="order-collect-on" style={styles.bold}>{`${t('od_collectOn')}: ${dayText(order.collectionDate)}`}</AppText>
+            ) : null}
+            {order.requestedDate && !order.collectionDate && !OVER.includes(order.status) ? (
+              <AppText testID="order-asked-for">{`${t('od_askedFor')}: ${dayText(order.requestedDate)}`}</AppText>
             ) : null}
             {OVER.includes(order.status) ? null : <PickupInfo />}
             {order.statusReason ? <AppText variant="small" testID="order-reason">{`${t('od_reason')}: ${order.statusReason}`}</AppText> : null}

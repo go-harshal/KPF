@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../app/AuthProvider.js';
+import { dayText } from '../cart/rules.js';
 import { loadPickup } from '../data/contact.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 import AppText from './AppText.js';
 
-// "2027-01-26" as 26-01-2027, the day-first order used in India.
-const dayText = day => day.split('-').reverse().join('-');
 
 /** Where and when an order is collected (PRD 12.5). Nothing is shown when the server could not be asked. */
 export default function PickupInfo() {

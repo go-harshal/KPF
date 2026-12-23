@@ -145,7 +145,8 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 |---|---|
 | Low-stock alert | the number at which a product counts as low |
 | WhatsApp button | the number customers can message |
-| Collection hours, Closed days | shown to customers. An optional same-day cut-off time tells them that later orders are not ready the same day; it blocks nothing |
+| Collection hours, Closed days | shown to customers. An optional same-day cut-off time tells them that later orders are not ready the same day; orders are still accepted |
+| Advance orders | off until you switch it on. Customers may then ask for a collection date up to the number of days you enter (not a closed day, nor today after the cut-off). It is a request: you still set the collection date on the order |
 | Support request categories | the choices customers see |
 | Support response and resolution targets | when a ticket counts as late |
 | Support policy | automatic escalation, reopening time limits, working hours. Nothing happens until saved |
@@ -158,6 +159,7 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 
 - **Reports**: sales and support reports.
 - **Imports and exports** (Super Admin): Excel downloads and file imports. Columns are in `docs/IMPORT_TEMPLATES.md`. An import is
-  checked first; nothing is stored until you post it.
+  checked first; nothing is stored until you post it. A product, price or customer import can be undone from the list of recent
+  imports, for whatever nobody has used since; stock and balances are corrected with new entries instead.
 - **Audit log** (Super Admin): who did what and when. It cannot be changed.
 - **Data-rights requests** (Super Admin): personal-data requests; record what was done.

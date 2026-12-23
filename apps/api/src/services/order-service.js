@@ -96,6 +96,7 @@ export function toOrderResource(o) {
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
     ...(o.statusReason ? { statusReason: o.statusReason } : {}),
     ...(o.collectionDate ? { collectionDate: o.collectionDate } : {}),
+    ...(o.requestedDate ? { requestedDate: o.requestedDate } : {}),
     ...(o.buyerGstin ? { buyerGstin: o.buyerGstin } : {}),
     ...(o.cashConfirmation
       ? { cashConfirmation: { id: String(o.cashConfirmation.id), amountPaise: Number(o.cashConfirmation.amountPaise) } }
@@ -331,6 +332,22 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           : null,
     };
   }
+  // The collection date a customer asks for (D-0326), checked against the Super Admin's advance-order window, closed days and cut-off.
+  async function askedDate(value, at, session) {
+    if (value === null) return null;
+    const read = async (key) => (await db.collection('settings').findOne({ key }, { session }))?.value;
+    const [advance, closures, hours] = await Promise.all([read('ADVANCE_ORDERS'), read('FARM_CLOSURES'), read('PICKUP_HOURS')]);
+    const checked = rules.checkRequestedDate(value, {
+      today: indiaDay(at),
+      time: new Date(at.getTime() + 330 * 60 * 1000).toISOString().slice(11, 16),
+      advance,
+      closedDates: closures?.dates ?? [],
+      sameDayCutoff: hours?.sameDayCutoff ?? null,
+    });
+    if (!checked.ok) throw validation([{ path: checked.field, message: checked.reason }]);
+    return checked.value;
+  }
+
   return Object.freeze({
     async getCart({ user }) {
       const cart = await carts.findOne({ customerUserId: user._id });
@@ -569,6 +586,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             items = ev.priced.lines;
             applied = ev.snapshots;
           }
+          const requestedDate = await askedDate(body.requestedDate ?? null, at, session);
           const profile = await profiles.findOne({ userId: user._id }, { session, projection: { createdByMarketingUserId: 1 } });
           const totals = rules.totalsOf(items);
           const doc = {
@@ -583,6 +601,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             ...totals,
             appliedCoupons: applied,
             status: 'PENDING_APPROVAL',
+            requestedDate,
             paymentStatus: null,
             acceptedTermsVersion: body.acceptedTermsVersion.trim(),
             buyerGstin: q.buyerGstin ?? null,
@@ -609,7 +628,13 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             'ORDER_PLACED',
             { _id: insertedId },
             null,
-            { orderNumber: doc.orderNumber, totalPaise: totals.totalPaise, lines: doc.lines.length, status: doc.status },
+            {
+              orderNumber: doc.orderNumber,
+              totalPaise: totals.totalPaise,
+              lines: doc.lines.length,
+              status: doc.status,
+              ...(requestedDate ? { requestedDate } : {}),
+            },
             actor,
             { ip, requestId },
             session,
@@ -1101,7 +1126,11 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           const totals = rules.totalsOf(items);
           if (!Number.isSafeInteger(totals.totalPaise)) throw validation([{ path: 'lines', message: 'TOTAL_TOO_LARGE' }]);
           const sig = (list) => JSON.stringify((list ?? []).map((c) => [String(c.couponId), Number(c.discountPaise)]));
+          // Left out keeps the date already asked for; null takes it back.
+          const newDate = body.requestedDate !== undefined && body.requestedDate !== (o.requestedDate ?? null);
+          const requestedDate = newDate ? await askedDate(body.requestedDate, at, session) : (o.requestedDate ?? null);
           if (
+            !newDate &&
             String(o.addressId) === v.addressId &&
             o.selectedCustomerType === v.selectedCustomerType &&
             sig(o.appliedCoupons) === sig(applied) &&
@@ -1136,6 +1165,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
                 approvalNotes: null,
                 statusReason: null,
                 collectionDate: null,
+                requestedDate,
                 pendingPrice: null,
                 updatedAt: at,
               },

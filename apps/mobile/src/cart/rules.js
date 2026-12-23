@@ -238,3 +238,24 @@ export function statusKey(status) {
   if (status === 'STOCK_EXCEPTION') return 'ost_ON_HOLD';
   return `ost_${PROGRESS.includes(status) || ['PLACED', 'ON_HOLD', 'REJECTED', 'CANCELLED'].includes(status) ? status : 'UNKNOWN'}`;
 }
+
+/** "2027-01-26" as 26-01-2027, the day-first order used in India. */
+export const dayText = day => day.split('-').reverse().join('-');
+
+/**
+ * The days a customer may ask to collect on: today (India) to the last day of the farm's window, without closed days, and without
+ * today once the same-day cut-off has passed. The server checks the chosen day again.
+ */
+export function advanceDays(pickup, now) {
+  if (!pickup?.advance) return [];
+  const india = new Date(now + 330 * 60 * 1000).toISOString();
+  const today = india.slice(0, 10);
+  const late = Boolean(pickup.sameDayCutoff) && india.slice(11, 16) > pickup.sameDayCutoff;
+  const days = [];
+  for (let i = late ? 1 : 0; i <= pickup.advance.maxDaysAhead; i += 1) {
+    const day = new Date(Date.parse(`${today}T00:00:00Z`) + i * 86400000).toISOString().slice(0, 10);
+    if (!pickup.closedOn?.includes(day)) days.push(day);
+  }
+  return days;
+}
+

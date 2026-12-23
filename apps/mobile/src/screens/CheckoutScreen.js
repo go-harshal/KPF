@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { newKey } from '../api/client.js';
 import { useAuth } from '../app/AuthProvider.js';
+import AdvanceDate from '../components/AdvanceDate.js';
 import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
 import Button from '../components/Button.js';
@@ -18,6 +19,7 @@ import { refusal } from '../cart/messages.js';
 import { addressLines, cartBody, cartFailure, checkoutBlock, linesForSave } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
 import { loadDocument } from '../data/cms.js';
+import { loadPickup } from '../data/contact.js';
 import { usePreferences } from '../i18n/LanguageProvider.js';
 import { useTheme } from '../theme/useTheme.js';
 
@@ -42,10 +44,13 @@ export default function CheckoutScreen({ navigation }) {
   const [confirmed, setConfirmed] = useState(false);
   const [gstin, setGstin] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pickup, setPickup] = useState(null);
+  const [wanted, setWanted] = useState(''); // the day asked for, YYYY-MM-DD, or none
   const [notice, setNotice] = useState(null); // { kind, text }
   const attempt = useRef(null); // { quote, key } for the basket as it was quoted; dropped as soon as the basket changes
 
   const load = useCallback(async () => {
+    loadPickup(api).then(setPickup);
     const [c, m, d] = await Promise.all([loadCart(api), loadMe(api), loadDocument(api, 'terms')]);
     const bad = !c.ok ? c.res : !m.ok ? m : null;
     if (bad) {
@@ -133,7 +138,12 @@ export default function CheckoutScreen({ navigation }) {
     }
     const res = await placeOrder(
       api,
-      { quoteId: a.quote.quoteId, quoteHash: a.quote.quoteHash, acceptedTermsVersion: terms.version },
+      {
+        quoteId: a.quote.quoteId,
+        quoteHash: a.quote.quoteHash,
+        acceptedTermsVersion: terms.version,
+        ...(wanted ? { requestedDate: wanted } : {}),
+      },
       a.key,
     );
     setBusy(false);
@@ -145,7 +155,10 @@ export default function CheckoutScreen({ navigation }) {
     const { key, text } = refusal(t, res, cart.couponCodes);
     // A lost connection keeps the quote and its key: pressing again can only ever give the one order. Any other refusal ends this quote.
     if (key !== 'network') attempt.current = null;
-    setNotice({ kind: 'danger', text });
+    // The day is no longer one the farm accepts (closed, too far, past the cut-off): say so and let them choose again.
+    const badDay = res.errors?.some(e => e.path === 'requestedDate');
+    if (badDay) setWanted('');
+    setNotice({ kind: 'danger', text: badDay ? t('co_dateRefused') : text });
     if (key === 'quoteStale' || key === 'couponGone') await load();
   }
 
@@ -292,6 +305,14 @@ export default function CheckoutScreen({ navigation }) {
             </>
           ) : null}
 
+          <AdvanceDate
+            pickup={pickup}
+            value={wanted}
+            onChange={v => {
+              setWanted(v);
+              attempt.current = null; // a different request needs a new key
+            }}
+          />
           <TextField
             testID="checkout-gstin"
             label={t('gstin')}

@@ -64,3 +64,21 @@ test('totals add the lines; priced line lists compare without regard to order', 
   assert.equal(r.samePricedLines([a, b], [a, { ...b, unitPricePaise: 51 }]), false);
   assert.equal(r.samePricedLines([a], [a, b]), false);
 });
+
+test('P1-749 a date asked for in advance: only when switched on, within the window, open, and in time for today (D-0326)', () => {
+  const at = { today: '2027-01-05', time: '09:00', advance: { enabled: true, maxDaysAhead: 7 }, closedDates: ['2027-01-07'] };
+  const reason = (value, over = {}) => r.checkRequestedDate(value, { ...at, ...over }).reason;
+  assert.deepEqual(r.checkRequestedDate(null, { ...at, advance: undefined }), { ok: true, value: null });
+  assert.equal(reason('2027-01-06', { advance: undefined }), 'ADVANCE_ORDERS_OFF');
+  assert.equal(reason('2027-01-06', { advance: { enabled: false, maxDaysAhead: 7 } }), 'ADVANCE_ORDERS_OFF');
+  assert.equal(reason('6 January'), 'DATE_NOT_VALID');
+  assert.equal(reason('2027-02-30'), 'DATE_NOT_VALID');
+  assert.equal(reason('2027-01-04'), 'DATE_IN_PAST');
+  assert.equal(reason('2027-01-07'), 'DATE_CLOSED');
+  assert.equal(reason('2027-01-13'), 'DATE_TOO_FAR');
+  assert.equal(r.checkRequestedDate('2027-01-12', at).ok, true);
+  assert.equal(r.checkRequestedDate('2027-01-05', at).ok, true);
+  assert.equal(reason('2027-01-05', { sameDayCutoff: '08:59' }), 'DATE_AFTER_CUTOFF');
+  assert.equal(r.checkRequestedDate('2027-01-05', { ...at, sameDayCutoff: '09:00' }).ok, true);
+  assert.equal(r.checkRequestedDate('2027-01-06', { ...at, sameDayCutoff: '08:00' }).ok, true);
+});

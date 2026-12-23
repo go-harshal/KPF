@@ -14,7 +14,7 @@ test('WhatsApp setting: a ten-digit Indian mobile gets +91, English is required,
     assert.deepEqual(checkContactForm({ number: '9876543210', en }), { ok: false, problem: 'message' }, en);
 });
 
-import { categoriesText, checkCategoriesForm, checkClosuresForm, checkHoursForm } from '../lib/contact-rules.js';
+import { categoriesText, checkAdvanceForm, checkCategoriesForm, checkClosuresForm, checkHoursForm } from '../lib/contact-rules.js';
 
 test('collection hours need two times with the first earlier', () => {
   assert.deepEqual(checkHoursForm({ opens: '09:30', closes: '18:00' }), { ok: true, value: { opens: '09:30', closes: '18:00' } });
@@ -43,4 +43,15 @@ test('categories are one per line with an optional Hindi name; repeats and empty
   assert.deepEqual(ok.value.categories, [{ en: 'Order issue', hi: 'ऑर्डर' }, { en: 'Feed' }]);
   assert.equal(categoriesText(ok.value.categories), 'Order issue | ऑर्डर\nFeed');
   for (const bad of ['', 'a\nA', '| हिंदी', 'a|b|c', 'x'.repeat(61)]) assert.equal(checkCategoriesForm(bad).ok, false, bad);
+});
+
+test('P1-752 advance orders: a whole number of days from 1 to 60; a Hindi note needs an English one', () => {
+  assert.deepEqual(checkAdvanceForm({ enabled: true, days: ' 14 ', en: ' Ask early ', hi: '' }).value, {
+    enabled: true,
+    maxDaysAhead: 14,
+    note: { en: 'Ask early' },
+  });
+  for (const days of ['', '0', '61', '2.5', 'ten', '-1'])
+    assert.equal(checkAdvanceForm({ enabled: true, days, en: '', hi: '' }).problem, 'days', days);
+  assert.equal(checkAdvanceForm({ enabled: false, days: '7', en: '', hi: 'पहले' }).problem, 'message');
 });

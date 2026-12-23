@@ -6,7 +6,7 @@ PRD-2.2,Intended business outcomes,PRD v2.0 §2.2,,,Information,Business outcome
 PRD-2.3,Measures,PRD v2.0 §2.3,,,Information,No numeric targets were supplied; the dashboard and sales reports give the figures.
 PRD-3,Business profile and operating context,PRD v2.0 §3,,,Information,Operating context.
 PRD-3.1,Farm and stock-location baseline,PRD v2.0 §3.1,,,Built,One central stock location; the physical farm and opening stock are for the owner to verify and load.
-PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). Staff set a collection date on an approved order (D-0323, P1-739). No advance-order window: customers ask for no date; owner decision needed.
+PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). Staff set a collection date on an approved order (D-0323, P1-739). The Super Admin can let customers ask for a date within a set number of days (D-0326, P1-747 to P1-752); off until switched on.
 PRD-4,Release 1 scope,PRD v2.0 §4,,,Partial,See the rows below.
 PRD-4.1,Included,PRD v2.0 §4.1,,,Partial,"Online payment, invoices, refunds, and push, SMS and e-mail notification delivery are not built (credentials awaited)."
 PRD-4.2,Excluded from Release 1,PRD v2.0 §4.2,,,Built,The excluded items are not built.
@@ -55,7 +55,7 @@ PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Partial,"Cart, coupons, address, co
 PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Partial,Review and approval built; online payment is not switched on without credentials.
 PRD-12.3,Release 1 order statuses,PRD v2.0 §12.3,,,Built,Statuses.
 PRD-12.4,"Order edits, partial fulfilment and backorders",PRD v2.0 §12.4,,,Partial,Edits and partial fulfilment before payment; no backorder (D-0119).
-PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Partial,Pickup place and hours shown. Staff set a collection date (D-0323); no advance-order window (see 3.2).
+PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Partial,Pickup place and hours shown. Staff set a collection date (D-0323); customers can ask for one in advance when switched on (D-0326).
 PRD-13,"Payments, cash collection and refunds",PRD v2.0 §13,,,Partial,See the rows below.
 PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Blocked,Built and tested against a stand-in gateway only; needs Razorpay credentials.
 PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Blocked,Webhook verification and idempotency built; reconciliation and scheduled status checks are not.
@@ -110,7 +110,7 @@ PRD-24.1,Delivery approach,PRD v2.0 §24.1,,,Information,Delivery approach.
 PRD-24.2,Account ownership and access,PRD v2.0 §24.2,,,Blocked,Accounts must be opened by the owner.
 PRD-24.3,Required deliverables,PRD v2.0 §24.3,,,Partial,Handover documents exist; no iOS package and no signed Android release.
 PRD-24.4,Warranty and support,PRD v2.0 §24.4,,,Information,Warranty terms are a commercial agreement.
-PRD-25,Configurable management settings,PRD v2.0 §25,,,Partial,"Settings exist for most domains, including notification wording and routing. Missing: invoice content, retention, same-day and advance-order settings."
+PRD-25,Configurable management settings,PRD v2.0 §25,,,Partial,"Settings exist for most domains, including notification wording and routing. Same-day cut-off (D-0320) and advance orders (D-0326) are settings. Missing: invoice content, retention."
 PRD-26,Requirements traceability and acceptance IDs,PRD v2.0 §26,,,Partial,This sheet traces sections and operations; the AUTH-01 style identifiers are not used.
 OP-post_auth_customer_register,Create customer account in Pending Email Verification / Approval workflow,OpenAPI v1.0.0: POST /auth/customer/register [Authentication],apps/api/src/handlers/public-handlers.js,accounts.integration.test.js; geography.integration.test.js; onboarding.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 OP-post_auth_email_verify,Consume one-time email verification token,OpenAPI v1.0.0: POST /auth/email/verify [Authentication],apps/api/src/handlers/public-handlers.js,accounts.integration.test.js; onboarding.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).

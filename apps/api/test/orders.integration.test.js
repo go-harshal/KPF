@@ -688,6 +688,61 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
     });
   });
 
+  describe('the date a customer asks for in advance (PRD 3.2, 12.5; D-0326)', () => {
+    const day = (offset) => new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    const settings = () => ctx.db.collection('settings');
+    const put = (key, value) =>
+      settings().updateOne({ key }, { $set: { key, value, version: 1, createdAt: new Date(), updatedAt: new Date() } }, { upsert: true });
+    const reason = (r) => r.json.meta?.errors?.[0]?.message;
+
+    test('P1-751 refused while switched off; kept on the order when allowed; an edit keeps, changes or removes it', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      await settings().deleteMany({ key: { $in: ['ADVANCE_ORDERS', 'FARM_CLOSURES'] } });
+      const off = await place(who, await getQuote(who), idem(), { requestedDate: day(2) });
+      assert.equal(off.status, 422, JSON.stringify(off.json));
+      assert.equal(reason(off), 'ADVANCE_ORDERS_OFF');
+      await put('ADVANCE_ORDERS', { enabled: true, maxDaysAhead: 5 });
+      await put('FARM_CLOSURES', { dates: [day(3)] });
+      try {
+        for (const [bad, why] of [
+          [day(-1), 'DATE_IN_PAST'],
+          [day(3), 'DATE_CLOSED'],
+          [day(6), 'DATE_TOO_FAR'],
+        ]) {
+          const r = await place(who, await getQuote(who), idem(), { requestedDate: bad });
+          assert.equal(r.status, 422, `${bad} ${JSON.stringify(r.json)}`);
+          assert.equal(r.json.meta.errors[0].path, 'requestedDate');
+          assert.equal(reason(r), why);
+        }
+        const placed = await place(who, await getQuote(who), idem(), { requestedDate: day(2) });
+        assert.equal(placed.status, 201, JSON.stringify(placed.json));
+        let o = placed.json.data;
+        assert.equal(o.requestedDate, day(2));
+        assert.equal(o.collectionDate, undefined, 'the farm sets that');
+        const edit = (over, quantity) =>
+          call('PATCH', `/orders/${o.id}`, {
+            token: who.token,
+            body: basket(who, { expectedVersion: o.version, lines: [{ productId: eggs, quantity, unitCode: 'PCSO' }], ...over }),
+            headers: idem(),
+          });
+        const kept = await edit({}, '20');
+        assert.equal(kept.status, 200, JSON.stringify(kept.json));
+        o = kept.json.data;
+        assert.equal(o.requestedDate, day(2), 'left out: kept');
+        const moved = await edit({ requestedDate: day(4) }, '20');
+        assert.equal(moved.status, 200, `only the date changed: ${JSON.stringify(moved.json)}`);
+        o = moved.json.data;
+        assert.equal(o.requestedDate, day(4));
+        assert.equal(reason(await edit({ requestedDate: day(3) }, '20')), 'DATE_CLOSED');
+        const removed = await edit({ requestedDate: null }, '20');
+        assert.equal(removed.status, 200, JSON.stringify(removed.json));
+        assert.equal(removed.json.data.requestedDate, undefined);
+      } finally {
+        await settings().deleteMany({ key: { $in: ['ADVANCE_ORDERS', 'FARM_CLOSURES'] } });
+      }
+    });
+  });
+
   describe('a product that is shown but cannot be ordered (PRD 8.2, D-0297)', () => {
     const setOrderable = async (orderable) => {
       const now = (await call('GET', `/admin/catalogue/products/${eggs}`, { token: T() })).json.data;

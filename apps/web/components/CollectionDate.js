@@ -8,7 +8,8 @@ import { canSchedule, collectionDay, failureKey } from '../lib/order-actions.js'
 
 export default function CollectionDate({ lang, order, canWrite = false, onChanged }) {
   const t = messages[lang];
-  const [date, setDate] = useState('');
+  // starts at the day the customer asked for, so that agreeing to it is one press
+  const [date, setDate] = useState(order.collectionDate ? '' : (order.requestedDate ?? ''));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState('');
   const key = useRef({ sig: '', key: '' });

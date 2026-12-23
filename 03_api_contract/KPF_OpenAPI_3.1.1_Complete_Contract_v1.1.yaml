@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.100
+  version: 1.1.0-draft.101
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.100:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.101:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -12369,7 +12369,7 @@ paths:
         - Settings
       operationId: patch_admin_settings_key
       summary: Update configurable settings
-      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.'
+      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.'
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -22073,7 +22073,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a42
+        category: &a43
           type: string
           enum:
             - ADJUSTMENT
@@ -22216,6 +22216,12 @@ components:
           type: string
         acceptedTermsVersion:
           type: string
+        requestedDate:
+          type: &a41
+            - string
+            - "null"
+          format: date
+          description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date.
       additionalProperties: false
     PriceAcceptanceRequest:
       type: object
@@ -22770,7 +22776,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a41
+          enum: &a42
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23027,6 +23033,10 @@ components:
         reason:
           type: string
           maxLength: 500
+        requestedDate:
+          type: *a41
+          format: date
+          description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date. Left out keeps it; null removes it.
       additionalProperties: false
     AssetCompleteRequest:
       type: object
@@ -23139,16 +23149,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a62
+        challengeId: &a63
           type: string
-        methods: &a63
+        methods: &a64
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a64
+        expiresAt: &a65
           type: string
           format: date-time
       additionalProperties: false
@@ -23985,6 +23995,10 @@ components:
           type: string
           format: date
           description: The day the farm expects the order to be collected (India). Set by staff; absent until then.
+        requestedDate:
+          type: string
+          format: date
+          description: The day the customer asked to collect.
         cashConfirmation:
           type: object
           required:
@@ -24293,25 +24307,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a54
+        entries: &a55
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a55
+        openingBalancePaise: &a56
           type: integer
-        debitTotalPaise: &a56
+        debitTotalPaise: &a57
           type: integer
-        creditTotalPaise: &a57
+        creditTotalPaise: &a58
           type: integer
-        closingBalancePaise: &a58
+        closingBalancePaise: &a59
           type: integer
-        from: &a59
+        from: &a60
           type: string
           format: date
-        to: &a60
+        to: &a61
           type: string
           format: date
-        nextCursor: &a61
+        nextCursor: &a62
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24461,7 +24475,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a46
+        dateRange: &a47
           type: object
           required:
             - range
@@ -24900,7 +24914,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a41
+          enum: *a42
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26452,7 +26466,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a42
+        category: *a43
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27918,7 +27932,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a43
+        routes: &a44
           type: array
           items:
             type: object
@@ -27952,7 +27966,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a43
+        routes: *a44
         expectedVersion:
           type: integer
           minimum: 0
@@ -28361,6 +28375,27 @@ components:
                   type: string
               additionalProperties: false
               description: The message for customers about those closures.
+            advance:
+              type: object
+              required:
+                - maxDaysAhead
+              properties:
+                maxDaysAhead:
+                  type: integer
+                  minimum: 1
+                  maximum: 60
+                note:
+                  type: object
+                  required:
+                    - en
+                  properties:
+                    en:
+                      type: string
+                    hi:
+                      type: string
+                  additionalProperties: false
+              additionalProperties: false
+              description: Present only while customers may ask for a date in advance.
             sameDayCutoff:
               type: string
               pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -28410,16 +28445,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a44
+                primary: &a45
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a44
-                onPrimary: *a44
-                focus: *a44
-                accent: *a44
-                accent2: *a44
-                accentStrong: *a44
-                onAccent: *a44
+                primary2: *a45
+                onPrimary: *a45
+                focus: *a45
+                accent: *a45
+                accent2: *a45
+                accentStrong: *a45
+                onAccent: *a45
               additionalProperties: false
             dark:
               type: object
@@ -28433,16 +28468,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a45
+                primary: &a46
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a45
-                onPrimary: *a45
-                focus: *a45
-                accent: *a45
-                accent2: *a45
-                accentStrong: *a45
-                onAccent: *a45
+                primary2: *a46
+                onPrimary: *a46
+                focus: *a46
+                accent: *a46
+                accent2: *a46
+                accentStrong: *a46
+                onAccent: *a46
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -28932,7 +28967,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a46
+        dateRange: *a47
         basis:
           type: string
           const: ORDER_DATE
@@ -29054,20 +29089,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a47
+        opened: &a48
           type: integer
           minimum: 0
-        resolved: *a47
-        openNow: *a47
-        escalatedNow: *a47
-        reopenedNow: *a47
-        awaitingFirstResponse: *a47
-        averageFirstResponseHours: &a48
+        resolved: *a48
+        openNow: *a48
+        escalatedNow: *a48
+        reopenedNow: *a48
+        awaitingFirstResponse: *a48
+        averageFirstResponseHours: &a49
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a48
+        averageResolutionHours: *a49
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29087,7 +29122,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a47
+              count: *a48
         breakdown:
           type: array
           items:
@@ -29115,9 +29150,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a47
-              openNow: *a47
-              resolved: *a47
+              opened: *a48
+              openNow: *a48
+              resolved: *a48
       required:
         - from
         - to
@@ -29174,10 +29209,10 @@ components:
         - area
         - access
       properties:
-        area: &a49
+        area: &a50
           type: string
           maxLength: 40
-        access: &a50
+        access: &a51
           type: string
           enum:
             - VIEW_ONLY
@@ -29210,8 +29245,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a49
-              access: *a50
+              area: *a50
+              access: *a51
               setByRole:
                 type: string
                 enum:
@@ -29346,7 +29381,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a51
+        updatedAt: &a52
           type: string
           format: date-time
         updatedBy:
@@ -29371,7 +29406,7 @@ components:
           type: array
           items:
             type: string
-        at: *a51
+        at: *a52
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29394,7 +29429,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a51
+        publishedAt: *a52
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29543,7 +29578,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a52
+        side: &a53
           type: string
           enum:
             - DEBIT
@@ -29576,8 +29611,8 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a52
-        amountPaise: &a53
+        side: *a53
+        amountPaise: &a54
           type: integer
         currency:
           type: string
@@ -29604,10 +29639,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a53
-        debitTotalPaise: *a53
-        creditTotalPaise: *a53
-        closingBalancePaise: *a53
+        openingBalancePaise: *a54
+        debitTotalPaise: *a54
+        creditTotalPaise: *a54
+        closingBalancePaise: *a54
         from:
           type: string
           format: date
@@ -29669,14 +29704,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a54
-        openingBalancePaise: *a55
-        debitTotalPaise: *a56
-        creditTotalPaise: *a57
-        closingBalancePaise: *a58
-        from: *a59
-        to: *a60
-        nextCursor: *a61
+        entries: *a55
+        openingBalancePaise: *a56
+        debitTotalPaise: *a57
+        creditTotalPaise: *a58
+        closingBalancePaise: *a59
+        from: *a60
+        to: *a61
+        nextCursor: *a62
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -29738,9 +29773,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a62
-        methods: *a63
-        expiresAt: *a64
+        challengeId: *a63
+        methods: *a64
+        expiresAt: *a65
         provisioning:
           type: object
           required:
@@ -29764,9 +29799,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a62
-        methods: *a63
-        expiresAt: *a64
+        challengeId: *a63
+        methods: *a64
+        expiresAt: *a65
         recoveryCodes:
           type: array
           minItems: 10

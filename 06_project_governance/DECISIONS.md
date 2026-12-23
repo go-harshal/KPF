@@ -1441,3 +1441,15 @@ Only the Super Admin, with a reason and a fresh authenticator check. Imports pos
 
 **Wording.** The new Hindi strings are unreviewed.
 
+
+## D-0326 (2026-12-23) Advance orders: a customer may ask for a collection date (PRD 3.2, 12.5, 25; G-24)
+
+The requirement has the Super Admin configure "enable/disable, advance window" with "no fixed code defaults". My choices on the rest, taken under the owner's instruction to decide smaller questions:
+
+- **Off until switched on.** No date is offered and a date sent to the server is refused until the Super Admin enables it and enters how many days ahead. The code holds no default.
+- **A request, not a booking.** There are no time slots. The customer's date is shown to staff; staff still set the collection date (D-0323), which is the one the customer is told.
+- **Limits.** Not a closed day, not beyond the window (the window itself may be at most 60 days, a guard against typing errors), and not today once the same-day cut-off (D-0320) has passed. These are checked by the server when the order is placed.
+- **Changing it.** The customer can change or remove it only by editing the order while that is allowed; an edit that leaves it out keeps it. A date already on an order is not re-checked if the setting or the closed days change later, so staff should look at it when setting the collection date.
+- **App order editing.** The app shows the date on the order; it has no screen to change only the date.
+
+**Wording.** The new Hindi strings are unreviewed.

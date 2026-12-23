@@ -1,5 +1,6 @@
 import BrandColoursSetting from '../../../components/BrandColoursSetting.js';
 import CategoriesSetting from '../../../components/CategoriesSetting.js';
+import AdvanceOrdersSetting from '../../../components/AdvanceOrdersSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
 import ConsolidatedSetting from '../../../components/ConsolidatedSetting.js';
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <ContactSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <PickupHoursSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ClosuresSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <AdvanceOrdersSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <CategoriesSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TargetsSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TicketPolicySetting lang={lang} />}

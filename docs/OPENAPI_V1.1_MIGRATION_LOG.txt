@@ -67,6 +67,7 @@ N30 draft.36: settings built for LOW_STOCK_THRESHOLD; action queue gains payment
 N29 draft.36: exports gain a download operation; stray query parameters removed; built types and limits described (D-0139)
 N90 draft.99: PUT /admin/orders/{id}/collection-date and Order.collectionDate (D-0323)
 N91 draft.100: POST /admin/imports/{id}/rollback and the ROLLED_BACK import status (D-0325)
+N92 draft.101: advance orders: the setting, requestedDate on orders and pickup.advance on GET /contact (D-0326)
 M01 x-permission-action on all operations; x-idempotency-required on 62; x-audit-event on 115
 N57 draft.68: new operation get_admin_reports_tickets, support ticket analytics (D-0262)
 N58 draft.69: staff account deletion answers the id and time of deletion (D-0265)

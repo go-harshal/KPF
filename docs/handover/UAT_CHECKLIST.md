@@ -40,5 +40,7 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 31 | Open the Grievances and Privacy requests pages after a customer raises each | both appear with their dates | |
 | 32 | Make the offer from a customer's page and check it in that customer's cart | the discount applies for that customer only | |
 | 33 | Approve an order, set its collection date in the portal, then open the order in the app | the app shows the date and a notice arrives | |
+| 34 | Import two products, change one, then undo the import from the Imports page | the untouched one is removed; the changed one is kept, with the reason | |
+| 35 | Switch on advance orders in Settings, place an app order for a later day, then open it in the portal | the app offers only open days within the window; the portal shows the day asked for | |
 
 Sign-off: name, role, date. Outstanding failures and who accepted them:

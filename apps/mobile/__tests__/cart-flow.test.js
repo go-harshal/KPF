@@ -2,6 +2,8 @@ import { act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf, type } from '../test-utils/harness.js';
 
+import { advanceDays, dayText } from '../src/cart/rules.js';
+
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 beforeEach(async () => {
@@ -310,6 +312,35 @@ test('placing asks for a quote, then places from it with the Terms version and a
   expect(byTestId(renderer, 'checkout-place')).toHaveLength(0);
 });
 
+test('P1-747 while the farm takes dates in advance, the customer can ask for one; it goes with the order, and a refused day is explained', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const pickup = { hours: { opens: '10:00', closes: '18:00' }, advance: { maxDaysAhead: 2, note: { en: 'Ask a day early.' } } };
+  const { renderer, server } = await open({ ...routes, 'GET /contact': { data: { whatsapp: null, pickup } } });
+  await toCheckout(renderer);
+  expect(textOf(renderer)).toContain('Ask a day early.');
+  const [, tomorrow] = advanceDays(pickup, Date.now());
+  const choose = () =>
+    act(() =>
+      renderer.root
+        .findAll(n => n.props.accessibilityLabel === `Choose ${dayText(tomorrow)}` && typeof n.props.onPress === 'function')[0]
+        .props.onPress(),
+    );
+  await press(renderer, 'checkout-date');
+  await choose();
+  st.placeStatus = { status: 422, body: { code: 'VALIDATION_ERROR', meta: { errors: [{ path: 'requestedDate', message: 'DATE_CLOSED' }] } } };
+  await press(renderer, 'checkout-confirm');
+  await press(renderer, 'checkout-place');
+  expect(calls(server, 'POST /orders')[0].body.requestedDate).toBe(tomorrow);
+  expect(textOf(renderer)).toContain('That day can no longer be chosen.');
+  st.placeStatus = null;
+  await press(renderer, 'checkout-date');
+  await choose();
+  await press(renderer, 'checkout-place');
+  expect(calls(server, 'POST /orders')[1].body.requestedDate).toBe(tomorrow);
+  expect(textOf(renderer)).toContain('Order submitted');
+});
+
 test('a lost connection while placing keeps the quote and the key: pressing again cannot make a second order', async () => {
   const { st, routes } = shop();
   filled(st);
@@ -447,7 +478,7 @@ test('statuses the app cannot act on say so honestly; a rejection shows its reas
   expect(byTestId(renderer, 'order-step-CONFIRMED')[0].props.accessibilityLabel).toBe('Approved. Now');
   expect(byTestId(renderer, 'order-step-PENDING_APPROVAL')[0].props.accessibilityLabel).toBe('Placed. Done');
   expect(textOf(renderer)).toContain('2026-12-18');
-  expect(textOf(renderer)).toContain('Collect on: 2027-01-05');
+  expect(textOf(renderer)).toContain('Collect on: 05-01-2027');
   st.orderStatus = 'PAYMENT_PENDING';
   await press(renderer, 'order-back');
   await press(renderer, 'placed-view');

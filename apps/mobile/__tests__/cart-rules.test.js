@@ -22,6 +22,7 @@ import {
   withoutLine,
   withQuantity,
 } from '../src/cart/rules.js';
+import { advanceDays } from '../src/cart/rules.js';
 import { messages } from '../src/i18n/strings.js';
 
 const BIRD = { productId: 'p2', variantId: 'v2', quantity: '2', unitCode: 'BIRD' };
@@ -183,3 +184,16 @@ test('order statuses: how far along, and one text per status the customer can se
     expect(messages.hi[statusKey(s)]).toBeTruthy();
   }
 });
+
+test('P1-748 the days a customer may ask for: India today to the end of the window, without closed days or a late today', () => {
+  const pickup = { advance: { maxDaysAhead: 3 }, closedOn: ['2027-01-07'], sameDayCutoff: '14:00' };
+  const at = iso => Date.parse(iso);
+  // 08:00 in India on 5 January
+  expect(advanceDays(pickup, at('2027-01-05T02:30:00Z'))).toEqual(['2027-01-05', '2027-01-06', '2027-01-08']);
+  // 14:01 in India: today is gone
+  expect(advanceDays(pickup, at('2027-01-05T08:31:00Z'))).toEqual(['2027-01-06', '2027-01-08']);
+  // late at night in London is already tomorrow in India
+  expect(advanceDays({ advance: { maxDaysAhead: 1 } }, at('2027-01-31T20:00:00Z'))).toEqual(['2027-02-01', '2027-02-02']);
+  expect(advanceDays({ hours: {} }, at('2027-01-05T02:30:00Z'))).toEqual([]);
+});
+

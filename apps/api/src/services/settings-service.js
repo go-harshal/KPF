@@ -2,7 +2,7 @@
 // Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
 import { ObjectId } from 'mongodb';
-import { ApiError, workingTime, brandColours } from '@kpf/shared';
+import { ApiError, workingTime, brandColours, orderRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { FILE_ASSETS } from '../db/assets.js';
 import { LOCATION_CODE } from '../db/inventory.js';
@@ -26,6 +26,7 @@ const LIMITABLE_ROLES = Object.freeze(['GENERAL_MANAGER', 'ASSISTANT_MANAGER', '
 export const DEFAULT_PICKUP_HOURS = Object.freeze({ opens: '10:00', closes: '18:00' });
 const CLOCK_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const MAX_CLOSURES = 60;
+const MAX_ADVANCE_DAYS = orderRules.MAX_ADVANCE_DAYS;
 const MAX_CATEGORIES = 12;
 const isDay = (v) =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
@@ -125,6 +126,17 @@ const KEYS = Object.freeze({
       const { dates, note: m } = value;
       if (!Array.isArray(dates) || dates.length > MAX_CLOSURES || !dates.every(isDay)) throw 'DATES_NOT_VALID';
       return { dates: [...new Set(dates)].sort(), note: cleanLine(m, { required: false }) };
+    },
+  }),
+  // PRD 3.2, 12.5, 25: whether a customer may ask for a collection date ahead, and how far (D-0326). Off until the Super Admin says so.
+  ADVANCE_ORDERS: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'enabled,maxDaysAhead,note') throw 'FIELDS_NOT_ALLOWED';
+      const { enabled, maxDaysAhead, note: m } = value;
+      if (typeof enabled !== 'boolean') throw 'FIELDS_NOT_ALLOWED';
+      if (!Number.isInteger(maxDaysAhead) || maxDaysAhead < 1 || maxDaysAhead > MAX_ADVANCE_DAYS) throw 'DAYS_NOT_VALID';
+      return { enabled, maxDaysAhead, note: cleanLine(m, { required: false }) };
     },
   }),
   // PRD 6.3, 6.4, 25: what an Assistant Manager does not see (D-0259).
@@ -313,7 +325,7 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
     },
     /** What the public app may know: the WhatsApp destination, and where and when orders are collected. */
     async publicContact() {
-      const [wa, hours, closures, kinds, place, mark, colours] = await Promise.all([
+      const [wa, hours, closures, kinds, place, mark, colours, advance] = await Promise.all([
         rows.findOne({ key: 'WHATSAPP_CONTACT' }),
         rows.findOne({ key: 'PICKUP_HOURS' }),
         rows.findOne({ key: 'FARM_CLOSURES' }),
@@ -322,14 +334,17 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
         db.collection('inventoryLocations').findOne({ code: LOCATION_CODE, validatedAt: { $ne: null } }),
         rows.findOne({ key: 'BRAND_LOGO' }),
         rows.findOne({ key: 'BRAND_COLOURS' }),
+        rows.findOne({ key: 'ADVANCE_ORDERS' }),
       ]);
       const palette = colours?.value.primary ? brandColours.brandPalette(colours.value) : null;
       const { opens, closes, sameDayCutoff } = hours?.value ?? DEFAULT_PICKUP_HOURS;
       const today = indiaDay(clock());
       const closedOn = (closures?.value.dates ?? []).filter((d) => d >= today);
       const note = closures?.value.note;
+      const ahead = advance?.value.enabled ? advance.value : null;
       const pickup = {
         hours: { opens, closes },
+        ...(ahead ? { advance: { maxDaysAhead: ahead.maxDaysAhead, ...(ahead.note.en ? { note: ahead.note } : {}) } } : {}),
         ...(sameDayCutoff ? { sameDayCutoff } : {}),
         ...(place ? { place: { name: place.name, address: place.address } } : {}),
         ...(closedOn.length > 0 ? { closedOn } : {}),

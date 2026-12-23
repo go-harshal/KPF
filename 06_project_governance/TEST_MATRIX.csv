@@ -796,3 +796,9 @@ P1-743,D-0324,Portal,No portal page in the browser tour shifts more than 0.1 whi
 P1-744,D-0325,Data import,Undoing a product import removes only untouched unused drafts and can be run again; other roles are refused,awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-745,D-0325,Data import,Undoing price and customer imports ends or cancels prices and removes only unfinished drafts; stock imports are refused,awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
 P1-746,D-0325,Data import,The Super Admin undoes a customer import from the portal with a reason and the page passes the accessibility checks,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-747,D-0326,Customer app,While advance orders are on the app offers a date; it is sent with the order and a refused day is explained,awaiting the CI run,component,NOT RUN,apps/mobile/__tests__/cart-flow.test.js
+P1-748,D-0326,Customer app,The days offered are India today to the end of the window without closed days or a late today,awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/cart-rules.test.js
+P1-749,D-0326,Orders,A requested date is accepted only when switched on and within the window and open and before the cut-off,awaiting the CI run,unit,NOT RUN,packages/shared/test/order-rules.test.js
+P1-750,D-0326,Settings,Only the Super Admin sets advance orders; the apps are told the window only while it is on,awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
+P1-751,D-0326,Orders,A date is refused while off; kept on the order when allowed; an edit keeps or changes or removes it,awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js
+P1-752,D-0326,Portal,The advance-order form needs 1 to 60 days and an English note beside any Hindi one,awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js

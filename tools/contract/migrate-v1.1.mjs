@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.100';
+d.info.version = '1.1.0-draft.101';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3454,6 +3454,35 @@ add({
   roles: SA,
 });
 note('N91 draft.100: POST /admin/imports/{id}/rollback and the ROLLED_BACK import status (D-0325)');
+// ---------------------------------------------------------------- draft.101: advance orders (PRD 3.2, 12.5, 25; D-0326)
+{
+  const wanted = {
+    type: ['string', 'null'],
+    format: 'date',
+    description: 'The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date.',
+  };
+  S.PlaceOrderRequest.properties.requestedDate = wanted;
+  S.OrderEditRequest.properties.requestedDate = { ...wanted, description: `${wanted.description} Left out keeps it; null removes it.` };
+  S.OrderResource.properties.requestedDate = { type: 'string', format: 'date', description: 'The day the customer asked to collect.' };
+  S.AppContactResource.properties.pickup.properties.advance = {
+    type: 'object',
+    required: ['maxDaysAhead'],
+    properties: {
+      maxDaysAhead: { type: 'integer', minimum: 1, maximum: 60 },
+      note: {
+        type: 'object',
+        required: ['en'],
+        properties: { en: { type: 'string' }, hi: { type: 'string' } },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+    description: 'Present only while customers may ask for a date in advance.',
+  };
+  d.paths['/admin/settings/{key}'].patch.description +=
+    ' ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved.';
+}
+note('N92 draft.101: advance orders: the setting, requestedDate on orders and pickup.advance on GET /contact (D-0326)');
 for (const [path, item] of Object.entries(d.paths))
   for (const m of METHODS) {
     const op = item[m];
@@ -4889,7 +4918,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.100:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.101:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

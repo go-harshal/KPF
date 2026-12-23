@@ -471,6 +471,12 @@ def content(page, watch, state):
     closed.locator('button[type=submit]').click(); settle(page)
     page.wait_for_selector('form[aria-labelledby=cl-h] >> text=Saved.')
     print('closed days setting: ok')
+    advance = page.locator('form[aria-labelledby=ao-h]')
+    advance.get_by_label('Customers may ask for a collection date').check()
+    advance.locator('input[type=number]').fill('14')
+    advance.locator('button[type=submit]').click(); settle(page)
+    page.wait_for_selector('form[aria-labelledby=ao-h] >> text=Saved.')
+    print('advance orders setting: ok')
     kinds = page.locator('form[aria-labelledby=ct-h]')
     kinds.locator('textarea').fill('Order issue\nProduct question\nAccount help\nOther')
     kinds.locator('button[type=submit]').click(); settle(page)
@@ -768,6 +774,7 @@ def approve_order(page, watch, state):
     # until the Super Admin saves the counter cash switch it answers 404, which the screen treats as "off"
     watch.problems = [p for p in watch.problems if '/admin/settings/COUNTER_CASH' not in p]
     expect_clean(page, watch, 'order approval')
+    assert 'Customer asked to collect on' in page.locator('main').inner_text(), 'the date the customer asked for'
     # the farm sets the day to collect (PRD 3.2, D-0323)
     form = page.locator('form[aria-labelledby=cd-h]')
     form.locator('input[type=date]').fill((datetime.now(IST) + timedelta(days=2)).date().isoformat())

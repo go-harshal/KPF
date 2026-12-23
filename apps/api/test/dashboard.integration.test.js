@@ -522,6 +522,36 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     await places.deleteMany({});
   });
 
+  test('P1-750 advance orders: only the Super Admin; the apps are told the window only while it is switched on (PRD 12.5; D-0326)', async () => {
+    const save = (role, value, etag) =>
+      call('PATCH', '/admin/settings/ADVANCE_ORDERS', {
+        token: as(role),
+        body: { value },
+        ...(etag ? { headers: { 'If-Match': etag } } : {}),
+      });
+    const read = async () => (await call('GET', '/contact')).json.data.pickup?.advance;
+    await ctx.db.collection('settings').deleteOne({ key: 'ADVANCE_ORDERS' });
+    assert.equal(await read(), undefined, 'off until the Super Admin switches it on');
+    const on = { enabled: true, maxDaysAhead: 14, note: { en: 'Ask a day early.' } };
+    assert.equal((await save('GENERAL_MANAGER', on)).status, 404);
+    for (const value of [
+      { enabled: 'yes', maxDaysAhead: 14 },
+      { enabled: true },
+      { enabled: true, maxDaysAhead: 0 },
+      { enabled: true, maxDaysAhead: 61 },
+      { enabled: true, maxDaysAhead: 2.5 },
+      { ...on, slot: 'morning' },
+      { enabled: true, maxDaysAhead: 14, note: { hi: 'पहले' } },
+    ])
+      assert.equal((await save('SUPER_ADMIN', value)).status, 422, JSON.stringify(value));
+    const first = await save('SUPER_ADMIN', on);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.deepEqual(await read(), { maxDaysAhead: 14, note: { en: 'Ask a day early.' } });
+    const off = await save('SUPER_ADMIN', { ...on, enabled: false }, first.headers.get('etag'));
+    assert.equal(off.status, 200, JSON.stringify(off.json));
+    assert.equal(await read(), undefined);
+  });
+
   test('support categories: only the Super Admin; anyone may read them once saved (PRD 18.1; D-0257)', async () => {
     const save = (role, value) => call('PATCH', '/admin/settings/TICKET_CATEGORIES', { token: as(role), body: { value } });
     const read = async () => (await call('GET', '/contact')).json.data.ticketCategories;

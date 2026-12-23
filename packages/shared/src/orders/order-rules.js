@@ -42,6 +42,19 @@ export function checkCollectionDate(value, { today, closedDates = [] }) {
   if (closedDates.includes(value)) return bad('date', 'DATE_CLOSED');
   return { ok: true, value };
 }
+// A date the customer asks to collect on (PRD 3.2, 12.5; D-0326): only while the Super Admin allows it, within the window, not on a
+// closed day, and not the same day once today's cut-off has passed. It is a wish: staff set the collection date.
+export const MAX_ADVANCE_DAYS = 60;
+export function checkRequestedDate(value, { today, time, advance, closedDates = [], sameDayCutoff = null }) {
+  if (value === null) return { ok: true, value: null };
+  if (!advance?.enabled) return bad('requestedDate', 'ADVANCE_ORDERS_OFF');
+  const dated = checkCollectionDate(value, { today, closedDates });
+  if (!dated.ok) return bad('requestedDate', dated.reason);
+  const ahead = (Date.parse(`${value}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  if (ahead > advance.maxDaysAhead) return bad('requestedDate', 'DATE_TOO_FAR');
+  if (value === today && sameDayCutoff && time > sameDayCutoff) return bad('requestedDate', 'DATE_AFTER_CUTOFF');
+  return { ok: true, value };
+}
 // A customer may cancel only before payment (PRD 12.1).
 export const CUSTOMER_CANCELLABLE = Object.freeze(['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING']);
 export const CUSTOMER_TYPE_LIST = CUSTOMER_TYPES;

@@ -130,6 +130,7 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
             {fact(t.ord_pin, order.pinCode ?? '-')}
             {fact(t.ordl_payment, order.paymentStatus ? (t[`pay_${order.paymentStatus}`] ?? order.paymentStatus) : '-')}
             {fact(t.ord_placed, formatWhen(order.createdAt, lang))}
+            {order.requestedDate && fact(t.ao_asked, collectionDay(order.requestedDate, lang))}
             {order.collectionDate && fact(t.cd_title, collectionDay(order.collectionDate, lang))}
             {order.approvedAt &&
               fact(t.od_approved, `${formatWhen(order.approvedAt, lang)}${order.approvedBy ? ` - ${order.approvedBy.displayName}` : ''}`)}

@@ -11,7 +11,7 @@ import Button from './Button.js';
  * 'failed'. `disabled` (a previous choice is missing) shows the disabled note. An empty ready list says so, in words, instead of
  * showing a blank list.
  */
-export default function PickerField({ label, items, value, onChange, status = 'ready', disabled = false, error, onRetry, testID }) {
+export default function PickerField({ label, items, value, onChange, status = 'ready', disabled = false, error, onRetry, testID, required = true }) {
   const { colors, layout } = useTheme();
   const fontFamily = useFontFamily();
   const { t, reason } = usePreferences();
@@ -27,7 +27,8 @@ export default function PickerField({ label, items, value, onChange, status = 'r
   return (
     <View style={styles.wrap}>
       <AppText variant="small" style={styles.label}>
-        {label} *
+        {label}
+        {required ? ' *' : ''}
       </AppText>
       <Pressable
         testID={testID}
