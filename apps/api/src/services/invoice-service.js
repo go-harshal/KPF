@@ -110,10 +110,12 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
             { upsert: true, returnDocument: 'after', session },
           );
         const sequence = Number(counter.seq);
-        const { enabled, numberPrefix, ...supplier } = company;
+        const supplier = { ...company };
+        delete supplier.enabled;
+        delete supplier.numberPrefix;
         const doc = {
           _id: new ObjectId(),
-          invoiceNumber: invoiceRules.invoiceNumberOf(numberPrefix, financialYear, sequence),
+          invoiceNumber: invoiceRules.invoiceNumberOf(company.numberPrefix, financialYear, sequence),
           financialYear,
           sequence,
           kind,

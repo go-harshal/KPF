@@ -16,7 +16,7 @@ const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const text = (v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim() : '');
 // Control characters other than the line break never belong in a legal document.
-const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
+const CONTROL = /[^\P{Cc}\n]/u;
 
 /**
  * The company details the Super Admin types. Returns the cleaned value or throws a short reason code. Invoices may be switched on only

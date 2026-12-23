@@ -1,8 +1,10 @@
 // Getting a ready export file with the person's own session and saving it from memory; it is never put in a link anyone else could open.
-export async function fetchExportFile(id) {
+export const fetchExportFile = (id) => fetchFile(`/bff/api/admin/exports/${encodeURIComponent(id)}/download`);
+
+export async function fetchFile(path) {
   let res;
   try {
-    res = await fetch(`/bff/api/admin/exports/${encodeURIComponent(id)}/download`, { credentials: 'same-origin' });
+    res = await fetch(path, { credentials: 'same-origin' });
   } catch {
     return { ok: false, status: 0, code: 'NETWORK' };
   }

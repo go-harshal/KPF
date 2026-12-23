@@ -10,6 +10,7 @@ import CollectionDate from './CollectionDate.js';
 import { collectionDay } from '../lib/order-actions.js';
 import OrderActions from './OrderActions.js';
 import OrderCash from './OrderCash.js';
+import InvoiceDownload from './InvoiceDownload.js';
 
 const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 
@@ -229,6 +230,8 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
           >
             {result && t[`od_msg_${result}`]}
           </p>
+
+          <InvoiceDownload lang={lang} order={order} />
 
           <OrderCash lang={lang} order={order} canCash={canCash} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />
 

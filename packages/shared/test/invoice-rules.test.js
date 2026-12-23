@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { invoiceRules as r } from '../src/index.js';
+
+const profile = {
+  enabled: true,
+  legalName: 'Test (not real)',
+  address: 'A\nB',
+  stateName: 'Madhya Pradesh',
+  stateCode: '23',
+  numberPrefix: 'kpf',
+  gstin: '23abcde1234f1z5',
+};
+
+test('company details are cleaned, and invoices cannot be switched on while any required one is missing', () => {
+  const ok = r.cleanInvoiceProfile(profile);
+  assert.equal(ok.numberPrefix, 'KPF');
+  assert.equal(ok.gstin, '23ABCDE1234F1Z5');
+  assert.equal(ok.address, 'A\nB');
+  assert.throws(
+    () => r.cleanInvoiceProfile({ ...profile, address: '' }),
+    (e) => e === 'DETAILS_MISSING',
+  );
+  assert.equal(r.cleanInvoiceProfile({ enabled: false }).enabled, false);
+  for (const [value, why] of [
+    [{ ...profile, gstin: '27ABCDE1234F1Z5' }, 'GSTIN_STATE_MISMATCH'],
+    [{ ...profile, gstin: 'ABC' }, 'GSTIN_NOT_VALID'],
+    [{ ...profile, stateCode: '00' }, 'STATE_CODE_NOT_VALID'],
+    [{ ...profile, numberPrefix: 'KPFA' }, 'PREFIX_NOT_VALID'],
+    [{ ...profile, legalName: 'a\u0007b' }, 'TEXT_NOT_VALID'],
+    [{ ...profile, extra: 1 }, 'FIELDS_NOT_ALLOWED'],
+  ])
+    assert.throws(
+      () => r.cleanInvoiceProfile(value),
+      (e) => e === why,
+      why,
+    );
+});
+
+test('the financial year turns on 1 April, Indian time, and the number stays within 16 characters', () => {
+  assert.equal(r.financialYear(new Date('2027-03-31T18:29:59Z')), '26-27');
+  assert.equal(r.financialYear(new Date('2027-03-31T18:30:00Z')), '27-28');
+  assert.equal(r.invoiceNumberOf('KPF', '26-27', 999999).length, 16);
+  assert.throws(() => r.invoiceNumberOf('KPF', '26-27', 1000000), RangeError);
+});
+
+test('tax is split out of the inclusive price and the parts add up; odd paise go to SGST', () => {
+  const lines = r.invoiceLines([
+    {
+      productName: { en: 'x' },
+      quantity: '1',
+      unitCode: 'KG',
+      unitPricePaise: 1001,
+      lineTotalPaise: 1001,
+      discountPaise: 0,
+      gstIncludedPaise: 49,
+      gstRateBps: 500,
+      taxCode: '0207',
+    },
+  ]);
+  assert.deepEqual([lines[0].cgstPaise, lines[0].sgstPaise, lines[0].taxablePaise], [24, 25, 952]);
+  assert.equal(r.invoiceTotals(lines).totalPaise, 1001);
+});
+
+test('what the document is called, and what stops it', () => {
+  const on = r.cleanInvoiceProfile(profile);
+  const taxed = { gstRateBps: 500, hsn: '0207' };
+  const exempt = { gstRateBps: 0, hsn: '0407' };
+  assert.deepEqual(r.invoiceReadiness(on, [taxed, exempt]), { problems: [], kind: 'TAX_INVOICE' });
+  assert.equal(r.invoiceReadiness(on, [exempt]).kind, 'BILL_OF_SUPPLY');
+  assert.deepEqual(r.invoiceReadiness(on, [{ ...taxed, hsn: null }]).problems, ['HSN_MISSING']);
+  assert.deepEqual(r.invoiceReadiness({ ...on, gstin: '' }, [taxed]).problems, ['GSTIN_MISSING']);
+  assert.equal(r.invoiceReadiness({ ...on, gstin: '' }, [{ gstRateBps: 0, hsn: null }]).kind, 'INVOICE');
+  assert.deepEqual(r.invoiceReadiness(null, [taxed]).problems, ['COMPANY_DETAILS_MISSING']);
+});

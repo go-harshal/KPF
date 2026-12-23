@@ -3,6 +3,7 @@ import CategoriesSetting from '../../../components/CategoriesSetting.js';
 import AdvanceOrdersSetting from '../../../components/AdvanceOrdersSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
 import ContactSetting from '../../../components/ContactSetting.js';
+import InvoiceSetting from '../../../components/InvoiceSetting.js';
 import ConsolidatedSetting from '../../../components/ConsolidatedSetting.js';
 import StockEvidenceSetting from '../../../components/StockEvidenceSetting.js';
 import CounterCashSetting from '../../../components/CounterCashSetting.js';
@@ -28,6 +29,7 @@ export default async function SettingsPage() {
     <div lang={lang} className="card-stack">
       <SettingsForm lang={lang} />
       {role === 'SUPER_ADMIN' && <ContactSetting lang={lang} />}
+      {role === 'SUPER_ADMIN' && <InvoiceSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <PickupHoursSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ClosuresSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <AdvanceOrdersSetting lang={lang} />}
