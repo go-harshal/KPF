@@ -175,7 +175,7 @@ jobs:
           tail -60 "$RUNNER_TEMP/emulator.log"
           exit 1
       - name: Open the app on it
-        timeout-minutes: 10
+        timeout-minutes: 15
         working-directory: apps/mobile
         run: node scripts/device-smoke.mjs android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/screens"
       # The APK above is built as it is without a Firebase project. This checks that the project file, once the owner adds it, is read.

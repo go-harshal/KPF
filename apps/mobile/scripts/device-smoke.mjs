@@ -10,7 +10,8 @@ const [apk, out] = process.argv.slice(2);
 if (!apk || !out) throw new Error('usage: device-smoke.mjs <apk> <screenshot folder>');
 mkdirSync(out, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024 });
+// a command that hangs (a start that never finishes) has to end as a failure that prints the device log, not as the CI step's time limit
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const alive = () => {
   try {
@@ -98,9 +99,11 @@ async function journey() {
   shot('7-reopened');
   // A first start is where an app most often dies, and one that dies only now and then would pass a single try.
   for (let start = 1; start <= FRESH_STARTS; start += 1) {
+    const began = Date.now();
     adb('shell', 'pm', 'clear', APP);
     open();
     await find('welcome-sign-in');
+    console.log(`start ${start} of ${FRESH_STARTS}: ${Math.round((Date.now() - began) / 1000)} s`);
   }
   console.log(`started ${FRESH_STARTS} more times with its data cleared`);
 }
@@ -128,6 +131,9 @@ if (crashes.length) console.log(crashes.slice(0, 40).join('\n'));
 // the lines of the crash report that say what failed and where, printed here because the log file cannot always be fetched
 const report = log.split('\n').filter((line) => / E (AndroidRuntime|libc|DEBUG|ReactNativeJS|ReactNative|SoLoader)\s*:/.test(line) && isOurs(line));
 if (failure || crashes.length) console.log(report.slice(0, 80).join('\n'));
+// what the system itself said about the app: not answering, died, or restarted
+const system = log.split('\n').filter((line) => /ANR in|am_anr|am_crash|has died|Force finishing|Timeout executing|Slow (dispatch|delivery)/.test(line) && line.includes(APP));
+if (failure || crashes.length) console.log(system.slice(-40).join('\n'));
 if (failure) console.log(String(failure));
 if (failure || crashes.some((line) => /FATAL EXCEPTION|Fatal signal/.test(line))) process.exit(1);
 console.log('the app installed, opened and showed every screen tried');
