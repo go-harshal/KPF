@@ -16,5 +16,8 @@ deploy/ci/certs/
 deploy/backups/
 deploy/logs/
 deploy/backup.passphrase
+deploy/geo-reports/
+deploy/restore/
+deploy/*.csv
 apps/mobile/release.env
 __pycache__/

@@ -10,6 +10,8 @@ deploy/.env
 deploy/backups
 deploy/logs
 deploy/backup.passphrase
+deploy/geo-reports
+deploy/restore
 deploy/ci/certs
 data/geography/reports
 *.keystore

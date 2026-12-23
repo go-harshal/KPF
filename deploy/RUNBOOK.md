@@ -68,6 +68,8 @@ Registration refuses every address until the location list is loaded. Prepare th
     docker compose cp served-places.csv api:/tmp/served-places.csv
     docker compose exec api node apps/api/scripts/import-geography.js --file /tmp/served-places.csv --operator "Your Name"
     # read the report, then run the same line again with --yes at the end
+    # if lines were refused, fetch the file that says why:
+    docker compose cp api:/app/data/geography/reports ./geo-reports
 
 ## Publish Terms, Privacy Notice and Contact
 

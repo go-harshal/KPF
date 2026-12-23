@@ -59,6 +59,21 @@ echo 'bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
 echo 'worker: running'
 
+# Loading the served places, with the runbook's commands. Made-up places, in the throwaway database only.
+cat > ci/certs/served-places.csv <<'CSV'
+level,code,parent_code,name_en,name_hi,status,sort_order
+STATE,EX-ST,,Example State,उदाहरण राज्य,ACTIVE,
+DISTRICT,EX-DI,EX-ST,Example District,उदाहरण जिला,ACTIVE,
+TALUKA,EX-TA,EX-DI,Example Taluka,उदाहरण तहसील,ACTIVE,
+VILLAGE_CITY,EX-VI,EX-TA,Example Town,उदाहरण नगर,ACTIVE,
+PIN_CODE,999999,EX-VI,Example PIN,उदाहरण पिन,ACTIVE,
+CSV
+dc cp ci/certs/served-places.csv api:/tmp/served-places.csv
+places() { dc exec -T api node apps/api/scripts/import-geography.js --file /tmp/served-places.csv --operator 'CI Owner' "$@" </dev/null; }
+places
+places --yes
+echo 'served places: loaded'
+
 # The backup the runbook tells the owner to run, and the way back, on the production images.
 export COMPOSE_FILE=compose.yaml:ci/compose.ci.yaml
 openssl rand -base64 32 > backup.passphrase
