@@ -463,6 +463,26 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
       }
     });
 
+    test('P1-791 a billing address is optional: it is tidied, kept on the order, and a wrong one is refused (D-0347)', async () => {
+      const address = { addressLine1: '  5  Market Road ', city: 'Indore', state: 'Madhya Pradesh', pinCode: '452001' };
+      await call('PUT', '/cart', { token: cust.token, body: basket() });
+      const placed = await place(cust, await getQuote(cust, { billingAddress: address }));
+      assert.equal(placed.status, 201, JSON.stringify(placed.json));
+      const kept = { addressLine1: '5 Market Road', city: 'Indore', state: 'Madhya Pradesh', pinCode: '452001' };
+      assert.deepEqual(placed.json.data.billingAddress, kept);
+      for (const billingAddress of [
+        {},
+        { ...address, addressLine1: 'ab' },
+        { ...address, city: '   ' },
+        { ...address, pinCode: '052001' },
+        { ...address, state: '<b>MP</b>' },
+        { ...address, extra: 'x' },
+      ]) {
+        const r = await call('POST', '/orders/quote', { token: cust.token, body: basket(cust, { billingAddress }) });
+        assert.equal(r.status, 422, JSON.stringify(billingAddress));
+      }
+    });
+
     test('a quote can be used once, only by its owner, with its own hash, before it expires, at the prices it showed', async () => {
       const qte = await getQuote();
       assert.equal((await place(other, qte)).status, 404, 'somebody else’s quote is not found');

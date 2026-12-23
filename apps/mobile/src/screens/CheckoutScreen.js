@@ -16,7 +16,7 @@ import Screen from '../components/Screen.js';
 import TextField from '../components/TextField.js';
 import { loadCart, loadMe, placeOrder, requestQuote, saveCart } from '../cart/api.js';
 import { refusal } from '../cart/messages.js';
-import { addressLines, cartBody, cartFailure, checkoutBlock, linesForSave } from '../cart/rules.js';
+import { addressLines, cartBody, cartFailure, checkoutBlock, linesForSave, EMPTY_BILLING, checkBilling } from '../cart/rules.js';
 import { formatPaise } from '../catalogue/rules.js';
 import { loadDocument } from '../data/cms.js';
 import { loadPickup } from '../data/contact.js';
@@ -43,6 +43,9 @@ export default function CheckoutScreen({ navigation }) {
   const [choosing, setChoosing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [gstin, setGstin] = useState('');
+  const [billElsewhere, setBillElsewhere] = useState(false);
+  const [billing, setBilling] = useState(EMPTY_BILLING);
+  const [billingTried, setBillingTried] = useState(false); // errors show only after a try, not while first typing
   const [busy, setBusy] = useState(false);
   const [pickup, setPickup] = useState(null);
   const [wanted, setWanted] = useState(''); // the day asked for, YYYY-MM-DD, or none
@@ -108,8 +111,28 @@ export default function CheckoutScreen({ navigation }) {
   const gstinClean = gstin.trim().toUpperCase();
   const gstinBad = gstinClean !== '' && !/^[0-9A-Z]{15}$/.test(gstinClean);
 
+  const bill = billElsewhere ? checkBilling(billing) : null;
+  const billBad = bill !== null && Object.keys(bill.errors).length > 0;
+  const billField = (name, label, more) => (
+    <TextField
+      testID={`checkout-bill-${name}`}
+      label={label}
+      value={billing[name]}
+      onChangeText={v => {
+        setBilling(b => ({ ...b, [name]: v }));
+        attempt.current = null; // the quote carries the billing address
+      }}
+      error={billingTried ? bill?.errors[name] : undefined}
+      {...more}
+    />
+  );
+
   async function place() {
     if (busy || !confirmed || terms.status !== 'ok' || block || gstinBad) return;
+    if (billBad) {
+      setBillingTried(true);
+      return;
+    }
     setBusy(true);
     setNotice(null);
     let a = attempt.current;
@@ -120,6 +143,7 @@ export default function CheckoutScreen({ navigation }) {
         lines: linesForSave(cart.lines),
         couponCodes: cart.couponCodes ?? [],
         ...(gstinClean ? { gstin: gstinClean } : {}),
+        ...(bill ? { billingAddress: bill.body } : {}),
       });
       if (!q.ok) {
         setBusy(false);
@@ -328,6 +352,33 @@ export default function CheckoutScreen({ navigation }) {
             autoCorrect={false}
             maxLength={15}
           />
+          <CheckRow
+            testID="checkout-bill-elsewhere"
+            label={t('co_billDifferent')}
+            checked={billElsewhere}
+            onChange={v => {
+              setBillElsewhere(v);
+              setBillingTried(false);
+              attempt.current = null;
+            }}
+          />
+          {billElsewhere ? (
+            <>
+              <AppText variant="small" tone="muted">
+                {t('co_billHint')}
+              </AppText>
+              {billField('addressLine1', t('addressLine1'), { maxLength: 200 })}
+              {billField('addressLine2', t('addressLine2'), { optional: true, maxLength: 200 })}
+              {billField('city', t('co_billCity'), { maxLength: 80 })}
+              {billField('state', t('state'), { maxLength: 60 })}
+              {billField('pinCode', t('pinCode'), { keyboardType: 'number-pad', maxLength: 6 })}
+              {billingTried && billBad ? (
+                <Notice kind="danger" testID="checkout-bill-wrong">
+                  {t('co_billWrong')}
+                </Notice>
+              ) : null}
+            </>
+          ) : null}
           <CheckRow testID="checkout-confirm" label={t('co_confirm')} checked={confirmed} onChange={setConfirmed} />
           <Button
             label={t('co_place')}

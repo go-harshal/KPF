@@ -18,6 +18,8 @@ const pct = (bps) => (Number.isInteger(bps) ? `${bps / 100}%` : '-');
 const newKey = () =>
   globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-kpf`;
 
+const billingLine = (a) => [a.addressLine1, a.addressLine2, a.city, a.state, a.pinCode].filter(Boolean).join(', ');
+
 export default function OrderDetail({
   lang,
   id,
@@ -138,6 +140,8 @@ export default function OrderDetail({
             )}
             {fact(t.ordl_type, order.selectedCustomerType ? (t[`ctype_${order.selectedCustomerType}`] ?? order.selectedCustomerType) : '-')}
             {fact(t.ord_pin, order.pinCode ?? '-')}
+            {order.buyerGstin && fact(t.od_gstin, order.buyerGstin)}
+            {order.billingAddress && fact(t.od_billing, billingLine(order.billingAddress))}
             {fact(t.ordl_payment, order.paymentStatus ? (t[`pay_${order.paymentStatus}`] ?? order.paymentStatus) : '-')}
             {fact(t.ord_placed, formatWhen(order.createdAt, lang))}
             {order.requestedDate && fact(t.ao_asked, collectionDay(order.requestedDate, lang))}

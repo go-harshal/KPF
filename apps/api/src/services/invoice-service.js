@@ -4,7 +4,7 @@
 // is kept and not used again. Nothing is issued until the Super Admin has entered the company's own details and switched invoices on;
 // orders paid before that get theirs from the worker's next run.
 import { ObjectId } from 'mongodb';
-import { ApiError, invoiceRules } from '@kpf/shared';
+import { ApiError, billingAddressLine, invoiceRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { PRODUCTS } from '../db/catalogue.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
@@ -76,11 +76,14 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     return {
       name: person?.fullName ?? 'Customer',
       businessName: address?.businessName ?? person?.businessName ?? null,
-      address: address
-        ? [address.addressLine1, address.addressLine2, address.villageCityName, address.districtName, address.stateName, address.pinCode]
-            .filter(Boolean)
-            .join(', ')
-        : null,
+      // what the customer asked to be billed at (D-0347); otherwise the registered address the order was priced for
+      address: order.billingAddress
+        ? billingAddressLine(order.billingAddress)
+        : address
+          ? [address.addressLine1, address.addressLine2, address.villageCityName, address.districtName, address.stateName, address.pinCode]
+              .filter(Boolean)
+              .join(', ')
+          : null,
       gstin: order.buyerGstin ?? null,
     };
   }

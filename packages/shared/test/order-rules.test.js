@@ -43,7 +43,6 @@ test('coupons and a billing address are refused until they are built', () => {
   );
   assert.deepEqual(r.checkBasket(basket({ couponCodes: [' save10 '] }), { allowEmpty: true }).value.couponCodes, ['SAVE10']);
   assert.equal(r.checkBasket(basket({ couponCodes: [] }), { allowEmpty: true }).ok, true);
-  assert.equal(r.checkBasket(basket({ billingAddress: {} }), { allowEmpty: true }).reason, 'BILLING_ADDRESS_NOT_SUPPORTED');
 });
 
 test('the GST inside an inclusive amount is rounded half up and a zero rate gives zero', () => {

@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.110';
+d.info.version = '1.1.0-draft.111';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -5098,6 +5098,36 @@ note('N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refu
     ' The Razorpay statement (GATEWAY) includes online payments (debit), refunds and the fee kept from each payment (credit); a payout to the bank is entered by hand as a credit.';
 }
 note('N101 draft.110: the Razorpay clearing statement, with gateway fees as their own lines (D-0345)');
+// ---------------------------------------------------------------- draft.111: a billing address at checkout (PRD 12.1; D-0347)
+{
+  const text = (minLength, maxLength) => ({ type: 'string', minLength, maxLength });
+  S.BillingAddress = {
+    type: 'object',
+    required: ['addressLine1', 'city', 'state', 'pinCode'],
+    properties: {
+      addressLine1: text(3, 200),
+      addressLine2: text(0, 200),
+      city: text(2, 80),
+      state: text(2, 60),
+      pinCode: { type: 'string', pattern: '^[1-9][0-9]{5}$' },
+    },
+    additionalProperties: false,
+  };
+  S.OrderQuoteRequest.properties.billingAddress = {
+    ...ref('BillingAddress'),
+    description:
+      'Optional. Where the invoice is made out to, when not the registered address. Changes no price, tax or pickup. 422 BILLING_ADDRESS_NOT_VALID.',
+  };
+  S.OrderResource.properties.billingAddress = ref('BillingAddress');
+  // draft.21 said a billing address was refused; it no longer is
+  const quote = d.paths['/orders/quote'].post;
+  quote.description = quote.description.replace(
+    'billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED.',
+    'A billingAddress is kept with the order and the invoice is made out to it; without one the registered address is used.',
+  );
+  must(!quote.description.includes('NOT_SUPPORTED'), 'the old billing address sentence is gone');
+}
+note('N102 draft.111: OrderQuoteRequest and OrderResource gain an optional billingAddress (D-0347)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5115,7 +5145,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.110:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.111:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

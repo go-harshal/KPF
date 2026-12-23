@@ -319,6 +319,11 @@ export default function OrderScreen({ navigation, route }) {
           <MoneyRow testID="order-gst" label={t('cart_gstLine')} value={formatPaise(order.gstIncludedPaise)} />
           <MoneyRow testID="order-total" label={t('cart_total')} value={formatPaise(order.totalPaise)} strong />
           {(order.couponCodes ?? []).length > 0 ? <AppText variant="small">{`${t('od_coupons')}: ${order.couponCodes.join(', ')}`}</AppText> : null}
+          {order.billingAddress ? (
+            <AppText variant="small" testID="order-billing">
+              {`${t('od_billing')}: ${['addressLine1', 'addressLine2', 'city', 'state', 'pinCode'].map(k => order.billingAddress[k]).filter(Boolean).join(', ')}`}
+            </AppText>
+          ) : null}
           {order.buyerGstin ? (
             <AppText variant="small" testID="order-gstin">
               {`${t('gstin')}: ${order.buyerGstin}`}

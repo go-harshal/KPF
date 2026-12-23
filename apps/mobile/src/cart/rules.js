@@ -259,3 +259,21 @@ export function advanceDays(pickup, now) {
   return days;
 }
 
+// The billing address a customer may give instead of the registered one (PRD 12.1; D-0347). The server checks the same things.
+export const EMPTY_BILLING = Object.freeze({ addressLine1: '', addressLine2: '', city: '', state: '', pinCode: '' });
+const tidy = v => String(v ?? '').trim().replace(/\s+/g, ' ');
+
+/** { errors: field -> message code, body: what to send }. */
+export function checkBilling(f) {
+  const body = Object.fromEntries(Object.keys(EMPTY_BILLING).map(k => [k, tidy(f[k])]).filter(([, v]) => v !== ''));
+  const errors = {};
+  for (const [field, min, code] of [
+    ['addressLine1', 3, 'BILL_ADDRESS_REQUIRED'],
+    ['city', 2, 'BILL_CITY_REQUIRED'],
+    ['state', 2, 'BILL_STATE_REQUIRED'],
+  ])
+    if ((body[field] ?? '').length < min) errors[field] = code;
+  if (!/^[1-9][0-9]{5}$/.test(body.pinCode ?? '')) errors.pinCode = 'BILL_PIN_NOT_VALID';
+  for (const [field, value] of Object.entries(body)) if (/[<>]/.test(value)) errors[field] = 'BILL_CHARACTERS';
+  return { errors, body };
+}

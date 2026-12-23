@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.110
+  version: 1.1.0-draft.111
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.110:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.111:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -6808,7 +6808,7 @@ paths:
         - Orders
       operationId: post_orders_quote
       summary: Server-side quote with current price, tax and discount
-      description: "Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. billingAddress is not supported in this release step: the registered address is used and a billingAddress is refused with 422 BILLING_ADDRESS_NOT_SUPPORTED. couponCodes (at most 5) are applied in the order sent and each must be usable (422 naming the code and its reasons, draft.23). priceChanged and requiresAcceptance are false on a first quote."
+      description: Server-side quote with current price, tax and discount. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Prices every line (409 PRICE_NOT_AVAILABLE when one has none), stores the quote for 15 minutes and answers its hash. A billingAddress is kept with the order and the invoice is made out to it; without one the registered address is used. couponCodes (at most 5) are applied in the order sent and each must be usable (422 naming the code and its reasons, draft.23). priceChanged and requiresAcceptance are false on a first quote.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -22429,7 +22429,8 @@ components:
           items:
             type: string
         billingAddress:
-          $ref: "#/components/schemas/AddressInput"
+          $ref: "#/components/schemas/BillingAddress"
+          description: Optional. Where the invoice is made out to, when not the registered address. Changes no price, tax or pickup. 422 BILLING_ADDRESS_NOT_VALID.
         gstin:
           type: string
           pattern: ^[0-9A-Z]{15}$
@@ -24270,6 +24271,8 @@ components:
           type: string
         invoiceNumber:
           type: string
+        billingAddress:
+          $ref: "#/components/schemas/BillingAddress"
       additionalProperties: false
     OrderLineResource:
       type: object
@@ -30193,6 +30196,34 @@ components:
           $ref: "#/components/schemas/MfaConfirmResource"
         requestId:
           type: string
+      additionalProperties: false
+    BillingAddress:
+      type: object
+      required:
+        - addressLine1
+        - city
+        - state
+        - pinCode
+      properties:
+        addressLine1:
+          type: string
+          minLength: 3
+          maxLength: 200
+        addressLine2:
+          type: string
+          minLength: 0
+          maxLength: 200
+        city:
+          type: string
+          minLength: 2
+          maxLength: 80
+        state:
+          type: string
+          minLength: 2
+          maxLength: 60
+        pinCode:
+          type: string
+          pattern: ^[1-9][0-9]{5}$
       additionalProperties: false
   responses:
     BadRequest:

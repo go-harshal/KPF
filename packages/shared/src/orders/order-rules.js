@@ -71,7 +71,6 @@ export function checkBasket(body, { allowEmpty }) {
   const codes = checkCouponCodes(body.couponCodes, 'couponCodes');
   if (!codes.ok) return codes;
   const couponCodes = codes.value;
-  if (body.billingAddress !== undefined) return bad('billingAddress', 'BILLING_ADDRESS_NOT_SUPPORTED');
   const seen = new Set();
   const lines = [];
   for (const [i, l] of body.lines.entries()) {

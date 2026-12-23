@@ -1605,3 +1605,12 @@ PRD 14.1 lists Razorpay clearing; PRD 14.2 wants gateway fees as their own recor
 ## D-0346 (2026-12-23) Masked details stay masked on the invoice PDF
 
 D-0259 hides chosen details from an Assistant Manager in every management response, but it works on the data the API returns, not on a drawn PDF: the invoice download showed the buyer's address and GSTIN. The PDF drawn for that role now shows `***` for the ones hidden. The customer's own copy and other roles are unchanged.
+
+## D-0347 (2026-12-23) A billing address at checkout
+
+PRD 12.1. Replaces the refusal of D-0116 now that invoices exist.
+
+- Optional. Without it the invoice is made out to the registered address, as before.
+- Typed (address, city or town, state, PIN code), anywhere in India: it need not be a served PIN.
+- It is kept on that order only and changes no price, tax or pickup. CGST + SGST stays because goods are collected at the farm (D-0335; accountant to confirm).
+- It is not saved to the account and cannot be changed after the order is placed. The new Hindi wording needs the owner's review.

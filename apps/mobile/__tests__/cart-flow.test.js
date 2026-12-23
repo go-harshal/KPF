@@ -616,6 +616,31 @@ test('the GSTIN at checkout is optional: none is sent when empty; a typed one is
   expect(textOf(renderer)).toContain('GSTIN: 27AAPFU0939F1ZV');
 });
 
+test('P1-792 a different billing address is optional: asked for only when ticked, checked, sent with the quote and shown on the order', async () => {
+  const { st, routes } = shop();
+  filled(st);
+  const { renderer, server } = await open(routes);
+  await toCheckout(renderer);
+  await press(renderer, 'checkout-confirm');
+  expect(byTestId(renderer, 'checkout-bill-city')).toHaveLength(0);
+  await press(renderer, 'checkout-bill-elsewhere');
+  await type(renderer, 'checkout-bill-addressLine1', '5 Market Road');
+  await press(renderer, 'checkout-place');
+  expect(textOf(renderer)).toContain('Please complete the billing address.');
+  expect(textOf(renderer)).toContain('A PIN code has 6 digits.');
+  expect(calls(server, 'POST /orders/quote')).toHaveLength(0);
+  await type(renderer, 'checkout-bill-city', 'Indore');
+  await type(renderer, 'checkout-bill-state', 'Madhya Pradesh');
+  await type(renderer, 'checkout-bill-pinCode', '452001');
+  await press(renderer, 'checkout-place');
+  expect(calls(server, 'POST /orders/quote')[0].body.billingAddress).toEqual({
+    addressLine1: '5 Market Road',
+    city: 'Indore',
+    state: 'Madhya Pradesh',
+    pinCode: '452001',
+  });
+});
+
 test('with no GSTIN typed the quote has no gstin field at all', async () => {
   const { st, routes } = shop();
   filled(st);
@@ -624,6 +649,7 @@ test('with no GSTIN typed the quote has no gstin field at all', async () => {
   await press(renderer, 'checkout-confirm');
   await press(renderer, 'checkout-place');
   expect('gstin' in calls(server, 'POST /orders/quote')[0].body).toBe(false);
+  expect('billingAddress' in calls(server, 'POST /orders/quote')[0].body).toBe(false);
   await press(renderer, 'placed-view');
   expect(byTestId(renderer, 'order-gstin')).toHaveLength(0);
 });

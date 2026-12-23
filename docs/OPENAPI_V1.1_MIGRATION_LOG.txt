@@ -128,6 +128,7 @@ N98 draft.107: Marketing cash: post_admin_orders_id_invoice, cash statuses and f
 N99 draft.108: CASH_POLICY setting; receiptReference optional while receipts are numbered automatically (D-0340)
 N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refundPaise is real (D-0344)
 N101 draft.110: the Razorpay clearing statement, with gateway fees as their own lines (D-0345)
+N102 draft.111: OrderQuoteRequest and OrderResource gain an optional billingAddress (D-0347)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 104
 post_handoff_redeem

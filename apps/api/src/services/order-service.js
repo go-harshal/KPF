@@ -7,7 +7,7 @@
 //  - Every change writes the order, its status history, the audit event and the stored idempotent answer in one transaction.
 import crypto from 'node:crypto';
 import { Long, ObjectId } from 'mongodb';
-import { ApiError, orderRules as rules } from '@kpf/shared';
+import { ApiError, orderRules as rules, billingAddressOf } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
@@ -111,6 +111,7 @@ export function toOrderResource(o) {
     ...(o.collectionDate ? { collectionDate: o.collectionDate } : {}),
     ...(o.requestedDate ? { requestedDate: o.requestedDate } : {}),
     ...(o.buyerGstin ? { buyerGstin: o.buyerGstin } : {}),
+    ...(o.billingAddress ? { billingAddress: { ...o.billingAddress } } : {}),
     ...(o.cashConfirmation
       ? { cashConfirmation: { id: String(o.cashConfirmation.id), amountPaise: Number(o.cashConfirmation.amountPaise) } }
       : {}),
@@ -484,6 +485,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         if (!/^[0-9A-Z]{15}$/.test(g)) throw validation([{ path: 'gstin', message: 'GSTIN_NOT_VALID' }]);
         buyerGstin = g;
       }
+      const billing = billingAddressOf(body.billingAddress);
+      if (billing.field) throw validation([{ path: `billingAddress.${billing.field}`, message: 'BILLING_ADDRESS_NOT_VALID' }]);
       const { sel, items: plain } = await catalogueRead.priceLines({
         user,
         addressId: v.addressId,
@@ -517,6 +520,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         totalPaise: totals.totalPaise,
         appliedCoupons: applied,
         buyerGstin,
+        billingAddress: billing.value,
         expiresAt: new Date(at.getTime() + QUOTE_TTL_MS),
         usedAt: null,
         orderId: null,
@@ -619,6 +623,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             paymentStatus: null,
             acceptedTermsVersion: body.acceptedTermsVersion.trim(),
             buyerGstin: q.buyerGstin ?? null,
+            billingAddress: q.billingAddress ?? null,
             quoteId,
             // The hash of the priced basket the customer saw; payment is created only against this exact hash (D-0117).
             priceHash: q.hash,

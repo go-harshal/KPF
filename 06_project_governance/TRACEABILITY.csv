@@ -51,7 +51,7 @@ PRD-11.2,Inventory operations,PRD v2.0 §11.2,apps/api/src/services/inventory-se
 PRD-11.3,Stock deduction trigger and concurrency protection,PRD v2.0 §11.3,,,Partial,Atomic deduction is built into the paid path (counter cash and the tested gateway path). The stock-problem queue is read-only by owner ruling D-0177.
 PRD-11.4,"Adjustments, alerts and approvals",PRD v2.0 §11.4,,,Built,Approval of others' adjustments and low-stock alerts.
 PRD-12,"Cart, order lifecycle and fulfilment",PRD v2.0 §12,,,Built,See the rows below.
-PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Partial,"Cart, coupons, address, contact person, GSTIN. No separate billing address."
+PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Built,"Cart, coupons, registered address, optional billing address (D-0347), contact person, GSTIN."
 PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Partial,"Review, approval and online payment built; payment works only once the Razorpay keys are set."
 PRD-12.3,Release 1 order statuses,PRD v2.0 §12.3,,,Built,Statuses.
 PRD-12.4,"Order edits, partial fulfilment and backorders",PRD v2.0 §12.4,,,Partial,Edits and partial fulfilment before payment; no backorder (D-0119).
