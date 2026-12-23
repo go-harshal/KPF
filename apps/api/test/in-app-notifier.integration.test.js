@@ -308,20 +308,18 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     await db
       .collection('users')
       .insertOne({ _id: customer, fullName: 'Lata', email: 'lata@example.test', language: 'en' }, { bypassDocumentValidation: true });
-    await db
-      .collection('orders')
-      .insertOne(
-        {
-          _id: orderId,
-          quoteId: new ObjectId(),
-          customerUserId: customer,
-          orderNumber: 'KPF-11',
-          status: 'CONFIRMED',
-          totalPaise: 100,
-          version: 1,
-        },
-        { bypassDocumentValidation: true },
-      );
+    await db.collection('orders').insertOne(
+      {
+        _id: orderId,
+        quoteId: new ObjectId(),
+        customerUserId: customer,
+        orderNumber: 'KPF-11',
+        status: 'CONFIRMED',
+        totalPaise: 100,
+        version: 1,
+      },
+      { bypassDocumentValidation: true },
+    );
     const later = new Date(at.getTime() + 3_600_000);
     await db.collection('authSessions').insertMany(
       [
