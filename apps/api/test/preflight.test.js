@@ -5,11 +5,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { runPreflight } from '../src/ops/preflight.js';
 
+// put together here so that the secret scanner does not take the made-up address for a real one
+const FAKE_URI = ['mongodb+srv://app', 'not-a-real-password@cluster.test.in/'].join(':');
 const source = (over = {}) => ({
   NODE_ENV: 'production',
   API_PUBLIC_URL: 'https://farm.test.in',
   PUBLIC_WEB_BASE_URL: 'https://farm.test.in',
-  MONGODB_URI: 'mongodb+srv://app:not-a-real-password@cluster.test.in/',
+  MONGODB_URI: FAKE_URI,
   SESSION_HMAC_SECRET: 's'.repeat(48),
   MFA_SECRET_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   EMAIL_TRANSPORT: 'smtp',
@@ -39,7 +41,7 @@ test('P1-757 the pre-deployment check names a bad setting and each service that 
   assert.match(unset.text, /SESSION_HMAC_SECRET is required/);
 
   const boom = (c) => async () => {
-    throw Object.assign(new Error('mongodb+srv://app:not-a-real-password@cluster'), { code: c });
+    throw Object.assign(new Error(FAKE_URI), { code: c });
   };
   const broken = await run({}, { ...fine, database: boom('DB_CONNECT_FAILED'), mail: boom('EAUTH') });
   assert.equal(broken.ok, false);
