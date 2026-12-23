@@ -1,13 +1,14 @@
 // Sends deliberately malformed requests to every contract operation, signed in as the scan's Super Admin: odd identifiers, odd query
 // values, and each body field replaced in turn. ZAP does not try values such as "constructor" in place of a name from a list, which is
 // how a server error was found here (D-0332). Run by dast.sh inside the API container; api-log-check.mjs fails on any 500 it causes.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const root = process.env.DAST_ROOT ?? '/app';
 const spec = JSON.parse(readFileSync(`${root}/03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.json`, 'utf8'));
 const base = 'http://127.0.0.1:3000/api/v1';
-const token = process.env.TOKEN;
+const token = process.env.TOKEN; // without it the requests are a stranger's
+const only = new RegExp(process.env.ONLY ?? '^/');
 
 const ref = (x) =>
   x?.$ref
@@ -55,7 +56,15 @@ let sent = 0;
 async function send(method, url, body) {
   const res = await fetch(url, {
     method,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'idempotency-key': randomUUID(), 'if-match': '"1"' },
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      'content-type': 'application/json',
+      'idempotency-key': randomUUID(),
+      'if-match': '"1"',
+      // sent straight to the API, which trusts one proxy hop: a new address each time, so that the per-address limits do not stop
+      // the request before it reaches the code being tried
+      'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`,
+    },
     body,
   });
   await res.arrayBuffer();
@@ -63,7 +72,8 @@ async function send(method, url, body) {
 }
 
 for (const [path, item] of Object.entries(spec.paths)) {
-  if (path.startsWith('/auth/') || path.startsWith('/me/sessions')) continue; // would end the session in use
+  if (!only.test(path)) continue;
+  if (token && (path.startsWith('/auth/') || path.startsWith('/me/sessions'))) continue; // would end the session in use
   for (const [verb, operation] of Object.entries(item)) {
     if (!['get', 'post', 'put', 'patch', 'delete'].includes(verb)) continue;
     const method = verb.toUpperCase();

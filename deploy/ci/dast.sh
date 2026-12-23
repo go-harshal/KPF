@@ -41,6 +41,7 @@ auth=(-e "ZAP_AUTH_HEADER_VALUE=Bearer $token")
 zap zap-api-scan.py -t /zap/wrk/openapi-signed-in.json -f openapi -J signed-in.json -I -z '-config scanner.maxScanDurationInMins=10'
 # then requests built to be wrong, field by field; what matters is in the API log, read below
 docker compose exec -T -e TOKEN="$token" api node --input-type=module - <ci/dast-fuzz.mjs
+docker compose exec -T -e ONLY='^/auth/' api node --input-type=module - <ci/dast-fuzz.mjs # the sign-up and sign-in operations, as a stranger
 still_signed_in || { echo 'the scan lost its sign-in part of the way through' >&2; exit 1; }
 
 failed=0

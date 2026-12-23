@@ -1488,3 +1488,5 @@ The first scan (CI run 51240575386) showed that a form sent by the browser befor
 ## D-0332 (2026-12-23) Signed-in attack scan and malformed requests
 
 The scan of D-0331 also runs with a throwaway Super Admin signed in, then sends malformed requests to every operation, and fails on any server error (500). Run locally first, the malformed requests found one: a file upload whose `purpose` was the name of a built-in object property (`constructor`, `__proto__`) crashed the permission check. The request was refused either way; it is now refused properly (test P1-763). Long operation names were hidden as `[token]` in the logs; they are now readable in the `operationId` field (test P1-764).
+
+The sign-up and sign-in operations get the malformed requests as a stranger in CI too. The same requests as a signed-in, approved customer were run once on 2026-12-23 on the builder's machine (made-up place and account): 23,698 requests reached the API as that customer, got into 78 operations, and caused no 500. That customer run is not part of CI.
