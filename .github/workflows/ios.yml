@@ -1,0 +1,29 @@
+# The iPhone app (PRD 20.2): built for the simulator and opened, with no Apple account. It cannot show that the app runs on a real
+# iPhone, or make an app that can be given to customers; both need the owner's Apple Developer account.
+# Runs only when the app changes: Mac machines are free for a public repository and cost ten times a Linux one for a private one.
+name: ios
+on:
+  push:
+    branches: [main, 'phase1/**']
+    paths: ['apps/mobile/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix apps/mobile
+      - name: Build it and open it on a simulated iPhone
+        run: apps/mobile/scripts/ios-smoke.sh "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore

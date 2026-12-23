@@ -12,6 +12,11 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		AA0000000000000000000100 /* NotoSans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000200 /* NotoSans.ttf */; };
+		AA0000000000000000000101 /* NotoSans_bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000201 /* NotoSans_bold.ttf */; };
+		AA0000000000000000000102 /* NotoSansDevanagari.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000202 /* NotoSansDevanagari.ttf */; };
+		AA0000000000000000000103 /* NotoSansDevanagari_bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000203 /* NotoSansDevanagari_bold.ttf */; };
+		AA0000000000000000000104 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +31,10 @@
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = KpfMobile/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = KpfMobile/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		AA0000000000000000000200 /* NotoSans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = NotoSans.ttf; path = ../android/app/src/main/assets/fonts/NotoSans.ttf; sourceTree = "<group>"; };
+		AA0000000000000000000201 /* NotoSans_bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = NotoSans_bold.ttf; path = ../android/app/src/main/assets/fonts/NotoSans_bold.ttf; sourceTree = "<group>"; };
+		AA0000000000000000000202 /* NotoSansDevanagari.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = NotoSansDevanagari.ttf; path = ../android/app/src/main/assets/fonts/NotoSansDevanagari.ttf; sourceTree = "<group>"; };
+		AA0000000000000000000203 /* NotoSansDevanagari_bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = NotoSansDevanagari_bold.ttf; path = ../android/app/src/main/assets/fonts/NotoSansDevanagari_bold.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +58,10 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				AA0000000000000000000200 /* NotoSans.ttf */,
+				AA0000000000000000000201 /* NotoSans_bold.ttf */,
+				AA0000000000000000000202 /* NotoSansDevanagari.ttf */,
+				AA0000000000000000000203 /* NotoSansDevanagari_bold.ttf */,
 			);
 			name = KpfMobile;
 			sourceTree = "<group>";
@@ -162,6 +175,11 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				AA0000000000000000000100 /* NotoSans.ttf in Resources */,
+				AA0000000000000000000101 /* NotoSans_bold.ttf in Resources */,
+				AA0000000000000000000102 /* NotoSansDevanagari.ttf in Resources */,
+				AA0000000000000000000103 /* NotoSansDevanagari_bold.ttf in Resources */,
+				AA0000000000000000000104 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -280,7 +298,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Debug;
@@ -308,7 +326,7 @@
 				PRODUCT_NAME = KpfMobile;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
