@@ -88,6 +88,21 @@ async function journey() {
   open();
   await find('welcome-sign-in');
   shot('1-welcome');
+  // Android starts the screen again when the font size changes, and when it brings back an app it closed to free memory.
+  // Both once crashed this app.
+  adb('shell', 'settings', 'put', 'system', 'font_scale', '1.15');
+  await sleep(5000);
+  await find('welcome-sign-in');
+  adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0');
+  await sleep(5000);
+  await find('welcome-sign-in');
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+  await sleep(3000);
+  adb('shell', 'am', 'kill', APP);
+  await sleep(2000);
+  open();
+  await find('welcome-sign-in');
+  console.log('came back after a font size change and after being closed in the background');
   await tap('welcome-create');
   await find('profile-name');
   shot('2-create-account');
