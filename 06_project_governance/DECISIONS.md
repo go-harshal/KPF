@@ -1457,3 +1457,20 @@ The requirement has the Super Admin configure "enable/disable, advance window" w
 ## D-0327 (2026-12-23) The account-deletion page no longer promises automatic removal
 
 The public page said records kept by law are kept "and then removed". The software has no retention periods and removes nothing by age (PRD 7.6 asks for configurable periods; counsel has to set them). The sentence now says they are kept for as long as the law requires, in English and Hindi. Deciding the periods, and whether a removal job is needed, stays with the owner and counsel.
+
+## D-0328 (2026-12-23) Working stages on support requests (PRD 18.3)
+
+The requirement wants configurable ticket states and recommends ones such as "In progress" and "Waiting for Customer"; before this, staff could set none of them. Choices made under the owner's instruction to decide smaller questions:
+
+- **Stages sit beside the status.** The five statuses that drive assignment, escalation, reopening and reports stay as they are. A stage is a label staff put on an open request and take off again, so no timer or permission rule changes. In particular, a "waiting for the customer" stage does not pause the response or resolution targets.
+- **None built in.** The Super Admin writes up to 12, each shown to the customer or to staff only.
+- **A copy is stored on the request**, so editing the list later does not rewrite existing requests.
+- **Who.** Whoever may act on a request at its level (the same rule as replying).
+- **Resolving removes the stage.** A customer's reply does not change it.
+- **Not built:** editing the five statuses themselves, priority names, and closure requirements.
+
+**Wording.** The new Hindi strings are unreviewed.
+
+## D-0329 (2026-12-23) A pre-deployment check of the settings
+
+The server already refuses to start on a missing or badly formed setting, but a wrong database password or e-mail password only showed once something used it. `apps/api/scripts/preflight.js` (runbook, "First start") reads the settings, connects to the database, logs in to the e-mail server (optionally sends one test message), writes a file where uploads go and asks the file scanner for an answer. It prints one line per check and no secret. It changes nothing in the database.

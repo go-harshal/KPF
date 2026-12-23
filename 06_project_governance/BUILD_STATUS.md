@@ -871,3 +871,7 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: CI run 51214826375 (commit 3bef479) passed in full; it covers D-0317 to D-0323, so the "CI result pending" notes above are closed.
 
 2026-12-23: Advance orders: the Super Admin can let customers ask for a collection date a set number of days ahead; off until switched on (D-0326). CI result pending.
+
+2026-12-23: Staff can put a stage named by the Super Admin on an open support request (D-0328). CI result pending.
+
+2026-12-23: One command checks a filled deploy/.env, the database and the e-mail login before the first start (D-0329). CI result pending.

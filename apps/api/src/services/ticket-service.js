@@ -44,6 +44,10 @@ function toTicketResource(t, { staff }) {
     category: t.category,
     status: t.status,
     priority: t.priority,
+    // staff see every stage; the customer only one marked for them
+    ...(t.stage && (staff || t.stage.customerSees)
+      ? { stage: { en: t.stage.en, ...(t.stage.hi ? { hi: t.stage.hi } : {}), ...(staff ? { customerSees: t.stage.customerSees } : {}) } }
+      : {}),
     ...(staff && t.customerUserId ? { customerId: String(t.customerUserId) } : {}),
     ...(t.orderId ? { orderId: String(t.orderId) } : {}),
     ...(staff && t.assignee ? { assignee: { id: t.assignee.id, displayName: t.assignee.fullName, role: t.assignee.role } } : {}),
@@ -54,7 +58,14 @@ function toTicketResource(t, { staff }) {
   };
 }
 
-export function createTicketService({ client, db, clock = () => new Date(), targets = async () => null, policy = async () => null }) {
+export function createTicketService({
+  client,
+  db,
+  clock = () => new Date(),
+  targets = async () => null,
+  policy = async () => null,
+  stages = async () => [],
+}) {
   const tickets = db.collection(TICKETS);
   const messages = db.collection(TICKET_MESSAGES);
   const orders = db.collection(ORDERS);
@@ -398,7 +409,8 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       const t = _id ? await tickets.findOne({ _id }) : null;
       if (!t) throw notFound();
       const [ticket] = await withTargets([t], await withCustomerNames([toTicketResource(t, { staff: true })]));
-      return { status: 200, data: { ticket, messages: await messagesOf(t._id) } };
+      const stageChoices = t.status === 'RESOLVED' ? [] : await stages();
+      return { status: 200, data: { ticket, messages: await messagesOf(t._id), stageChoices } };
     },
 
     async addMessage({ user, id, body, ip, requestId }) {
@@ -501,6 +513,28 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
       return { status: 200, data: toTicketResource(next, { staff: true }) };
     },
 
+    /** Gives an open ticket one of the saved stages, or none (D-0328). The status, level and time limits do not change. */
+    async setStage({ id, body, actor, ip, requestId }) {
+      const wanted = body.stage;
+      const found = typeof wanted === 'string' ? (await stages()).find((s) => s.en === wanted) : null;
+      if (wanted !== null && !found) throw validation([{ path: 'stage', message: 'STAGE_NOT_FOUND' }]);
+      const stage = found ? { en: found.en, ...(found.hi ? { hi: found.hi } : {}), customerSees: found.customerSees } : null;
+      const { next } = await change({
+        id,
+        actor,
+        ip,
+        requestId,
+        action: 'TICKET_STAGE_SET',
+        reason: stage?.en ?? null,
+        filter: { status: { $ne: 'RESOLVED' } },
+        refuse: (t) => {
+          if (t.status === 'RESOLVED') throw conflict('TICKET_RESOLVED', 'A resolved ticket has no stage. Reopen it first.');
+        },
+        set: () => ({ stage }),
+      });
+      return { status: 200, data: toTicketResource(next, { staff: true }) };
+    },
+
     async reply({ id, body, actor, ip, requestId }) {
       const _id = oidOf(id);
       if (!_id) throw notFound();
@@ -548,7 +582,10 @@ export function createTicketService({ client, db, clock = () => new Date(), targ
         if (before.messageCount >= MAX_TICKET_MESSAGES) throw conflict('TICKET_THREAD_FULL', 'The thread is full.');
         const next = await tickets.findOneAndUpdate(
           { _id, version: before.version, status: { $ne: 'RESOLVED' } },
-          { $set: { status: 'RESOLVED', resolution: text, resolvedAt: at, updatedAt: at }, $inc: { version: 1, messageCount: 1 } },
+          {
+            $set: { status: 'RESOLVED', resolution: text, resolvedAt: at, stage: null, updatedAt: at },
+            $inc: { version: 1, messageCount: 1 },
+          },
           { session, returnDocument: 'after' },
         );
         if (!next)

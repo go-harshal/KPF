@@ -253,6 +253,25 @@ const KEYS = Object.freeze({
       return { categories };
     },
   }),
+  // PRD 18.3: the stages staff can give an open ticket (D-0328), such as "In progress". None until the Super Admin saves them.
+  // `customerSees` decides whether the customer is shown the stage.
+  TICKET_STAGES: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean(value) {
+      if (Object.keys(value).join() !== 'stages') throw 'FIELDS_NOT_ALLOWED';
+      const list = value.stages;
+      if (!Array.isArray(list) || list.length > MAX_CATEGORIES) throw 'STAGES_NOT_VALID';
+      const stages = list.map((item) => {
+        if (!item || typeof item !== 'object' || typeof item.customerSees !== 'boolean') throw 'STAGES_NOT_VALID';
+        const { customerSees, ...names } = item;
+        const line = cleanLine(names, { required: true });
+        if (line.en.length > 60 || (line.hi ?? '').length > 60) throw 'STAGES_NOT_VALID';
+        return { ...line, customerSees };
+      });
+      if (new Set(stages.map((c) => c.en.toLowerCase())).size !== stages.length) throw 'STAGES_REPEAT';
+      return { stages };
+    },
+  }),
 });
 const MAX_TARGET_HOURS = 720; // 30 days; an engineering bound, not a business figure
 const WHATSAPP_NUMBER = /^\+[1-9][0-9]{9,14}$/;
@@ -295,6 +314,10 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
       if (!row) return null;
       const closures = row.value.workingHours?.skipClosedDays ? await rows.findOne({ key: 'FARM_CLOSURES' }) : null;
       return { ...row.value, closedDays: closures?.value.dates ?? [] };
+    },
+    /** The stages staff may give an open ticket, none until saved. */
+    async ticketStages() {
+      return (await rows.findOne({ key: 'TICKET_STAGES' }))?.value.stages ?? [];
     },
     /** Whether counter cash may be recorded; no until the Super Admin says so. */
     async consolidatedStatementEnabled() {

@@ -20,7 +20,7 @@ const CONFLICTS = {
   REOPEN_WINDOW_PASSED: 'windowPassed',
 };
 
-const GOOD = ['replied', 'resolvedOk', 'reopened', 'escalated', 'assigned']; // results that are good news; the rest are shown as errors
+const GOOD = ['staged', 'replied', 'resolvedOk', 'reopened', 'escalated', 'assigned']; // results that are good news; the rest are shown as errors
 
 export default function TicketDetail({ lang, id, role }) {
   const t = messages[lang];
@@ -87,10 +87,10 @@ export default function TicketDetail({ lang, id, role }) {
   }
 
   // One place for every staff action: send, read the ticket again, show one message.
-  async function act(path, body, okKey, { clear } = {}) {
+  async function act(path, body, okKey, { clear, method = 'POST' } = {}) {
     setBusy(true);
     setResult('');
-    const res = await apiSend('POST', `/admin/tickets/${encodeURIComponent(id)}/${path}`, body);
+    const res = await apiSend(method, `/admin/tickets/${encodeURIComponent(id)}/${path}`, body);
     if (res.ok) {
       const fresh = await read();
       clear?.();
@@ -137,6 +137,7 @@ export default function TicketDetail({ lang, id, role }) {
   };
 
   const k = data?.ticket;
+  const stageName = (s) => (lang === 'hi' && s.hi ? s.hi : s.en);
 
   const fact = (label, value) => (
     <div className="fact">
@@ -171,6 +172,7 @@ export default function TicketDetail({ lang, id, role }) {
         <>
           <dl className="facts">
             {fact(t.ord_status, t[`tstatus_${k.status}`] ?? k.status)}
+            {k.stage && fact(t.ts_stage, stageName(k.stage))}
             {fact(t.tk_priority, t[`tprio_${k.priority}`] ?? k.priority)}
             {fact(t.tk_category, k.category ?? '-')}
             {fact(
@@ -216,6 +218,27 @@ export default function TicketDetail({ lang, id, role }) {
                 </li>
               ))}
             </ol>
+          )}
+
+          {mayAct && !resolved && !mode && data.stageChoices?.length > 0 && (
+            <label>
+              {t.ts_stage}
+              <select
+                value={k.stage?.en ?? ''}
+                disabled={busy}
+                onChange={(e) => act('stage', { stage: e.target.value || null }, 'staged', { method: 'PUT' })}
+              >
+                <option value="">{t.ts_none}</option>
+                {/* a stage removed from the list since it was given still shows as the current one */}
+                {k.stage && !data.stageChoices.some((s) => s.en === k.stage.en) && <option value={k.stage.en}>{stageName(k.stage)}</option>}
+                {data.stageChoices.map((s) => (
+                  <option key={s.en} value={s.en}>
+                    {stageName(s)}
+                    {s.customerSees ? '' : ` (${t.ts_staffOnly})`}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
           {mayAct && !resolved && !mode && (

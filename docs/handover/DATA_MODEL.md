@@ -1125,6 +1125,7 @@ Support requests.
 | levelSince | date |  |
 | reopenedAt | date |  |
 | attachmentAssetIds | array of objectId |  |
+| stage | null or object |  |
 | version | int | yes |
 | createdAt | date | yes |
 | updatedAt | date | yes |

@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.101",
+    "version": "1.1.0-draft.102",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.101:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.102:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -18707,7 +18707,7 @@
         ],
         "operationId": "patch_admin_settings_key",
         "summary": "Update configurable settings",
-        "description": "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: \"#RRGGBB\", accent: \"#RRGGBB\" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: \"HH:MM\" before closes, or null for none.",
+        "description": "Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved. TICKET_STAGES: { stages: [{ en, hi?, customerSees }] }, up to 12, no repeats (Super Admin only; PRD 18.3). TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: \"#RRGGBB\", accent: \"#RRGGBB\" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: \"HH:MM\" before closes, or null for none.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -30248,6 +30248,111 @@
         }
       }
     },
+    "/admin/tickets/{id}/stage": {
+      "put": {
+        "tags": [
+          "Support administration"
+        ],
+        "operationId": "put_admin_tickets_id_stage",
+        "summary": "Set or clear the working stage of an open ticket",
+        "description": "Gives an open ticket one of the saved stages, or none. The status, level and time limits do not change. A role can act only on tickets at or below its own level. 409 TICKET_RESOLVED; 422 STAGE_NOT_FOUND. Resolving a ticket removes its stage.",
+        "responses": {
+          "200": {
+            "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketStageRequest"
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "GENERAL_MANAGER",
+          "ASSISTANT_MANAGER"
+        ],
+        "x-permission-action": "stage:update",
+        "x-record-scope": "role-policy",
+        "x-audit-event": {
+          "name": "stage.update",
+          "fields": [
+            "actor",
+            "target",
+            "before",
+            "after",
+            "reason",
+            "requestId"
+          ]
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "tickets",
+        "x-authz-level": "write",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "GENERAL_MANAGER": "ALL",
+          "ASSISTANT_MANAGER": "ALL"
+        },
+        "x-authz-conditions": [
+          "ticketLevelAtMost:1",
+          "ticketLevelAtMost:2"
+        ]
+      }
+    },
     "/admin/reports/tickets": {
       "get": {
         "tags": [
@@ -37543,6 +37648,30 @@
             "type": "string",
             "format": "date-time"
           },
+          "stage": {
+            "type": "object",
+            "required": [
+              "en"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "hi": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "customerSees": {
+                "type": "boolean",
+                "description": "Staff only."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The working stage of an open ticket. A customer receives only a stage marked for them."
+          },
           "responseDueAt": {
             "type": "string",
             "format": "date-time",
@@ -41154,6 +41283,33 @@
               },
               "additionalProperties": false
             }
+          },
+          "stageChoices": {
+            "type": "array",
+            "description": "Staff only. The stages that can be given to this ticket; empty once it is resolved.",
+            "items": {
+              "type": "object",
+              "required": [
+                "en",
+                "customerSees"
+              ],
+              "properties": {
+                "en": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "hi": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "customerSees": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
           }
         },
         "additionalProperties": false
@@ -43755,6 +43911,23 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "TicketStageRequest": {
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "properties": {
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60,
+            "description": "The English name of a saved stage, or null."
           }
         },
         "additionalProperties": false

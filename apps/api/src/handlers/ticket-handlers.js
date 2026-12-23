@@ -56,6 +56,7 @@ export function createTicketHandlers({ ticketService }) {
     post_admin_tickets_id_escalate: { load: forStaff, handle: (ctx) => ticketService.escalate(staff(ctx)) },
     post_admin_tickets_id_messages: { load: forStaff, handle: (ctx) => ticketService.reply(staff(ctx)) },
     post_admin_tickets_id_resolve: { load: forStaff, handle: (ctx) => ticketService.resolve(staff(ctx)) },
+    put_admin_tickets_id_stage: { load: forStaff, handle: (ctx) => ticketService.setStage(staff(ctx)) },
     post_admin_tickets_id_reopen: { load: forStaff, handle: (ctx) => ticketService.reopen(staff(ctx)) },
   };
 }

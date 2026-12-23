@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.101
+  version: 1.1.0-draft.102
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.101:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.102:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -12369,7 +12369,7 @@ paths:
         - Settings
       operationId: patch_admin_settings_key
       summary: Update configurable settings
-      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved. TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.'
+      description: 'Saves a setting. The first save of a key needs no If-Match; later saves need the current version (428 without, 412 if stale). LOW_STOCK_THRESHOLD: one number for all stock, in whole units of each product (Super Admin and General Manager; PRD 6.6). Any other key is 404. The change is audited with the old and new value. ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved. TICKET_STAGES: { stages: [{ en, hi?, customerSees }] }, up to 12, no repeats (Super Admin only; PRD 18.3). TICKET_TARGETS: { targets: { LOW, NORMAL, HIGH, URGENT: { respondHours, resolveHours } } }, whole hours 1 to 720 or null (Super Admin only; PRD 18.3). KPI_ROLE_WIDGETS: { hidden: { GENERAL_MANAGER?, ASSISTANT_MANAGER?, MARKETING?: [KPI ids] } }, the dashboard figures a role does not get (Super Admin only; PRD 16.1). The KPI list, the dashboard and the saved card choice leave them out. TICKET_POLICY: { escalateAfterHours: { priority: { L2, L3 } }, reopen: { staffDays, customerDays }, workingHours: null or { days, from, to, skipClosedDays } } (Super Admin only; PRD 18.3). Nothing moves or can be reopened by a customer until it is saved; the answer adds escalationSince. COUNTER_CASH: { enabled: true or false } (Super Admin only). Counter cash cannot be recorded until it is true. CONSOLIDATED_STATEMENT: { enabled: true or false } (Super Admin only). BRAND_LOGO: { assetId } of an AVAILABLE upload with purpose BRAND_LOGO, or { assetId: null } to remove it (Super Admin only; PRD 17.2). STOCK_EVIDENCE: { required: true or false } (Super Admin only; PRD 11.4). Absent means a photograph is optional. BRAND_COLOURS: { primary: "#RRGGBB", accent: "#RRGGBB" }, refused when the text would be hard to read, or both null to go back (Super Admin only; PRD 17.2). PICKUP_HOURS also takes an optional sameDayCutoff: "HH:MM" before closes, or null for none.'
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -19672,6 +19672,76 @@ paths:
       x-authz-level: write
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/tickets/{id}/stage:
+    put:
+      tags:
+        - Support administration
+      operationId: put_admin_tickets_id_stage
+      summary: Set or clear the working stage of an open ticket
+      description: Gives an open ticket one of the saved stages, or none. The status, level and time limits do not change. A role can act only on tickets at or below its own level. 409 TICKET_RESOLVED; 422 STAGE_NOT_FOUND. Resolving a ticket removes its stage.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketStageRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+      x-permission-action: stage:update
+      x-record-scope: role-policy
+      x-audit-event:
+        name: stage.update
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: tickets
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+      x-authz-conditions:
+        - ticketLevelAtMost:1
+        - ticketLevelAtMost:2
   /admin/reports/tickets:
     get:
       tags:
@@ -22073,7 +22143,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a43
+        category: &a44
           type: string
           enum:
             - ADJUSTMENT
@@ -22776,7 +22846,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a42
+          enum: &a43
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23149,16 +23219,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a63
+        challengeId: &a64
           type: string
-        methods: &a64
+        methods: &a65
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a65
+        expiresAt: &a66
           type: string
           format: date-time
       additionalProperties: false
@@ -24307,25 +24377,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a55
+        entries: &a56
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a56
+        openingBalancePaise: &a57
           type: integer
-        debitTotalPaise: &a57
+        debitTotalPaise: &a58
           type: integer
-        creditTotalPaise: &a58
+        creditTotalPaise: &a59
           type: integer
-        closingBalancePaise: &a59
+        closingBalancePaise: &a60
           type: integer
-        from: &a60
+        from: &a61
           type: string
           format: date
-        to: &a61
+        to: &a62
           type: string
           format: date
-        nextCursor: &a62
+        nextCursor: &a63
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24475,7 +24545,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a47
+        dateRange: &a48
           type: object
           required:
             - range
@@ -24749,6 +24819,21 @@ components:
         updatedAt:
           type: string
           format: date-time
+        stage:
+          type: object
+          required:
+            - en
+          properties:
+            en: &a42
+              type: string
+              minLength: 1
+              maxLength: 60
+            hi: *a42
+            customerSees:
+              type: boolean
+              description: Staff only.
+          additionalProperties: false
+          description: The working stage of an open ticket. A customer receives only a stage marked for them.
         responseDueAt:
           type: string
           format: date-time
@@ -24914,7 +24999,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a42
+          enum: *a43
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26466,7 +26551,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a43
+        category: *a44
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27275,6 +27360,20 @@ components:
                 type: string
                 format: date-time
             additionalProperties: false
+        stageChoices:
+          type: array
+          description: Staff only. The stages that can be given to this ticket; empty once it is resolved.
+          items:
+            type: object
+            required:
+              - en
+              - customerSees
+            properties:
+              en: *a42
+              hi: *a42
+              customerSees:
+                type: boolean
+            additionalProperties: false
       additionalProperties: false
     PrivacyRequestCreateRequest:
       type: object
@@ -27932,7 +28031,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a44
+        routes: &a45
           type: array
           items:
             type: object
@@ -27966,7 +28065,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a44
+        routes: *a45
         expectedVersion:
           type: integer
           minimum: 0
@@ -28445,16 +28544,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a45
+                primary: &a46
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a45
-                onPrimary: *a45
-                focus: *a45
-                accent: *a45
-                accent2: *a45
-                accentStrong: *a45
-                onAccent: *a45
+                primary2: *a46
+                onPrimary: *a46
+                focus: *a46
+                accent: *a46
+                accent2: *a46
+                accentStrong: *a46
+                onAccent: *a46
               additionalProperties: false
             dark:
               type: object
@@ -28468,16 +28567,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a46
+                primary: &a47
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a46
-                onPrimary: *a46
-                focus: *a46
-                accent: *a46
-                accent2: *a46
-                accentStrong: *a46
-                onAccent: *a46
+                primary2: *a47
+                onPrimary: *a47
+                focus: *a47
+                accent: *a47
+                accent2: *a47
+                accentStrong: *a47
+                onAccent: *a47
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -28967,7 +29066,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a47
+        dateRange: *a48
         basis:
           type: string
           const: ORDER_DATE
@@ -29076,6 +29175,18 @@ components:
           minLength: 3
           maxLength: 500
       additionalProperties: false
+    TicketStageRequest:
+      type: object
+      required:
+        - stage
+      properties:
+        stage:
+          type:
+            - string
+            - "null"
+          maxLength: 60
+          description: The English name of a saved stage, or null.
+      additionalProperties: false
     TicketReportResource:
       type: object
       additionalProperties: false
@@ -29089,20 +29200,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a48
+        opened: &a49
           type: integer
           minimum: 0
-        resolved: *a48
-        openNow: *a48
-        escalatedNow: *a48
-        reopenedNow: *a48
-        awaitingFirstResponse: *a48
-        averageFirstResponseHours: &a49
+        resolved: *a49
+        openNow: *a49
+        escalatedNow: *a49
+        reopenedNow: *a49
+        awaitingFirstResponse: *a49
+        averageFirstResponseHours: &a50
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a49
+        averageResolutionHours: *a50
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29122,7 +29233,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a48
+              count: *a49
         breakdown:
           type: array
           items:
@@ -29150,9 +29261,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a48
-              openNow: *a48
-              resolved: *a48
+              opened: *a49
+              openNow: *a49
+              resolved: *a49
       required:
         - from
         - to
@@ -29209,10 +29320,10 @@ components:
         - area
         - access
       properties:
-        area: &a50
+        area: &a51
           type: string
           maxLength: 40
-        access: &a51
+        access: &a52
           type: string
           enum:
             - VIEW_ONLY
@@ -29245,8 +29356,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a50
-              access: *a51
+              area: *a51
+              access: *a52
               setByRole:
                 type: string
                 enum:
@@ -29381,7 +29492,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a52
+        updatedAt: &a53
           type: string
           format: date-time
         updatedBy:
@@ -29406,7 +29517,7 @@ components:
           type: array
           items:
             type: string
-        at: *a52
+        at: *a53
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29429,7 +29540,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a52
+        publishedAt: *a53
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29578,7 +29689,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a53
+        side: &a54
           type: string
           enum:
             - DEBIT
@@ -29611,8 +29722,8 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a53
-        amountPaise: &a54
+        side: *a54
+        amountPaise: &a55
           type: integer
         currency:
           type: string
@@ -29639,10 +29750,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a54
-        debitTotalPaise: *a54
-        creditTotalPaise: *a54
-        closingBalancePaise: *a54
+        openingBalancePaise: *a55
+        debitTotalPaise: *a55
+        creditTotalPaise: *a55
+        closingBalancePaise: *a55
         from:
           type: string
           format: date
@@ -29704,14 +29815,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a55
-        openingBalancePaise: *a56
-        debitTotalPaise: *a57
-        creditTotalPaise: *a58
-        closingBalancePaise: *a59
-        from: *a60
-        to: *a61
-        nextCursor: *a62
+        entries: *a56
+        openingBalancePaise: *a57
+        debitTotalPaise: *a58
+        creditTotalPaise: *a59
+        closingBalancePaise: *a60
+        from: *a61
+        to: *a62
+        nextCursor: *a63
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -29773,9 +29884,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a63
-        methods: *a64
-        expiresAt: *a65
+        challengeId: *a64
+        methods: *a65
+        expiresAt: *a66
         provisioning:
           type: object
           required:
@@ -29799,9 +29910,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a63
-        methods: *a64
-        expiresAt: *a65
+        challengeId: *a64
+        methods: *a65
+        expiresAt: *a66
         recoveryCodes:
           type: array
           minItems: 10

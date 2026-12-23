@@ -331,3 +331,12 @@ test('the farm’s own categories are offered in the chosen language and the Eng
   // nothing was chosen, so the first of the farm's list is sent
   expect(calls(server, 'POST /tickets')[0].body.category).toBe('Feed supply');
 });
+
+test('P1-755 a stage the farm shows the customer appears on the list and the ticket page, in the chosen language', async () => {
+  const staged = { ...T1, stage: { en: 'Waiting for your reply', hi: 'आपके जवाब का इंतज़ार' } };
+  const { renderer } = await open(base({ 'GET /tickets': page([staged]), 'GET /customers/me/grievances': page([]), 'GET /tickets/t1': { data: { ticket: staged, messages: [] } } }));
+  await press(renderer, 'home-support');
+  expect(textOf(renderer)).toContain('With our team · Waiting for your reply');
+  await press(renderer, 'ticket-t1');
+  expect(textOf(renderer)).toContain('With our team · Waiting for your reply · ');
+});

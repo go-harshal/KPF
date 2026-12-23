@@ -648,6 +648,53 @@ describe('support tickets on a real replica set', { skip: URI ? false : 'MONGODB
     );
   });
 
+  test('P1-753 ticket stages: none until saved; staff set one on an open ticket; the customer sees only a stage meant for them (D-0328)', async () => {
+    const who = await customer({ types: ['TRADER'] });
+    const t = (await open(who)).json.data;
+    const setStage = (stage, role = 'SUPER_ADMIN') => call('PUT', `/admin/tickets/${t.id}/stage`, { token: as(role), body: { stage } });
+    const mine = async () => (await call('GET', `/tickets/${t.id}`, { token: who.token })).json.data;
+    assert.deepEqual((await detail(t.id)).json.data.stageChoices, []);
+    assert.equal((await setStage('In progress')).status, 422, 'none is built in');
+    const stages = [
+      { en: 'Waiting for your reply', hi: 'आपके जवाब का इंतज़ार', customerSees: true },
+      { en: 'Waiting for the store', customerSees: false },
+    ];
+    const save = (role, value) => call('PATCH', '/admin/settings/TICKET_STAGES', { token: as(role), body: { value } });
+    assert.equal((await save('GENERAL_MANAGER', { stages })).status, 404, 'Super Admin only');
+    for (const bad of [
+      { stages: [{ en: 'A' }] },
+      { stages: [{ hi: 'क', customerSees: true }] },
+      { stages: [{ en: 'x'.repeat(61), customerSees: true }] },
+      { stages: [stages[0], { ...stages[0], customerSees: false }] },
+      { stages: Array.from({ length: 13 }, (_, i) => ({ en: `Stage ${i}`, customerSees: true })) },
+    ])
+      assert.equal((await save('SUPER_ADMIN', bad)).status, 422, JSON.stringify(bad).slice(0, 60));
+    assert.equal((await save('SUPER_ADMIN', { stages })).status, 200);
+    assert.deepEqual((await detail(t.id)).json.data.stageChoices, stages);
+    assert.equal((await setStage('Waiting for your reply', 'MARKETING')).status, 403);
+    assert.equal((await setStage('Not a stage')).status, 422);
+
+    const seen = await setStage('Waiting for your reply', 'ASSISTANT_MANAGER');
+    assert.equal(seen.status, 200, JSON.stringify(seen.json));
+    assert.deepEqual(seen.json.data.stage, stages[0]);
+    assert.equal(seen.json.data.status, 'NEW', 'the status does not change');
+    assert.deepEqual((await mine()).ticket.stage, { en: stages[0].en, hi: stages[0].hi });
+    assert.equal((await mine()).stageChoices, undefined);
+
+    assert.equal((await setStage('Waiting for the store')).status, 200);
+    assert.equal((await mine()).ticket.stage, undefined, 'staff only');
+    assert.equal((await detail(t.id)).json.data.ticket.stage.en, 'Waiting for the store');
+    assert.equal((await setStage(null)).json.data.stage, undefined);
+    assert.equal((await setStage('Waiting for your reply')).status, 200);
+
+    assert.equal((await act(t.id, 'resolve', { resolution: 'Sorted out for you.' }, 'SUPER_ADMIN')).status, 200);
+    assert.equal((await detail(t.id)).json.data.ticket.stage, undefined, 'resolving removes it');
+    assert.deepEqual((await detail(t.id)).json.data.stageChoices, []);
+    assert.equal((await setStage('Waiting for your reply')).json.code, 'TICKET_RESOLVED');
+    assert.equal(await ctx.db.collection('auditEvents').countDocuments({ action: 'TICKET_STAGE_SET', targetId: t.id }), 4);
+    await ctx.db.collection('settings').deleteOne({ key: 'TICKET_STAGES' });
+  });
+
   // The worker's run as it would be `hours` from now.
   async function workerRun(hours) {
     const clock = () => new Date(Date.now() + hours * 3_600_000);

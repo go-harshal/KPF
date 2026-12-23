@@ -139,6 +139,7 @@ export default function TicketsList({ lang }) {
                   </td>
                   <td>
                     {t[`tstatus_${k.status}`] ?? k.status}
+                    {k.stage && <span className="table-note"> · {lang === 'hi' && k.stage.hi ? k.stage.hi : k.stage.en}</span>}
                     {k.responseOverdue && <strong className="overdue">{t.tt_answerLate}</strong>}
                     {k.resolutionOverdue && <strong className="overdue">{t.tt_resolveLate}</strong>}
                   </td>

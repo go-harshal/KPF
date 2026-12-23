@@ -14,7 +14,15 @@ test('WhatsApp setting: a ten-digit Indian mobile gets +91, English is required,
     assert.deepEqual(checkContactForm({ number: '9876543210', en }), { ok: false, problem: 'message' }, en);
 });
 
-import { categoriesText, checkAdvanceForm, checkCategoriesForm, checkClosuresForm, checkHoursForm } from '../lib/contact-rules.js';
+import {
+  categoriesText,
+  checkAdvanceForm,
+  checkCategoriesForm,
+  checkClosuresForm,
+  checkHoursForm,
+  checkStagesForm,
+  stagesText,
+} from '../lib/contact-rules.js';
 
 test('collection hours need two times with the first earlier', () => {
   assert.deepEqual(checkHoursForm({ opens: '09:30', closes: '18:00' }), { ok: true, value: { opens: '09:30', closes: '18:00' } });
@@ -54,4 +62,18 @@ test('P1-752 advance orders: a whole number of days from 1 to 60; a Hindi note n
   for (const days of ['', '0', '61', '2.5', 'ten', '-1'])
     assert.equal(checkAdvanceForm({ enabled: true, days, en: '', hi: '' }).problem, 'days', days);
   assert.equal(checkAdvanceForm({ enabled: false, days: '7', en: '', hi: 'पहले' }).problem, 'message');
+});
+
+test('P1-754 ticket stages: two lists, either may be empty; at most 12 and no repeats across them', () => {
+  const made = checkStagesForm('In progress | काम जारी\n', '  Waiting for the store');
+  assert.deepEqual(made.value.stages, [
+    { en: 'In progress', hi: 'काम जारी', customerSees: true },
+    { en: 'Waiting for the store', customerSees: false },
+  ]);
+  assert.equal(stagesText(made.value.stages, true), 'In progress | काम जारी');
+  assert.equal(stagesText(made.value.stages, false), 'Waiting for the store');
+  assert.deepEqual(checkStagesForm('', '').value, { stages: [] });
+  assert.equal(checkStagesForm('Same', 'same').ok, false);
+  const many = (from) => Array.from({ length: 7 }, (_, i) => `Stage ${from + i}`).join('\n');
+  assert.equal(checkStagesForm(many(0), many(10)).ok, false);
 });

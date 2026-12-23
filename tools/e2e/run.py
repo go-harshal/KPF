@@ -482,6 +482,12 @@ def content(page, watch, state):
     kinds.locator('button[type=submit]').click(); settle(page)
     page.wait_for_selector('form[aria-labelledby=ct-h] >> text=Saved.')
     print('support categories setting: ok')
+    stages = page.locator('form[aria-labelledby=ts-h]')
+    stages.locator('textarea[name=shown]').fill('In progress')
+    stages.locator('textarea[name=internal]').fill('Waiting for the store')
+    stages.locator('button[type=submit]').click(); settle(page)
+    page.wait_for_selector('form[aria-labelledby=ts-h] >> text=Saved.')
+    print('support stages setting: ok')
     masking = page.locator('form[aria-labelledby=msk-h]')
     masking.get_by_label('E-mail addresses').check()
     masking.locator('button[type=submit]').click(); settle(page)
@@ -1010,6 +1016,9 @@ def advert(page, watch, state, starts, ends, ready):
 def answer_ticket(page, watch, state):
     page.goto(f'{WEB}/portal/tickets'); settle(page)
     page.locator('main table tbody a').first.click(); settle(page)
+    page.get_by_label('Stage').select_option('In progress')
+    page.wait_for_selector('text=The stage was saved.')
+    expect_clean(page, watch, 'ticket stage')
     page.locator('main form textarea').first.fill('Reply from the end-to-end run.')
     button(page, 'Send reply'); expect_clean(page, watch, 'ticket reply')
 

@@ -802,3 +802,9 @@ P1-749,D-0326,Orders,A requested date is accepted only when switched on and with
 P1-750,D-0326,Settings,Only the Super Admin sets advance orders; the apps are told the window only while it is on,awaiting the CI run,integration,NOT RUN,apps/api/test/dashboard.integration.test.js
 P1-751,D-0326,Orders,A date is refused while off; kept on the order when allowed; an edit keeps or changes or removes it,awaiting the CI run,integration,NOT RUN,apps/api/test/orders.integration.test.js
 P1-752,D-0326,Portal,The advance-order form needs 1 to 60 days and an English note beside any Hindi one,awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-753,D-0328,Support,Staff set a saved stage on an open ticket; the customer sees only one marked for them; resolving removes it,awaiting the CI run,integration,NOT RUN,apps/api/test/tickets.integration.test.js
+P1-754,D-0328,Portal,The stage lists allow either to be empty and refuse more than 12 or a repeat,awaiting the CI run,unit,NOT RUN,apps/web/test/contact-rules.test.js
+P1-755,D-0328,Customer app,A customer-visible stage appears on the support list and ticket page,awaiting the CI run,component,NOT RUN,apps/mobile/__tests__/support-flow.test.js
+P1-756,D-0328,Support,The Super Admin saves stages and staff set one from the portal and the page passes the accessibility checks,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-757,D-0329,Deployment,The pre-deployment check names a bad setting and each failing service and prints no secret,awaiting the CI run,unit,NOT RUN,apps/api/test/preflight.test.js
+P1-758,D-0329,Deployment,The folder check removes its own file and a test message goes only when asked for,awaiting the CI run,unit,NOT RUN,apps/api/test/preflight.test.js

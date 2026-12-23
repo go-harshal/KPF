@@ -146,6 +146,7 @@ working, no invitation can arrive. **Deactivate** a person who leaves; their his
 | Low-stock alert | the number at which a product counts as low |
 | WhatsApp button | the number customers can message |
 | Collection hours, Closed days | shown to customers. An optional same-day cut-off time tells them that later orders are not ready the same day; orders are still accepted |
+| Support request stages | your own labels for open requests, such as "In progress". Each is shown to the customer or to staff only; it does not change time limits |
 | Advance orders | off until you switch it on. Customers may then ask for a collection date up to the number of days you enter (not a closed day, nor today after the cut-off). It is a request: you still set the collection date on the order |
 | Support request categories | the choices customers see |
 | Support response and resolution targets | when a ticket counts as late |

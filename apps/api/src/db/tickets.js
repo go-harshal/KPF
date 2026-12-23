@@ -57,6 +57,17 @@ export const ticketsSpec = Object.freeze({
         levelSince: bson('date'),
         reopenedAt: bson('date'),
         attachmentAssetIds: attachments(),
+        // the working stage staff gave an open ticket (D-0328); a copy, so a later change to the list does not rewrite it
+        stage: {
+          oneOf: [
+            { bsonType: 'null' },
+            {
+              bsonType: 'object',
+              required: ['en', 'customerSees'],
+              properties: { en: bson('string'), hi: bson('string'), customerSees: bson('bool') },
+            },
+          ],
+        },
         version: bson('int', { minimum: 1 }),
         createdAt: bson('date'),
         updatedAt: bson('date'),

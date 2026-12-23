@@ -238,6 +238,7 @@ export function buildApp({
     clock,
     targets: () => settingsService.ticketTargets(),
     policy: () => settingsService.ticketPolicy(),
+    stages: () => settingsService.ticketStages(),
   });
   const privacy = createPrivacyRequestService({ client, db, config: env, clock });
   const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });

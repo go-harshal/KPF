@@ -23,7 +23,7 @@ import { whenText } from './OrderScreen.js';
  * A reply has no idempotency key (owner ruling), so the send button is held while a send is in flight.
  */
 export default function TicketScreen({ route, navigation }) {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { api } = useAuth();
   const { colors, layout } = useTheme();
   const id = route.params.id;
@@ -113,7 +113,9 @@ export default function TicketScreen({ route, navigation }) {
             {ticket.title}
           </AppText>
           <AppText variant="small" tone="muted" testID="ticket-status">
-            {`${sk ? t(sk) : ticket.status} · ${whenText(ticket.createdAt)}`}
+            {[sk ? t(sk) : ticket.status, ticket.stage ? ticket.stage[language] || ticket.stage.en : null, whenText(ticket.createdAt)]
+              .filter(Boolean)
+              .join(' · ')}
           </AppText>
           {ticket.description ? <AppText>{ticket.description}</AppText> : null}
           <AttachmentList ids={ticket.attachmentAssetIds} />

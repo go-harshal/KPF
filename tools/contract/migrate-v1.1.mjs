@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.101';
+d.info.version = '1.1.0-draft.102';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3483,6 +3483,49 @@ note('N91 draft.100: POST /admin/imports/{id}/rollback and the ROLLED_BACK impor
     ' ADVANCE_ORDERS: { enabled, maxDaysAhead: 1 to 60, note: { en, hi } } (Super Admin only; PRD 3.2). Off until saved.';
 }
 note('N92 draft.101: advance orders: the setting, requestedDate on orders and pickup.advance on GET /contact (D-0326)');
+// ---------------------------------------------------------------- draft.102: working stages on open tickets (PRD 18.3; D-0328)
+d.paths['/admin/settings/{key}'].patch.description +=
+  ' TICKET_STAGES: { stages: [{ en, hi?, customerSees }] }, up to 12, no repeats (Super Admin only; PRD 18.3).';
+const stageName = { type: 'string', minLength: 1, maxLength: 60 };
+S.TicketResource.properties.stage = {
+  type: 'object',
+  required: ['en'],
+  properties: { en: stageName, hi: stageName, customerSees: { type: 'boolean', description: 'Staff only.' } },
+  additionalProperties: false,
+  description: 'The working stage of an open ticket. A customer receives only a stage marked for them.',
+};
+S.TicketThreadResource.properties.stageChoices = {
+  type: 'array',
+  description: 'Staff only. The stages that can be given to this ticket; empty once it is resolved.',
+  items: {
+    type: 'object',
+    required: ['en', 'customerSees'],
+    properties: { en: stageName, hi: stageName, customerSees: { type: 'boolean' } },
+    additionalProperties: false,
+  },
+};
+defs({
+  TicketStageRequest: {
+    type: 'object',
+    required: ['stage'],
+    properties: { stage: { type: ['string', 'null'], maxLength: 60, description: 'The English name of a saved stage, or null.' } },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'put',
+  path: '/admin/tickets/{id}/stage',
+  id: 'put_admin_tickets_id_stage',
+  tag: 'Support administration',
+  summary: 'Set or clear the working stage of an open ticket',
+  desc: 'Gives an open ticket one of the saved stages, or none. The status, level and time limits do not change. A role can act only on tickets at or below its own level. 409 TICKET_RESOLVED; 422 STAGE_NOT_FOUND. Resolving a ticket removes its stage.',
+  sec: 'admin',
+  req: 'TicketStageRequest',
+  res: 'TicketResource',
+  params: ['id'],
+  roles: ['SUPER_ADMIN', 'GENERAL_MANAGER', 'ASSISTANT_MANAGER'],
+});
+note('N93 draft.102: PUT /admin/tickets/{id}/stage, the TICKET_STAGES setting and Ticket.stage (D-0328)');
 for (const [path, item] of Object.entries(d.paths))
   for (const m of METHODS) {
     const op = item[m];
@@ -4918,7 +4961,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.101:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.102:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

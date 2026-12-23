@@ -19,7 +19,7 @@ import { whenText } from './OrderScreen.js';
  * not hide the other. A grievance shows the date it is due in words ("Reply due"); the periods are the server's settings.
  */
 export default function SupportScreen({ navigation }) {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
   const { api } = useAuth();
   const { colors, layout } = useTheme();
   const [tickets, setTickets] = useState(null);
@@ -95,7 +95,7 @@ export default function SupportScreen({ navigation }) {
           {tickets.length === 0 ? <AppText testID="support-no-tickets">{t('sup_noTickets')}</AppText> : null}
           {tickets.map(x => {
             const sk = ticketStatusKey(x.status);
-            const status = sk ? t(sk) : x.status;
+            const status = [sk ? t(sk) : x.status, x.stage ? x.stage[language] || x.stage.en : null].filter(Boolean).join(' · ');
             return (
               <Pressable
                 key={x.id}

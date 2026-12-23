@@ -76,3 +76,21 @@ export function checkCategoriesForm(text) {
 }
 
 export const categoriesText = (list) => list.map((c) => (c.hi ? `${c.en} | ${c.hi}` : c.en)).join('\n');
+
+/** Two lists of ticket stages, one per line as for categories; either may be empty. 12 in all, no repeats. */
+export function checkStagesForm(shown, internal) {
+  const stages = [];
+  for (const [text, customerSees] of [
+    [shown, true],
+    [internal, false],
+  ]) {
+    if (String(text ?? '').trim() === '') continue;
+    const checked = checkCategoriesForm(text);
+    if (!checked.ok) return { ok: false };
+    stages.push(...checked.value.categories.map((c) => ({ ...c, customerSees })));
+  }
+  if (stages.length > 12 || new Set(stages.map((c) => c.en.toLowerCase())).size !== stages.length) return { ok: false };
+  return { ok: true, value: { stages } };
+}
+
+export const stagesText = (stages, customerSees) => categoriesText(stages.filter((x) => x.customerSees === customerSees));
