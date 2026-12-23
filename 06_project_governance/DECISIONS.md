@@ -1490,3 +1490,69 @@ The first scan (CI run 51240575386) showed that a form sent by the browser befor
 The scan of D-0331 also runs with a throwaway Super Admin signed in, then sends malformed requests to every operation, and fails on any server error (500). Run locally first, the malformed requests found one: a file upload whose `purpose` was the name of a built-in object property (`constructor`, `__proto__`) crashed the permission check. The request was refused either way; it is now refused properly (test P1-763). Long operation names were hidden as `[token]` in the logs; they are now readable in the `operationId` field (test P1-764).
 
 The sign-up and sign-in operations get the malformed requests as a stranger in CI too. The same requests as a signed-in, approved customer were run once on 2026-12-23 on the builder's machine (made-up place and account): 23,698 requests reached the API as that customer, got into 78 operations, and caused no 500. That customer run is not part of CI.
+
+## D-0333 (2026-12-23) Owner answers of 23 December
+
+- Payments, refunds, invoices and e-mail are built now with placeholders; the owner supplies the values before testing and deployment.
+- One PIN code is served for now: 455001 (replaces D-0103's empty list). The committed list is `data/geography/geo-master.csv`.
+- Prices, legal texts and company details come before testing.
+- The Android app is **not** published on Google Play (see D-0338).
+- The General Manager's removed rights (recording actual weight, setting tax codes and GST rates) are confirmed as intended.
+- Product variant attributes also carry Hindi (`attributesHi`, contract draft.103).
+- The newer Hindi wording is approved. This covers the text existing when the answer was given; wording written after it is not yet reviewed.
+- The owner makes the repository private after development, and will supply the Android signing key.
+
+## D-0334 (2026-12-23) Online payments, refunds and reconciliation
+
+Built from PRD 13.1, 13.2, 13.4 and Blueprint 5.3.10, on D-0117.
+
+- A payment is made only for an approved order that waits for payment, at the price hash the customer saw.
+- Nothing from the phone or browser counts as proof. The webhook is checked over the raw bytes and a capture is confirmed with the provider before anything changes.
+- Money captured for an order that can no longer be paid is marked for refund. Short stock opens a stock exception; no automatic refund (D-0177).
+- Refunds are the Super Admin's, against the original payment; they count as done only on the provider's record.
+- A refund made after goods were collected no longer stops the order being closed (defect found and fixed).
+- The app uses Razorpay's own window. It has been exercised only against a stand-in: real test keys and a phone are needed.
+
+## D-0335 (2026-12-23) GST invoices
+
+Choices made here because the PRD leaves them open. **An accountant must check a sample invoice before the first real one.**
+
+- Issued when an order is paid (or earlier for Marketing cash, D-0336); never while stock is short or for a cancelled order. Written once; its contents do not change.
+- Numbered `prefix/FY/000001`, without gaps, per financial year.
+- Goods are collected at the farm, so CGST + SGST. Prices include GST; an odd paisa goes to SGST.
+- Company details are typed by the Super Admin in Settings; nothing is issued until they are complete and switched on.
+- PDF in English or Hindi.
+- **Not built:** credit notes (needed for refunds of invoiced sales if the accountant says so), digital signature, mapping of unit codes to the government's unit (UQC) codes, e-invoicing.
+
+## D-0336 (2026-12-23) Cash collected by the Marketing team
+
+PRD 13.3. Extends D-0281.
+
+- The invoice is issued first; cash is recorded against it for the whole order total, by the Marketing person of that customer.
+- The customer confirms in the app; then the General Manager or Super Admin approves or rejects. Nobody approves their own entry. Counter cash keeps the owner's exception.
+- While an entry is open the order cannot be cancelled, changed, repriced or paid online. The app says it is waiting.
+- A "no" from the customer holds the order as disputed. A rejected, disputed or reversed entry can be corrected by the Super Admin and is approved again.
+- Reversing an approved entry posts a reversing ledger entry and holds an order not yet collected. It does **not** put stock back: the goods are still set aside for that order.
+- Cancelling an invoiced, unpaid order marks the invoice cancelled and keeps its number (**accountant to confirm**).
+- A photo and a written location are optional.
+- **Not built:** separate receipt numbering and configurable approver routing.
+
+## D-0337 (2026-12-23) Notices by e-mail
+
+PRD 17.5. Extends D-0204, which delivered in-app only.
+
+- An event is e-mailed when the Super Admin has switched it on for e-mail, published both languages, and switched the e-mail provider on. The provider can be switched on only where SMTP is configured.
+- Customers get their own language, only at a verified address. Staff have no language setting and get both.
+- Account approval and rejection keep their own fixed e-mails, so no second one is sent.
+- Queued with a unique key, so a repeat sends nothing; queue rows are removed after seven days.
+- The General Manager and Super Admin are now told when collected cash waits for their decision (it was not wired).
+- **Not built:** push and SMS.
+
+## D-0338 (2026-12-23) The Android app is given out from the farm's own site
+
+With no Google Play (D-0333), the reverse proxy serves one file, `deploy/download/kpf.apk`, at `/download/kpf.apk`. Phones do not update themselves, there is no forced-update check, and updates must be signed with the same key. Google's developer verification for apps installed outside Play must be checked for India (`deploy/RUNBOOK.md`).
+
+## D-0339 (2026-12-23) In-app notices stay the Super Admin's switch
+
+The owner left this to me. D-0202 and D-0296 stand: nothing is switched on by itself. So that it is not forgotten, the runbook's set-up steps start with it and `preflight.js` prints a note while no notice is switched on.
+

@@ -96,7 +96,11 @@ First, once: open **Notifications** and press the button that switches on the su
 then customers are told nothing inside the app when their order, ticket or complaint changes. Read or edit the wording there first if
 you wish. `preflight.js` prints a note while nothing is switched on.
 
-1. Settings: collection hours, WhatsApp number, low-stock threshold.
+1. Settings: collection hours, WhatsApp number, low-stock threshold, and the company details for invoices (legal name, address,
+   state, GSTIN, number prefix), exactly as registered; then switch invoices on. Have your accountant check the first one.
+   Online payment also needs the three `RAZORPAY_` lines in `.env` and, in Razorpay, a webhook to
+   `https://<your-domain>/api/v1/webhooks/razorpay` with the same secret, for the events `payment.captured`, `order.paid`,
+   `payment.failed`, `refund.processed` and `refund.failed`.
 2. Inventory > Opening: enter the farm's name and address and mark it validated. Customers see it only after this.
 3. Units, categories, then products. Many products can be loaded from one file ("Products" on the Imports page; columns in
    `docs/IMPORT_TEMPLATES.md`); they arrive as drafts. A product needs its GST rate, its PIN codes and customer types, and must be

@@ -42,7 +42,7 @@ In order of urgency. "By" is the last safe day, leaving time to test before 5 Ja
 | 3 | Email account: SMTP host, user, password, sender address on your domain, with SPF and DKIM | 26 Dec | The server refuses to start without it. Sign-up, activation and password reset all need it. |
 | 4 | Server, domain name, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
 | 5 | Android upload key, in `apps/mobile/release.env` or as GitHub secrets (`apps/mobile/README.md`, "Signed build on GitHub") | 27 Dec | Needed to build the release app. |
-| 6 | The served PIN code is 455001 (owner, 23 Dec): load its state, district, taluka and city names (runbook, "Load the served places") | 28 Dec | **Until the list is loaded nobody can register.** |
+| 6 | Served PIN 455001 is prepared in `data/geography/geo-master.csv`; load it on the server (runbook, "Load the served places") | 28 Dec | **Until it is loaded nobody can register.** |
 | 7 | Terms, Privacy Notice (its `[Insert …]` blanks), Contact and complaints text | 29 Dec | Sign-up cannot go on without Terms and Privacy Notice. Published in the portal. |
 | 8 | A General Manager account for a second person | 29 Dec | Whoever fills in a sign-up cannot approve it, not even the Super Admin. |
 | 9 | Products, pictures, prices, opening stock, WhatsApp number | 31 Dec | Entered in the portal. |

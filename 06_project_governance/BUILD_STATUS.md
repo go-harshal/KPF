@@ -881,3 +881,9 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 2026-12-23: An OWASP ZAP scan of the running stack is part of the deployment check (D-0331); CI run on b3862af had no finding rated medium or high that is not explained. Signed-in pages and operations are not scanned.
 
 2026-12-23: The signed Android build was opened on an Android 14 emulator in CI (run 51258692641): welcome, sign-up, sign-in with no server, Hindi, dark mode, reopen. No crash. Screens after sign-in and real phones are untested.
+
+2026-12-23: Online payment, refunds and reconciliation (D-0334), GST invoices (D-0335), Marketing cash with approval (D-0336) and Hindi variant attributes are built in the server, portal and app; CI run 51286261715 (commit 3f32a6f) passed in full. Not tried: real Razorpay keys, a real phone, an accountant's check of an invoice. Not built: credit notes, receipt numbering and approver routing for cash.
+
+2026-12-23: Notices are e-mailed when switched on (D-0337); the app file is served from the farm's site (D-0338). CI result pending. Push and SMS are not built.
+
+**Needed from the owner before testing:** Razorpay test keys and webhook secret, e-mail (SMTP) account, server and domain, the company details for invoices (typed in Settings), product GST rates, HSN codes and prices, legal texts, the signing key in GitHub secrets.
