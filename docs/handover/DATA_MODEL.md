@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-68 collections.
+69 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -1482,6 +1482,32 @@ Indexes:
 
 - `queue_status_next`: status, nextAttemptAt
 - `uniq_dedupeKey`: dedupeKey — unique; only rows that have the value
+- `ttl_purgeAt`: purgeAt — rows removed 0 s after this time
+
+### pushOutbox
+
+Push messages waiting to be sent; removed two days after they were queued.
+
+| Field | Type | Required |
+|---|---|---|
+| userId | objectId | yes |
+| title | string | yes |
+| body | string | yes |
+| link | string or null |  |
+| dedupeKey | string | yes |
+| status | `PENDING`, `SENDING`, `SENT`, `FAILED` | yes |
+| attempts | int | yes |
+| nextAttemptAt | date | yes |
+| lockedUntil | date or null |  |
+| lastError | string or null |  |
+| createdAt | date | yes |
+| purgeAt | date | yes |
+
+Indexes:
+
+- `uniq_dedupeKey`: dedupeKey — unique
+- `queue_status_next`: status, nextAttemptAt
+- `by_user`: userId
 - `ttl_purgeAt`: purgeAt — rows removed 0 s after this time
 
 ## Files, jobs and protection

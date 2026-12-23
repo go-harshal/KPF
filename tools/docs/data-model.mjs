@@ -80,6 +80,7 @@ const GROUPS = [
     notificationTemplates: 'Message wording per event, channel and language.',
     notificationConfig: 'Which channels are on and who receives each event.',
     emailOutbox: 'E-mail waiting to be sent; removed after sending and a short period.',
+    pushOutbox: 'Push messages waiting to be sent; removed two days after they were queued.',
   }],
   ['Files, jobs and protection', {
     fileAssets: 'Uploaded files: owner, purpose, type, checksum, scan result.',
