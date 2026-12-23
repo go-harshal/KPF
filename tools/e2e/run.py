@@ -95,10 +95,11 @@ def tour(page, watch, lang='en', web=None):
         alerts = [a.inner_text().strip() for a in page.query_selector_all('[role=alert]:not(#__next-route-announcer__)')]
         alerts = [a for a in alerts if a]
         heading = page.query_selector('main h1, h1')
+        problems = watch.take()  # what loading the page logged, before this script touches it
         SHOTS.mkdir(parents=True, exist_ok=True)
-        # caret='initial': hiding the caret adds a stylesheet to the page, which Safari's engine refuses under the content policy
-        page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True, caret='initial')
-        problems = watch.take() + a11y(page, href)
+        # In Safari's engine the screenshot itself adds a stylesheet, which the content policy refuses and logs.
+        page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
+        problems += a11y(page, href)
         if page.viewport_size['width'] < 500 and page.evaluate('document.documentElement.scrollWidth > window.innerWidth'):
             problems.append('the page is wider than the phone screen')
         print(f'{href:34} {heading.inner_text() if heading else "(no heading)"}')
