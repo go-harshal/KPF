@@ -126,7 +126,8 @@ export const messages = {
     status_DEACTIVATED: 'Deactivated',
     retry: 'Try again',
     dash_title: 'Business progress',
-    dash_intro: 'Orders and sales for the period you choose. You see the figures your role is allowed to see.',
+    dash_intro:
+      'Orders and sales for the period you choose, counted by the day each order was placed. You see the figures your role is allowed to see.',
     dash_compare: 'Compare with the period before',
     dash_comparedWith: 'Compared with',
     dash_sameElapsed: 'only as far into it as this period has got',
@@ -3380,7 +3381,7 @@ export const messages = {
     status_DEACTIVATED: 'निष्क्रिय',
     retry: 'फिर कोशिश करें',
     dash_title: 'व्यवसाय की प्रगति',
-    dash_intro: 'चुनी हुई अवधि के ऑर्डर और बिक्री। आपको वही आँकड़े दिखते हैं जो आपकी भूमिका के लिए अनुमत हैं।',
+    dash_intro: 'चुनी हुई अवधि के ऑर्डर और बिक्री, ऑर्डर देने के दिन के हिसाब से। आपको वही आँकड़े दिखते हैं जो आपकी भूमिका के लिए अनुमत हैं।',
     dash_compare: 'पिछली अवधि से तुलना करें',
     dash_comparedWith: 'तुलना की अवधि',
     dash_sameElapsed: 'उसका उतना ही भाग जितना यह अवधि बीती है',
