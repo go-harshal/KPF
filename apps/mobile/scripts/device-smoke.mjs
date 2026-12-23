@@ -65,7 +65,8 @@ async function back() {
   await sleep(2000);
 }
 
-const open = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
+// Not `am start -W`: on the emulator it has hung with the screen already up (run 51318935015). `find` waits for the screen itself.
+const open = () => adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
 
 /**
  * Back to a first start. Clearing the data is the emulator's own work, not the app's, and it has been seen to hang there

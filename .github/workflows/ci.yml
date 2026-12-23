@@ -140,8 +140,9 @@ jobs:
           export KPF_UPLOAD_STORE_PASSWORD KPF_UPLOAD_KEY_PASSWORD="$KPF_UPLOAD_STORE_PASSWORD"
           keytool -genkeypair -keystore "$KPF_UPLOAD_STORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 1 \
             -storepass:env KPF_UPLOAD_STORE_PASSWORD -keypass:env KPF_UPLOAD_KEY_PASSWORD -dname CN=ci-throwaway
-          # Tried twice: the build downloads its plugins, and the plugin site sometimes does not answer. A real error fails both times.
-          node scripts/build-release.js || { sleep 30; node scripts/build-release.js; }
+          # Tried three times: the build downloads its plugins, and the plugin site sometimes does not answer for a few minutes.
+          # A real error fails every time.
+          node scripts/build-release.js || { sleep 60; node scripts/build-release.js; } || { sleep 240; node scripts/build-release.js; }
           apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
           "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep 'CN=ci-throwaway'
           test -s android/app/build/outputs/bundle/release/app-release.aab

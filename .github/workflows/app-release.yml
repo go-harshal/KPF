@@ -52,7 +52,8 @@ jobs:
           trap 'rm -f "$KPF_UPLOAD_STORE_FILE"' EXIT
           (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KPF_UPLOAD_STORE_FILE")
           unset KEYSTORE_BASE64
-          node scripts/build-release.js
+          # the plugin site sometimes does not answer for a few minutes
+          node scripts/build-release.js || { sleep 60; node scripts/build-release.js; } || { sleep 240; node scripts/build-release.js; }
       - uses: actions/upload-artifact@v4
         with:
           name: kpf-app-${{ vars.KPF_APP_VERSION }}-${{ vars.KPF_VERSION_CODE }}
