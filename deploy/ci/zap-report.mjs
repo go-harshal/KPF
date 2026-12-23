@@ -6,7 +6,7 @@ const ACCEPTED = new Map([
   [
     '10202',
     'the forms are handled by script and change nothing if the browser posts one itself; signed-in changes go through /bff, which ' +
-      'checks the request origin and a CSRF token (apps/web/lib/bff.js, tested in apps/web/test/bff.test.js)',
+      'refuses another origin and passes the CSRF token to the API to check (apps/web/lib/bff.js)',
   ],
 ]);
 
