@@ -271,6 +271,30 @@ describe('cash the farm recorded', () => {
   };
   const sent = server => server.calls.filter(c => c.key === 'POST /cash-collections/c1/customer-confirmation');
 
+  test('cash taken by the farm representative waits for approval after "Yes": no paying or cancelling meanwhile', async () => {
+    const held = order(1, 'PAYMENT_PENDING', 68500, { version: 4, paymentStatus: 'CASH_PENDING_APPROVAL' });
+    let now = owing;
+    const app = await renderApp({
+      store: memoryStore('REF-0'),
+      routes: base({
+        'GET /orders': { items: [owing], nextCursor: null, requestId: 'r' },
+        'GET /orders/o1': () => ({ data: now }),
+        'POST /cash-collections/c1/customer-confirmation': () => {
+          now = held;
+          return { data: { id: 'c1', status: 'PENDING_APPROVAL', approvalMode: 'APPROVER_REQUIRED', amountPaise: 68500 } };
+        },
+      }),
+    });
+    await press(app.renderer, 'home-orders');
+    await press(app.renderer, 'orders-row-o1');
+    await press(app.renderer, 'order-cash-yes');
+    await press(app.renderer, 'order-cash-send');
+    expect(textOf(app.renderer)).toContain('checks and approves this cash payment');
+    expect(textOf(app.renderer)).toContain('waiting for the farm to approve it');
+    expect(byTestId(app.renderer, 'order-pay')).toHaveLength(0);
+    expect(byTestId(app.renderer, 'order-cancel')).toHaveLength(0);
+  });
+
   test('"Yes" asks once more, sends the amount with a key, and shows the order moving on', async () => {
     const { renderer, server } = await open();
     expect(textOf(renderer)).toContain('₹685.00 in cash');

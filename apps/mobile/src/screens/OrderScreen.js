@@ -36,7 +36,11 @@ const DONE_TEXT = {
   again: 'od_againDone',
   cashYes: 'od_cashYesDone',
   cashNo: 'od_cashNoDone',
+  cashSent: 'od_cashSentDone',
+  cashHeld: 'od_cashHeldDone',
 };
+// A cash entry the farm still has to decide (cash taken by its representative): the order waits, with no paying or cancelling.
+const CASH_NOTE = { CASH_PENDING_APPROVAL: 'od_cashPending', CASH_DISPUTED: 'od_cashChecking', CASH_REVERSED: 'od_cashChecking' };
 // Nothing is left to collect in these.
 const OVER = ['CANCELLED', 'REJECTED', 'COLLECTED', 'COMPLETED'];
 
@@ -144,7 +148,9 @@ export default function OrderScreen({ navigation, route }) {
     if (res.ok) {
       cashKey.current = { answer: null, key: null };
       setCashAnswer(null);
-      setDone(cashAnswer ? 'cashYes' : 'cashNo');
+      // cash taken by the farm's representative still needs the farm's approval, or its check of a "no"
+      const waits = res.data?.approvalMode === 'APPROVER_REQUIRED';
+      setDone(cashAnswer ? (waits ? 'cashSent' : 'cashYes') : waits ? 'cashHeld' : 'cashNo');
       await load(); // the answer is the cash entry; the order is read again
       return;
     }
@@ -154,6 +160,7 @@ export default function OrderScreen({ navigation, route }) {
     if (f === 'statusMoved' || f === 'changed') await load();
   };
   const cashWaiting = order?.status === 'PAYMENT_PENDING' && order.paymentStatus === 'CASH_AWAITING_CONFIRMATION' && Boolean(order.cashConfirmation);
+  const cashNote = order ? CASH_NOTE[order.paymentStatus] : undefined;
   const reasonText = reason.trim();
   const reasonOk = reasonText.length >= 3 && reasonText.length <= 500;
   const cancel = async () => {
@@ -168,7 +175,7 @@ export default function OrderScreen({ navigation, route }) {
     settle(await cancelOrder(api, id, reasonText, order.version, cancelKey.current), 'cancelled');
   };
   const canCollect = order && order.status === 'READY_FOR_PICKUP';
-  const canCancel = order && !cashWaiting && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
+  const canCancel = order && !cashWaiting && !cashNote && ['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING'].includes(order.status);
   const at = order ? progressIndex(order.status) : -1;
   const known = order ? statusKey(order.status) !== 'ost_UNKNOWN' : true;
   const message = order ? `od_msg_${known ? (order.status === 'STOCK_EXCEPTION' ? 'ON_HOLD' : order.status) : 'UNKNOWN'}` : '';
@@ -239,7 +246,12 @@ export default function OrderScreen({ navigation, route }) {
               <Button label={t('od_accept')} onPress={accept} busy={busy} testID="order-accept" />
             </View>
           ) : null}
-          {order.status === 'PAYMENT_PENDING' && !cashWaiting && order.priceHash ? (
+          {cashNote ? (
+            <Notice kind="info" testID="order-cash-note">
+              {t(cashNote)}
+            </Notice>
+          ) : null}
+          {order.status === 'PAYMENT_PENDING' && !cashWaiting && !cashNote && order.priceHash ? (
             <Button
               label={t('od_pay', { amount: formatPaise(order.totalPaise) })}
               onPress={() => navigation.navigate('Payment', { orderId: order.id, orderNumber: order.orderNumber, priceHash: order.priceHash, totalPaise: order.totalPaise })}
