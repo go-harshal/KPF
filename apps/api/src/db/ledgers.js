@@ -68,6 +68,8 @@ export const ledgerEntriesSpec = Object.freeze({
   indexes: [
     { key: { accountId: 1, txnAt: -1, _id: -1 }, options: { name: 'by_account_time' } },
     { key: { customerUserId: 1 }, options: { name: 'by_customer' } },
+    { key: { referenceId: 1 }, options: { name: 'by_reference' } },
+    { key: { entryType: 1, txnAt: -1 }, options: { name: 'by_type_time' } },
     { key: { sourceType: 1, sourceId: 1, entryType: 1 }, options: { name: 'uniq_source', unique: true } },
   ],
 });

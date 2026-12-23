@@ -1017,6 +1017,8 @@ Indexes:
 
 - `by_account_time`: accountId, txnAt (newest first), _id (newest first)
 - `by_customer`: customerUserId
+- `by_reference`: referenceId
+- `by_type_time`: entryType, txnAt (newest first)
 - `uniq_source`: sourceType, sourceId, entryType — unique
 
 ### bankNumberReservations

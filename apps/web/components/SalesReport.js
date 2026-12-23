@@ -190,6 +190,8 @@ export default function SalesReport({ lang }) {
             {fact(t.sl_discount, money(report.discountPaise))}
             {fact(t.sl_refund, money(report.refundPaise))}
             {fact(t.sl_net, money(report.netSalesPaise))}
+            {fact(t.sl_invoiced, money(report.invoicedPaise))}
+            {fact(t.sl_collected, money(report.collectedPaise))}
             {report.generatedAt && fact(t.sl_generated, formatWhen(report.generatedAt, lang))}
           </dl>
           {table('CUSTOMER_TYPE', t.sl_byType, t.ordl_type)}

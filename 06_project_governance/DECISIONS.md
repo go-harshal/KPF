@@ -1588,3 +1588,7 @@ PRD 16.2. Twelve cards for the Super Admin, General Manager and Assistant Manage
 - Money received and returned comes from the statement entries, by the day it happened. A refund does not reduce "collected"; it has its own card.
 - Gateway fees are what the provider reported on the payment. They are not posted to a statement.
 - Card names are in English and Hindi; the Hindi is not reviewed.
+
+## D-0344 (2026-12-23) Invoiced, collected and refunded values in the sales reports
+
+PRD 16.4. The monthly and yearly reports stay reports of orders by the day they were placed. For those orders they now also show what has been invoiced, collected (less reversed cash) and refunded so far, whenever that happened. Cancelled and rejected orders stay out, so money on a cancelled order appears only on the dashboard cards, the statements and the refund list. `refundPaise` was a fixed 0 and is now real. The totals only; the breakdown rows do not carry these values. Contract draft.109.

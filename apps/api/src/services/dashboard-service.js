@@ -351,6 +351,61 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     };
   }
 
+  // Of the orders a sales report counts: what has been invoiced, received and refunded so far (PRD 16.4). The report stays one of
+  // orders by the day they were placed, so money that arrived later for those orders is counted with them.
+  async function settledFigures(filter) {
+    const [row] = await orders
+      .aggregate([
+        { $match: filter },
+        { $project: { _id: 1, ref: { $toString: '$_id' } } },
+        {
+          $lookup: {
+            from: INVOICES,
+            localField: '_id',
+            foreignField: 'orderId',
+            pipeline: [{ $match: { cancelledAt: null } }, { $project: { _id: 0, total: '$totals.totalPaise' } }],
+            as: 'invoices',
+          },
+        },
+        { $lookup: { from: LEDGER_ENTRIES, localField: 'ref', foreignField: 'referenceId', as: 'money' } },
+        {
+          $project: {
+            invoiced: { $sum: '$invoices.total' },
+            entries: {
+              $map: { input: '$money', as: 'm', in: { type: '$$m.entryType', amount: '$$m.amountPaise' } },
+            },
+          },
+        },
+        {
+          $project: {
+            invoiced: 1,
+            ...Object.fromEntries(
+              ['PAYMENT_ONLINE', 'PAYMENT_CASH', 'CASH_REVERSAL', 'REFUND'].map((type) => [
+                type,
+                { $sum: { $map: { input: '$entries', as: 'e', in: { $cond: [{ $eq: ['$$e.type', type] }, '$$e.amount', 0] } } } },
+              ]),
+            ),
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            invoiced: { $sum: '$invoiced' },
+            online: { $sum: '$PAYMENT_ONLINE' },
+            cash: { $sum: '$PAYMENT_CASH' },
+            reversed: { $sum: '$CASH_REVERSAL' },
+            refunded: { $sum: '$REFUND' },
+          },
+        },
+      ])
+      .toArray();
+    return {
+      invoiced: num(row?.invoiced),
+      collected: num(row?.online) + num(row?.cash) - num(row?.reversed),
+      refunded: num(row?.refunded),
+    };
+  }
+
   // Available means what the customer app shows (PRD 9.3): stock on hand for the product, or for any option still on sale.
   async function inventoryFigures(range) {
     const movements = db.collection(INVENTORY_MOVEMENTS);
@@ -630,6 +685,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         ])
         .toArray();
       const t = money(facet.total);
+      const settled = await settledFigures(filter);
       const row = (dimension) => (r) => ({
         dimension,
         key: r._id,
@@ -644,7 +700,9 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         totalOrders: t.orders,
         grossSalesPaise: num(t.gross),
         discountPaise: num(t.discount),
-        refundPaise: 0,
+        refundPaise: settled.refunded,
+        invoicedPaise: settled.invoiced,
+        collectedPaise: settled.collected,
         netSalesPaise: num(t.net),
         currency: 'INR',
         breakdown: [

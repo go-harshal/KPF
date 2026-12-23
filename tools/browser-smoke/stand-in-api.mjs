@@ -2864,6 +2864,8 @@ http
             grossSalesPaise: sum('grossSalesPaise'),
             discountPaise: sum('discountPaise'),
             refundPaise: 0,
+            invoicedPaise: 0,
+            collectedPaise: 0,
             netSalesPaise: sum('netSalesPaise'),
             currency: 'INR',
             breakdown,

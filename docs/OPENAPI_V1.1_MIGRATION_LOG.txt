@@ -126,6 +126,7 @@ N96 draft.105: Order.priceHash (D-0334)
 N97 draft.106: invoices carry kind and order number; new get_admin_orders_id_invoice; language on invoice reads (D-0335)
 N98 draft.107: Marketing cash: post_admin_orders_id_invoice, cash statuses and fields, CASH_EVIDENCE uploads (D-0336)
 N99 draft.108: CASH_POLICY setting; receiptReference optional while receipts are numbered automatically (D-0340)
+N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refundPaise is real (D-0344)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 104
 post_handoff_redeem

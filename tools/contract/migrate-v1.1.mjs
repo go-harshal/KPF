@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.108';
+d.info.version = '1.1.0-draft.109';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -5075,6 +5075,17 @@ note('N98 draft.107: Marketing cash: post_admin_orders_id_invoice, cash statuses
     ' CASH_POLICY (Super Admin or General Manager): { receiptNumbering: BOOK or AUTO, prefix: up to 8 of A-Z 0-9 -, required for AUTO, approvers: ANY, SUPER_ADMIN or GENERAL_MANAGER }. Approving or rejecting collected cash by a role not named answers 403 NOT_ASSIGNED_APPROVER.';
 }
 note('N99 draft.108: CASH_POLICY setting; receiptReference optional while receipts are numbered automatically (D-0340)');
+// draft.109: sales reports carry invoiced and collected values; refunds are no longer always zero (PRD 16.4; D-0344)
+S.SalesReportResource.properties.refundPaise.description = 'Refunded so far on the orders counted.';
+S.SalesReportResource.properties.invoicedPaise = {
+  type: 'integer',
+  description: 'Total of the invoices, not cancelled, of the orders counted.',
+};
+S.SalesReportResource.properties.collectedPaise = {
+  type: 'integer',
+  description: 'Received so far for the orders counted, less cash receipts reversed. Refunds are not taken off.',
+};
+note('N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refundPaise is real (D-0344)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5092,7 +5103,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.108:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.109:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

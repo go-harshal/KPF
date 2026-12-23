@@ -1749,6 +1749,28 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         invoices.reduce((n, i) => n + Number(i.totals.totalPaise), 0),
       );
       assert.equal((await orderNow(order.id)).paymentStatus, 'PARTIALLY_REFUNDED');
+      // the month's sales report carries the same money, for the orders it counts
+      const ist = new Date(Date.now() + 330 * 60_000);
+      const report = await call('GET', `/admin/reports/sales/monthly?year=${ist.getUTCFullYear()}&month=${ist.getUTCMonth() + 1}`, {
+        token: T(),
+      });
+      assert.equal(report.status, 200, JSON.stringify(report.json));
+      const counted = await ordersCol()
+        .find({ status: { $nin: ['CANCELLED', 'REJECTED'] } })
+        .toArray();
+      const ofCounted = async (entryType) =>
+        (
+          await ctx.db
+            .collection('ledgerEntries')
+            .find({ entryType, referenceId: { $in: counted.map((o) => String(o._id)) } })
+            .toArray()
+        ).reduce((n, e) => n + Number(e.amountPaise), 0);
+      assert.equal(report.json.data.refundPaise, await ofCounted('REFUND'));
+      assert.equal(
+        report.json.data.collectedPaise,
+        (await ofCounted('PAYMENT_ONLINE')) + (await ofCounted('PAYMENT_CASH')) - (await ofCounted('CASH_REVERSAL')),
+      );
+      assert.ok(report.json.data.refundPaise >= 8500 && report.json.data.collectedPaise >= 68500);
       const marketing = await call('GET', '/admin/dashboard', { token: as('MARKETING') });
       assert.ok(!marketing.json.data.widgets.some((w) => w.permissionKey === 'dashboard.payments'));
     });

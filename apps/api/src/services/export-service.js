@@ -303,6 +303,8 @@ export function createExportService({
       ['Gross sales (before discounts)', money(report.grossSalesPaise)],
       ['Discounts', money(report.discountPaise)],
       ['Refunds', money(report.refundPaise)],
+      ['Invoiced for these orders', money(report.invoicedPaise)],
+      ['Collected for these orders (refunds not taken off)', money(report.collectedPaise)],
       ['Net sales (after discounts, GST included)', money(report.netSalesPaise)],
     ];
     const split = (dimension, label) => [
