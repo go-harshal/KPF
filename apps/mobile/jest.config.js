@@ -11,5 +11,7 @@ module.exports = {
     '^react-native-image-picker$': '<rootDir>/jest/image-picker.js',
     '^react-native-razorpay$': '<rootDir>/jest/razorpay.js',
     '^react-native-blob-util$': '<rootDir>/jest/blob-util.js',
+    '^@react-native-firebase/app$': '<rootDir>/jest/firebase-app.js',
+    '^@react-native-firebase/messaging$': '<rootDir>/jest/firebase-messaging.js',
   },
 };

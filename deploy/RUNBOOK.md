@@ -150,8 +150,11 @@ Optional. Customers' phones show a message when an order, ticket or complaint ch
    then `sudo chown 1000 deploy/secrets/fcm.json && sudo chmod 400 deploy/secrets/fcm.json`. Treat it like a password.
 4. In `deploy/.env` set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_FILE=/run/kpf-secrets/fcm.json`, then `docker compose up -d`.
 5. In the web app, Notifications: publish the push text for each event, tick push for it, and switch the push provider on.
+6. On a real phone: install the new build, sign in as an approved customer, allow notifications, then change one of that
+   customer's orders and check that the message arrives and that tapping it opens the order.
 
-Message text passes through Google's service. The Privacy Notice must say so.
+A phone is registered only after its customer is approved, signs in and allows notifications. Message text passes through
+Google's service. The Privacy Notice must say so.
 
 ## When someone asks to delete their account
 

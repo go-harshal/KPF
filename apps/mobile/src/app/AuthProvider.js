@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { clearInvoices } from '../files/invoice.js';
+import { forgetPushToken } from '../push/push.js';
 import { createServices } from './services.js';
 
 const Ctx = createContext(null);
@@ -25,6 +26,7 @@ export function AuthProvider({ children, services }) {
       logout: async () => {
         await clearInvoices();
         await session.logout();
+        await forgetPushToken();
       },
       refreshSession: session.refresh,
       retryBoot: session.bootstrap,

@@ -178,6 +178,14 @@ jobs:
         timeout-minutes: 10
         working-directory: apps/mobile
         run: node scripts/device-smoke.mjs android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/screens"
+      # The APK above is built as it is without a Firebase project. This checks that the project file, once the owner adds it, is read.
+      - name: A Firebase project file is accepted by the build
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          printf '%s' '{"project_info":{"project_number":"1","project_id":"kpf-ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.kunalpoultryfarms.customer"}},"api_key":[{"current_key":"not-a-key"}]}],"configuration_version":"1"}' > app/google-services.json
+          ./gradlew :app:processReleaseGoogleServices
+          rm app/google-services.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

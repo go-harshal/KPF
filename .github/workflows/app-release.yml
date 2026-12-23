@@ -23,6 +23,18 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm ci --prefix apps/mobile
+      # Optional: with the Firebase project file the app receives push messages (deploy/RUNBOOK.md, "Push messages").
+      - name: Add the Firebase project file, if the owner has saved it
+        env:
+          GOOGLE_SERVICES_BASE64: ${{ secrets.KPF_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICES_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_BASE64" | base64 -d > apps/mobile/android/app/google-services.json
+            echo 'Building with push messages.'
+          else
+            echo 'No KPF_GOOGLE_SERVICES_JSON_BASE64 secret: building without push messages.'
+          fi
       - name: Build and sign
         working-directory: apps/mobile
         env:

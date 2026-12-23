@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -43,6 +43,7 @@ import AppHeader from '../components/AppHeader.js';
 import { HeaderShownContext } from './ChromeContext.js';
 import { showsTabBar, tabFor, tabReset } from './tabs.js';
 import { useTheme } from '../theme/useTheme.js';
+import { usePush } from '../push/usePush.js';
 
 const Stack = createNativeStackNavigator();
 
@@ -69,6 +70,8 @@ export default function RootNavigator() {
   const active = state.user?.status === 'ACTIVE'; // only an approved account sees products; the others stop at the status screen
   const bar = showsTabBar(group, active, route);
   const header = group === 'signedIn' && active && route !== null; // the persistent header goes with the bar
+  const open = useCallback((name, params) => navRef.navigate(name, params), [navRef]);
+  usePush({ active: group === 'signedIn' && active, ready: route !== null, navigate: open });
   const go = name => {
     const next = tabReset(name);
     if (next && (name !== route || tabFor(route) !== route)) navRef.reset(next);

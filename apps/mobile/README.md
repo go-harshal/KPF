@@ -49,7 +49,7 @@ The app is **not** published on Google Play (owner, 23 December 2026): customers
 - Screens M01 to M16, M20, M21 and M23 to M25 of `04_design_reference/mobile_screens/`.
 - M17 to M19: online payment (Razorpay's own window, `react-native-razorpay`), the result checked with the server, and cash confirmation. The payment window has only been exercised against a stand-in in tests: it needs real test keys and a phone.
 - M22: the order page offers its GST invoice as a PDF, in English or Hindi, opened in the phone's viewer (`react-native-blob-util`). Not yet tried on a real phone.
-- Push notifications are not built. Notices are read inside the app.
+- Push messages (Android): an approved customer who allows notifications is registered with the server, and tapping a message opens its order, ticket or complaint (`src/push/`). They work only in a build that has the owner's `android/app/google-services.json` (`deploy/RUNBOOK.md`, "Push messages"). Not yet tried with a real Firebase project or a phone. iOS has no push.
 - English and Hindi, light and dark. Noto Sans and Noto Sans Devanagari are bundled for Android; iOS still uses the system font.
 
 ## Open items
