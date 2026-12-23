@@ -185,3 +185,12 @@ export const consentRecordsSpec = Object.freeze({
 });
 
 export const CUSTOMER_SPECS = Object.freeze([customerProfilesSpec, customerAddressesSpec, consentRecordsSpec]);
+
+// Everything an unfinished draft left behind, apart from the account itself (the caller removes that first). Used by the worker's
+// purge of abandoned drafts and by undoing a customer import (D-0325).
+export async function deleteDraftRecords(db, userId, { session } = {}) {
+  await db.collection('onboardingHandoffs').deleteMany({ draftUserId: userId }, { session });
+  await db.collection(CUSTOMER_ADDRESSES).deleteMany({ customerUserId: userId }, { session });
+  await db.collection('authSessions').deleteMany({ userId }, { session });
+  return db.collection(CUSTOMER_PROFILES).deleteOne({ userId, 'approval.status': 'DRAFT' }, { session });
+}

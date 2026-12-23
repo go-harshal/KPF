@@ -250,7 +250,7 @@ export const priceHistorySpec = spec(
   {
     ruleId: bson('objectId'),
     productId: bson('objectId'),
-    action: { enum: ['CREATE', 'UPDATE', 'END_DATE_CHANGE', 'PUBLISH'] },
+    action: { enum: ['CREATE', 'UPDATE', 'END_DATE_CHANGE', 'PUBLISH', 'CANCEL'] },
     before: { oneOf: [{ bsonType: 'null' }, bson('object')] },
     after: bson('object'),
     changedBy: bson('objectId'),

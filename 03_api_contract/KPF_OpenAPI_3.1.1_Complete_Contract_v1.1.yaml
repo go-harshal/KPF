@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.99
+  version: 1.1.0-draft.100
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.99:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.100:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19605,6 +19605,73 @@ paths:
       x-authz-scope:
         SUPER_ADMIN: ALL
         GENERAL_MANAGER: ALL
+  /admin/imports/{id}/rollback:
+    post:
+      tags:
+        - Data import
+      operationId: post_admin_imports_id_rollback
+      summary: Undo what a committed import made
+      description: PRODUCTS, PRICES and CUSTOMERS only, after a recent second check. A product is removed only while unchanged and unused, a customer draft only while the customer has not finished it, and an imported price is cancelled or ended. Rows that are kept appear in errors with field rollback. It can be run again. The job becomes ROLLED_BACK once anything was undone. 409 ROLLBACK_NOT_AVAILABLE for stock and statement imports, which are corrected with new entries.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRollbackRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+      x-permission-action: imports:rollback
+      x-record-scope: global
+      x-idempotency-required: true
+      x-audit-event:
+        name: imports.rollback
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-step-up: true
+      x-authz-step-up-tier: critical
+      x-authz-function: imports
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
   /admin/reports/tickets:
     get:
       tags:
@@ -24812,6 +24879,7 @@ components:
             - VALIDATING
             - VALIDATED
             - COMMITTED
+            - ROLLED_BACK
             - FAILED
         rowCount:
           type: integer
@@ -24843,6 +24911,18 @@ components:
         committedRows:
           type: integer
           description: Rows posted by the commit.
+        canRollBack:
+          type: boolean
+          description: True while the job has records that can still be undone.
+        rolledBackAt:
+          type: string
+          format: date-time
+        rolledBackRows:
+          type: integer
+          description: Rows whose records have been undone.
+        keptRows:
+          type: integer
+          description: Rows kept because their records have been used or changed. See errors.
       additionalProperties: false
     ExportJobResource:
       type: object
@@ -28947,6 +29027,19 @@ components:
             - "null"
           format: date
           description: YYYY-MM-DD, today or later and not a closed day; null removes it.
+      additionalProperties: false
+    ImportRollbackRequest:
+      type: object
+      required:
+        - confirmed
+        - reason
+      properties:
+        confirmed:
+          type: boolean
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
       additionalProperties: false
     TicketReportResource:
       type: object

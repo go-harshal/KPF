@@ -457,6 +457,28 @@ export function createPriceRuleService({ client, db, clock = () => new Date() })
       return clash.length > 0 ? 'PRICE_WINDOW_OVERLAP' : null;
     },
 
+    // Undoing a price import (D-0325). A rule that has not started is cancelled; one in force is ended now. Orders already placed keep
+    // the price they were given. Returns false when there was nothing left to stop.
+    async withdraw({ ruleId, reason, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await priceRules.findOne({ _id: ruleId }, { session });
+        const now = clock();
+        if (!stored || stored.state !== 'PUBLISHED' || (stored.effectiveTo && stored.effectiveTo <= now)) return false;
+        await lockProduct(stored.productId, session);
+        const future = stored.effectiveFrom > now;
+        const updated = await updateVersioned(
+          priceRules,
+          { _id: stored._id },
+          stored.version,
+          { $set: future ? { state: 'CANCELLED' } : { effectiveTo: now } },
+          { session, now: clock },
+        );
+        await record(future ? 'CANCEL' : 'END_DATE_CHANGE', stored, updated, actor, reason, { requestId }, session);
+        await audit(`pricing.rule.${future ? 'cancel' : 'end'}`, updated, stored, actor, reason, { ip, requestId }, session);
+        return true;
+      });
+    },
+
     // Creates and publishes one imported rule in ONE transaction, once per key: a retry never makes a second rule. With no start
     // date the price starts a minute after it is posted (a published rule may not start in the past).
     async importPublished({ spec, reason, key, actor, ip, requestId }) {

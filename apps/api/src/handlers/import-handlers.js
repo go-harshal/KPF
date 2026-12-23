@@ -1,4 +1,4 @@
-// Data imports (services/import-service.js). Super Admin only; the engine has decided before these run. Commit needs a recent second check.
+// Data imports (services/import-service.js). Super Admin only; the engine has decided before these run. Commit and undo need a recent second check.
 const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
 
 export function createImportHandlers({ importService }) {
@@ -16,6 +16,17 @@ export function createImportHandlers({ importService }) {
     post_admin_imports_id_commit: {
       handle: async ({ req, user, ip }) =>
         importService.commit({
+          id: req.params.id,
+          actor: actorOf(user),
+          body: req.body,
+          idempotencyKey: req.get('Idempotency-Key'),
+          ip,
+          requestId: req.id,
+        }),
+    },
+    post_admin_imports_id_rollback: {
+      handle: async ({ req, user, ip }) =>
+        importService.rollback({
           id: req.params.id,
           actor: actorOf(user),
           body: req.body,

@@ -939,6 +939,14 @@ export const OPERATIONS = Object.freeze({
     level: 'write',
     stepUp: 'critical',
   },
+  post_admin_imports_id_rollback: {
+    m: 'POST',
+    p: '/admin/imports/{id}/rollback',
+    kind: 'management',
+    fn: 'imports',
+    level: 'write',
+    stepUp: 'critical',
+  },
   post_customers_me_grievances: { m: 'POST', p: '/customers/me/grievances', kind: 'customer', principals: ['customer'], gate: 'rights' },
   // A customer changes their own password (D-0210). Pending, Rejected and Suspended customers keep sign-in, so they may change it too.
   post_customers_me_password: { m: 'POST', p: '/customers/me/password', kind: 'customer', principals: ['customer'], gate: 'session' },

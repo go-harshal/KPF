@@ -12,7 +12,7 @@ import { ObjectId } from 'mongodb';
 import { isDeepStrictEqual } from 'node:util';
 import { ApiError, handoffRules, onboardingRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
+import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES, deleteDraftRecords } from '../db/customers.js';
 import { ONBOARDING_HANDOFFS } from '../db/onboarding-handoffs.js';
 import { runInTransaction } from '../db/transaction.js';
 import { parseIfMatch, updateVersioned } from '../db/version.js';
@@ -215,6 +215,28 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
   }
 
   return Object.freeze({
+    // Undoing a customer import (D-0325): the draft is removed only while the customer has not finished it, staff have not changed it
+    // and nobody is completing it right now. Otherwise the reason it is kept is returned as a code.
+    async removeUnused({ userId, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const user = await users.findOne({ _id: userId }, { session, projection: { accountStatus: 1 } });
+        if (!user) return null;
+        const profile = await profiles.findOne({ userId }, { session });
+        if (user.accountStatus !== 'DRAFT' || profile?.approval?.status !== 'DRAFT') return 'KEPT_ACCOUNT_IN_USE';
+        if (profile.version !== 1) return 'KEPT_CHANGED_SINCE_IMPORT';
+        const live = { draftUserId: userId, revokedAt: null, submittedAt: null, sessionExpiresAt: { $gt: clock() } };
+        if (await handoffs.findOne(live, { session })) return 'KEPT_BEING_COMPLETED';
+        await users.deleteOne({ _id: userId, accountStatus: 'DRAFT' }, { session });
+        await deleteDraftRecords(db, userId, { session });
+        // the removed person's details are kept nowhere
+        await appendAuditEvent(db, auditEvent('onboarding.draft.remove_imported', actor, userId, null, null, { ip, requestId }), {
+          session,
+          clock,
+        });
+        return null;
+      });
+    },
+
     // For the router's load step (the engine judges a Marketing caller on the stored record). null when there is no such draft.
     async recordOf(id) {
       const userId = objectIdOf(id);
@@ -278,7 +300,7 @@ export function createDraftService({ client, db, clock = () => new Date(), geogr
             at,
           });
           await insertCustomerRecords(db, session, docs);
-          if (within) await within(session);
+          if (within) await within(session, userDoc._id);
           await appendAuditEvent(
             db,
             auditEvent('onboarding.draft.create', actor, userDoc._id, null, auditView(docs.profile, userDoc, docs.address), {

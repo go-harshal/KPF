@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.99';
+d.info.version = '1.1.0-draft.100';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3387,7 +3387,7 @@ note('N29 draft.36: exports gain a download operation; stray query parameters re
 // ---------------------------------------------------------------- per-operation metadata for ALL operations
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const IDEM =
-  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_users_id_mfa_requirement|admin_users$|admin_users_id_activation_resend|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
+  /^(post|patch)_(admin_onboarding_(drafts_id_handoff|drafts_id_submit|id_approve|id_reject|id_override_approve)|handoff_submit|orders$|orders_id_(cancel|collected|price_acceptance|payments_razorpay)|admin_orders_id_\w+|admin_payments_id_reconcile|admin_inventory_(opening_balance|receipts|adjustments|adjustments_id_approve|stock_counts|stock_counts_id_(submit|reconcile)|exceptions_id_resolve)|admin_cash_collections|cash_collections_id_customer_confirmation|admin_refunds|admin_ledger_adjustments|admin_ledgers_id_opening_balance|admin_coupons_id_(assign|assignments_assignmentId_revoke)|admin_users_id_mfa_reset|admin_users_id_mfa_requirement|admin_users$|admin_users_id_activation_resend|admin_exports|admin_audit_events_export|admin_imports$|admin_imports_id_commit|admin_imports_id_rollback|customers_me_privacy_requests|admin_privacy_requests_id_process|admin_grievances_id_resolve|customers_me_grievances|tickets$|admin_tickets$|orders_id$|admin_orders_id$)/;
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
@@ -3423,6 +3423,37 @@ add({
   roles: SAGM,
 });
 note('N90 draft.99: PUT /admin/orders/{id}/collection-date and Order.collectionDate (D-0323)');
+// ---------------------------------------------------------------- draft.100: undoing an import batch (PRD 19.1; D-0325)
+S.ImportJobResource.properties.status.enum = ['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'ROLLED_BACK', 'FAILED'];
+Object.assign(S.ImportJobResource.properties, {
+  canRollBack: { type: 'boolean', description: 'True while the job has records that can still be undone.' },
+  rolledBackAt: { type: 'string', format: 'date-time' },
+  rolledBackRows: { type: 'integer', description: 'Rows whose records have been undone.' },
+  keptRows: { type: 'integer', description: 'Rows kept because their records have been used or changed. See errors.' },
+});
+defs({
+  ImportRollbackRequest: {
+    type: 'object',
+    required: ['confirmed', 'reason'],
+    properties: { confirmed: { type: 'boolean' }, reason: { type: 'string', minLength: 3, maxLength: 500 } },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'post',
+  path: '/admin/imports/{id}/rollback',
+  id: 'post_admin_imports_id_rollback',
+  tag: 'Data import',
+  summary: 'Undo what a committed import made',
+  desc: 'PRODUCTS, PRICES and CUSTOMERS only, after a recent second check. A product is removed only while unchanged and unused, a customer draft only while the customer has not finished it, and an imported price is cancelled or ended. Rows that are kept appear in errors with field rollback. It can be run again. The job becomes ROLLED_BACK once anything was undone. 409 ROLLBACK_NOT_AVAILABLE for stock and statement imports, which are corrected with new entries.',
+  sec: 'admin',
+  req: 'ImportRollbackRequest',
+  res: 'ImportJobResource',
+  params: ['id'],
+  q: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+  roles: SA,
+});
+note('N91 draft.100: POST /admin/imports/{id}/rollback and the ROLLED_BACK import status (D-0325)');
 for (const [path, item] of Object.entries(d.paths))
   for (const m of METHODS) {
     const op = item[m];
@@ -4858,7 +4889,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.99:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.100:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

@@ -5,8 +5,8 @@
 // recorded on the job in the same transaction that creates it. So a retry or a second commit never posts a row twice.
 // CUSTOMERS (D-0318) makes onboarding drafts: nobody is signed up until they finish the draft themselves. The rows of a customer
 // file are personal details, so they and the file are removed once posted (and by the worker if never posted).
-// Not built: rollback of a batch (PRD 19.1 step 8, "where technically safe"; a posted opening balance is corrected with a stock
-// adjustment, a posted price by ending its rule, a statement opening balance with a correction).
+// A batch can be undone (PRD 19.1 step 8; D-0325) for products, prices and customer drafts, and only for records nobody has used
+// since. Stock and statement entries are never removed: they are corrected with a stock adjustment or a statement correction.
 import { ObjectId } from 'mongodb';
 import { ApiError, geographyRules, productRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -28,6 +28,8 @@ import { checkPriceRow, groupPriceRows, PRICE_FIELDS, PRICE_REQUIRED_FIELDS, rea
 import { parseLimit } from './session-service.js';
 
 const MAX_ERRORS = OPENING_STOCK_MAX_ROWS; // one for every refused row, so the reject file is complete
+const UNDOABLE = ['PRODUCTS', 'PRICES', 'CUSTOMERS'];
+const canRollBack = (j) => UNDOABLE.includes(j.importType) && (j.createdRecords?.length ?? 0) > 0 && !!j.completedAt;
 const LOCK_MS = 10 * 60 * 1000;
 const FILE_MAX_BYTES = geographyRules.IMPORT_MAX_BYTES;
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
@@ -85,6 +87,8 @@ export function createImportService({
     ...(j.rowCount !== undefined ? { rowCount: j.rowCount, validRows: j.validRows, rejectedRows: j.rejectedRows } : {}),
     ...(j.committedRows !== undefined ? { committedRows: j.committedRows } : {}),
     createdAt: iso(j.createdAt),
+    canRollBack: canRollBack(j),
+    ...(j.rolledBackAt ? { rolledBackAt: iso(j.rolledBackAt), rolledBackRows: j.rolledBackRows, keptRows: j.keptRows } : {}),
     ...(j.completedAt ? { completedAt: iso(j.completedAt) } : {}),
     ...(j.errors?.length ? { errors: j.errors } : {}),
     ...(withToken ? { validationToken: withToken } : {}),
@@ -512,7 +516,8 @@ export function createImportService({
         { returnDocument: 'after' },
       );
       if (!claimed) {
-        if (job.status === 'COMMITTED') throw conflict('IMPORT_ALREADY_COMMITTED', 'This import has already been posted.');
+        if (job.status === 'COMMITTED' || job.status === 'ROLLED_BACK')
+          throw conflict('IMPORT_ALREADY_COMMITTED', 'This import has already been posted.');
         throw conflict('IMPORT_BUSY', 'This import is being checked or posted right now. Try again in a moment.');
       }
       const finish = async (set, unset = {}) => {
@@ -696,7 +701,11 @@ export function createImportService({
           tokenHash: job.tokenHash,
           $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }, { lockUntil: { $exists: false } }],
         },
-        { $set: { lockUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now } },
+        {
+          $set: { lockUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now },
+          // an empty list marks a job whose records are written down, so that it can be undone
+          ...(UNDOABLE.includes(job.importType) ? { $push: { createdRecords: { $each: [] } } } : {}),
+        },
         { returnDocument: 'after' },
       );
       if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted right now. Try again in a moment.');
@@ -739,17 +748,32 @@ export function createImportService({
                   actor,
                   ip,
                   requestId,
-                  within: (session) => jobs.updateOne({ _id: job._id }, { $push: { postedSkus: String(r.line) } }, { session }),
+                  within: (session, id) =>
+                    jobs.updateOne(
+                      { _id: job._id },
+                      { $push: { postedSkus: String(r.line), createdRecords: { line: r.line, id, count: 1 } } },
+                      { session },
+                    ),
                 });
-            } else if (isPrices) await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
-            else if (isProducts) {
+            } else if (isPrices) {
+              const made = await priceRules.importPublished({ spec: r.spec, reason, key, actor, ip, requestId });
+              await jobs.updateOne(
+                { _id: job._id },
+                { $addToSet: { createdRecords: { line: r.line, id: new ObjectId(made.body.ruleId), count: r.count ?? 1 } } },
+              );
+            } else if (isProducts) {
               if (!posted.has(r.sku))
                 await productService.create({
                   body: r.spec,
                   actor,
                   ip,
                   requestId,
-                  within: (session) => jobs.updateOne({ _id: job._id }, { $push: { postedSkus: r.sku } }, { session }),
+                  within: (session, id) =>
+                    jobs.updateOne(
+                      { _id: job._id },
+                      { $push: { postedSkus: r.sku, createdRecords: { line: r.line, id, count: 1 } } },
+                      { session },
+                    ),
                 });
             } else
               await inventory.openingBalance({
@@ -812,6 +836,79 @@ export function createImportService({
       } catch (err) {
         // Rows already posted stay posted; a later commit replays them harmlessly and posts the rest.
         await jobs.updateOne({ _id: job._id, status: 'VALIDATED' }, { $set: { lockUntil: null, updatedAt: clock() } }).catch(() => {});
+        throw err;
+      }
+    },
+
+    // Undoes what a committed product, price or customer import made, leaving in place whatever has been used since. It can be run
+    // again, for instance after ending the prices that kept a product.
+    async rollback({ id, actor, body, idempotencyKey, ip, requestId }) {
+      parseIdempotencyKey(idempotencyKey);
+      if (!body || body.confirmed !== true) throw validation([{ path: 'confirmed', message: 'MUST_BE_TRUE' }]);
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      if (reason.length < 3 || reason.length > 500) throw validation([{ path: 'reason', message: 'REASON_LENGTH' }]);
+      const job = await loadJob(id);
+      if (!UNDOABLE.includes(job.importType))
+        throw conflict(
+          'ROLLBACK_NOT_AVAILABLE',
+          'Stock and statement entries are never removed. Correct them with a stock adjustment or a statement correction.',
+        );
+      if (!['COMMITTED', 'ROLLED_BACK'].includes(job.status)) throw conflict('IMPORT_NOT_COMMITTED', 'Nothing has been posted to undo.');
+      if (!job.createdRecords) throw conflict('ROLLBACK_NOT_AVAILABLE', 'This import was posted before undoing was possible.');
+      // Everything already undone: a retry after a lost answer gets the same answer.
+      if (job.createdRecords.length === 0) return { status: 200, data: toResource(job) };
+      const now = clock();
+      const claimed = await jobs.findOneAndUpdate(
+        { _id: job._id, $or: [{ lockUntil: null }, { lockUntil: { $lte: now } }, { lockUntil: { $exists: false } }] },
+        { $set: { lockUntil: new Date(now.getTime() + LOCK_MS), updatedAt: now } },
+        { returnDocument: 'after' },
+      );
+      if (!claimed) throw conflict('IMPORT_BUSY', 'This import is being posted or undone right now. Try again in a moment.');
+      const undo = async (r) => {
+        const who = { actor, ip, requestId };
+        if (claimed.importType === 'PRODUCTS') return productService.removeUnused({ id: r.id, reason, ...who });
+        if (claimed.importType === 'CUSTOMERS') return drafts.removeUnused({ userId: r.id, ...who });
+        await priceRules.withdraw({ ruleId: r.id, reason, ...who });
+        return null; // a price already ended or cancelled needs nothing more
+      };
+      try {
+        let undone = 0;
+        let kept = 0;
+        const problems = [];
+        for (const r of claimed.createdRecords) {
+          const code = await undo(r);
+          if (code) {
+            kept += r.count;
+            problems.push({ line: r.line, field: 'rollback', code });
+          } else {
+            undone += r.count;
+            await jobs.updateOne({ _id: job._id }, { $pull: { createdRecords: { id: r.id } }, $inc: { rolledBackRows: r.count } });
+          }
+        }
+        const errors = [...(claimed.errors ?? []).filter((e) => e.field !== 'rollback'), ...problems].slice(0, MAX_ERRORS);
+        const everUndone = (claimed.rolledBackRows ?? 0) + undone > 0;
+        const done = await jobs.findOneAndUpdate(
+          { _id: job._id },
+          {
+            $set: {
+              // a job from which nothing could be removed stays as committed
+              status: everUndone ? 'ROLLED_BACK' : 'COMMITTED',
+              rolledBackRows: (claimed.rolledBackRows ?? 0) + undone,
+              keptRows: kept,
+              errors,
+              rolledBackAt: clock(),
+              lockUntil: null,
+              updatedAt: clock(),
+            },
+            $inc: { version: 1 },
+          },
+          { returnDocument: 'after' },
+        );
+        await audit('IMPORT_ROLLED_BACK', done, actor, { ip, requestId }, null, { rolledBackRows: undone, keptRows: kept }, reason);
+        return { status: 200, data: toResource(done) };
+      } catch (err) {
+        // What was undone stays undone; running it again carries on from there.
+        await jobs.updateOne({ _id: job._id }, { $set: { lockUntil: null, updatedAt: clock() } }).catch(() => {});
         throw err;
       }
     },

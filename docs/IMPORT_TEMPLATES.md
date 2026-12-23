@@ -102,6 +102,19 @@ only as many as you can follow up. The file and the rows read from it are delete
 
 Only add people who have agreed that you may hold their details; ask your lawyer if unsure.
 
+## Undoing an import
+
+Products, prices and customer imports can be undone from the list of recent imports on the Data centre page. You give a reason and
+confirm with your authenticator code.
+
+- **Products:** draft products are removed only while unchanged and unused. A changed, published, priced, stocked or couponed product is kept.
+- **Prices:** a price already in force ends now; one not yet started is cancelled. Orders already placed keep their price.
+- **Customers:** drafts are removed and their links stop working. A customer who has finished, is finishing right now, or whose draft was
+  changed is kept.
+
+Rows that are kept are listed with the reason. You can run the undo again later. Stock and opening balances are never removed: correct a
+quantity with a stock adjustment, and a balance with a correction on the Ledgers or Books page.
+
 ## Not built
 
-Import of staff users (add them on the Staff page; each gets their own activation link); rollback of a batch.
+Import of staff users (add them on the Staff page; each gets their own activation link).

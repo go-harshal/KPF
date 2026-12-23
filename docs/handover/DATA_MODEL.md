@@ -553,7 +553,7 @@ What changed in a price rule, by whom and why.
 |---|---|---|
 | ruleId | objectId | yes |
 | productId | objectId | yes |
-| action | `CREATE`, `UPDATE`, `END_DATE_CHANGE`, `PUBLISH` | yes |
+| action | `CREATE`, `UPDATE`, `END_DATE_CHANGE`, `PUBLISH`, `CANCEL` | yes |
 | before | null or object |  |
 | after | object | yes |
 | changedBy | objectId | yes |
@@ -1480,7 +1480,7 @@ CSV imports, their check result and state.
 | importType | `CUSTOMERS`, `PRODUCTS`, `PRICES`, `OPENING_STOCK`, `LEDGER_OPENING`, `SUPPLIER_OPENING` | yes |
 | fileAssetId | objectId | yes |
 | createdBy | objectId | yes |
-| status | `UPLOADED`, `VALIDATING`, `VALIDATED`, `COMMITTED`, `FAILED` | yes |
+| status | `UPLOADED`, `VALIDATING`, `VALIDATED`, `COMMITTED`, `ROLLED_BACK`, `FAILED` | yes |
 | rowCount | int |  |
 | validRows | int |  |
 | rejectedRows | int |  |
@@ -1488,6 +1488,10 @@ CSV imports, their check result and state.
 | errors | array |  |
 | rows | array |  |
 | postedSkus | array |  |
+| createdRecords | array of object |  |
+| rolledBackRows | int |  |
+| keptRows | int |  |
+| rolledBackAt | date or null |  |
 | tokenHash | string or null |  |
 | validatedAt | date or null |  |
 | lockUntil | date or null |  |

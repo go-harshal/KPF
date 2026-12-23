@@ -192,6 +192,9 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
   const MAP = { mapping: { sku: 'sku', variantCode: 'variant_code', quantity: 'quantity' } };
   const validate = (id, body = MAP, token = SA()) => call('POST', `/admin/imports/${id}/validate`, { token, body, headers: idem() });
   const commit = (id, body, token = SA(), headers = idem()) => call('POST', `/admin/imports/${id}/commit`, { token, body, headers });
+  const rollback = (id, token = SA(), body = { confirmed: true, reason: 'Wrong file' }) =>
+    call('POST', `/admin/imports/${id}/rollback`, { token, body, headers: idem() });
+  const undone = (res) => [res.json.data.status, res.json.data.rolledBackRows, res.json.data.keptRows, res.json.data.canRollBack];
   const balances = async (sku) => {
     const p = await ctx.db.collection('products').findOne({ sku });
     return (await call('GET', `/admin/inventory/balances?productId=${p._id}`, { token: SA() })).json.items;
@@ -308,6 +311,9 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal((await audit('IMPORT_COMMITTED')).length, 1);
     assert.equal((await audit('IMPORT_VALIDATED')).length >= 1, true);
     assert.equal((await audit('IMPORT_CREATED')).length >= 1, true);
+    // stock is never removed by undoing an import: it is corrected with a stock adjustment (D-0325)
+    const refused = await rollback(job.id);
+    assert.deepEqual([refused.status, refused.json.code], [409, 'ROLLBACK_NOT_AVAILABLE']);
   });
 
   test('stock that already has an opening balance is rejected on the next import, the rest still posts', async () => {
@@ -411,6 +417,26 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
       await call('POST', '/admin/imports', { token: SA(), body: { importType: 'PRICES', fileAssetId: again }, headers: idem() })
     ).json.data;
     assert.equal((await validate(next.id, map)).json.data.errors[0].code, 'PRICE_WINDOW_OVERLAP');
+
+    // undoing the batch (D-0325): a price in force is ended now, one that has not started is cancelled
+    const [flat] = await rules();
+    await ctx.db.collection('priceRules').updateOne({ _id: flat._id }, { $set: { effectiveFrom: new Date(Date.now() - 1000) } });
+    const res = await rollback(job.id);
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.deepEqual(undone(res), ['ROLLED_BACK', 3, 0, false]);
+    const after = await rules();
+    assert.deepEqual(
+      after.map((r) => [r.customerType, r.state, r.effectiveTo !== null]),
+      [
+        ['CUSTOMER', 'PUBLISHED', true],
+        ['TRADER', 'CANCELLED', false],
+      ],
+    );
+    assert.equal((await audit('pricing.rule.end')).length, 1);
+    assert.equal((await audit('pricing.rule.cancel')).length, 1);
+    assert.equal(await ctx.db.collection('priceHistory').countDocuments({ action: 'CANCEL', reason: 'Wrong file' }), 1);
+    assert.equal((await rollback(job.id)).json.data.rolledBackRows, 3, 'again changes nothing');
+    assert.equal((await validate(next.id, map)).json.data.validRows, 1, 'the time is free for a corrected price');
   });
 
   test('a product file is checked row by row, then each passing row becomes one draft product, once (D-0263)', async () => {
@@ -492,6 +518,32 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     assert.equal(replay.status, 200, JSON.stringify(replay.json));
     assert.deepEqual([replay.json.data.committedRows, replay.json.data.rejectedRows], [2, 9]);
     assert.equal(await count(), before + 2);
+
+    // undoing the batch (D-0325): a product changed since the import is kept, and can be removed once it is as it was
+    const products = ctx.db.collection('products');
+    await products.updateOne({ sku: 'NEW-HEN' }, { $set: { version: 2 } });
+    assert.equal((await rollback(id, staff.GENERAL_MANAGER.token)).status, 403);
+    assert.equal((await rollback(id, SA(), { confirmed: true, reason: ' ' })).status, 422);
+    assert.equal((await rollback(id, SA(), { confirmed: false, reason: 'Wrong file' })).status, 422);
+    assert.equal(await count(), before + 2);
+    const first = await rollback(id);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.deepEqual(undone(first), ['ROLLED_BACK', 1, 1, true]);
+    assert.deepEqual(
+      first.json.data.errors.filter((e) => e.field === 'rollback').map((e) => [e.line, e.code]),
+      [[3, 'KEPT_CHANGED_SINCE_IMPORT']],
+    );
+    assert.equal(await products.countDocuments({ sku: 'NEW-EGGS' }), 0);
+    await products.updateOne({ sku: 'NEW-HEN' }, { $set: { version: 1 } });
+    // something that uses the product keeps it too
+    const imported = await products.findOne({ sku: 'NEW-HEN' });
+    await ctx.db.collection('inventoryMovements').insertOne({ productId: imported._id }, { bypassDocumentValidation: true });
+    assert.equal((await rollback(id)).json.data.errors.at(-1).code, 'KEPT_IN_USE');
+    await ctx.db.collection('inventoryMovements').deleteOne({ productId: imported._id });
+    assert.deepEqual(undone(await rollback(id)), ['ROLLED_BACK', 2, 0, false]);
+    assert.equal(await count(), before);
+    assert.equal((await audit('catalogue.product.remove_imported')).length, 2);
+    assert.equal((await audit('IMPORT_ROLLED_BACK')).filter((a) => a.targetId === id).length, 3);
   });
 
   test('the job list shows the newest first and pages', async () => {
@@ -769,6 +821,23 @@ describe('opening stock import on a real replica set', { skip: URI ? false : 'MO
     const again = await commit(id, { validationToken: v.validationToken, confirmed: true });
     assert.equal(again.status, 200);
     assert.equal(await drafts(), before + 2, 'posting again makes nothing');
+
+    // undoing the batch (D-0325): a finished account is kept, an untouched draft goes with everything it left
+    await ctx.db.collection('users').updateOne({ _id: user._id }, { $set: { accountStatus: 'ACTIVE' } });
+    const res = await rollback(id);
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.deepEqual(undone(res), ['ROLLED_BACK', 1, 1, true]);
+    assert.equal(res.json.data.errors.at(-1).code, 'KEPT_ACCOUNT_IN_USE');
+    assert.equal(await drafts(), before);
+    assert.equal(await ctx.db.collection('users').countDocuments({ emailKey: 'trader@example.test' }), 1);
+    await ctx.db.collection('users').updateOne({ _id: user._id }, { $set: { accountStatus: 'DRAFT' } });
+    assert.deepEqual(undone(await rollback(id)), ['ROLLED_BACK', 2, 0, false]);
+    for (const [name, field] of [
+      ['users', '_id'],
+      ['customerProfiles', 'userId'],
+      ['customerAddresses', 'customerUserId'],
+    ])
+      assert.equal(await ctx.db.collection(name).countDocuments({ [field]: user._id }), 0, name);
   });
 
   test('a customer file that is never posted is emptied after the draft period (D-0318)', async () => {

@@ -747,6 +747,16 @@ def customer_import(page, watch, state):
     page.goto(f'{WEB}/portal/onboarding/assisted'); settle(page)
     page.wait_for_selector('text=Sample Listed')
     expect_clean(page, watch, 'the imported draft is listed')
+    # the batch can be undone while nobody has used what it made (D-0325)
+    page.goto(f'{WEB}/portal/data'); settle(page)
+    button(page, re.compile('^Undo… '))
+    page.get_by_label('Why is it being undone?').fill('End-to-end test of undo')
+    page.get_by_label('I understand this cannot be reversed.').check()
+    button(page, 'Undo this import')
+    step_up(page, state)
+    page.wait_for_selector('text=Rows undone: 1. Rows kept: 0.')
+    watch.problems = [p for p in watch.problems if '403' not in p]
+    expect_clean(page, watch, 'customer import undone')
 
 def approve_order(page, watch, state):
     page.goto(f'{WEB}/portal/orders'); settle(page)

@@ -10,7 +10,7 @@
 import { ObjectId } from 'mongodb';
 import { ApiError, catalogueRules, productRules as rules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { CATEGORIES, PRODUCTS, UNITS } from '../db/catalogue.js';
+import { CATEGORIES, PRICE_RULES, PRODUCTS, UNITS } from '../db/catalogue.js';
 import { runInTransaction } from '../db/transaction.js';
 import { updateVersioned } from '../db/version.js';
 import {
@@ -355,8 +355,28 @@ export function createProductService({ client, db, clock = () => new Date() }) {
           duplicate(err);
         }
         await audit('catalogue.product.create', doc._id, null, snap(doc), actor, null, { ip, requestId }, session);
-        if (within) await within(session);
+        if (within) await within(session, doc._id);
         return { status: 201, data: toProductResource(doc), version: 1 };
+      });
+    },
+
+    // Undoing a product import (D-0325): the product is removed only while it is exactly as the import left it and nothing uses it.
+    // Otherwise the reason it is kept is returned as a code. The audit trail keeps what was removed.
+    async removeUnused({ id, reason, actor, ip, requestId }) {
+      return runInTransaction(client, async (session) => {
+        const stored = await products.findOne({ _id: id }, { session });
+        if (!stored) return null;
+        if (stored.status !== 'DRAFT' || stored.publishedAt || stored.version !== 1) return 'KEPT_CHANGED_SINCE_IMPORT';
+        for (const [name, filter] of [
+          [PRICE_RULES, { productId: id }],
+          ['inventoryBalances', { productId: id }],
+          ['inventoryMovements', { productId: id }],
+          ['coupons', { $or: [{ productIds: id }, { requiredProductIds: id }] }],
+        ])
+          if (await db.collection(name).findOne(filter, { session, projection: { _id: 1 } })) return 'KEPT_IN_USE';
+        await products.deleteOne({ _id: id, version: 1 }, { session });
+        await audit('catalogue.product.remove_imported', id, snap(stored), null, actor, reason, { ip, requestId }, session);
+        return null;
       });
     },
 

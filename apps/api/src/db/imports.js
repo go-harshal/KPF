@@ -6,7 +6,7 @@ const nullable = (type, extra = {}) => ({ bsonType: [type, 'null'], ...extra });
 export const IMPORT_JOBS = 'importJobs';
 export const IMPORT_TYPES = Object.freeze(['CUSTOMERS', 'PRODUCTS', 'PRICES', 'OPENING_STOCK', 'LEDGER_OPENING', 'SUPPLIER_OPENING']);
 export const IMPORT_TYPES_BUILT = Object.freeze(['CUSTOMERS', 'PRICES', 'OPENING_STOCK', 'PRODUCTS', 'LEDGER_OPENING', 'SUPPLIER_OPENING']);
-export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'FAILED']);
+export const IMPORT_STATUSES = Object.freeze(['UPLOADED', 'VALIDATING', 'VALIDATED', 'COMMITTED', 'ROLLED_BACK', 'FAILED']);
 
 export const importJobsSpec = Object.freeze({
   name: IMPORT_JOBS,
@@ -29,6 +29,18 @@ export const importJobsSpec = Object.freeze({
         rows: bson('array', { maxItems: 600 }),
         // products already created by the commit, so a repeated commit does not report them as failures
         postedSkus: bson('array', { maxItems: 600 }),
+        // what the commit made, so the batch can be undone (D-0325); an entry is taken out when its record has been undone
+        createdRecords: bson('array', {
+          maxItems: 600,
+          items: {
+            bsonType: 'object',
+            required: ['line', 'id', 'count'],
+            properties: { line: bson('int'), id: bson('objectId'), count: bson('int', { minimum: 1 }) },
+          },
+        }),
+        rolledBackRows: bson('int'),
+        keptRows: bson('int'),
+        rolledBackAt: nullable('date'),
         tokenHash: nullable('string', { maxLength: 64 }),
         validatedAt: nullable('date'),
         lockUntil: nullable('date'),

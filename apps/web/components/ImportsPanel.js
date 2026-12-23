@@ -18,6 +18,7 @@ import {
 import { rejectFile } from '../lib/reject-file.js';
 import { messages } from '../lib/i18n.js';
 import { uploadPicture } from '../lib/upload.js';
+import UndoImport from './UndoImport.js';
 import useStepUp from './use-step-up.js';
 
 const newKey = () =>
@@ -47,6 +48,7 @@ export default function ImportsPanel({ lang }) {
   const [problems, setProblems] = useState([]);
   const [message, setMessage] = useState({ kind: '', key: '' });
   const [recent, setRecent] = useState([]);
+  const [undoing, setUndoing] = useState(null);
   const createKey = useRef({ file: null, key: '' });
   const note = useRef(null);
 
@@ -346,6 +348,7 @@ export default function ImportsPanel({ lang }) {
                 <th scope="col">{t.ord_status}</th>
                 <th scope="col">{t.im_rows}</th>
                 <th scope="col">{t.im_postedcol}</th>
+                <th scope="col">{t.im_undocol}</th>
               </tr>
             </thead>
             <tbody>
@@ -356,12 +359,26 @@ export default function ImportsPanel({ lang }) {
                   <td>{t[`im_status_${j.status}`] ?? j.status}</td>
                   <td>{j.rowCount ?? '-'}</td>
                   <td>{j.committedRows ?? '-'}</td>
+                  <td>
+                    {j.canRollBack ? (
+                      <button type="button" className="button--quiet" onClick={() => setUndoing(j)}>
+                        {t.im_undo}
+                        <span className="sr-only">
+                          {' '}
+                          {t[`im_kind_${j.importType}`]} {formatWhen(j.createdAt, lang)}
+                        </span>
+                      </button>
+                    ) : (
+                      '-'
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {undoing && <UndoImport key={undoing.id} lang={lang} job={undoing} onDone={loadRecent} onClose={() => setUndoing(null)} />}
       <p className="table-note">{t.im_limits}</p>
       {stepUp}
     </section>

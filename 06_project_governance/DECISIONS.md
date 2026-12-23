@@ -1428,3 +1428,16 @@ PRD 22 asks for a layout shift of 0.1 or less. The browser test now measures it 
 
 **Limits.** Measured in Chrome on a development machine at one window size, not on a real network or device. The other PRD 22 web targets (largest paint, interaction delay) are not measured.
 
+## D-0325 (2026-12-23) Undoing an import batch (PRD 19.1 step 8)
+
+The requirement asks for "rollback/compensating correction for an import batch where technically safe and legally permissible". My choice of what is safe, taken under the owner's instruction to decide smaller questions:
+
+- **Products:** an imported product is deleted only while it is still an untouched draft (never changed or published) with no price, stock or coupon. Otherwise it is kept.
+- **Prices:** an imported price in force is ended at once; one not yet started is cancelled. Nothing is deleted and placed orders keep their price. A product that then has no price shows "Contact us" (PRD 9.3).
+- **Customers:** an imported draft is deleted, with its links, only while the account is still a draft, unchanged, and nobody is completing it. Nothing of the person's details is copied into the audit entry.
+- **Opening stock and opening balances:** never removed. They are financial or stock history, corrected by a new adjustment or correction entry.
+
+Only the Super Admin, with a reason and a fresh authenticator check. Imports posted before this change cannot be undone, because what they made was not written down.
+
+**Wording.** The new Hindi strings are unreviewed.
+

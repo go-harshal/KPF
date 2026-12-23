@@ -1,4 +1,5 @@
 // Background jobs. Each is safe to run twice, on any schedule, and from more than one worker at once.
+import { deleteDraftRecords } from '../db/customers.js';
 import { appendAuditEvent } from '../db/audit.js';
 import { humanDuration, render } from '../email/templates.js';
 
@@ -97,10 +98,7 @@ export async function purgeAbandonedDrafts({ db, days, clock = () => new Date(),
         skipped.add(_id); // the account is no longer a draft: leave everything alone
         continue;
       }
-      await handoffs.deleteMany({ draftUserId: userId });
-      await db.collection('customerAddresses').deleteMany({ customerUserId: userId });
-      await db.collection('authSessions').deleteMany({ userId });
-      const res = await profiles.deleteOne({ _id, 'approval.status': 'DRAFT' });
+      const res = await deleteDraftRecords(db, userId);
       if (res.deletedCount === 1) done += 1;
     }
     purged += done;
@@ -132,7 +130,12 @@ export async function purgeUnpostedCustomerImports({ db, storage, days, clock = 
   const now = clock();
   const found = await jobs
     .find(
-      { importType: 'CUSTOMERS', status: { $ne: 'COMMITTED' }, fileRemovedAt: null, createdAt: { $lt: new Date(now - days * DAY) } },
+      {
+        importType: 'CUSTOMERS',
+        status: { $nin: ['COMMITTED', 'ROLLED_BACK'] },
+        fileRemovedAt: null,
+        createdAt: { $lt: new Date(now - days * DAY) },
+      },
       { limit: batchSize },
     )
     .toArray();
