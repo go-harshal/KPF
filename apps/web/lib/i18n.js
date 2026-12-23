@@ -3276,8 +3276,7 @@ export const messages = {
     pub_deleteApp:
       'In the app, open Account, then "Privacy and my data", and choose "Delete my account". We check the request and tell you the result.',
     pub_deleteEmail: 'You can also ask by email from the address of your account:',
-    pub_deleteKept:
-      'Records that the law requires us to keep, such as tax and payment records, are kept for as long as the law requires.',
+    pub_deleteKept: 'Records that the law requires us to keep, such as tax and payment records, are kept for as long as the law requires.',
     pub_err_network: 'No connection. Check your internet and try again.',
     pub_err_slow: 'Too many attempts. Wait a few minutes and try again.',
     pub_err_dead: 'This link has expired or was already used. Ask for a new one.',
