@@ -116,6 +116,9 @@ const ours = new Set([...log.matchAll(new RegExp(`Start proc (\\d+):${APP.replac
 const isOurs = (line) => ours.size === 0 || ours.has(line.trim().split(/\s+/)[2]);
 const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|Fatal signal|E ReactNativeJS/.test(line) && isOurs(line));
 if (crashes.length) console.log(crashes.slice(0, 40).join('\n'));
+// the lines of the crash report that say what failed and where, printed here because the log file cannot always be fetched
+const report = log.split('\n').filter((line) => / E (AndroidRuntime|libc|DEBUG|ReactNativeJS|ReactNative|SoLoader)\s*:/.test(line) && isOurs(line));
+if (failure || crashes.length) console.log(report.slice(0, 80).join('\n'));
 if (failure) console.log(String(failure));
 if (failure || crashes.some((line) => /FATAL EXCEPTION|Fatal signal/.test(line))) process.exit(1);
 console.log('the app installed, opened and showed every screen tried');
