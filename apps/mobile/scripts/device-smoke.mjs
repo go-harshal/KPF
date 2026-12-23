@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const APP = 'com.kunalpoultryfarms.customer';
+const FRESH_STARTS = 15;
 const [apk, out] = process.argv.slice(2);
 if (!apk || !out) throw new Error('usage: device-smoke.mjs <apk> <screenshot folder>');
 mkdirSync(out, { recursive: true });
@@ -61,6 +62,7 @@ const open = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity
 
 async function journey() {
   adb('install', '-r', apk);
+  adb('logcat', '-G', '16M'); // room for the whole run, so that a crash report is not pushed out
   adb('logcat', '-c');
   open();
   await find('welcome-sign-in');
@@ -94,6 +96,13 @@ async function journey() {
   open();
   await find('साइन');
   shot('7-reopened');
+  // A first start is where an app most often dies, and one that dies only now and then would pass a single try.
+  for (let start = 1; start <= FRESH_STARTS; start += 1) {
+    adb('shell', 'pm', 'clear', APP);
+    open();
+    await find('welcome-sign-in');
+  }
+  console.log(`started ${FRESH_STARTS} more times with its data cleared`);
 }
 
 let failure = null;
