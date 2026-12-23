@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.98
+  version: 1.1.0-draft.99
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.98:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.99:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -19539,6 +19539,72 @@ paths:
         SUPER_ADMIN: ALL
       x-required-roles:
         - SUPER_ADMIN
+  /admin/orders/{id}/collection-date:
+    put:
+      tags:
+        - Administration
+      operationId: put_admin_orders_id_collection_date
+      summary: Set or remove the collection date of an order
+      description: Records the day an approved, not yet collected order is to be collected. A date in the past, more than 365 days ahead or on a closed day is refused (422). 409 ORDER_NOT_SCHEDULABLE in any other status. The customer is told in the app. A change of the order by the customer removes the date.
+      responses:
+        "200":
+          description: Operation completed. Response contains only fields visible to the authenticated principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResourceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      security: *a1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCollectionDateRequest"
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+      x-permission-action: collection_date:update
+      x-record-scope: role-policy
+      x-audit-event:
+        name: collection_date.update
+        fields:
+          - actor
+          - target
+          - before
+          - after
+          - reason
+          - requestId
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: write
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
   /admin/reports/tickets:
     get:
       tags:
@@ -23848,6 +23914,10 @@ components:
         customerBusinessName:
           type: string
           description: The customer's business name. Sent only to staff (the staff order list and detail).
+        collectionDate:
+          type: string
+          format: date
+          description: The day the farm expects the order to be collected (India). Set by staff; absent until then.
         cashConfirmation:
           type: object
           required:
@@ -28861,6 +28931,22 @@ components:
           $ref: "#/components/schemas/ActionQueueResource"
         requestId:
           type: string
+      additionalProperties: false
+    OrderCollectionDateRequest:
+      type: object
+      required:
+        - expectedVersion
+        - date
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: YYYY-MM-DD, today or later and not a closed day; null removes it.
       additionalProperties: false
     TicketReportResource:
       type: object

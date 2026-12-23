@@ -366,3 +366,23 @@ test('a staff change that leaves a new total waiting tells the customer; one tha
   assert.equal(calls.length, 4);
   assert.deepEqual(calls[0], ['ORDER_STATUS_CHANGED', 'o9', { version: 4, statusKey: 'NEW_PRICE' }]);
 });
+
+test('a collection date set or removed by staff is told in the customer’s language', async () => {
+  const db = ready();
+  const notifier = createInAppNotifier({ db });
+  let answer = { data: { id: String(order._id), version: 4, collectionDate: '2027-01-05' } };
+  const none = async () => ({});
+  const names = (list) => Object.fromEntries(list.map((n) => [n, none]));
+  const w = withNotices({
+    orders: { ...names(['placeOrder', 'edit', 'approve', 'reject', 'staffMove']), setCollectionDate: async () => answer },
+    tickets: names(['escalate', 'reply', 'resolve', 'reopen']),
+    grievances: names(['acknowledge', 'escalate', 'resolve']),
+    notifier,
+  });
+  await w.orders.setCollectionDate({});
+  assert.match(db.data.notifications[0].body.en, /set for collection on 5 Jan 2027/);
+  assert.match(db.data.notifications[0].body.hi, /को पिकअप तय/);
+  answer = { data: { id: String(order._id), version: 5 } };
+  await w.orders.setCollectionDate({});
+  assert.match(db.data.notifications[1].body.en, /collection date removed/);
+});

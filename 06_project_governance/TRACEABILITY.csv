@@ -6,7 +6,7 @@ PRD-2.2,Intended business outcomes,PRD v2.0 §2.2,,,Information,Business outcome
 PRD-2.3,Measures,PRD v2.0 §2.3,,,Information,No numeric targets were supplied; the dashboard and sales reports give the figures.
 PRD-3,Business profile and operating context,PRD v2.0 §3,,,Information,Operating context.
 PRD-3.1,Farm and stock-location baseline,PRD v2.0 §3.1,,,Built,One central stock location; the physical farm and opening stock are for the owner to verify and load.
-PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). No advance-order window: orders carry no requested date; owner decision needed.
+PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). Staff set a collection date on an approved order (D-0323, P1-739). No advance-order window: customers ask for no date; owner decision needed.
 PRD-4,Release 1 scope,PRD v2.0 §4,,,Partial,See the rows below.
 PRD-4.1,Included,PRD v2.0 §4.1,,,Partial,"Online payment, invoices, refunds, and push, SMS and e-mail notification delivery are not built (credentials awaited)."
 PRD-4.2,Excluded from Release 1,PRD v2.0 §4.2,,,Built,The excluded items are not built.
@@ -55,7 +55,7 @@ PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Partial,"Cart, coupons, address, co
 PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Partial,Review and approval built; online payment is not switched on without credentials.
 PRD-12.3,Release 1 order statuses,PRD v2.0 §12.3,,,Built,Statuses.
 PRD-12.4,"Order edits, partial fulfilment and backorders",PRD v2.0 §12.4,,,Partial,Edits and partial fulfilment before payment; no backorder (D-0119).
-PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Partial,Pickup place and hours shown. Advance and same-day scheduling parameters are not built (see 3.2).
+PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Partial,Pickup place and hours shown. Staff set a collection date (D-0323); no advance-order window (see 3.2).
 PRD-13,"Payments, cash collection and refunds",PRD v2.0 §13,,,Partial,See the rows below.
 PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Blocked,Built and tested against a stand-in gateway only; needs Razorpay credentials.
 PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Blocked,Webhook verification and idempotency built; reconciliation and scheduled status checks are not.
@@ -576,3 +576,4 @@ OP-post_admin_books_id_entries,Add an entry to a statement,OpenAPI v1.1,apps/api
 OP-get_customers_me_statement,"All addresses together, own",OpenAPI v1.1,apps/api/src/handlers/ledger-handlers.js; apps/api/src/services/ledger-service.js,payments.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 OP-get_admin_customers_id_statement,"All addresses together, staff",OpenAPI v1.1,apps/api/src/handlers/ledger-handlers.js; apps/api/src/services/ledger-service.js,payments.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 REQ-stock-evidence,"Stock adjustments can carry photographs, and the Super Admin can require one",PRD 11.4; D-0313,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js; apps/web/components/StockEvidenceSetting.js,P1-719; P1-720,IMPLEMENTED,Hindi unreviewed
+OP-put_admin_orders_id_collection_date,Set or remove the collection date of an order,OpenAPI v1.1,apps/api/src/handlers/order-handlers.js,orders.integration.test.js,Built,"Added 2026-12-23 (D-0323); checked against the contract in the API tests."

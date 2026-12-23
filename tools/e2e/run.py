@@ -745,6 +745,12 @@ def approve_order(page, watch, state):
     # until the Super Admin saves the counter cash switch it answers 404, which the screen treats as "off"
     watch.problems = [p for p in watch.problems if '/admin/settings/COUNTER_CASH' not in p]
     expect_clean(page, watch, 'order approval')
+    # the farm sets the day to collect (PRD 3.2, D-0323)
+    form = page.locator('form[aria-labelledby=cd-h]')
+    form.locator('input[type=date]').fill((datetime.now(IST) + timedelta(days=2)).date().isoformat())
+    form.get_by_role('button', name='Set date').click()
+    page.wait_for_selector('form[aria-labelledby=cd-h] [role=status]:has-text("The collection date was set.")', timeout=15000)
+    expect_clean(page, watch, 'collection date set')
     page.screenshot(path='/tmp/e2e-order.png', full_page=True)
 
 def counter_cash(page, watch, state):

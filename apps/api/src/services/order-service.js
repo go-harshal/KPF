@@ -18,6 +18,7 @@ import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 import { contains, searchText } from './search-text.js';
 import { postSale } from './ledger-posting.js';
+import { indiaDay } from './ledger-service.js';
 
 export const QUOTE_TTL_MS = 15 * 60 * 1000;
 const QUOTE_KEEP_MS = 24 * 60 * 60 * 1000;
@@ -94,6 +95,7 @@ export function toOrderResource(o) {
     ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
     ...(o.approvedAt ? { approvedAt: iso(o.approvedAt) } : {}),
     ...(o.statusReason ? { statusReason: o.statusReason } : {}),
+    ...(o.collectionDate ? { collectionDate: o.collectionDate } : {}),
     ...(o.buyerGstin ? { buyerGstin: o.buyerGstin } : {}),
     ...(o.cashConfirmation
       ? { cashConfirmation: { id: String(o.cashConfirmation.id), amountPaise: Number(o.cashConfirmation.amountPaise) } }
@@ -1133,6 +1135,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
                 approvedAt: null,
                 approvalNotes: null,
                 statusReason: null,
+                collectionDate: null,
                 pendingPrice: null,
                 updatedAt: at,
               },
@@ -1381,6 +1384,53 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         },
         ctx,
       );
+    },
+
+    // The day the farm expects the order to be collected (PRD 3.2: the farm manages the schedule; the customer picks no slot).
+    async setCollectionDate({ id, body, actor, idempotencyKey, ip, requestId }) {
+      const idem = parseIdempotencyKey(idempotencyKey);
+      if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1)
+        throw validation([{ path: 'expectedVersion', message: 'VERSION_NOT_VALID' }]);
+      const _id = oidOf(id);
+      if (!_id) throw notFound();
+      const result = await executeIdempotent(
+        { client, db },
+        {
+          scope: `put_admin_orders_id_collection_date:${actor.id}:${id}`,
+          key: idem,
+          requestHash: requestHash({ operationId: 'put_admin_orders_id_collection_date', id, body }),
+        },
+        async (session) => {
+          const o = await orders.findOne({ _id }, { session });
+          if (!o) throw notFound();
+          if (!rules.COLLECTION_DATE_STATUSES.includes(o.status))
+            throw conflict('ORDER_NOT_SCHEDULABLE', 'A collection date can be set only on an approved order that is not yet collected.');
+          if (o.version !== body.expectedVersion) throw stale();
+          const at = clock();
+          const closures = await db.collection('settings').findOne({ key: 'FARM_CLOSURES' }, { session });
+          const checked = rules.checkCollectionDate(body.date, { today: indiaDay(at), closedDates: closures?.value.dates ?? [] });
+          if (!checked.ok) throw validation([{ path: checked.field, message: checked.reason }]);
+          if ((o.collectionDate ?? null) === checked.value) throw conflict('NOTHING_TO_CHANGE', 'The collection date is already this.');
+          const done = await orders.findOneAndUpdate(
+            { _id, version: o.version },
+            { $set: { collectionDate: checked.value, updatedAt: at }, $inc: { version: 1 } },
+            { session, returnDocument: 'after' },
+          );
+          if (!done) throw stale();
+          await audit(
+            'ORDER_COLLECTION_DATE_SET',
+            o,
+            { collectionDate: o.collectionDate ?? null, version: o.version },
+            { collectionDate: checked.value, version: done.version },
+            actor,
+            { ip, requestId },
+            session,
+          );
+          return { status: 200, body: toOrderResource(done) };
+        },
+        { clock },
+      );
+      return { status: result.status, data: result.body, version: result.body.version };
     },
 
     async reject({ id, body, actor, idempotencyKey, ip, requestId }) {

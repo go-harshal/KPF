@@ -201,6 +201,10 @@ export default function OrderScreen({ navigation, route }) {
               {t(statusKey(order.status))}
             </AppText>
             <AppText testID="order-message">{t(message)}</AppText>
+            {/* the day the farm set for collection (YYYY-MM-DD, the same in both languages) */}
+            {order.collectionDate && !OVER.includes(order.status) ? (
+              <AppText testID="order-collect-on" style={styles.bold}>{`${t('od_collectOn')}: ${order.collectionDate}`}</AppText>
+            ) : null}
             {OVER.includes(order.status) ? null : <PickupInfo />}
             {order.statusReason ? <AppText variant="small" testID="order-reason">{`${t('od_reason')}: ${order.statusReason}`}</AppText> : null}
           </View>

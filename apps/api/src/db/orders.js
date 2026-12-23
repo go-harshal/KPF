@@ -164,6 +164,7 @@ export const ordersSpec = spec(
     approvedAt: nullable('date'),
     approvalNotes: nullable('string'),
     statusReason: nullable('string'),
+    collectionDate: nullable('string'),
     priceHash: nullable('string'),
     heldFrom: nullable('string'),
     pendingPrice: { oneOf: [{ bsonType: 'null' }, { bsonType: 'object' }] },

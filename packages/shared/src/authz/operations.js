@@ -519,6 +519,13 @@ export const OPERATIONS = Object.freeze({
     fn: 'orders',
     level: 'write',
   },
+  put_admin_orders_id_collection_date: {
+    m: 'PUT',
+    p: '/admin/orders/{id}/collection-date',
+    kind: 'management',
+    fn: 'orders',
+    level: 'write',
+  },
   post_admin_orders_id_collected: { m: 'POST', p: '/admin/orders/{id}/collected', kind: 'management', fn: 'orders', level: 'write' },
   post_admin_orders_id_complete: { m: 'POST', p: '/admin/orders/{id}/complete', kind: 'management', fn: 'orders', level: 'write' },
   get_admin_orders: { m: 'GET', p: '/admin/orders', kind: 'management', fn: 'orders', level: 'read' },

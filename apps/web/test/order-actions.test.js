@@ -8,6 +8,8 @@ import {
   unitChoices,
   failureKey,
   isUnpaid,
+  canSchedule,
+  collectionDay,
   orderActions,
   startQuantities,
   transitionBody,
@@ -128,4 +130,13 @@ test('partial fulfilment: only lower quantities, never zero, with a consent refe
   assert.deepEqual(checkPartial(o, { p1: '2', 'p2:v1': '10' }, 'r').problems, [{ code: 'NOTHING_CHANGED', line: 0 }]);
   assert.deepEqual(checkPartial(o, { p1: '1', 'p2:v1': '10' }, '  ').problems, [{ code: 'CONSENT_REFERENCE_LENGTH', line: 0 }]);
   assert.equal(checkPartial(o, { p1: '1', 'p2:v1': '10' }, 'x'.repeat(201)).problems[0].code, 'CONSENT_REFERENCE_LENGTH');
+});
+
+test('a collection date can be set on an approved order that is not yet collected, by someone who may write orders', () => {
+  for (const s of ['CONFIRMED', 'PAYMENT_PENDING', 'PROCESSING', 'ON_HOLD', 'STOCK_EXCEPTION', 'READY_FOR_PICKUP'])
+    assert.equal(canSchedule(order(s), true), true, s);
+  for (const s of ['PENDING_APPROVAL', 'COLLECTED', 'COMPLETED', 'REJECTED', 'CANCELLED'])
+    assert.equal(canSchedule(order(s), true), false, s);
+  assert.equal(canSchedule(order('CONFIRMED'), false), false);
+  assert.match(collectionDay('2027-01-05', 'en'), /5 Jan 2027/);
 });

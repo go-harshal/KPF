@@ -10,7 +10,7 @@ Source of truth: `packages/shared/src/authz/policy.js` (who may do what) and `op
 - The engine decides role, scope, state conditions, self-approval, MFA, step-up and customer ownership. It does not load records, validate bodies, or write audit events; the handlers must pass trusted, server-loaded facts into it.
 - Nothing here is wired into an HTTP server yet. No endpoint exists.
 
-Operations by kind: public 24, self 11, customer 56, management 190, deprecated 1, handoff 4. Policy grants by basis: PRD 58, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
+Operations by kind: public 24, self 11, customer 56, management 191, deprecated 1, handoff 4. Policy grants by basis: PRD 58, OWNER 28, PRD-INTERPRETED 7, INFERRED 6.
 
 ## 2. Policy table
 
@@ -429,6 +429,7 @@ These are not stated in the PRD as written. INFERRED = added because the operati
 | post_admin_orders_id_set_actual_quantity | management | actualWeight.write | SA |  |
 | post_admin_orders_id_partial_fulfilment | management | orders.write | SA GM |  |
 | post_admin_orders_id_ready_for_pickup | management | orders.write | SA GM |  |
+| put_admin_orders_id_collection_date | management | orders.write | SA GM |  |
 | post_admin_orders_id_collected | management | orders.write | SA GM |  |
 | post_admin_orders_id_complete | management | orders.write | SA GM |  |
 | get_admin_orders | management | orders.read | SA GM AM MK |  |

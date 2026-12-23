@@ -1411,3 +1411,13 @@ place at a time, lowest level first.
 **For the owner.** Keep the passphrase away from the server, and move the files off the server: both are yours to set up.
 
 **Not covered.** No off-server upload (depends on the storage you choose). The nightly run is not monitored; read the log or check the folder.
+
+## D-0323 — Staff set the collection date of an order (2026-12-23)
+
+**Found.** PRD 1 says same-day orders are permitted with the schedule assigned by Kunal Poultry Farms, and PRD 3.2 says the farm manages the schedule internally and customers pick no time slot. No field on an order recorded that schedule, so a customer could not be told when to come.
+
+**Decision (mine).** Super Admin and General Manager may set or remove a collection date on an approved order that is not yet collected. It must be today or later, within 365 days (a guard against a mistyped year, not a business rule) and not a closed day. The customer sees it in the app and gets the existing "order status changed" notice. It is removed when the customer changes the order. It is a day only, never a time.
+
+**Not decided.** Whether customers may ask for a date in advance (the "advance-order window" of PRD 3.2 and 12.5) is left to the owner.
+
+**Wording.** The new Hindi strings are unreviewed.

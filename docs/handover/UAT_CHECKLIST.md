@@ -39,5 +39,6 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 30 | Ask for a stock adjustment with a photograph; switch "require a photograph" on and try without one | the approver sees the photograph; without one it is refused | |
 | 31 | Open the Grievances and Privacy requests pages after a customer raises each | both appear with their dates | |
 | 32 | Make the offer from a customer's page and check it in that customer's cart | the discount applies for that customer only | |
+| 33 | Approve an order, set its collection date in the portal, then open the order in the app | the app shows the date and a notice arrives | |
 
 Sign-off: name, role, date. Outstanding failures and who accepted them:

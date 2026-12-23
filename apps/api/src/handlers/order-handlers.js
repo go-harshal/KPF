@@ -71,6 +71,10 @@ export function createOrderHandlers({ orders }) {
     post_orders_id_cancel: { ...owned, handle: async (ctx) => withEtag(await orders.cancel(common(ctx))) },
     post_orders_id_collected: { ...owned, handle: async (ctx) => withEtag(await orders.collect(common(ctx))) },
     post_orders_id_price_acceptance: { ...owned, handle: async (ctx) => withEtag(await orders.acceptPrice(common(ctx))) },
+    put_admin_orders_id_collection_date: {
+      ...staffRecord,
+      handle: async (ctx) => withEtag(await orders.setCollectionDate({ ...common(ctx), actor: actorOf(ctx.user) })),
+    },
     get_admin_orders: {
       handle: async ({ req, decision }) => ({
         status: 200,

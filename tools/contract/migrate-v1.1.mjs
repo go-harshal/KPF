@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.98';
+d.info.version = '1.1.0-draft.99';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -3391,6 +3391,38 @@ const IDEM =
 const SELF_APPROVE_FALSE = /(approve|override_approve|reconcile|process)/;
 let nIdem = 0,
   nAudit = 0;
+// ---------------------------------------------------------------- draft.99: collection date on an order (PRD 3.2; D-0323)
+S.OrderResource.properties.collectionDate = {
+  type: 'string',
+  format: 'date',
+  description: 'The day the farm expects the order to be collected (India). Set by staff; absent until then.',
+};
+defs({
+  OrderCollectionDateRequest: {
+    type: 'object',
+    required: ['expectedVersion', 'date'],
+    properties: {
+      expectedVersion: { type: 'integer', minimum: 1 },
+      date: { type: ['string', 'null'], format: 'date', description: 'YYYY-MM-DD, today or later and not a closed day; null removes it.' },
+    },
+    additionalProperties: false,
+  },
+});
+add({
+  method: 'put',
+  path: '/admin/orders/{id}/collection-date',
+  id: 'put_admin_orders_id_collection_date',
+  tag: 'Administration',
+  summary: 'Set or remove the collection date of an order',
+  desc: 'Records the day an approved, not yet collected order is to be collected. A date in the past, more than 365 days ahead or on a closed day is refused (422). 409 ORDER_NOT_SCHEDULABLE in any other status. The customer is told in the app. A change of the order by the customer removes the date.',
+  sec: 'admin',
+  req: 'OrderCollectionDateRequest',
+  res: 'OrderResource',
+  params: ['id'],
+  q: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+  roles: SAGM,
+});
+note('N90 draft.99: PUT /admin/orders/{id}/collection-date and Order.collectionDate (D-0323)');
 for (const [path, item] of Object.entries(d.paths))
   for (const m of METHODS) {
     const op = item[m];
@@ -4826,7 +4858,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.98:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.99:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

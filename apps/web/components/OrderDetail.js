@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, formatWhen } from '../lib/api-client.js';
 import { formatPaise } from '../lib/format.js';
 import { messages } from '../lib/i18n.js';
+import CollectionDate from './CollectionDate.js';
+import { collectionDay } from '../lib/order-actions.js';
 import OrderActions from './OrderActions.js';
 import OrderCash from './OrderCash.js';
 
@@ -128,6 +130,7 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
             {fact(t.ord_pin, order.pinCode ?? '-')}
             {fact(t.ordl_payment, order.paymentStatus ? (t[`pay_${order.paymentStatus}`] ?? order.paymentStatus) : '-')}
             {fact(t.ord_placed, formatWhen(order.createdAt, lang))}
+            {order.collectionDate && fact(t.cd_title, collectionDay(order.collectionDate, lang))}
             {order.approvedAt &&
               fact(t.od_approved, `${formatWhen(order.approvedAt, lang)}${order.approvedBy ? ` - ${order.approvedBy.displayName}` : ''}`)}
             {order.couponCodes?.length > 0 && fact(t.od_coupons, order.couponCodes.join(', '))}
@@ -227,6 +230,8 @@ export default function OrderDetail({ lang, id, canDecide = false, canWrite = fa
           </p>
 
           <OrderCash lang={lang} order={order} canCash={canCash} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />
+
+          <CollectionDate lang={lang} order={order} canWrite={canWrite} onChanged={(next) => setOrder((prev) => ({ ...prev, ...next }))} />
 
           <OrderActions
             lang={lang}

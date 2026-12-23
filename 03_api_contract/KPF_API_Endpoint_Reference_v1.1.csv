@@ -264,6 +264,7 @@ POST,/admin/tickets/{id}/messages,post_admin_tickets_id_messages,Support,Reply t
 GET,/admin/dashboard/trend,get_admin_dashboard_trend,Dashboard,Daily orders and sales for the dashboard chart,,DashboardTrendResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/dashboard/action-queue,get_admin_dashboard_action_queue,Dashboard,Work waiting for a decision,,ActionQueueResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/admin/exports/{id}/download,get_admin_exports_id_download,Exports,Download an export file,,,Admin session cookie,SUPER_ADMIN
+PUT,/admin/orders/{id}/collection-date,put_admin_orders_id_collection_date,Administration,Set or remove the collection date of an order,OrderCollectionDateRequest,OrderResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"
 GET,/admin/reports/tickets,get_admin_reports_tickets,Reports,Support ticket report,,TicketReportResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER"
 POST,/admin/customers/{id}/delete,post_admin_customers_id_delete,Administration,Delete a customer account permanently,AdminDeleteRequest,DeletedUserResourceEnvelope,Admin session cookie,SUPER_ADMIN
 GET,/admin/users/{id}/permissions,get_admin_users_id_permissions,User administration,Restrictions on a staff member,,UserPermissionsEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER"

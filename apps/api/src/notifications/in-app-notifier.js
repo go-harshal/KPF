@@ -36,6 +36,12 @@ export const STATUS_WORDS = Object.freeze({
 // A date for {{expiryDate}} in the customer's language, in Indian time.
 const dateText = (d, lang) =>
   new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(d));
+// The words for {{status}} when the farm sets or removes a collection day. Unreviewed drafts, like STATUS_WORDS.
+export function collectionText(date, lang) {
+  if (!date) return lang === 'hi' ? 'पिकअप की तारीख हटाई गई' : 'collection date removed';
+  const day = dateText(`${date}T00:00:00+05:30`, lang);
+  return lang === 'hi' ? `${day} को पिकअप तय` : `set for collection on ${day}`;
+}
 const word = (key, lang) =>
   STATUS_WORDS[key]?.[lang] ??
   String(key ?? '')
@@ -297,7 +303,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
     },
 
     /** `statusKey` names the words for {{status}} (see STATUS_WORDS); defaults to the order's own status. */
-    async order(event, id, { version, statusKey } = {}) {
+    async order(event, id, { version, statusKey, statusText } = {}) {
       const _id = oid(id);
       const o = _id
         ? await db
@@ -311,7 +317,11 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         link: LINK.order(String(_id)),
         subjectId: String(_id),
         version: version ?? o.version,
-        details: (lang) => ({ orderNumber: o.orderNumber, amount: rupees(o.totalPaise), status: word(statusKey ?? o.status, lang) }),
+        details: (lang) => ({
+          orderNumber: o.orderNumber,
+          amount: rupees(o.totalPaise),
+          status: statusText ? statusText(lang) : word(statusKey ?? o.status, lang),
+        }),
       });
     },
 
@@ -445,6 +455,18 @@ export function withNotices({
         // a customer's edit sends the order back to review (owner ruling): staff are told again
         if (dataOf(r)?.status === 'PENDING_APPROVAL') await notifier.orderAwaitingReview(dataOf(r)?.id, { version: dataOf(r)?.version });
       }),
+      // the date the farm set, in the same "order is now ..." notice
+      ...(orders.setCollectionDate
+        ? {
+            setCollectionDate: after(orders, 'setCollectionDate', (r) => {
+              const date = dataOf(r)?.collectionDate;
+              return notifier.order('ORDER_STATUS_CHANGED', dataOf(r)?.id, {
+                version: dataOf(r)?.version,
+                statusText: (lang) => collectionText(date, lang),
+              });
+            }),
+          }
+        : {}),
       approve: after(orders, 'approve', (r) => notifier.order('ORDER_APPROVED', dataOf(r)?.id, { version: dataOf(r)?.version })),
       reject: after(orders, 'reject', (r) => notifier.order('ORDER_REJECTED', dataOf(r)?.id, { version: dataOf(r)?.version })),
       staffMove: after(orders, 'staffMove', (r, rule) =>

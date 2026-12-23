@@ -58,6 +58,7 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
     discountPaise: st.orders[0].discountPaise, gstIncludedPaise: st.orders[0].gstIncludedPaise, totalPaise: st.orders[0].totalPaise, currency: 'INR',
     ...(st.quoteGstin ? { buyerGstin: st.quoteGstin } : {}), createdAt: '2026-12-18T09:25:00.000Z', ...(st.pending && st.orderStatus === 'CONFIRMED' ? { pendingPrice: st.pending } : {}), ...(st.orderStatus === 'CONFIRMED' || st.orderStatus === 'PAYMENT_PENDING' ? { approvedAt: '2026-12-18T09:43:00.000Z' } : {}),
     ...(st.orderStatus === 'REJECTED' ? { statusReason: 'Out of season' } : {}), ...(st.cancelled ? { statusReason: st.cancelled.reason } : {}), version: 4,
+    ...(st.collectOn ? { collectionDate: st.collectOn } : {}),
   });
   const routes = {
     'POST /auth/refresh': session,
@@ -441,10 +442,12 @@ test('statuses the app cannot act on say so honestly; a rejection shows its reas
   await press(renderer, 'checkout-confirm');
   await press(renderer, 'checkout-place');
   st.orderStatus = 'CONFIRMED';
+  st.collectOn = '2027-01-05'; // the day the farm set
   await press(renderer, 'placed-view');
   expect(byTestId(renderer, 'order-step-CONFIRMED')[0].props.accessibilityLabel).toBe('Approved. Now');
   expect(byTestId(renderer, 'order-step-PENDING_APPROVAL')[0].props.accessibilityLabel).toBe('Placed. Done');
   expect(textOf(renderer)).toContain('2026-12-18');
+  expect(textOf(renderer)).toContain('Collect on: 2027-01-05');
   st.orderStatus = 'PAYMENT_PENDING';
   await press(renderer, 'order-back');
   await press(renderer, 'placed-view');
@@ -453,6 +456,7 @@ test('statuses the app cannot act on say so honestly; a rejection shows its reas
   await press(renderer, 'order-back');
   await press(renderer, 'placed-view');
   expect(textOf(renderer)).toContain('Reason: Out of season');
+  expect(textOf(renderer)).not.toContain('Collect on'); // an order that is over shows no collection date
   expect(byTestId(renderer, 'order-steps')).toHaveLength(0);
 });
 

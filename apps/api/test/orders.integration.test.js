@@ -636,6 +636,58 @@ describe('cart and orders on a real replica set', { skip: URI ? false : 'MONGODB
     });
   });
 
+  describe('the collection date the farm sets (PRD 3.2, D-0323)', () => {
+    const day = (offset) => new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
+    const setDate = (token, o, date, headers = idem()) =>
+      call('PUT', `/admin/orders/${o.id}/collection-date`, { token, body: { expectedVersion: o.version, date }, headers });
+
+    test('set and removed by Super Admin or General Manager on an approved order; bad and closed days are refused', async () => {
+      const who = await customer({ types: ['TRADER'] });
+      const placed = await newOrder(who);
+      const early = await setDate(as('SUPER_ADMIN'), placed, day(2));
+      assert.equal(early.status, 409);
+      assert.equal(early.json.code, 'ORDER_NOT_SCHEDULABLE');
+      const o = (await approve(as('SUPER_ADMIN'), placed)).json.data;
+      for (const role of ['ASSISTANT_MANAGER', 'MARKETING']) assert.equal((await setDate(as(role), o, day(2))).status, 403, role);
+      assert.equal((await setDate(who.token, o, day(2))).status, 403, 'a customer cannot set it');
+      await ctx.db
+        .collection('settings')
+        .insertOne({ key: 'FARM_CLOSURES', value: { dates: [day(3)] }, version: 1, createdAt: new Date(), updatedAt: new Date() });
+      for (const [bad, reason] of [
+        [day(-1), 'DATE_IN_PAST'],
+        [day(400), 'DATE_TOO_FAR'],
+        [day(3), 'DATE_CLOSED'],
+      ]) {
+        const r = await setDate(as('SUPER_ADMIN'), o, bad);
+        assert.equal(r.status, 422, `${bad} ${JSON.stringify(r.json)}`);
+        assert.equal(r.json.meta.errors[0].message, reason, bad);
+      }
+      await ctx.db.collection('settings').deleteOne({ key: 'FARM_CLOSURES' });
+      assert.equal((await setDate(as('SUPER_ADMIN'), o, '2027-02-30')).status, 422, 'not a real day');
+      assert.equal((await setDate(as('SUPER_ADMIN'), { ...o, version: 9 }, day(2))).status, 412);
+      const h = idem();
+      const set = await setDate(as('GENERAL_MANAGER'), o, day(2), h);
+      assert.equal(set.status, 200, JSON.stringify(set.json));
+      assert.equal(set.json.data.collectionDate, day(2));
+      assert.equal(set.json.data.status, 'PAYMENT_PENDING', 'the status does not change');
+      assert.equal((await setDate(as('GENERAL_MANAGER'), o, day(2), h)).json.data.version, set.json.data.version, 'a retry');
+      assert.equal((await setDate(as('SUPER_ADMIN'), set.json.data, day(2))).json.code, 'NOTHING_TO_CHANGE');
+      assert.equal((await call('GET', `/orders/${o.id}`, { token: who.token })).json.data.collectionDate, day(2));
+      const gone = await setDate(as('SUPER_ADMIN'), set.json.data, null);
+      assert.equal(gone.status, 200, JSON.stringify(gone.json));
+      assert.equal(gone.json.data.collectionDate, undefined);
+      assert.equal(await ctx.db.collection('auditEvents').countDocuments({ action: 'ORDER_COLLECTION_DATE_SET', targetId: o.id }), 2);
+      const again = await setDate(as('SUPER_ADMIN'), gone.json.data, day(5));
+      const edited = await call('PATCH', `/orders/${o.id}`, {
+        token: who.token,
+        body: basket(who, { expectedVersion: again.json.data.version, lines: [{ productId: eggs, quantity: '20', unitCode: 'PCSO' }] }),
+        headers: idem(),
+      });
+      assert.equal(edited.status, 200, JSON.stringify(edited.json));
+      assert.equal(edited.json.data.collectionDate, undefined, 'a changed order goes back to review without the date');
+    });
+  });
+
   describe('a product that is shown but cannot be ordered (PRD 8.2, D-0297)', () => {
     const setOrderable = async (orderable) => {
       const now = (await call('GET', `/admin/catalogue/products/${eggs}`, { token: T() })).json.data;

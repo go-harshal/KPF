@@ -18,6 +18,30 @@ export const ORDER_STATUSES = Object.freeze([
   'REJECTED',
   'CANCELLED',
 ]);
+// The farm manages the collection schedule (PRD 3.2, "Same-day orders"): staff may record the day an approved order is to be
+// collected. It can be set while the order is approved and not yet collected.
+export const COLLECTION_DATE_STATUSES = Object.freeze([
+  'CONFIRMED',
+  'PAYMENT_PENDING',
+  'PROCESSING',
+  'ON_HOLD',
+  'STOCK_EXCEPTION',
+  'READY_FOR_PICKUP',
+]);
+// Only a guard against a mistyped year; not a business rule.
+export const MAX_COLLECTION_DAYS = 365;
+
+/** A collection day as YYYY-MM-DD (India), or null to take it away. `today` is the India date; closed days are refused. */
+export function checkCollectionDate(value, { today, closedDates = [] }) {
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return bad('date', 'DATE_NOT_VALID');
+  const at = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== value) return bad('date', 'DATE_NOT_VALID');
+  if (value < today) return bad('date', 'DATE_IN_PAST');
+  if (at.getTime() - new Date(`${today}T00:00:00Z`).getTime() > MAX_COLLECTION_DAYS * 86_400_000) return bad('date', 'DATE_TOO_FAR');
+  if (closedDates.includes(value)) return bad('date', 'DATE_CLOSED');
+  return { ok: true, value };
+}
 // A customer may cancel only before payment (PRD 12.1).
 export const CUSTOMER_CANCELLABLE = Object.freeze(['PENDING_APPROVAL', 'CONFIRMED', 'PAYMENT_PENDING']);
 export const CUSTOMER_TYPE_LIST = CUSTOMER_TYPES;

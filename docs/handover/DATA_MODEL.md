@@ -776,6 +776,7 @@ Orders with their frozen prices and status history.
 | approvedAt | date or null |  |
 | approvalNotes | string or null |  |
 | statusReason | string or null |  |
+| collectionDate | string or null |  |
 | priceHash | string or null |  |
 | heldFrom | string or null |  |
 | pendingPrice | null or object |  |

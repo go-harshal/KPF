@@ -5,6 +5,15 @@ const PATH = { ready_for_pickup: 'ready-for-pickup' };
 /** Actions that need a reason typed by the person (3 to 500 characters); the others take an optional note. */
 const NEEDS_REASON = ['hold', 'cancel', 'reprice'];
 
+// The statuses the API lets a collection date be set in (approved and not yet collected).
+const SCHEDULABLE = ['CONFIRMED', 'PAYMENT_PENDING', 'PROCESSING', 'ON_HOLD', 'STOCK_EXCEPTION', 'READY_FOR_PICKUP'];
+export const canSchedule = (order, canWrite) => Boolean(canWrite && order && SCHEDULABLE.includes(order.status));
+/** "2027-01-05" as a date in the person's language. */
+export const collectionDay = (date, lang) =>
+  new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+
 export const actionPath = (kind) => PATH[kind] ?? kind;
 export const needsReason = (kind) => NEEDS_REASON.includes(kind);
 export const isUnpaid = (order) => PAYMENT_NOT_PAID.includes(order?.paymentStatus);
