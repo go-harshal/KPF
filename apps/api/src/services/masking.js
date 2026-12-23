@@ -29,6 +29,13 @@ const KEYS = Object.freeze({
   ADDRESS: ['addressLine1', 'addressLine2', 'landmark'],
 });
 
+/** A copy of a stored invoice with the chosen kinds of the buyer's detail masked, for the PDF drawn for that role (D-0346). */
+export function maskRecipient(invoice, fields) {
+  const r = invoice.recipient;
+  const hide = (field, value) => (fields.includes(field) && value ? HIDDEN : value);
+  return { ...invoice, recipient: { ...r, address: hide('ADDRESS', r.address), gstin: hide('GSTIN', r.gstin) } };
+}
+
 /** A copy of `body` with the chosen kinds of detail masked. Anything that is not a plain object or a list is left as it is. */
 export function maskBody(body, fields) {
   const byKey = new Map(fields.flatMap((f) => (KEYS[f] ?? []).map((k) => [k, MASKERS[f]])));

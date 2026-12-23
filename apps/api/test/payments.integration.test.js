@@ -1983,6 +1983,14 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         assert.equal((await file(`/invoices/${new ObjectId()}/download`, cust.token)).status, 404);
         assert.equal((await file(`/admin/orders/${first.order.id}/invoice`, as('GENERAL_MANAGER'))).status, 200);
         assert.equal((await file(`/admin/orders/${first.order.id}/invoice`, as('MARKETING'))).status, 403, 'not their customer');
+        // P1-790: what an Assistant Manager may not see is not on the PDF drawn for them either
+        const pdfFor = async (role) => (await file(`/admin/orders/${first.order.id}/invoice`, as(role))).body;
+        const settings = ctx.db.collection('settings');
+        assert.deepEqual(await pdfFor('ASSISTANT_MANAGER'), await pdfFor('GENERAL_MANAGER'));
+        const mask = await call('PATCH', '/admin/settings/AM_MASKING', { token: T(), body: { value: { fields: ['ADDRESS'] } } });
+        assert.equal(mask.status, 200, JSON.stringify(mask.json));
+        assert.notDeepEqual(await pdfFor('ASSISTANT_MANAGER'), await pdfFor('GENERAL_MANAGER'));
+        await settings.deleteOne({ key: 'AM_MASKING' });
         // the details may change later; an issued invoice does not
         assert.equal((await saveProfile({ ...PROFILE, legalName: 'Renamed (not real)' })).status, 200);
         assert.equal((await invoiceOf(first.order.id)).supplier.legalName, 'Test Supplier (not real)');

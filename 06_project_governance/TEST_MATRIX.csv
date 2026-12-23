@@ -839,3 +839,4 @@ P1-786,D-0342,Notifications,"The customer is told of each processed refund with 
 P1-787,D-0343; D-0344,Dashboard,"Money received, refunded, fees, invoiced and waiting amounts are shown to managers and not to Marketing, and the sales report carries the same money",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js
 P1-788,D-0345,Ledgers,"The Razorpay statement adds online payments, takes off each fee and refund and a hand-entered payout",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js
 P1-789,PRD-23.3,Mobile,The app comes back after a font size change and after being closed in the background,waiting for its build run,device,NOT RUN,apps/mobile/scripts/device-smoke.mjs
+P1-790,D-0346,Invoices,An invoice PDF drawn for an Assistant Manager does not show details masked from that role,waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js

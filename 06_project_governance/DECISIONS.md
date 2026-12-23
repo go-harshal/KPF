@@ -1601,3 +1601,7 @@ PRD 14.1 lists Razorpay clearing; PRD 14.2 wants gateway fees as their own recor
 - Online payments (in), processed refunds (out) and the fee reported with each payment (out, tax included) are read from the records that already exist. Nothing is copied, so they cannot be entered twice or drift.
 - A payout to the bank is entered by hand on this statement and on the bank statement. Settlements are **not** read from Razorpay.
 - If Razorpay returns or adds a fee (for example on a refund), it is corrected with a hand entry. Check the statement against Razorpay's settlement report before relying on it.
+
+## D-0346 (2026-12-23) Masked details stay masked on the invoice PDF
+
+D-0259 hides chosen details from an Assistant Manager in every management response, but it works on the data the API returns, not on a drawn PDF: the invoice download showed the buyer's address and GSTIN. The PDF drawn for that role now shows `***` for the ones hidden. The customer's own copy and other roles are unchanged.

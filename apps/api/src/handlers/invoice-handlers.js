@@ -17,7 +17,8 @@ function sendPdf(res, file) {
     .end(file.buffer);
 }
 
-export function createInvoiceHandlers({ invoices, orders }) {
+// A PDF is not a JSON response, so the masking applied to those has to be asked for here (D-0259, D-0346).
+export function createInvoiceHandlers({ invoices, orders, hiddenFrom }) {
   const owned = {
     load: async (req, principal) => {
       if (principal.kind !== 'customer') return {};
@@ -51,10 +52,15 @@ export function createInvoiceHandlers({ invoices, orders }) {
         if (principal.kind !== 'management' || principal.role !== 'MARKETING') return {};
         return (await orders.scopeRecordOf(req.params.id)) ?? notFoundRecord(req.params.id);
       },
-      handle: async ({ req, res, decision }) =>
+      handle: async ({ req, res, user, decision }) =>
         sendPdf(
           res,
-          await invoices.downloadForOrder({ orderId: req.params.id, language: req.query.language, scope: decision.filter ?? null }),
+          await invoices.downloadForOrder({
+            orderId: req.params.id,
+            language: req.query.language,
+            scope: decision.filter ?? null,
+            hidden: await hiddenFrom({ role: user.managementRole }),
+          }),
         ),
     },
   };

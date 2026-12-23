@@ -13,6 +13,7 @@ import { COUNTERS, ORDERS } from '../db/orders.js';
 import { runInTransaction } from '../db/transaction.js';
 import { renderInvoicePdf } from './invoice-pdf.js';
 import { marketingQuery } from './order-service.js';
+import { maskRecipient } from './masking.js';
 
 export const PAID_FOR_INVOICE = ['CAPTURED', 'PARTIALLY_REFUNDED'];
 // An invoice is for goods that are going to be handed over: not for a cancelled order, nor while its stock is short.
@@ -233,12 +234,12 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     },
 
     /** The same file for staff at the farm counter, found by order. */
-    async downloadForOrder({ orderId, language, scope = null }) {
+    async downloadForOrder({ orderId, language, scope = null, hidden = [] }) {
       const _id = oidOf(orderId);
       const order = _id ? await orders.findOne({ $and: [{ _id }, marketingQuery(scope)] }, { projection: { _id: 1 } }) : null;
       const doc = order ? await ensureForOrder(order._id) : null;
       if (!doc) throw notFound();
-      return fileOf(doc, language);
+      return fileOf(hidden.length ? maskRecipient(doc, hidden) : doc, language);
     },
 
     /** The worker's catch-up: paid orders still without an invoice, oldest first. */

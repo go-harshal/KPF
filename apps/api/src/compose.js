@@ -331,7 +331,7 @@ export function buildApp({
     ...createInventoryHandlers({ inventory }),
     ...createOrderHandlers({ orders }),
     ...createPaymentHandlers({ payments, orders }),
-    ...createInvoiceHandlers({ invoices, orders }),
+    ...createInvoiceHandlers({ invoices, orders, hiddenFrom }),
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),
     ...createAdHandlers({ adService }),
