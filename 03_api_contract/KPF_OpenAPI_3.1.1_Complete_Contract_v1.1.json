@@ -2,9 +2,9 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Kunal Poultry Farms – Complete Platform API",
-    "version": "1.1.0-draft.106",
+    "version": "1.1.0-draft.107",
     "summary": "Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.",
-    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.106:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
+    "description": "The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.\n\n**Business rules:** fixed customer type enum; email verification; no mobile OTP or OTP login; management MFA; customer pickup; one central stock location; no inventory reservation; no customer returns workflow; GST-inclusive product prices; no delivery or packing fees; payment only after order approval; stock issue only after verified payment; no credit terms; no supplier master. Actual domain is a placeholder and must be configured by the owner.\n\n**Security:** deny-by-default RBAC, object/field/geographic scope checks, CSRF for cookie-authenticated admin writes, Idempotency-Key for financial and non-repeatable writes, ETag/If-Match for mutable records, raw-body Razorpay webhook HMAC verification, append-only audit/payment/ledger/stock events, and generic problem responses. This specification must be linted and tested in CI; it does not by itself prove legal or security compliance.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Contract maturity:** This is the endpoint-level implementation contract for Release 1. Generic action bodies are deliberately restricted to reason/version/comment; domain actions use dedicated schemas. Response envelopes standardise request IDs and pagination. Implementations must define runtime validation, response DTOs and examples for each resource before sprint acceptance; OpenAPI schema validation is a CI gate.\n\nOpenAPI version: 3.1.1 selected for broad tooling interoperability. All success responses use resource-specific envelopes/pages, not untyped data blobs.\n\n**Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.\n\n**v1.1.0-draft.107:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions."
   },
   "servers": [
     {
@@ -13154,7 +13154,7 @@
         ],
         "operationId": "post_admin_cash_collections",
         "summary": "Create cash collection request against invoice",
-        "description": "Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request. Built so far: Super Admin counter cash only, naming orderId, for the order total, and only while the COUNTER_CASH setting is on (409 COUNTER_CASH_OFF). Needs a recent authenticator code. Cash collected by others needs invoices (501).",
+        "description": "Super Admin: counter cash for an approved, unpaid order (orderId; 409 COUNTER_CASH_OFF while switched off). Marketing: cash collected against an issued invoice (invoiceId required) for a customer they onboarded in an assigned PIN. The amount is the order total. The customer then confirms it in the app; Marketing cash then waits for approval.",
         "responses": {
           "201": {
             "description": "Created.",
@@ -13534,7 +13534,7 @@
         ],
         "operationId": "post_admin_cash_collections_id_approve",
         "summary": "Approve exact amount, no edit",
-        "description": "Approve exact amount, no edit. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it.",
+        "description": "General Manager or Super Admin, never the collector or the corrector. PENDING_APPROVAL only; the amount cannot be changed. The order is then paid and its stock taken. 412 on a stale version.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -13673,7 +13673,7 @@
         ],
         "operationId": "post_admin_cash_collections_id_reject",
         "summary": "Reject with mandatory reason",
-        "description": "Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.",
+        "description": "Rejects an entry waiting for approval or in dispute, with a reason; the order waits for payment again. 409 CASH_STATUS_NOT_ALLOWED.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -21623,6 +21623,9 @@
           "STOCK_EVIDENCE": [
             "inventory"
           ],
+          "CASH_EVIDENCE": [
+            "cashCollection"
+          ],
           "INVOICE": [
             "invoices"
           ]
@@ -21765,6 +21768,9 @@
             ],
             "STOCK_EVIDENCE": [
               "inventory"
+            ],
+            "CASH_EVIDENCE": [
+              "cashCollection"
             ],
             "INVOICE": [
               "invoices"
@@ -21920,6 +21926,9 @@
             ],
             "STOCK_EVIDENCE": [
               "inventory"
+            ],
+            "CASH_EVIDENCE": [
+              "cashCollection"
             ],
             "INVOICE": [
               "invoices"
@@ -25091,7 +25100,7 @@
         ],
         "operationId": "post_admin_cash_collections_id_reverse",
         "summary": "Reverse an approved cash collection",
-        "description": "Posts an immutable reversing ledger entry; never deletes the original.",
+        "description": "Posts an immutable reversing ledger entry; never deletes the original. APPROVED only. An order not yet handed over is put on hold; stock already taken is not put back.",
         "responses": {
           "200": {
             "description": "Operation completed. Response contains only fields visible to the authenticated principal.",
@@ -25699,6 +25708,9 @@
             ],
             "STOCK_EVIDENCE": [
               "inventory"
+            ],
+            "CASH_EVIDENCE": [
+              "cashCollection"
             ],
             "INVOICE": [
               "invoices"
@@ -32715,6 +32727,113 @@
           "ASSISTANT_MANAGER",
           "MARKETING"
         ]
+      },
+      "post": {
+        "tags": [
+          "Invoices"
+        ],
+        "operationId": "post_admin_orders_id_invoice",
+        "summary": "Issue the invoice for an order about to be paid in cash",
+        "description": "Marketing (own customers) and Super Admin. Issues the invoice of an approved, unpaid order so that cash can be collected against it (PRD 13.3); asking again returns the same invoice. The order can then no longer be changed; cancelling it cancels the invoice. 409 ORDER_NOT_PAYABLE; 409 INVOICE_NOT_READY with the reasons while the company details or a product code are missing.",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "x-permission-action": "cash-collections:create",
+        "x-audit-event": true,
+        "x-record-scope": "role-policy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResourceEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "412": {
+            "description": "Precondition failed; `If-Match` version does not match current record.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "423": {
+            "$ref": "#/components/responses/Locked"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "$ref": "#/components/responses/UpstreamError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "x-authz-kind": "management",
+        "x-authz-function": "cashCollection",
+        "x-authz-level": "create",
+        "x-authz-scope": {
+          "SUPER_ADMIN": "ALL",
+          "MARKETING": "MARKETING_SCOPE"
+        },
+        "x-required-roles": [
+          "SUPER_ADMIN",
+          "MARKETING"
+        ]
       }
     }
   },
@@ -35305,7 +35424,8 @@
               "TICKET_ATTACHMENT",
               "IMPORT_FILE",
               "INVOICE",
-              "STOCK_EVIDENCE"
+              "STOCK_EVIDENCE",
+              "CASH_EVIDENCE"
             ]
           }
         },
@@ -37078,6 +37198,40 @@
           "version": {
             "type": "integer",
             "description": "Concurrency version of the entry. Send it back as expectedVersion on the next change (bank transaction number)."
+          },
+          "disputeReason": {
+            "type": "string"
+          },
+          "reversalReason": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "additionalProperties": false
+          },
+          "evidenceAssetIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correctedBy": {
+            "$ref": "#/components/schemas/ActorResource"
           }
         },
         "additionalProperties": false
@@ -37362,6 +37516,10 @@
           },
           "orderNumber": {
             "type": "string"
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false
@@ -44788,9 +44946,12 @@
           "REFUNDED",
           "DISPUTED",
           "CASH_AWAITING_CONFIRMATION",
-          "CAPTURED_REFUND_REQUIRED"
+          "CAPTURED_REFUND_REQUIRED",
+          "CASH_PENDING_APPROVAL",
+          "CASH_DISPUTED",
+          "CASH_REVERSED"
         ],
-        "description": "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid."
+        "description": "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid. CASH_PENDING_APPROVAL: collected cash is confirmed and waits for the approver. CASH_DISPUTED: the entry is in dispute. CASH_REVERSED: an approved entry was taken back."
       },
       "BookAccountResource": {
         "type": "object",
@@ -44915,7 +45076,8 @@
             "enum": [
               "OPENING_BALANCE",
               "ENTRY",
-              "COUNTER_CASH"
+              "COUNTER_CASH",
+              "CASH_REVERSAL"
             ]
           },
           "side": {

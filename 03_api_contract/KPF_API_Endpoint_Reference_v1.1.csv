@@ -289,3 +289,4 @@ GET,/admin/customers/{id}/statement,get_admin_customers_id_statement,Ledgers,All
 GET,/brand/logo,get_brand_logo,Catalogue,Read the business logo,,,Public / one-time token,
 POST,/admin/geo/nodes/{id}/remove,post_admin_geo_nodes_id_remove,Geography administration,Remove a place that was never used,GeoNodeRemoveRequest,,Admin session cookie,SUPER_ADMIN
 GET,/admin/orders/{id}/invoice,get_admin_orders_id_invoice,Invoices,Invoice PDF of a paid order (staff),,,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
+POST,/admin/orders/{id}/invoice,post_admin_orders_id_invoice,Invoices,Issue the invoice for an order about to be paid in cash,,InvoiceResourceEnvelope,Admin session cookie,"SUPER_ADMIN,MARKETING"

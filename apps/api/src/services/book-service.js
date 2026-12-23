@@ -38,7 +38,17 @@ export function createBookService({ client, db, clock = () => new Date() }) {
       {
         $unionWith: {
           coll: LEDGER_ENTRIES,
-          pipeline: [{ $match: { entryType: 'PAYMENT_CASH' } }, { $set: { entryType: 'COUNTER_CASH', side: 'DEBIT', createdBy: null } }],
+          // money in, or (for a reversed entry) out again
+          pipeline: [
+            { $match: { entryType: { $in: ['PAYMENT_CASH', 'CASH_REVERSAL'] } } },
+            {
+              $set: {
+                side: { $cond: [{ $eq: ['$entryType', 'PAYMENT_CASH'] }, 'DEBIT', 'CREDIT'] },
+                entryType: { $cond: [{ $eq: ['$entryType', 'PAYMENT_CASH'] }, 'COUNTER_CASH', 'CASH_REVERSAL'] },
+                createdBy: null,
+              },
+            },
+          ],
         },
       },
     ];

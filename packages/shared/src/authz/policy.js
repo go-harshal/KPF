@@ -347,6 +347,7 @@ export const UPLOAD_PURPOSE_FUNCTIONS = Object.freeze({
   TICKET_ATTACHMENT: ['tickets'],
   IMPORT_FILE: ['imports'],
   STOCK_EVIDENCE: ['inventory'], // PRD 11.4: whoever may ask for an adjustment may photograph what it is about
+  CASH_EVIDENCE: ['cashCollection'], // PRD 13.3: whoever records a cash collection
   INVOICE: ['invoices'], // Q-12: Super Admin only
 });
 

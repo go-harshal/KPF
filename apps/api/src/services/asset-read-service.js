@@ -29,6 +29,8 @@ export function createAssetReadService({ db, storage, adService }) {
     if (asset.purpose === 'TICKET_ATTACHMENT') return mayReadAttachment(db, { assetId: asset._id, principal, user });
     // A photograph behind a stock adjustment: the engine has already required stock read (D-0313). Never a customer.
     if (asset.purpose === 'STOCK_EVIDENCE') return principal.kind === 'management';
+    // A cash receipt photograph: its sender (above), and the staff who decide or audit cash. Never a customer.
+    if (asset.purpose === 'CASH_EVIDENCE') return principal.kind === 'management' && principal.role !== 'MARKETING';
     if (!PUBLIC_PURPOSES.includes(asset.purpose)) return false;
     if (principal.kind === 'management') return true; // the engine has already required catalogue read
     if (asset.purpose === 'PRODUCT_IMAGE')

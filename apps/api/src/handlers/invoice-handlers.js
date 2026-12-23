@@ -36,6 +36,16 @@ export function createInvoiceHandlers({ invoices, orders }) {
       handle: async ({ req, res, user }) =>
         sendPdf(res, await invoices.download({ user, id: req.params.id, language: req.query.language })),
     },
+    post_admin_orders_id_invoice: {
+      load: async (req) => (await orders.scopeRecordOf(req.params.id)) ?? notFoundRecord(req.params.id),
+      handle: ({ req, user, decision }) =>
+        invoices.issueForCash({
+          orderId: req.params.id,
+          actor: { id: user._id, role: user.managementRole, fullName: user.fullName },
+          scope: decision.filter ?? null,
+          requestId: req.id,
+        }),
+    },
     get_admin_orders_id_invoice: {
       load: async (req, principal) => {
         if (principal.kind !== 'management' || principal.role !== 'MARKETING') return {};

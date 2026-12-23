@@ -1001,7 +1001,7 @@ Append-only statement entries: opening balance, sale, money received and correct
 |---|---|---|
 | accountId | objectId | yes |
 | customerUserId | objectId | yes |
-| entryType | `OPENING_BALANCE`, `SALE`, `PAYMENT_CASH`, `PAYMENT_ONLINE`, `REFUND`, `ADJUSTMENT` | yes |
+| entryType | `OPENING_BALANCE`, `SALE`, `PAYMENT_CASH`, `PAYMENT_ONLINE`, `REFUND`, `ADJUSTMENT`, `CASH_REVERSAL` | yes |
 | side | `DEBIT`, `CREDIT` | yes |
 | amountPaise | int or long or double | yes |
 | txnAt | date | yes |
@@ -1492,7 +1492,7 @@ Uploaded files: owner, purpose, type, checksum, scan result.
 |---|---|---|
 | ownerId | objectId | yes |
 | ownerType | `CUSTOMER`, `MANAGEMENT` | yes |
-| purpose | `PRODUCT_IMAGE`, `AD_BANNER`, `BRAND_LOGO`, `PROFILE_IMAGE`, `TICKET_ATTACHMENT`, `IMPORT_FILE`, `INVOICE`, `STOCK_EVIDENCE` | yes |
+| purpose | `PRODUCT_IMAGE`, `AD_BANNER`, `BRAND_LOGO`, `PROFILE_IMAGE`, `TICKET_ATTACHMENT`, `IMPORT_FILE`, `INVOICE`, `STOCK_EVIDENCE`, `CASH_EVIDENCE` | yes |
 | displayName | string | yes |
 | declaredType | string | yes |
 | declaredSize | int | yes |

@@ -178,8 +178,8 @@ export const bankNumberReservationsSpec = spec(
   [{ key: { cashCollectionId: 1 }, options: { name: 'cashCollectionId' } }],
 );
 
-// Cash collection requests (Blueprint 5.3.10). Today only counter cash entered by Super Admin is created (services/cash-service.js,
-// D-0281); Marketing collections need invoices, which are not built. Unknown fields are allowed.
+// Cash collection requests (Blueprint 5.3.10): counter cash entered by the Super Admin and cash collected by the Marketing team
+// (services/cash-service.js; D-0281, D-0336). Unknown fields are allowed.
 export const cashCollectionRequestsSpec = spec(
   'cashCollectionRequests',
   ['status', 'amountPaise', 'approvalMode', 'reconciliationStatus', 'version', 'createdAt'],

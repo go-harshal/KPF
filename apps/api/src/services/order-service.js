@@ -13,7 +13,8 @@ import { CUSTOMER_PROFILES } from '../db/customers.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { CARTS, COUNTERS, ORDER_NUMBER_PREFIX, ORDER_QUOTES, ORDERS } from '../db/orders.js';
-import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
+import { INVOICES } from '../db/invoices.js';
+import { CASH_HOLDS, PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { decodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
 import { contains, searchText } from './search-text.js';
@@ -23,6 +24,15 @@ import { indiaDay } from './ledger-service.js';
 export const QUOTE_TTL_MS = 15 * 60 * 1000;
 const QUOTE_KEEP_MS = 24 * 60 * 60 * 1000;
 const NOT_PAID = [null, undefined, 'CREATED', 'PENDING', 'FAILED', 'CANCELLED'];
+// Money that was never received or has all gone back: such an order is only cancelled (or, once collected, closed).
+const MONEY_GONE = ['REFUNDED', 'CASH_REVERSED'];
+const invoicedAlready = () =>
+  conflict('ORDER_INVOICED', 'An invoice has been issued for this order, so it cannot be changed. Cancel it and place a new one.');
+// Cancelling an order that was invoiced but not paid cancels the invoice too; its number stays used (D-0336).
+const cancelInvoice = (db, session, order, at) =>
+  order.invoiceId && order.paymentStatus !== 'REFUNDED'
+    ? db.collection(INVOICES).updateOne({ _id: order.invoiceId }, { $set: { cancelledAt: at } }, { session })
+    : null;
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (errors) =>
@@ -788,6 +798,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
             { session, returnDocument: 'after' },
           );
           if (!done) throw stale();
+          await cancelInvoice(db, session, o, at);
           await coupons.release(session, { orderId: _id, at });
           await audit(
             'ORDER_CANCELLED_BY_CUSTOMER',
@@ -993,6 +1004,8 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (o.status !== 'READY_FOR_PICKUP')
             throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
           if (o.paymentStatus === 'REFUNDED') throw conflict('ORDER_REFUNDED', 'This order has been refunded.');
+          if (o.paymentStatus === 'CASH_REVERSED' || CASH_HOLDS.includes(o.paymentStatus))
+            throw conflict('CASH_ENTRY_OPEN', 'The payment for this order is being checked. Contact us.');
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();
           const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
@@ -1040,15 +1053,18 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         async (session) => {
           const o = await orders.findOne({ _id }, { session });
           if (!o) throw notFound();
-          const refunded = o.paymentStatus === 'REFUNDED';
+          const refunded = MONEY_GONE.includes(o.paymentStatus);
           if (!rule.from.includes(o.status) && !(refunded && rule.refundedFrom?.includes(o.status)))
             throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
           const to = typeof rule.to === 'function' ? rule.to(o) : rule.to;
-          if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus) && o.paymentStatus !== 'REFUNDED')
+          // A cash entry under decision keeps the order where it is; only one already collected is closed.
+          if (CASH_HOLDS.includes(o.paymentStatus) && !(o.status === 'COLLECTED' && to === 'COMPLETED'))
+            throw conflict('CASH_ENTRY_OPEN', 'A cash entry for this order is still open. Decide or withdraw it first.');
+          if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus) && !refunded)
             throw conflict('PAID_ORDER_NEEDS_REFUND', 'Refund the whole payment first (Refunds), then cancel the order.');
           // Money that has all gone back: the order is not prepared or handed over any more. One already collected is still closed.
-          if (o.paymentStatus === 'REFUNDED' && to !== 'CANCELLED' && !(o.status === 'COLLECTED' && to === 'COMPLETED'))
-            throw conflict('ORDER_REFUNDED', 'This order has been refunded. Cancel it.');
+          const closing = to === 'CANCELLED' || (o.status === 'COLLECTED' && to === 'COMPLETED');
+          if (refunded && !closing) throw conflict('ORDER_REFUNDED', 'The money for this order was returned or never received. Cancel it.');
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();
           const set = { status: to, updatedAt: at };
@@ -1085,6 +1101,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (!done) throw stale();
           // A cancelled unpaid order gives its coupon uses back (PRD 15.2 keeps them only after payment).
           if (to === 'CANCELLED') {
+            await cancelInvoice(db, session, o, at);
             await coupons.release(session, { orderId: _id, at });
             await exceptionsCol.updateMany(
               { orderId: _id, status: 'OPEN' },
@@ -1144,6 +1161,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
               'ORDER_NOT_EDITABLE',
               'An order can be changed by the customer only before payment. Contact us for later changes.',
             );
+          if (o.invoiceId) throw invoicedAlready();
           const at = clock();
           // Take the order's own coupon uses back first, so its caps are judged without them.
           await coupons.release(session, { orderId: _id, at });
@@ -1334,6 +1352,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (!o) throw notFound();
           if (!['CONFIRMED', 'PAYMENT_PENDING'].includes(o.status) || !NOT_PAID.includes(o.paymentStatus))
             throw conflict('ORDER_STATUS_NOT_ALLOWED', 'Only an approved order that has not been paid can be changed this way.');
+          if (o.invoiceId) throw invoicedAlready();
           if (o.version !== first.version || (expectedVersion !== undefined && o.version !== expectedVersion)) throw stale();
           if (rules.samePricedLines(o.lines.map(comparable), items.map(comparable)))
             throw conflict('NOTHING_TO_CHANGE', 'This would leave the order exactly as it is.');

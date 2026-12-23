@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.106';
+d.info.version = '1.1.0-draft.107';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4515,6 +4515,30 @@ if (!d.paths['/admin/orders/{id}/invoice']) {
   d.paths['/admin/orders/{id}/invoice'] = { get: op };
   added.push('get_admin_orders_id_invoice');
 }
+// draft.107: the invoice that cash is collected against (D-0336)
+if (!d.paths['/admin/orders/{id}/invoice'].post) {
+  const sibling = d.paths['/admin/orders/{id}/approve'].post;
+  d.paths['/admin/orders/{id}/invoice'].post = {
+    tags: d.paths['/admin/orders/{id}/invoice'].get.tags,
+    operationId: 'post_admin_orders_id_invoice',
+    summary: 'Issue the invoice for an order about to be paid in cash',
+    description:
+      'Marketing (own customers) and Super Admin. Issues the invoice of an approved, unpaid order so that cash can be collected against it (PRD 13.3); asking again returns the same invoice. The order can then no longer be changed; cancelling it cancels the invoice. 409 ORDER_NOT_PAYABLE; 409 INVOICE_NOT_READY with the reasons while the company details or a product code are missing.',
+    security: JSON.parse(JSON.stringify(sibling.security)),
+    'x-permission-action': d.paths['/admin/cash-collections'].post['x-permission-action'],
+    'x-audit-event': true,
+    'x-record-scope': d.paths['/admin/cash-collections'].post['x-record-scope'],
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }, { $ref: '#/components/parameters/CsrfToken' }],
+    responses: {
+      201: {
+        description: 'Invoice',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/InvoiceResourceEnvelope' } } },
+      },
+      ...Object.fromEntries(Object.entries(sibling.responses).filter(([code]) => Number(code) >= 400)),
+    },
+  };
+  added.push('post_admin_orders_id_invoice');
+}
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -5008,6 +5032,39 @@ note('N96 draft.105: Order.priceHash (D-0334)');
   for (const path of ['/invoices/{id}', '/invoices/{id}/download']) d.paths[path].get.parameters.push(language);
 }
 note('N97 draft.106: invoices carry kind and order number; new get_admin_orders_id_invoice; language on invoice reads (D-0335)');
+// draft.107: cash collected by the Marketing team (D-0336)
+{
+  const S = d.components.schemas;
+  for (const value of ['CASH_PENDING_APPROVAL', 'CASH_DISPUTED', 'CASH_REVERSED'])
+    if (!S.OrderPaymentStatus.enum.includes(value)) S.OrderPaymentStatus.enum.push(value);
+  S.OrderPaymentStatus.description +=
+    ' CASH_PENDING_APPROVAL: collected cash is confirmed and waits for the approver. CASH_DISPUTED: the entry is in dispute. CASH_REVERSED: an approved entry was taken back.';
+  Object.assign(S.CashCollectionResource.properties, {
+    disputeReason: { type: 'string' },
+    reversalReason: { type: 'string' },
+    note: { type: 'string' },
+    location: JSON.parse(JSON.stringify(S.CashCollectionRequest.properties.location)),
+    evidenceAssetIds: { type: 'array', items: { type: 'string' } },
+    correctedBy: { $ref: '#/components/schemas/ActorResource' },
+  });
+  S.InvoiceResource.properties.cancelledAt = { type: 'string', format: 'date-time' };
+  if (!S.BookEntryResource.properties.entryType.enum.includes('CASH_REVERSAL'))
+    S.BookEntryResource.properties.entryType.enum.push('CASH_REVERSAL');
+  for (const path of ['/assets/upload-intents', '/admin/assets/upload-intents']) {
+    const body = d.paths[path].post.requestBody.content['application/json'].schema;
+    const target = body.$ref ? S[body.$ref.split('/').pop()] : body;
+    if (!target.properties.purpose.enum.includes('CASH_EVIDENCE')) target.properties.purpose.enum.push('CASH_EVIDENCE');
+  }
+  d.paths['/admin/cash-collections'].post.description =
+    'Super Admin: counter cash for an approved, unpaid order (orderId; 409 COUNTER_CASH_OFF while switched off). Marketing: cash collected against an issued invoice (invoiceId required) for a customer they onboarded in an assigned PIN. The amount is the order total. The customer then confirms it in the app; Marketing cash then waits for approval.';
+  d.paths['/admin/cash-collections/{id}/approve'].post.description =
+    'General Manager or Super Admin, never the collector or the corrector. PENDING_APPROVAL only; the amount cannot be changed. The order is then paid and its stock taken. 412 on a stale version.';
+  d.paths['/admin/cash-collections/{id}/reject'].post.description =
+    'Rejects an entry waiting for approval or in dispute, with a reason; the order waits for payment again. 409 CASH_STATUS_NOT_ALLOWED.';
+  d.paths['/admin/cash-collections/{id}/reverse'].post.description +=
+    ' APPROVED only. An order not yet handed over is put on hold; stock already taken is not put back.';
+}
+note('N98 draft.107: Marketing cash: post_admin_orders_id_invoice, cash statuses and fields, CASH_EVIDENCE uploads (D-0336)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5025,7 +5082,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.106:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.107:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

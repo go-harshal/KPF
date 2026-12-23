@@ -6,6 +6,7 @@ test('every purpose in the contract has a rule, a default cap under the ceiling,
   assert.deepEqual([...u.UPLOAD_PURPOSES].sort(), [
     'AD_BANNER',
     'BRAND_LOGO',
+    'CASH_EVIDENCE',
     'IMPORT_FILE',
     'INVOICE',
     'PRODUCT_IMAGE',

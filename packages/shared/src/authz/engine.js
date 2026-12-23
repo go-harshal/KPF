@@ -371,6 +371,15 @@ export function createAuthorizer({
       return wrap(allow({ fn: 'inventory', level: 'read', scope: 'CAPABILITY_ONLY', basis: gr.basis, src: gr.src, filter: null }));
     }
 
+    if (op.readByPurpose && ctx.resource?.purpose === 'CASH_EVIDENCE') {
+      // A cash receipt photograph: whoever may read cash entries. The asset service narrows Marketing to its own uploads.
+      if (explicitlyDenied(mp, 'cashCollection', 'read'))
+        return wrap(deny(DENY.EXPLICIT_DENY, 'Access to cashCollection.read has been withdrawn.'));
+      const gr = candidateGrants(mp, 'cashCollection', 'read')[0];
+      if (!gr) return wrap(deny(DENY.NO_GRANT, `Role ${mp.role} has no read access to cash entries.`));
+      return wrap(allow({ fn: 'cashCollection', level: 'read', scope: 'CAPABILITY_ONLY', basis: gr.basis, src: gr.src, filter: null }));
+    }
+
     if (op.uploadOwner) {
       // Completing an upload: only the management user who started it, and only while its role may still upload that purpose.
       const own = ownership(mp, { owned: true }, ctx);

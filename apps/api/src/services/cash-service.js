@@ -1,17 +1,25 @@
-// Counter cash (PRD 13.3; D-0281). The Super Admin records cash received at the farm for an approved, unpaid order; the customer
-// confirms it in the app; only then is it approved (no second approver: owner ruling 2026-12-08), stock is deducted once and the order
-// moves to processing. Off until the Super Admin switches it on. Cash collected by the Marketing team needs invoices: not built.
-//  - The amount is always the order's total. A wrong entry can be withdrawn while the customer has not confirmed it.
-//  - While it waits, the order cannot be cancelled, changed, repriced or paid online.
+// Cash (PRD 13.3; D-0281, D-0336). Two ways in:
+//  - Counter cash: the Super Admin records cash received at the farm (off until switched on). The customer confirms it in the app; it
+//    is then approved without a second person (owner ruling 2026-12-08).
+//  - Marketing cash: the Marketing person records cash collected against an issued invoice. The customer confirms it, then the General
+//    Manager or Super Admin approves or rejects the exact amount. Nobody approves their own entry.
+// Either way the order is paid, stock is taken once and the order moves to processing only when the entry is APPROVED.
+//  - The amount is always the order's total.
+//  - While an entry is open, the order cannot be cancelled, changed, repriced or paid online.
+//  - A disputed or reversed entry can be corrected by the Super Admin and goes to approval again; the old statement entries stay.
 //  - Every change writes the entry, the order, the audit event (and any stored answer) in one transaction.
 import { Long, ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
+import { FILE_ASSETS } from '../db/assets.js';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
+import { INVOICES } from '../db/invoices.js';
 import { ORDERS } from '../db/orders.js';
-import { CASH_AWAITING } from '../db/payments.js';
+import { CASH_AWAITING, CASH_DISPUTED, CASH_PENDING_APPROVAL } from '../db/payments.js';
+import { parseIfMatch } from '../db/version.js';
 import { toCashResource } from './bank-number-service.js';
+import { postCashReversal, postReceipt } from './ledger-posting.js';
 import { decodeCursor } from './onboarding-service.js';
 import { marketingQuery } from './order-service.js';
 import { settlePaidOrder } from './paid-order.js';
@@ -28,11 +36,26 @@ const conflict = (code, detail) => new ApiError(409, code, 'Not allowed', detail
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const big = (v) => (typeof v === 'bigint' ? v : BigInt(Long.isLong(v) ? v.toString() : v));
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
+const history = (status, at, actor, note) => ({
+  status,
+  at,
+  by: { id: String(actor.id), role: actor.role, fullName: actor.fullName },
+  note,
+});
+// The statement entry of one approval: an entry approved again after a correction gets a new one.
+const receiptIdOf = (entry) => (entry.round ? `${entry._id}:${entry.round}` : String(entry._id));
+const stale = () => new ApiError(412, 'PRECONDITION_FAILED', 'Precondition failed', 'This cash entry changed. Reload and try again.');
+const textBetween = (value, path, min = 3, max = 500) => {
+  const text = clean(value);
+  if (text.length < min || text.length > max) throw validation(path, 'TEXT_LENGTH');
+  return text;
+};
 
 export function createCashService({ client, db, clock = () => new Date(), inventory, enabled, onPaid = null }) {
   const cash = db.collection(CASH);
   const orders = db.collection(ORDERS);
   const balances = db.collection(INVENTORY_BALANCES);
+  const invoices = db.collection(INVOICES);
 
   const audit = (action, entry, before, after, actor, ctx, session, reason = null) =>
     appendAuditEvent(
@@ -65,6 +88,86 @@ export function createCashService({ client, db, clock = () => new Date(), invent
     return { status: result.status, data: result.body, version: result.body.version };
   }
 
+  async function evidenceOf(session, actor, list, own = null) {
+    if (list === undefined) return undefined;
+    if (!Array.isArray(list) || list.length > 5 || new Set(list).size !== list.length)
+      throw validation('evidenceAssetIds', 'EVIDENCE_NOT_VALID');
+    const ids = list.map((v) => oidOf(v));
+    if (ids.some((v) => !v)) throw validation('evidenceAssetIds', 'EVIDENCE_NOT_VALID');
+    if (!ids.length) return [];
+    const mine = await db
+      .collection(FILE_ASSETS)
+      .countDocuments(
+        { _id: { $in: ids }, purpose: 'CASH_EVIDENCE', status: 'AVAILABLE', ownerId: new ObjectId(String(actor.id)) },
+        { session },
+      );
+    // photographs already on this entry stay usable when it is corrected by someone else
+    const kept = (own?.evidenceAssetIds ?? []).map(String);
+    if (mine + ids.filter((v) => kept.includes(String(v))).length < ids.length) throw validation('evidenceAssetIds', 'EVIDENCE_NOT_VALID');
+    if (await cash.findOne({ evidenceAssetIds: { $in: ids }, ...(own ? { _id: { $ne: own._id } } : {}) }, { session }))
+      throw validation('evidenceAssetIds', 'EVIDENCE_ALREADY_USED');
+    return ids;
+  }
+
+  function locationOf(value) {
+    if (value === undefined) return null;
+    const { latitude, longitude } = value ?? {};
+    const inside = (v, limit) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
+    if (!inside(latitude, 90) || !inside(longitude, 180)) throw validation('location', 'LOCATION_NOT_VALID');
+    return { latitude, longitude };
+  }
+
+  /** Changes one cash entry that is still in `from` and at the version read. */
+  async function move(session, entry, set) {
+    const updated = await cash.findOneAndUpdate(
+      { _id: entry._id, version: entry.version },
+      { $set: { ...set, updatedAt: set.updatedAt ?? clock() }, $inc: { version: 1 } },
+      { session, returnDocument: 'after' },
+    );
+    if (!updated) throw conflict('CASH_CHANGED', 'This cash entry changed. Reload and try again.');
+    return updated;
+  }
+
+  /** Changes the order's payment state, only while this entry is the one holding it. */
+  async function holdOrder(session, entry, { paymentStatus, confirmation = false, at }) {
+    await orders.updateOne(
+      { _id: entry.orderId, cashEntryId: entry._id },
+      {
+        $set: {
+          paymentStatus,
+          updatedAt: at,
+          ...(confirmation ? { cashConfirmation: { id: entry._id, amountPaise: Number(entry.amountPaise) } } : {}),
+        },
+        ...(confirmation ? {} : { $unset: { cashConfirmation: '' } }),
+        $inc: { version: 1 },
+      },
+      { session },
+    );
+  }
+
+  async function loadEntry(session, _id, expectedVersion, from, message) {
+    const entry = await cash.findOne({ _id }, { session });
+    if (!entry) throw notFound();
+    if (expectedVersion !== null && entry.version !== expectedVersion) throw stale();
+    if (!from.includes(entry.status)) throw conflict('CASH_STATUS_NOT_ALLOWED', message);
+    return entry;
+  }
+
+  /** One staff decision on an entry: idempotent, in a transaction, answering with the entry. */
+  async function decide(operationId, { actor, id, body, idempotencyKey }, work) {
+    const _id = oidOf(id);
+    if (!_id) throw notFound();
+    return idempotent(operationId, `${actor.id}:${id}`, idempotencyKey, body, async (session) => ({
+      status: 200,
+      body: toCashResource(await work(session, _id, clock())),
+    }));
+  }
+
+  const versionIn = (body) => {
+    if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1) throw validation('expectedVersion', 'VERSION_NOT_VALID');
+    return body.expectedVersion;
+  };
+
   async function assertStock(session, order) {
     for (const line of order.lines) {
       const balance = await balances.findOne(
@@ -84,27 +187,50 @@ export function createCashService({ client, db, clock = () => new Date(), invent
       return entry ? { ownerId: String(entry.customerId) } : null;
     },
 
+    /** What the engine needs to judge a Marketing caller: whose customer the order is, and where. */
+    async orderIdOf({ orderId, invoiceId }) {
+      if (oidOf(orderId)) return orderId;
+      const invoice = oidOf(invoiceId) ? await invoices.findOne({ _id: oidOf(invoiceId) }, { projection: { orderId: 1 } }) : null;
+      return invoice ? String(invoice.orderId) : null;
+    },
+
+    /** Who must not approve this entry: the collector, and whoever last corrected it. */
+    async deciderCheckOf(id) {
+      const _id = oidOf(id);
+      const entry = _id ? await cash.findOne({ _id }, { projection: { collectedBy: 1, correctedBy: 1 } }) : null;
+      if (!entry) return null;
+      return {
+        id: String(entry._id),
+        createdBy: String(entry.collectedBy?.id ?? ''),
+        requestedBy: entry.correctedBy ? String(entry.correctedBy.id) : null,
+      };
+    },
+
     async record({ actor, body, idempotencyKey, ip, requestId }) {
-      if (actor.role !== 'SUPER_ADMIN')
-        throw new ApiError(
-          501,
-          'NOT_IMPLEMENTED',
-          'Not implemented',
-          'Cash collected by the Marketing team needs invoices, which are not available yet.',
-        );
-      if (body.invoiceId !== undefined) throw validation('invoiceId', 'INVOICES_NOT_SUPPORTED_YET');
-      if (body.evidenceAssetIds?.length || body.location !== undefined) throw validation('evidenceAssetIds', 'NOT_SUPPORTED_YET');
-      const orderId = oidOf(body.orderId);
-      if (!orderId) throw validation('orderId', 'ID_NOT_VALID');
+      const marketing = actor.role === 'MARKETING';
+      if (!marketing && actor.role !== 'SUPER_ADMIN')
+        throw new ApiError(403, 'FORBIDDEN', 'Not allowed', 'Cash is recorded by the Marketing team or the Super Admin.');
+      const invoiceId = body.invoiceId === undefined ? null : oidOf(body.invoiceId);
+      if (body.invoiceId !== undefined && !invoiceId) throw validation('invoiceId', 'ID_NOT_VALID');
+      if (marketing && !invoiceId) throw validation('invoiceId', 'INVOICE_REQUIRED');
+      let orderId = body.orderId === undefined ? null : oidOf(body.orderId);
+      if (body.orderId !== undefined && !orderId) throw validation('orderId', 'ID_NOT_VALID');
+      if (!orderId && !invoiceId) throw validation('orderId', 'ID_NOT_VALID');
       const receiptReference = clean(body.receiptReference);
       if (!receiptReference || receiptReference.length > 60) throw validation('receiptReference', 'RECEIPT_REFERENCE_LENGTH');
       const collectedAt = new Date(body.collectedAt);
       // five minutes of difference between clocks is let through
       if (Number.isNaN(collectedAt.getTime()) || collectedAt.getTime() > clock().getTime() + 5 * 60_000)
         throw validation('collectedAt', 'COLLECTED_AT_NOT_VALID');
-      if (!(await enabled())) throw conflict('COUNTER_CASH_OFF', 'Counter cash is switched off in Settings.');
+      const location = locationOf(body.location);
+      if (!marketing && !(await enabled())) throw conflict('COUNTER_CASH_OFF', 'Counter cash is switched off in Settings.');
 
       return idempotent('post_admin_cash_collections', String(actor.id), idempotencyKey, body, async (session) => {
+        if (invoiceId) {
+          const invoice = await invoices.findOne({ _id: invoiceId, cancelledAt: null }, { session });
+          if (!invoice || (orderId && !invoice.orderId.equals(orderId))) throw validation('invoiceId', 'INVOICE_NOT_VALID');
+          orderId = invoice.orderId;
+        }
         const order = await orders.findOne({ _id: orderId }, { session });
         if (!order) throw notFound();
         if (order.status !== 'PAYMENT_PENDING' || !NOT_PAID.includes(order.paymentStatus))
@@ -113,6 +239,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
           throw validation('customerId', 'CUSTOMER_MISMATCH');
         if (body.amountPaise !== Number(order.totalPaise)) throw validation('amountPaise', 'AMOUNT_MISMATCH');
         await assertStock(session, order);
+        const evidence = await evidenceOf(session, actor, body.evidenceAssetIds);
         const at = clock();
         const customer = await db
           .collection('customerProfiles')
@@ -121,19 +248,23 @@ export function createCashService({ client, db, clock = () => new Date(), invent
           _id: new ObjectId(),
           orderId,
           orderNumber: order.orderNumber,
+          ...(invoiceId || order.invoiceId ? { invoiceId: invoiceId ?? order.invoiceId } : {}),
           customerId: order.customerUserId,
           customerName: customer?.fullName ?? 'Customer',
           onboardedBy: order.onboardedBy ?? null,
           pinCodeId: order.pinCodeId ?? null,
           status: 'PENDING_CUSTOMER_CONFIRMATION',
-          approvalMode: 'WAIVED_SUPER_ADMIN_COUNTER',
+          approvalMode: marketing ? 'APPROVER_REQUIRED' : 'WAIVED_SUPER_ADMIN_COUNTER',
           reconciliationStatus: 'NOT_APPLICABLE',
           amountPaise: body.amountPaise,
           receiptReference,
           note: clean(body.note) || null,
+          location,
+          evidenceAssetIds: evidence ?? [],
           collectedAt,
           collectedBy: { id: String(actor.id), displayName: actor.fullName },
           customerConfirmedAt: null,
+          round: 0,
           version: 1,
           createdAt: at,
           updatedAt: at,
@@ -142,17 +273,22 @@ export function createCashService({ client, db, clock = () => new Date(), invent
         const done = await orders.updateOne(
           { _id: orderId, version: order.version },
           {
-            $set: { paymentStatus: CASH_AWAITING, cashConfirmation: { id: entry._id, amountPaise: body.amountPaise }, updatedAt: at },
+            $set: {
+              paymentStatus: CASH_AWAITING,
+              cashEntryId: entry._id,
+              cashConfirmation: { id: entry._id, amountPaise: body.amountPaise },
+              updatedAt: at,
+            },
             $inc: { version: 1 },
           },
           { session },
         );
         if (done.modifiedCount !== 1) throw conflict('ORDER_NOT_PAYABLE', 'This order changed. Reload it and try again.');
         await audit(
-          'CASH_COUNTER_RECORDED',
+          marketing ? 'CASH_COLLECTION_RECORDED' : 'CASH_COUNTER_RECORDED',
           entry,
           null,
-          { orderId: String(orderId), amountPaise: body.amountPaise, status: entry.status, approvalWaived: true },
+          { orderId: String(orderId), amountPaise: body.amountPaise, status: entry.status, approvalWaived: !marketing },
           actor,
           { ip, requestId },
           session,
@@ -183,16 +319,15 @@ export function createCashService({ client, db, clock = () => new Date(), invent
           if (!order || order.status !== 'PAYMENT_PENDING' || order.paymentStatus !== CASH_AWAITING)
             throw conflict('CASH_NOT_AWAITING', 'This order is no longer waiting for your answer.');
           const at = clock();
-          const next = body.confirmed
-            ? { status: 'APPROVED', reconciliationStatus: 'AWAITING_BANK_NUMBER', customerConfirmedAt: at }
-            : { status: 'DISPUTED' };
-          const updated = await cash.findOneAndUpdate(
-            { _id, version: entry.version },
-            { $set: { ...next, customerComment: comment, updatedAt: at }, $inc: { version: 1 } },
-            { session, returnDocument: 'after' },
-          );
-          if (!updated) throw conflict('CASH_NOT_AWAITING', 'This cash entry changed. Reload and try again.');
-          if (body.confirmed) {
+          // Counter cash is approved by the confirmation itself; Marketing cash then waits for the approver.
+          const needsApproval = entry.approvalMode === 'APPROVER_REQUIRED';
+          const next = !body.confirmed
+            ? { status: 'DISPUTED', disputeReason: comment ?? 'The customer did not confirm this cash.' }
+            : needsApproval
+              ? { status: 'PENDING_APPROVAL', customerConfirmedAt: at }
+              : { status: 'APPROVED', reconciliationStatus: 'AWAITING_BANK_NUMBER', customerConfirmedAt: at };
+          const updated = await move(session, entry, { ...next, customerComment: comment, updatedAt: at });
+          if (updated.status === 'APPROVED') {
             await settlePaidOrder({
               db,
               inventory,
@@ -201,20 +336,18 @@ export function createCashService({ client, db, clock = () => new Date(), invent
               at,
               requestId,
               note: 'cash received and confirmed',
-              receipt: { method: 'CASH', id: entry._id, amountPaise: Number(entry.amountPaise) },
+              receipt: { method: 'CASH', id: receiptIdOf(entry), amountPaise: Number(entry.amountPaise) },
             });
           } else {
-            await orders.updateOne(
-              { _id: order._id, version: order.version },
-              { $set: { paymentStatus: null, updatedAt: at }, $unset: { cashConfirmation: '' }, $inc: { version: 1 } },
-              { session },
-            );
+            // A "no" to counter cash frees the order; a "no" to collected cash holds it until staff decide.
+            const paymentStatus = body.confirmed ? CASH_PENDING_APPROVAL : needsApproval ? CASH_DISPUTED : null;
+            await holdOrder(session, entry, { paymentStatus, at });
           }
           await audit(
             body.confirmed ? 'CASH_CONFIRMED_BY_CUSTOMER' : 'CASH_DISPUTED_BY_CUSTOMER',
             entry,
             { status: entry.status },
-            { status: updated.status, ...(body.confirmed ? { approvalWaived: true } : {}) },
+            { status: updated.status, ...(updated.status === 'APPROVED' ? { approvalWaived: true } : {}) },
             actor,
             { ip, requestId },
             session,
@@ -227,7 +360,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
         },
       );
       // Follow-up work (the invoice) never undoes a confirmed payment; the worker retries it.
-      if (body.confirmed && onPaid) await onPaid(result.data.orderId).catch(() => {});
+      if (result.data.status === 'APPROVED' && onPaid) await onPaid(result.data.orderId).catch(() => {});
       return result;
     },
 
@@ -249,13 +382,195 @@ export function createCashService({ client, db, clock = () => new Date(), invent
           { session, returnDocument: 'after' },
         );
         if (!updated) throw conflict('CASH_NOT_AWAITING', 'This cash entry changed. Reload and try again.');
-        await orders.updateOne(
-          { _id: entry.orderId, paymentStatus: CASH_AWAITING },
-          { $set: { paymentStatus: null, updatedAt: at }, $unset: { cashConfirmation: '' }, $inc: { version: 1 } },
-          { session },
-        );
+        await holdOrder(session, entry, { paymentStatus: null, at });
         await audit('CASH_WITHDRAWN', entry, { status: entry.status }, { status: 'REJECTED' }, actor, { ip, requestId }, session, reason);
         return { status: 200, body: toCashResource(updated) };
+      });
+    },
+
+    async approve({ actor, id, body, ifMatch, idempotencyKey, ip, requestId }) {
+      if (body.decision !== 'APPROVE') throw validation('decision', 'MUST_BE_APPROVE');
+      const expected = parseIfMatch(ifMatch);
+      const result = await decide(
+        'post_admin_cash_collections_id_approve',
+        { actor, id, body, idempotencyKey },
+        async (session, _id, at) => {
+          const entry = await loadEntry(
+            session,
+            _id,
+            expected,
+            ['PENDING_APPROVAL'],
+            'Only an entry waiting for approval can be approved.',
+          );
+          // the engine refuses this too (PRD 6.6): nobody approves their own entry
+          if ([entry.collectedBy?.id, entry.correctedBy?.id].includes(String(actor.id)))
+            throw new ApiError(403, 'SELF_APPROVAL', 'Not allowed', 'You cannot approve or decide your own request.');
+          const order = await orders.findOne({ _id: entry.orderId, cashEntryId: entry._id }, { session });
+          if (!order || order.paymentStatus !== CASH_PENDING_APPROVAL)
+            throw conflict('ORDER_NOT_PAYABLE', 'This order is no longer waiting for this cash.');
+          const receipt = { method: 'CASH', id: receiptIdOf(entry), amountPaise: Number(entry.amountPaise) };
+          if (order.cashReversed) {
+            // Approved again after a reversal: the stock already left; only the money is posted, and the hold is lifted.
+            await postReceipt(db, session, order, { method: 'CASH', receiptId: receipt.id, amountPaise: receipt.amountPaise, at });
+            const lift = order.cashHeld && order.status === 'ON_HOLD';
+            await orders.updateOne(
+              { _id: order._id, version: order.version },
+              {
+                $set: {
+                  paymentStatus: 'CAPTURED',
+                  updatedAt: at,
+                  ...(lift ? { status: order.heldFrom, heldFrom: null, statusReason: null } : {}),
+                },
+                $unset: { cashReversed: '', cashHeld: '' },
+                $inc: { version: 1 },
+                ...(lift
+                  ? { $push: { statusHistory: { $each: [history(order.heldFrom, at, actor, 'cash approved')], $slice: -60 } } }
+                  : {}),
+              },
+              { session },
+            );
+          } else {
+            if (order.status !== 'PAYMENT_PENDING') throw conflict('ORDER_NOT_PAYABLE', 'This order is not waiting for payment.');
+            await settlePaidOrder({ db, inventory, session, order, at, requestId, note: 'cash approved', receipt });
+          }
+          const updated = await move(session, entry, {
+            status: 'APPROVED',
+            approvedBy: { id: String(actor.id), displayName: actor.fullName },
+            approvedAt: at,
+            updatedAt: at,
+          });
+          await audit('CASH_APPROVED', entry, { status: entry.status }, { status: 'APPROVED' }, actor, { ip, requestId }, session);
+          return updated;
+        },
+      );
+      if (onPaid) await onPaid(result.data.orderId).catch(() => {});
+      return result;
+    },
+
+    async reject({ actor, id, body, idempotencyKey, ip, requestId }) {
+      if (body.decision !== 'REJECT') throw validation('decision', 'MUST_BE_REJECT');
+      const reason = textBetween(body.reason, 'reason');
+      return decide('post_admin_cash_collections_id_reject', { actor, id, body, idempotencyKey }, async (session, _id, at) => {
+        const entry = await loadEntry(session, _id, null, ['PENDING_APPROVAL', 'DISPUTED'], 'This entry cannot be rejected.');
+        const updated = await move(session, entry, { status: 'REJECTED', rejectionReason: reason, updatedAt: at });
+        const order = await orders.findOne({ _id: entry.orderId, cashEntryId: entry._id }, { session });
+        if (order && [CASH_PENDING_APPROVAL, CASH_DISPUTED].includes(order.paymentStatus))
+          await holdOrder(session, entry, { paymentStatus: order.cashReversed ? 'CASH_REVERSED' : null, at });
+        await audit('CASH_REJECTED', entry, { status: entry.status }, { status: 'REJECTED' }, actor, { ip, requestId }, session, reason);
+        return updated;
+      });
+    },
+
+    async dispute({ actor, id, body, idempotencyKey, ip, requestId }) {
+      const reason = textBetween(body.reason, 'reason');
+      const expected = versionIn(body);
+      return decide('post_admin_cash_collections_id_dispute', { actor, id, body, idempotencyKey }, async (session, _id, at) => {
+        const entry = await loadEntry(session, _id, expected, ['PENDING_APPROVAL'], 'Only an entry waiting for approval can be disputed.');
+        const updated = await move(session, entry, { status: 'DISPUTED', disputeReason: reason, updatedAt: at });
+        await holdOrder(session, entry, { paymentStatus: CASH_DISPUTED, at });
+        await audit('CASH_DISPUTED', entry, { status: entry.status }, { status: 'DISPUTED' }, actor, { ip, requestId }, session, reason);
+        return updated;
+      });
+    },
+
+    async reverse({ actor, id, body, idempotencyKey, ip, requestId }) {
+      const reason = textBetween(body.reason, 'reason');
+      const expected = versionIn(body);
+      return decide('post_admin_cash_collections_id_reverse', { actor, id, body, idempotencyKey }, async (session, _id, at) => {
+        const entry = await loadEntry(session, _id, expected, ['APPROVED'], 'Only an approved entry can be reversed.');
+        const order = await orders.findOne({ _id: entry.orderId }, { session });
+        if (!order || order.paymentStatus !== 'CAPTURED') throw conflict('ORDER_NOT_PAYABLE', 'This order is no longer paid by this cash.');
+        const updated = await move(session, entry, { status: 'REVERSED', reversalReason: reason, updatedAt: at });
+        await postCashReversal(db, session, order, { receiptId: receiptIdOf(entry), amountPaise: Number(entry.amountPaise), at });
+        // Goods not yet handed over wait until the money is sorted out. Stock already taken is not put back here.
+        const hold = ['PROCESSING', 'READY_FOR_PICKUP'].includes(order.status);
+        await orders.updateOne(
+          { _id: order._id, version: order.version },
+          {
+            $set: {
+              paymentStatus: 'CASH_REVERSED',
+              cashReversed: true,
+              cashEntryId: entry._id,
+              updatedAt: at,
+              ...(hold
+                ? {
+                    status: 'ON_HOLD',
+                    heldFrom: order.status,
+                    cashHeld: true,
+                    statusReason: 'The payment for this order is being checked.',
+                  }
+                : {}),
+            },
+            $inc: { version: 1 },
+            ...(hold ? { $push: { statusHistory: { $each: [history('ON_HOLD', at, actor, 'cash entry reversed')], $slice: -60 } } } : {}),
+          },
+          { session },
+        );
+        await audit('CASH_REVERSED', entry, { status: entry.status }, { status: 'REVERSED' }, actor, { ip, requestId }, session, reason);
+        return updated;
+      });
+    },
+
+    async correct({ actor, id, body, idempotencyKey, ip, requestId }) {
+      const reason = textBetween(body.reason, 'reason');
+      const expected = versionIn(body);
+      return decide('post_admin_cash_collections_id_correct', { actor, id, body, idempotencyKey }, async (session, _id, at) => {
+        const entry = await loadEntry(
+          session,
+          _id,
+          expected,
+          ['REJECTED', 'DISPUTED', 'REVERSED'],
+          'Only a rejected, disputed or reversed entry can be corrected.',
+        );
+        const order = await orders.findOne({ _id: entry.orderId }, { session });
+        // Either this entry still holds the order, or the order was let go and is waiting for payment again.
+        const holds = order?.cashEntryId?.equals(entry._id) && [CASH_DISPUTED, 'CASH_REVERSED'].includes(order.paymentStatus);
+        const free = order?.status === 'PAYMENT_PENDING' && NOT_PAID.includes(order.paymentStatus);
+        if (!holds && !free) throw conflict('ORDER_NOT_PAYABLE', 'This order is no longer waiting for this cash.');
+        const set = {};
+        if (body.amountPaise !== undefined && body.amountPaise !== Number(order.totalPaise))
+          throw validation('amountPaise', 'AMOUNT_MISMATCH');
+        if (Number(order.totalPaise) !== Number(entry.amountPaise)) set.amountPaise = Number(order.totalPaise);
+        if (body.receiptReference !== undefined) set.receiptReference = textBetween(body.receiptReference, 'receiptReference', 1, 60);
+        if (body.note !== undefined) set.note = clean(body.note).slice(0, 500) || null;
+        const evidence = await evidenceOf(session, actor, body.evidenceAssetIds, entry);
+        if (evidence !== undefined) set.evidenceAssetIds = evidence;
+        // A customer who never said yes is asked (again); one who did is not.
+        const confirmed = Boolean(entry.customerConfirmedAt) && set.amountPaise === undefined;
+        const updated = await move(session, entry, {
+          ...set,
+          status: confirmed ? 'PENDING_APPROVAL' : 'PENDING_CUSTOMER_CONFIRMATION',
+          approvalMode: 'APPROVER_REQUIRED',
+          reconciliationStatus: 'NOT_APPLICABLE',
+          correctedBy: { id: String(actor.id), displayName: actor.fullName },
+          round: (entry.round ?? 0) + 1,
+          updatedAt: at,
+        });
+        await orders.updateOne(
+          { _id: order._id, version: order.version },
+          {
+            $set: {
+              paymentStatus: confirmed ? CASH_PENDING_APPROVAL : CASH_AWAITING,
+              cashEntryId: entry._id,
+              updatedAt: at,
+              ...(confirmed ? {} : { cashConfirmation: { id: entry._id, amountPaise: Number(updated.amountPaise) } }),
+            },
+            ...(confirmed ? { $unset: { cashConfirmation: '' } } : {}),
+            $inc: { version: 1 },
+          },
+          { session },
+        );
+        await audit(
+          'CASH_CORRECTED',
+          entry,
+          { status: entry.status, receiptReference: entry.receiptReference },
+          { status: updated.status, receiptReference: updated.receiptReference },
+          actor,
+          { ip, requestId },
+          session,
+          reason,
+        );
+        return updated;
       });
     },
 

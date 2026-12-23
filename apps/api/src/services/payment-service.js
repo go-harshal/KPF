@@ -10,7 +10,7 @@ import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { ORDERS } from '../db/orders.js';
-import { CASH_AWAITING, PAYMENT_EVENTS, PAYMENTS, REFUNDS } from '../db/payments.js';
+import { CASH_HOLDS, PAYMENT_EVENTS, PAYMENTS, REFUNDS } from '../db/payments.js';
 import { runInTransaction } from '../db/transaction.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
 import { postReceipt, postRefund } from './ledger-posting.js';
@@ -327,8 +327,8 @@ export function createPaymentService({
           const o = await orders.findOne({ _id: orderId, customerUserId: user._id }, { session });
           if (!o) throw notFound();
           if (o.status !== 'PAYMENT_PENDING') throw conflict('ORDER_NOT_PAYABLE', 'This order is not waiting for payment.');
-          if (o.paymentStatus === CASH_AWAITING)
-            throw conflict('ORDER_NOT_PAYABLE', 'Cash has been recorded for this order. Confirm it instead of paying online.');
+          if (CASH_HOLDS.includes(o.paymentStatus))
+            throw conflict('ORDER_NOT_PAYABLE', 'Cash has been recorded for this order, so it cannot be paid online.');
           if (!o.priceHash || o.priceHash !== body.quoteHash)
             throw conflict('PRICE_HASH_MISMATCH', 'The price you are paying does not match this order. Reload the order.');
           const amountPaise = Number(o.totalPaise);
@@ -629,9 +629,9 @@ export function createPaymentService({
     );
     if (payable) {
       // Counter cash still waiting on this order: the money came online instead, so the cash (if taken) must be given back.
-      if (o.paymentStatus === CASH_AWAITING)
+      if (CASH_HOLDS.includes(o.paymentStatus))
         await db.collection('cashCollectionRequests').updateMany(
-          { orderId: o._id, status: 'PENDING_CUSTOMER_CONFIRMATION' },
+          { orderId: o._id, status: { $in: ['PENDING_CUSTOMER_CONFIRMATION', 'PENDING_APPROVAL'] } },
           {
             $set: { status: 'DISPUTED', rejectionReason: 'Paid online while this cash entry was waiting. Return the cash.', updatedAt: at },
             $inc: { version: 1 },

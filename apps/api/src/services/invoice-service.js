@@ -1,6 +1,8 @@
-// GST invoices (PRD 10.6, 10.7; D-0335). One invoice per paid order, numbered without gaps within the financial year, written once and
-// never changed. Nothing is issued until the Super Admin has entered the company's own details and switched invoices on; orders paid
-// before that get theirs from the worker's next run.
+// GST invoices (PRD 10.6, 10.7; D-0335). One invoice per order, numbered without gaps within the financial year, written once and its
+// contents never changed. It is issued when the order is paid, or earlier for cash that the Marketing team is going to collect (PRD
+// 13.3: cash only against an issued invoice; D-0336). An unpaid invoiced order that is cancelled marks its invoice cancelled; the number
+// is kept and not used again. Nothing is issued until the Super Admin has entered the company's own details and switched invoices on;
+// orders paid before that get theirs from the worker's next run.
 import { ObjectId } from 'mongodb';
 import { ApiError, invoiceRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
@@ -15,6 +17,7 @@ import { marketingQuery } from './order-service.js';
 export const PAID_FOR_INVOICE = ['CAPTURED', 'PARTIALLY_REFUNDED'];
 // An invoice is for goods that are going to be handed over: not for a cancelled order, nor while its stock is short.
 const NOT_BILLED = ['CANCELLED', 'STOCK_EXCEPTION'];
+const UNPAID = [null, undefined, 'CREATED', 'PENDING', 'FAILED', 'CANCELLED'];
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => d.toISOString();
@@ -36,6 +39,7 @@ export function toInvoiceResource(i, language = 'en') {
     totalPaise: i.totals.totalPaise,
     currency: 'INR',
     issuedAt: iso(i.issuedAt),
+    ...(i.cancelledAt ? { cancelledAt: iso(i.cancelledAt) } : {}),
     language,
   };
 }
@@ -80,6 +84,82 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     };
   }
 
+  const actorSystem = { actorUserId: 'system', actorRole: 'SYSTEM', actorName: 'System' };
+
+  /** Writes the invoice inside the caller's transaction. `billable(order)` says whether this order may be invoiced now. */
+  async function issue(session, _id, { billable, actor = actorSystem, requestId = null, onProblems }) {
+    const found = await invoices.findOne({ orderId: _id }, { session });
+    if (found) return found;
+    const order = await orders.findOne({ _id }, { session });
+    if (!order || !billable(order)) return null;
+    const company = await profile(session);
+    const { lines, problems, kind } = await build(session, order, company);
+    if (problems.length) {
+      onProblems(order, problems);
+      return null;
+    }
+    const at = clock();
+    const financialYear = invoiceRules.financialYear(at);
+    // The counter moves inside this transaction, so a failed issue leaves no gap in the numbers.
+    const counter = await db
+      .collection(COUNTERS)
+      .findOneAndUpdate(
+        { _id: `invoice:${company.numberPrefix}:${financialYear}` },
+        { $inc: { seq: 1 } },
+        { upsert: true, returnDocument: 'after', session },
+      );
+    const sequence = Number(counter.seq);
+    const supplier = { ...company };
+    delete supplier.enabled;
+    delete supplier.numberPrefix;
+    const doc = {
+      _id: new ObjectId(),
+      invoiceNumber: invoiceRules.invoiceNumberOf(company.numberPrefix, financialYear, sequence),
+      financialYear,
+      sequence,
+      kind,
+      orderId: _id,
+      orderNumber: order.orderNumber,
+      customerUserId: order.customerUserId,
+      addressId: order.addressId ?? null,
+      supplier,
+      recipient: await recipientOf(session, order),
+      lines,
+      totals: invoiceRules.invoiceTotals(lines),
+      issuedAt: at,
+    };
+    await invoices.insertOne(doc, { session });
+    // Not a change of the order itself, so its version stays as it was.
+    await orders.updateOne({ _id }, { $set: { invoiceId: doc._id, invoiceNumber: doc.invoiceNumber } }, { session });
+    await appendAuditEvent(
+      db,
+      {
+        ...actor,
+        action: 'INVOICE_ISSUED',
+        module: 'invoices',
+        targetType: 'invoice',
+        targetId: String(doc._id),
+        before: null,
+        after: { invoiceNumber: doc.invoiceNumber, orderId: String(_id), totalPaise: doc.totals.totalPaise },
+        ip: null,
+        requestId: requestId ?? `invoice-${iso(at)}`,
+        reason: null,
+      },
+      { session, clock },
+    );
+    return doc;
+  }
+
+  async function guarded(_id, options) {
+    try {
+      return await runInTransaction(client, (session) => issue(session, _id, options));
+    } catch (err) {
+      // Two callers at once: the unique index let one through; give the other the same invoice.
+      if (err?.code !== 11000) throw err;
+      return invoices.findOne({ orderId: _id });
+    }
+  }
+
   /** The order's invoice, issuing it first when the order is paid and everything needed is there. Null when there is none. */
   async function ensureForOrder(orderId, { requestId = null } = {}) {
     const _id = typeof orderId === 'string' ? oidOf(orderId) : orderId;
@@ -87,76 +167,37 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     const existing = await invoices.findOne({ orderId: _id });
     if (existing) return existing;
     if (!(await profile())?.enabled) return null;
-    try {
-      return await runInTransaction(client, async (session) => {
-        const found = await invoices.findOne({ orderId: _id }, { session });
-        if (found) return found;
-        const order = await orders.findOne({ _id }, { session });
-        if (!order || NOT_BILLED.includes(order.status) || !PAID_FOR_INVOICE.includes(order.paymentStatus)) return null;
-        const company = await profile(session);
-        const { lines, problems, kind } = await build(session, order, company);
-        if (problems.length) {
-          log('warn', { message: 'invoice not issued', orderNumber: order.orderNumber, problems });
-          return null;
-        }
-        const at = clock();
-        const financialYear = invoiceRules.financialYear(at);
-        // The counter moves inside this transaction, so a failed issue leaves no gap in the numbers.
-        const counter = await db
-          .collection(COUNTERS)
-          .findOneAndUpdate(
-            { _id: `invoice:${company.numberPrefix}:${financialYear}` },
-            { $inc: { seq: 1 } },
-            { upsert: true, returnDocument: 'after', session },
-          );
-        const sequence = Number(counter.seq);
-        const supplier = { ...company };
-        delete supplier.enabled;
-        delete supplier.numberPrefix;
-        const doc = {
-          _id: new ObjectId(),
-          invoiceNumber: invoiceRules.invoiceNumberOf(company.numberPrefix, financialYear, sequence),
-          financialYear,
-          sequence,
-          kind,
-          orderId: _id,
-          orderNumber: order.orderNumber,
-          customerUserId: order.customerUserId,
-          addressId: order.addressId ?? null,
-          supplier,
-          recipient: await recipientOf(session, order),
-          lines,
-          totals: invoiceRules.invoiceTotals(lines),
-          issuedAt: at,
-        };
-        await invoices.insertOne(doc, { session });
-        // Not a change of the order itself, so its version stays as it was.
-        await orders.updateOne({ _id }, { $set: { invoiceId: doc._id, invoiceNumber: doc.invoiceNumber } }, { session });
-        await appendAuditEvent(
-          db,
-          {
-            actorUserId: 'system',
-            actorRole: 'SYSTEM',
-            actorName: 'System',
-            action: 'INVOICE_ISSUED',
-            module: 'invoices',
-            targetType: 'invoice',
-            targetId: String(doc._id),
-            before: null,
-            after: { invoiceNumber: doc.invoiceNumber, orderId: String(_id), totalPaise: doc.totals.totalPaise },
-            ip: null,
-            requestId: requestId ?? `invoice-${iso(at)}`,
-            reason: null,
-          },
-          { session, clock },
-        );
-        return doc;
-      });
-    } catch (err) {
-      // Two callers at once: the unique index let one through; give the other the same invoice.
-      if (err?.code !== 11000) throw err;
-      return invoices.findOne({ orderId: _id });
+    return guarded(_id, {
+      requestId,
+      billable: (o) => !NOT_BILLED.includes(o.status) && PAID_FOR_INVOICE.includes(o.paymentStatus),
+      onProblems: (o, problems) => log('warn', { message: 'invoice not issued', orderNumber: o.orderNumber, problems }),
+    });
+  }
+
+  /** The invoice for an approved order that is about to be paid in cash to the Marketing team. Asking again gives the same one. */
+  async function issueForCash({ orderId, actor, scope = null, requestId = null }) {
+    const _id = oidOf(orderId);
+    const order = _id ? await orders.findOne({ $and: [{ _id }, marketingQuery(scope)] }) : null;
+    if (!order) throw notFound();
+    const unpaid = (o) => o.status === 'PAYMENT_PENDING' && UNPAID.includes(o.paymentStatus);
+    let found = await invoices.findOne({ orderId: _id });
+    if (!found) {
+      if (!unpaid(order)) throw new ApiError(409, 'ORDER_NOT_PAYABLE', 'Not allowed', 'This order is not waiting for payment.');
+      let problems = [];
+      if ((await profile())?.enabled)
+        found = await guarded(_id, {
+          billable: unpaid,
+          requestId,
+          actor: { actorUserId: String(actor.id), actorRole: actor.role, actorName: actor.fullName },
+          onProblems: (_o, list) => (problems = list),
+        });
+      else problems = ['INVOICES_SWITCHED_OFF'];
+      if (!found)
+        throw new ApiError(409, 'INVOICE_NOT_READY', 'Not allowed', 'The invoice cannot be issued yet. Ask the Super Admin.', {
+          meta: { errors: problems.map((message) => ({ path: 'invoice', message })) },
+        });
     }
+    return { status: 201, data: toInvoiceResource(found) };
   }
 
   const owned = async (user, id) => {
@@ -175,6 +216,7 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
 
   return Object.freeze({
     ensureForOrder,
+    issueForCash,
 
     async ownerOf(id) {
       const _id = oidOf(id);

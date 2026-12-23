@@ -31,6 +31,7 @@ export const STATUS_WORDS = Object.freeze({
   ACKNOWLEDGED: { en: 'acknowledged', hi: 'पावती दी गई' },
   ESCALATED: { en: 'passed to a senior', hi: 'वरिष्ठ को भेजा गया' },
   CASH_TO_CONFIRM: { en: 'recorded, please confirm it', hi: 'दर्ज, कृपया पुष्टि करें' },
+  CASH_NOT_ACCEPTED: { en: 'not accepted', hi: 'स्वीकार नहीं हुआ' },
   NEW_PRICE: { en: 'changed, please accept the new total', hi: 'बदला गया, कृपया नई कुल राशि स्वीकार करें' },
 });
 // A date for {{expiryDate}} in the customer's language, in Indian time.
@@ -441,6 +442,14 @@ export function withNotices({
             confirm: after(cash, 'confirm', async (r) => {
               if (dataOf(r)?.status === 'APPROVED') await notifier.order('PAYMENT_CONFIRMED', dataOf(r)?.orderId);
             }),
+            ...(cash.approve ? { approve: after(cash, 'approve', (r) => notifier.order('PAYMENT_CONFIRMED', dataOf(r)?.orderId)) } : {}),
+            ...(cash.reject
+              ? {
+                  reject: after(cash, 'reject', (r) =>
+                    notifier.order('CASH_REQUEST_DECIDED', dataOf(r)?.orderId, { statusKey: 'CASH_NOT_ACCEPTED' }),
+                  ),
+                }
+              : {}),
           },
         }
       : {}),

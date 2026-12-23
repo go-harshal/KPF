@@ -63,6 +63,17 @@ export const postReceipt = (db, session, order, { method, receiptId, amountPaise
 export const postRefund = (db, session, order, { refundId, amountPaise, at }) =>
   post(db, session, order, { entryType: 'REFUND', side: 'DEBIT', amountPaise, sourceType: 'REFUND', sourceId: String(refundId), at });
 
+/** A cash receipt taken back after approval (PRD 13.3). The receipt stays; this entry cancels it out. */
+export const postCashReversal = (db, session, order, { receiptId, amountPaise, at }) =>
+  post(db, session, order, {
+    entryType: 'CASH_REVERSAL',
+    side: 'DEBIT',
+    amountPaise,
+    sourceType: 'CASH_REVERSAL',
+    sourceId: String(receiptId),
+    at,
+  });
+
 /** The sale of an order, when its stock leaves. */
 export const postSale = (db, session, order, { at }) =>
   post(db, session, order, {

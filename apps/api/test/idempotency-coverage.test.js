@@ -64,16 +64,8 @@ for (const file of await readdir(new URL('../src/handlers/', import.meta.url))) 
   }
 }
 
-// Not built (they answer 501): the money operations that wait for invoices and the payment provider. When one is built it must leave
-// this list, and the test below then checks it like the others. The last one is deprecated.
-const NOT_BUILT = [
-  'post_admin_cash_collections_id_approve',
-  'post_admin_cash_collections_id_reject',
-  'post_admin_cash_collections_id_dispute',
-  'post_admin_cash_collections_id_reverse',
-  'post_admin_cash_collections_id_correct',
-  'post_admin_onboarding_drafts_id_submit',
-];
+// Not built (answers 501): deprecated. An operation built later must leave this list, and the test below then checks it like the others.
+const NOT_BUILT = ['post_admin_onboarding_drafts_id_submit'];
 // A repeat of these does no harm without a stored answer, so their services are not given the key.
 const SAFE_TO_REPEAT = {
   put_cart: 'replaces the whole cart with what was sent',

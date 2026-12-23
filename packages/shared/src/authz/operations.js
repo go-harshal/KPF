@@ -530,6 +530,14 @@ export const OPERATIONS = Object.freeze({
   post_admin_orders_id_complete: { m: 'POST', p: '/admin/orders/{id}/complete', kind: 'management', fn: 'orders', level: 'write' },
   get_admin_orders: { m: 'GET', p: '/admin/orders', kind: 'management', fn: 'orders', level: 'read' },
   get_admin_orders_id: { m: 'GET', p: '/admin/orders/{id}', kind: 'management', fn: 'orders', level: 'read' },
+  // the invoice Marketing collects cash against (PRD 13.3; D-0336): the same people who may record the cash
+  post_admin_orders_id_invoice: {
+    m: 'POST',
+    p: '/admin/orders/{id}/invoice',
+    kind: 'management',
+    fn: 'cashCollection',
+    level: 'create',
+  },
   get_admin_orders_id_invoice: { m: 'GET', p: '/admin/orders/{id}/invoice', kind: 'management', fn: 'orders', level: 'read' },
   patch_admin_orders_id: { m: 'PATCH', p: '/admin/orders/{id}', kind: 'management', fn: 'orders', level: 'write' },
   post_orders_id_payments_razorpay: {

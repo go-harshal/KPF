@@ -292,7 +292,7 @@ export function buildApp({
     ...createAuthHandlers({ auth, mfa, bootstrap, staffInvites, staffRecovery, config: env, devices }),
     ...createPublicHandlers({ accounts }),
     ...createBankNumberHandlers({ bankNumbers }),
-    ...createCashHandlers({ cashService }),
+    ...createCashHandlers({ cashService, orderService: baseOrders }),
     ...createLedgerHandlers({ ledgerService }),
     ...createBookHandlers({ bookService }),
     ...createSessionHandlers({ sessionsService }),

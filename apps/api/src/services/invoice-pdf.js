@@ -16,6 +16,7 @@ const WORDS = {
   en: {
     TAX_INVOICE: 'Tax Invoice',
     BILL_OF_SUPPLY: 'Bill of Supply',
+    cancelled: 'CANCELLED',
     INVOICE: 'Invoice',
     number: 'Invoice number',
     date: 'Date of issue',
@@ -49,6 +50,7 @@ const WORDS = {
   hi: {
     TAX_INVOICE: 'कर बीजक (टैक्स इनवॉइस)',
     BILL_OF_SUPPLY: 'आपूर्ति बिल (बिल ऑफ़ सप्लाई)',
+    cancelled: 'रद्द',
     INVOICE: 'बीजक (इनवॉइस)',
     number: 'बीजक संख्या',
     date: 'जारी करने की तारीख',
@@ -141,6 +143,8 @@ export function renderInvoicePdf(invoice, language = 'en') {
       .stroke();
 
   let y = write(t[invoice.kind], LEFT, LEFT, { width: WIDTH, size: 16, bold: true });
+  if (invoice.cancelledAt)
+    write(`${t.cancelled} · ${day(invoice.cancelledAt)}`, LEFT, LEFT, { width: WIDTH, size: 16, bold: true, align: 'right' });
   const top = y + 6;
   let left = write(own('legalName'), LEFT, top, { width: 440, size: 12, bold: true });
   left = write(own('address'), LEFT, left, { width: 440 });

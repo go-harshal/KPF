@@ -25,6 +25,12 @@ export const PAYMENT_STATUSES = Object.freeze([
 ]);
 // An order whose counter cash is recorded and waits for the customer to confirm it (D-0281). Not a provider payment state.
 export const CASH_AWAITING = 'CASH_AWAITING_CONFIRMATION';
+// Cash taken by the Marketing team (PRD 13.3): waiting for the approver, under dispute, or taken back after approval.
+export const CASH_PENDING_APPROVAL = 'CASH_PENDING_APPROVAL';
+export const CASH_DISPUTED = 'CASH_DISPUTED';
+export const CASH_REVERSED = 'CASH_REVERSED';
+// While an order is in one of these, a cash entry holds it: it is not paid online, changed, cancelled or handed over.
+export const CASH_HOLDS = Object.freeze([CASH_AWAITING, CASH_PENDING_APPROVAL, CASH_DISPUTED]);
 
 export const paymentsSpec = spec(
   PAYMENTS,

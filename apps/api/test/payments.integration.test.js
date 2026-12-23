@@ -1327,6 +1327,231 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     });
   });
 
+  describe('cash collected by the Marketing team (PRD 13.3)', () => {
+    const PROFILE = {
+      enabled: true,
+      legalName: 'Test Supplier (not real)',
+      address: 'Test address',
+      stateName: 'Madhya Pradesh',
+      stateCode: '23',
+      gstin: '23ABCDE1234F1Z5',
+      numberPrefix: 'KPF',
+      signatoryName: '',
+      terms: '',
+      paymentText: '',
+      phone: '',
+      email: '',
+      hi: {},
+    };
+    const M = () => as('MARKETING');
+    const userIdOf = async (role) => (await users().findOne({ managementRole: role }))._id;
+    let mine;
+
+    before(async () => {
+      const now = await call('GET', '/admin/settings/INVOICE_PROFILE', { token: T() });
+      const saved = await call('PATCH', '/admin/settings/INVOICE_PROFILE', {
+        token: T(),
+        body: { value: PROFILE },
+        headers: now.status === 200 ? { 'If-Match': now.headers.get('etag') } : {},
+      });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+      // a customer the Marketing person onboarded, in a PIN code assigned to them
+      mine = await customer({ types: ['TRADER'] });
+      const marketingId = await userIdOf('MARKETING');
+      await ctx.db
+        .collection('customerProfiles')
+        .updateOne({ userId: new ObjectId(mine.id) }, { $set: { createdByMarketingUserId: marketingId } });
+      const at = new Date();
+      await ctx.db.collection('marketingPinAssignments').insertOne({
+        marketingUserId: marketingId,
+        pinCodeIds: [pinA],
+        effectiveFrom: new Date(at.getTime() - 86_400_000),
+        effectiveTo: null,
+        assignedBy: await userIdOf('SUPER_ADMIN'),
+        active: true,
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      });
+    });
+
+    const invoiceFor = (order, token = M()) => call('POST', `/admin/orders/${order.id}/invoice`, { token });
+    const record = (order, invoiceId, over = {}, token = M()) =>
+      call('POST', '/admin/cash-collections', {
+        token,
+        headers: idem(),
+        body: {
+          invoiceId,
+          amountPaise: order.totalPaise,
+          currency: 'INR',
+          receiptReference: `MK-${rand(3)}`,
+          collectedAt: new Date().toISOString(),
+          ...over,
+        },
+      });
+    const confirm = (entry, confirmed = true) =>
+      call('POST', `/cash-collections/${entry.id}/customer-confirmation`, {
+        token: mine.token,
+        headers: idem(),
+        body: { confirmed, amountPaise: entry.amountPaise },
+      });
+    const act = (entry, what, token, body, headers = {}) =>
+      call('POST', `/admin/cash-collections/${entry.id}/${what}`, { token, body, headers: { ...idem(), ...headers } });
+    const approveCash = (entry, token, version = entry.version) =>
+      act(entry, 'approve', token, { decision: 'APPROVE' }, { 'If-Match': `"${version}"` });
+    const rowOf = (entry) => ctx.db.collection('cashCollectionRequests').findOne({ _id: new ObjectId(entry.id) });
+    const entriesOf = async (orderId) =>
+      (await ctx.db.collection('ledgerEntries').find({ referenceId: orderId }).sort({ createdAt: 1, _id: 1 }).toArray()).map(
+        (e) => `${e.entryType}:${e.side}`,
+      );
+    const eggs100 = async () => Number((await balance(eggs)).onHandMicro) / 1_000_000;
+
+    /** An order of the onboarded customer with its invoice and a recorded, customer-confirmed cash entry. */
+    async function collected() {
+      await stockUp();
+      const { order } = await payable(mine);
+      const inv = await invoiceFor(order);
+      assert.equal(inv.status, 201, JSON.stringify(inv.json));
+      const r = await record(order, inv.json.data.id);
+      assert.equal(r.status, 201, JSON.stringify(r.json));
+      const said = await confirm(r.json.data);
+      assert.equal(said.status, 200, JSON.stringify(said.json));
+      return { order, invoice: inv.json.data, entry: said.json.data };
+    }
+
+    test('only against an issued invoice, for their own customer; the invoiced order cannot be changed, only cancelled', async () => {
+      await stockUp();
+      const { order } = await payable(mine);
+      const noInvoice = await record(order, undefined, { orderId: order.id });
+      assert.equal(noInvoice.status, 422, JSON.stringify(noInvoice.json));
+      const stranger = await payable(cust);
+      assert.equal((await invoiceFor(stranger.order)).status, 403);
+      assert.equal((await invoiceFor(order, as('GENERAL_MANAGER'))).status, 403);
+      const first = await invoiceFor(order);
+      assert.equal(first.status, 201, JSON.stringify(first.json));
+      assert.equal((await invoiceFor(order)).json.data.invoiceNumber, first.json.data.invoiceNumber, 'asked twice, one invoice');
+      const changed = await call('POST', `/admin/orders/${order.id}/reprice`, {
+        token: T(),
+        headers: idem(),
+        body: { expectedVersion: order.version, reason: 'new rates' },
+      });
+      assert.equal(changed.json.code, 'ORDER_INVOICED', JSON.stringify(changed.json));
+      const cancelled = await call('POST', `/orders/${order.id}/cancel`, {
+        token: mine.token,
+        headers: idem(),
+        body: { reason: 'Changed my mind', expectedVersion: order.version },
+      });
+      assert.equal(cancelled.status, 200, JSON.stringify(cancelled.json));
+      const stored = await ctx.db.collection('invoices').findOne({ orderId: new ObjectId(order.id) });
+      assert.ok(stored.cancelledAt instanceof Date);
+      assert.equal((await record(order, first.json.data.id)).status, 422, 'a cancelled invoice takes no cash');
+    });
+
+    test('confirmed by the customer, then approved by someone else: paid once, stock taken once', async () => {
+      const before = (await stockUp(), await eggs100());
+      const { order, entry } = await collected();
+      assert.equal(entry.status, 'PENDING_APPROVAL');
+      let held = await orderNow(order.id);
+      assert.deepEqual([held.status, held.paymentStatus], ['PAYMENT_PENDING', 'CASH_PENDING_APPROVAL']);
+      assert.deepEqual(await entriesOf(order.id), []);
+      const online = await pay(mine, order.id, held.priceHash);
+      assert.equal(online.json.code, 'ORDER_NOT_PAYABLE', JSON.stringify(online.json));
+      const cancel = await call('POST', `/admin/orders/${order.id}/cancel`, {
+        token: T(),
+        headers: idem(),
+        body: { reason: 'Mistake', expectedVersion: held.version },
+      });
+      assert.equal(cancel.json.code, 'CASH_ENTRY_OPEN', JSON.stringify(cancel.json));
+      for (const role of ['MARKETING', 'ASSISTANT_MANAGER']) assert.equal((await approveCash(entry, as(role))).status, 403, role);
+      assert.equal((await approveCash(entry, as('GENERAL_MANAGER'), 1)).status, 412);
+      const ok = await approveCash(entry, as('GENERAL_MANAGER'));
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'APPROVED');
+      held = await orderNow(order.id);
+      assert.deepEqual([held.status, held.paymentStatus], ['PROCESSING', 'CAPTURED']);
+      assert.deepEqual(await entriesOf(order.id), ['PAYMENT_CASH:CREDIT', 'SALE:DEBIT']);
+      assert.equal(await eggs100(), before - 10);
+      assert.equal((await approveCash(ok.json.data, as('GENERAL_MANAGER'))).status, 409, 'not twice');
+    });
+
+    test('nobody approves their own entry', async () => {
+      const { entry } = await collected();
+      await ctx.db
+        .collection('cashCollectionRequests')
+        .updateOne({ _id: new ObjectId(entry.id) }, { $set: { 'collectedBy.id': String(await userIdOf('SUPER_ADMIN')) } });
+      const own = await approveCash(entry, T());
+      assert.equal(own.status, 403, JSON.stringify(own.json));
+      assert.equal((await approveCash(entry, as('GENERAL_MANAGER'))).status, 200);
+    });
+
+    test('rejected with a reason: the order waits for payment again; a correction goes back to approval', async () => {
+      const { order, entry } = await collected();
+      assert.equal((await act(entry, 'reject', as('GENERAL_MANAGER'), { decision: 'REJECT' })).status, 422);
+      const no = await act(entry, 'reject', as('GENERAL_MANAGER'), { decision: 'REJECT', reason: 'Cash not handed in' });
+      assert.equal(no.status, 200, JSON.stringify(no.json));
+      let o = await orderNow(order.id);
+      assert.deepEqual([o.status, o.paymentStatus ?? null], ['PAYMENT_PENDING', null]);
+      const fixed = await act(no.json.data, 'correct', T(), {
+        reason: 'Handed in today',
+        expectedVersion: no.json.data.version,
+        receiptReference: 'MK-FIXED',
+      });
+      assert.equal(fixed.status, 200, JSON.stringify(fixed.json));
+      assert.deepEqual([fixed.json.data.status, fixed.json.data.receiptReference], ['PENDING_APPROVAL', 'MK-FIXED']);
+      assert.equal((await approveCash(fixed.json.data, T())).status, 403, 'the corrector cannot approve');
+      assert.equal((await approveCash(fixed.json.data, as('GENERAL_MANAGER'))).status, 200);
+      o = await orderNow(order.id);
+      assert.deepEqual([o.status, o.paymentStatus], ['PROCESSING', 'CAPTURED']);
+    });
+
+    test('a customer who says no holds the order until staff decide; a correction asks them again', async () => {
+      await stockUp();
+      const { order } = await payable(mine);
+      const inv = await invoiceFor(order);
+      const entry = (await record(order, inv.json.data.id)).json.data;
+      const no = await confirm(entry, false);
+      assert.equal(no.json.data.status, 'DISPUTED', JSON.stringify(no.json));
+      assert.equal((await orderNow(order.id)).paymentStatus, 'CASH_DISPUTED');
+      const fixed = await act(no.json.data, 'correct', T(), {
+        reason: 'Spoke with the customer',
+        expectedVersion: no.json.data.version,
+        note: 'agreed by phone',
+      });
+      assert.equal(fixed.json.data.status, 'PENDING_CUSTOMER_CONFIRMATION', JSON.stringify(fixed.json));
+      assert.equal((await orderNow(order.id)).paymentStatus, 'CASH_AWAITING_CONFIRMATION');
+      assert.equal((await confirm(fixed.json.data)).json.data.status, 'PENDING_APPROVAL');
+    });
+
+    test('a reversal keeps the old entries, holds the goods, and a new approval does not take stock again', async () => {
+      const { order, entry } = await collected();
+      const ok = (await approveCash(entry, as('GENERAL_MANAGER'))).json.data;
+      const stock = await eggs100();
+      assert.equal((await act(ok, 'reverse', as('GENERAL_MANAGER'), { reason: 'Note was fake', expectedVersion: 1 })).status, 412);
+      const rev = await act(ok, 'reverse', as('GENERAL_MANAGER'), { reason: 'Note was fake', expectedVersion: ok.version });
+      assert.equal(rev.status, 200, JSON.stringify(rev.json));
+      let o = await orderNow(order.id);
+      assert.deepEqual([o.status, o.paymentStatus], ['ON_HOLD', 'CASH_REVERSED']);
+      const resume = await call('POST', `/admin/orders/${order.id}/processing`, {
+        token: T(),
+        headers: idem(),
+        body: { expectedVersion: o.version },
+      });
+      assert.equal(resume.json.code, 'ORDER_REFUNDED', JSON.stringify(resume.json));
+      const fixed = await act(rev.json.data, 'correct', T(), {
+        reason: 'Good notes received',
+        expectedVersion: rev.json.data.version,
+        receiptReference: 'MK-AGAIN',
+      });
+      assert.equal(fixed.json.data.status, 'PENDING_APPROVAL', JSON.stringify(fixed.json));
+      assert.equal((await approveCash(fixed.json.data, as('GENERAL_MANAGER'))).status, 200);
+      o = await orderNow(order.id);
+      assert.deepEqual([o.status, o.paymentStatus], ['PROCESSING', 'CAPTURED']);
+      assert.equal(await eggs100(), stock, 'stock taken only the first time');
+      assert.deepEqual(await entriesOf(order.id), ['PAYMENT_CASH:CREDIT', 'SALE:DEBIT', 'CASH_REVERSAL:DEBIT', 'PAYMENT_CASH:CREDIT']);
+      assert.equal((await rowOf(entry)).round, 1);
+    });
+  });
+
   describe('when the webhook does not arrive, and money back', () => {
     const paid = async () => {
       await stockUp();

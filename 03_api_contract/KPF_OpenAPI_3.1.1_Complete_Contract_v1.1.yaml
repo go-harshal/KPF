@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.106
+  version: 1.1.0-draft.107
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.106:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.107:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -7234,41 +7234,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrderResourceEnvelope"
-        "400":
+        "400": &a43
           $ref: "#/components/responses/BadRequest"
-        "401":
+        "401": &a44
           $ref: "#/components/responses/Unauthorized"
-        "403":
+        "403": &a45
           $ref: "#/components/responses/Forbidden"
-        "404":
+        "404": &a46
           $ref: "#/components/responses/NotFound"
-        "409":
+        "409": &a47
           $ref: "#/components/responses/Conflict"
-        "410":
+        "410": &a48
           $ref: "#/components/responses/Gone"
-        "412":
+        "412": &a49
           description: Precondition failed; `If-Match` version does not match current record.
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "413":
+        "413": &a50
           $ref: "#/components/responses/PayloadTooLarge"
-        "415":
+        "415": &a51
           $ref: "#/components/responses/UnsupportedMediaType"
-        "422":
+        "422": &a52
           $ref: "#/components/responses/ValidationError"
-        "423":
+        "423": &a53
           $ref: "#/components/responses/Locked"
-        "428":
+        "428": &a54
           $ref: "#/components/responses/PreconditionRequired"
-        "429":
+        "429": &a55
           $ref: "#/components/responses/RateLimited"
-        "500":
+        "500": &a56
           $ref: "#/components/responses/InternalError"
-        "502":
+        "502": &a57
           $ref: "#/components/responses/UpstreamError"
-        "503":
+        "503": &a58
           $ref: "#/components/responses/ServiceUnavailable"
       security:
         - adminSession: []
@@ -8681,7 +8681,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections
       summary: Create cash collection request against invoice
-      description: "Create cash collection request against invoice. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. When the caller is Super Admin the collection is counter cash received at the farm: the approval step is waived (owner decision 2026-12-08). The customer in-app confirmation still applies; once confirmed the status becomes APPROVED with approvalMode WAIVED_SUPER_ADMIN_COUNTER and the audit event records the waiver. For every other collector the flow is unchanged and nobody approves their own request. Built so far: Super Admin counter cash only, naming orderId, for the order total, and only while the COUNTER_CASH setting is on (409 COUNTER_CASH_OFF). Needs a recent authenticator code. Cash collected by others needs invoices (501)."
+      description: "Super Admin: counter cash for an approved, unpaid order (orderId; 409 COUNTER_CASH_OFF while switched off). Marketing: cash collected against an issued invoice (invoiceId required) for a customer they onboarded in an assigned PIN. The amount is the order total. The customer then confirms it in the app; Marketing cash then waits for approval."
       responses:
         "201":
           description: Created.
@@ -8933,7 +8933,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections_id_approve
       summary: Approve exact amount, no edit
-      description: Approve exact amount, no edit. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it. Approver cannot be the request creator or collector; approval confirms the exact customer-confirmed amount and cannot edit it.
+      description: General Manager or Super Admin, never the collector or the corrector. PENDING_APPROVAL only; the amount cannot be changed. The order is then paid and its stock taken. 412 on a stale version.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -9024,7 +9024,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections_id_reject
       summary: Reject with mandatory reason
-      description: Reject with mandatory reason. Server validates account state, fixed customer-type enum, permission scopes and current business configuration. Prices, tax and payment states are server-authoritative.
+      description: Rejects an entry waiting for approval or in dispute, with a reason; the order waits for payment again. 409 CASH_STATUS_NOT_ALLOWED.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -14313,6 +14313,8 @@ paths:
           - imports
         STOCK_EVIDENCE:
           - inventory
+        CASH_EVIDENCE:
+          - cashCollection
         INVOICE:
           - invoices
   /assets/upload-intents:
@@ -14408,6 +14410,8 @@ paths:
             - imports
           STOCK_EVIDENCE:
             - inventory
+          CASH_EVIDENCE:
+            - cashCollection
           INVOICE:
             - invoices
   /assets/{id}/complete:
@@ -14509,6 +14513,8 @@ paths:
             - imports
           STOCK_EVIDENCE:
             - inventory
+          CASH_EVIDENCE:
+            - cashCollection
           INVOICE:
             - invoices
   /admin/audit-events/{id}:
@@ -16496,7 +16502,7 @@ paths:
         - Cash collection administration
       operationId: post_admin_cash_collections_id_reverse
       summary: Reverse an approved cash collection
-      description: Posts an immutable reversing ledger entry; never deletes the original.
+      description: Posts an immutable reversing ledger entry; never deletes the original. APPROVED only. An order not yet handed over is put on hold; stock already taken is not put back.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -16873,6 +16879,8 @@ paths:
             - imports
           STOCK_EVIDENCE:
             - inventory
+          CASH_EVIDENCE:
+            - cashCollection
           INVOICE:
             - invoices
     get:
@@ -21151,7 +21159,7 @@ paths:
         SUPER_ADMIN: ALL
   /admin/orders/{id}/invoice:
     get:
-      tags:
+      tags: &a42
         - Invoices
       operationId: get_admin_orders_id_invoice
       summary: Invoice PDF of a paid order (staff)
@@ -21225,6 +21233,55 @@ paths:
         - SUPER_ADMIN
         - GENERAL_MANAGER
         - ASSISTANT_MANAGER
+        - MARKETING
+    post:
+      tags: *a42
+      operationId: post_admin_orders_id_invoice
+      summary: Issue the invoice for an order about to be paid in cash
+      description: Marketing (own customers) and Super Admin. Issues the invoice of an approved, unpaid order so that cash can be collected against it (PRD 13.3); asking again returns the same invoice. The order can then no longer be changed; cancelling it cancels the invoice. 409 ORDER_NOT_PAYABLE; 409 INVOICE_NOT_READY with the reasons while the company details or a product code are missing.
+      security:
+        - adminSession: []
+      x-permission-action: cash-collections:create
+      x-audit-event: true
+      x-record-scope: role-policy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResourceEnvelope"
+        "400": *a43
+        "401": *a44
+        "403": *a45
+        "404": *a46
+        "409": *a47
+        "410": *a48
+        "412": *a49
+        "413": *a50
+        "415": *a51
+        "422": *a52
+        "423": *a53
+        "428": *a54
+        "429": *a55
+        "500": *a56
+        "502": *a57
+        "503": *a58
+      x-authz-kind: management
+      x-authz-function: cashCollection
+      x-authz-level: create
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        MARKETING: MARKETING_SCOPE
+      x-required-roles:
+        - SUPER_ADMIN
         - MARKETING
 components:
   securitySchemes:
@@ -22248,7 +22305,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a45
+        category: &a62
           type: string
           enum:
             - ADJUSTMENT
@@ -22392,7 +22449,7 @@ components:
         acceptedTermsVersion:
           type: string
         requestedDate:
-          type: &a42
+          type: &a59
             - string
             - "null"
           format: date
@@ -22951,7 +23008,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a44
+          enum: &a61
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23120,6 +23177,7 @@ components:
             - IMPORT_FILE
             - INVOICE
             - STOCK_EVIDENCE
+            - CASH_EVIDENCE
       additionalProperties: false
     CommandRequest:
       type: object
@@ -23209,7 +23267,7 @@ components:
           type: string
           maxLength: 500
         requestedDate:
-          type: *a42
+          type: *a59
           format: date
           description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date. Left out keeps it; null removes it.
       additionalProperties: false
@@ -23324,16 +23382,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a65
+        challengeId: &a82
           type: string
-        methods: &a66
+        methods: &a83
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a67
+        expiresAt: &a84
           type: string
           format: date-time
       additionalProperties: false
@@ -24394,6 +24452,30 @@ components:
         version:
           type: integer
           description: Concurrency version of the entry. Send it back as expectedVersion on the next change (bank transaction number).
+        disputeReason:
+          type: string
+        reversalReason:
+          type: string
+        note:
+          type: string
+        location:
+          type: object
+          properties:
+            latitude:
+              type: number
+              minimum: -90
+              maximum: 90
+            longitude:
+              type: number
+              minimum: -180
+              maximum: 180
+          additionalProperties: false
+        evidenceAssetIds:
+          type: array
+          items:
+            type: string
+        correctedBy:
+          $ref: "#/components/schemas/ActorResource"
       additionalProperties: false
     RefundResource:
       type: object
@@ -24520,25 +24602,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a57
+        entries: &a74
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a58
+        openingBalancePaise: &a75
           type: integer
-        debitTotalPaise: &a59
+        debitTotalPaise: &a76
           type: integer
-        creditTotalPaise: &a60
+        creditTotalPaise: &a77
           type: integer
-        closingBalancePaise: &a61
+        closingBalancePaise: &a78
           type: integer
-        from: &a62
+        from: &a79
           type: string
           format: date
-        to: &a63
+        to: &a80
           type: string
           format: date
-        nextCursor: &a64
+        nextCursor: &a81
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24598,6 +24680,9 @@ components:
             - INVOICE
         orderNumber:
           type: string
+        cancelledAt:
+          type: string
+          format: date-time
       additionalProperties: false
     SalesReportResource:
       type: object
@@ -24696,7 +24781,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a49
+        dateRange: &a66
           type: object
           required:
             - range
@@ -24975,11 +25060,11 @@ components:
           required:
             - en
           properties:
-            en: &a43
+            en: &a60
               type: string
               minLength: 1
               maxLength: 60
-            hi: *a43
+            hi: *a60
             customerSees:
               type: boolean
               description: Staff only.
@@ -25150,7 +25235,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a44
+          enum: *a61
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26702,7 +26787,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a45
+        category: *a62
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27520,8 +27605,8 @@ components:
               - en
               - customerSees
             properties:
-              en: *a43
-              hi: *a43
+              en: *a60
+              hi: *a60
               customerSees:
                 type: boolean
             additionalProperties: false
@@ -28182,7 +28267,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a46
+        routes: &a63
           type: array
           items:
             type: object
@@ -28216,7 +28301,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a46
+        routes: *a63
         expectedVersion:
           type: integer
           minimum: 0
@@ -28695,16 +28780,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a47
+                primary: &a64
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a47
-                onPrimary: *a47
-                focus: *a47
-                accent: *a47
-                accent2: *a47
-                accentStrong: *a47
-                onAccent: *a47
+                primary2: *a64
+                onPrimary: *a64
+                focus: *a64
+                accent: *a64
+                accent2: *a64
+                accentStrong: *a64
+                onAccent: *a64
               additionalProperties: false
             dark:
               type: object
@@ -28718,16 +28803,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a48
+                primary: &a65
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a48
-                onPrimary: *a48
-                focus: *a48
-                accent: *a48
-                accent2: *a48
-                accentStrong: *a48
-                onAccent: *a48
+                primary2: *a65
+                onPrimary: *a65
+                focus: *a65
+                accent: *a65
+                accent2: *a65
+                accentStrong: *a65
+                onAccent: *a65
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -29217,7 +29302,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a49
+        dateRange: *a66
         basis:
           type: string
           const: ORDER_DATE
@@ -29351,20 +29436,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a50
+        opened: &a67
           type: integer
           minimum: 0
-        resolved: *a50
-        openNow: *a50
-        escalatedNow: *a50
-        reopenedNow: *a50
-        awaitingFirstResponse: *a50
-        averageFirstResponseHours: &a51
+        resolved: *a67
+        openNow: *a67
+        escalatedNow: *a67
+        reopenedNow: *a67
+        awaitingFirstResponse: *a67
+        averageFirstResponseHours: &a68
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a51
+        averageResolutionHours: *a68
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29384,7 +29469,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a50
+              count: *a67
         breakdown:
           type: array
           items:
@@ -29412,9 +29497,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a50
-              openNow: *a50
-              resolved: *a50
+              opened: *a67
+              openNow: *a67
+              resolved: *a67
       required:
         - from
         - to
@@ -29471,10 +29556,10 @@ components:
         - area
         - access
       properties:
-        area: &a52
+        area: &a69
           type: string
           maxLength: 40
-        access: &a53
+        access: &a70
           type: string
           enum:
             - VIEW_ONLY
@@ -29507,8 +29592,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a52
-              access: *a53
+              area: *a69
+              access: *a70
               setByRole:
                 type: string
                 enum:
@@ -29643,7 +29728,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a54
+        updatedAt: &a71
           type: string
           format: date-time
         updatedBy:
@@ -29668,7 +29753,7 @@ components:
           type: array
           items:
             type: string
-        at: *a54
+        at: *a71
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29691,7 +29776,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a54
+        publishedAt: *a71
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29776,7 +29861,10 @@ components:
         - DISPUTED
         - CASH_AWAITING_CONFIRMATION
         - CAPTURED_REFUND_REQUIRED
-      description: "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid."
+        - CASH_PENDING_APPROVAL
+        - CASH_DISPUTED
+        - CASH_REVERSED
+      description: "CASH_AWAITING_CONFIRMATION: counter cash is recorded and waits for the customer. CAPTURED_REFUND_REQUIRED: money arrived for an order that could no longer be paid. CASH_PENDING_APPROVAL: collected cash is confirmed and waits for the approver. CASH_DISPUTED: the entry is in dispute. CASH_REVERSED: an approved entry was taken back."
     BookAccountResource:
       type: object
       required:
@@ -29840,7 +29928,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a55
+        side: &a72
           type: string
           enum:
             - DEBIT
@@ -29873,8 +29961,9 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a55
-        amountPaise: &a56
+            - CASH_REVERSAL
+        side: *a72
+        amountPaise: &a73
           type: integer
         currency:
           type: string
@@ -29901,10 +29990,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a56
-        debitTotalPaise: *a56
-        creditTotalPaise: *a56
-        closingBalancePaise: *a56
+        openingBalancePaise: *a73
+        debitTotalPaise: *a73
+        creditTotalPaise: *a73
+        closingBalancePaise: *a73
         from:
           type: string
           format: date
@@ -29966,14 +30055,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a57
-        openingBalancePaise: *a58
-        debitTotalPaise: *a59
-        creditTotalPaise: *a60
-        closingBalancePaise: *a61
-        from: *a62
-        to: *a63
-        nextCursor: *a64
+        entries: *a74
+        openingBalancePaise: *a75
+        debitTotalPaise: *a76
+        creditTotalPaise: *a77
+        closingBalancePaise: *a78
+        from: *a79
+        to: *a80
+        nextCursor: *a81
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -30035,9 +30124,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a65
-        methods: *a66
-        expiresAt: *a67
+        challengeId: *a82
+        methods: *a83
+        expiresAt: *a84
         provisioning:
           type: object
           required:
@@ -30061,9 +30150,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a65
-        methods: *a66
-        expiresAt: *a67
+        challengeId: *a82
+        methods: *a83
+        expiresAt: *a84
         recoveryCodes:
           type: array
           minItems: 10

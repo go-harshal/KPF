@@ -58,6 +58,7 @@ export const fileAssetsSpec = Object.freeze({
             'IMPORT_FILE',
             'INVOICE',
             'STOCK_EVIDENCE',
+            'CASH_EVIDENCE',
           ],
         },
         displayName: bson('string', { minLength: 1, maxLength: 100 }),

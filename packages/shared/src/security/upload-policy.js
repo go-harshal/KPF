@@ -34,6 +34,7 @@ export const UPLOAD_PURPOSE_RULES = Object.freeze({
   BRAND_LOGO: rule(IMAGE_TYPES, 1 * MIB), // the business logo shown by the website and the app (PRD 17.2; D-0300)
   PROFILE_IMAGE: rule(IMAGE_TYPES, 5 * MIB),
   STOCK_EVIDENCE: rule(IMAGE_TYPES, 5 * MIB), // a photograph behind a stock adjustment (PRD 11.4; D-0313)
+  CASH_EVIDENCE: rule(IMAGE_TYPES, 5 * MIB), // the receipt or proof photograph of a cash collection (PRD 13.3)
   TICKET_ATTACHMENT: rule([...IMAGE_TYPES, 'application/pdf'], 10 * MIB),
   IMPORT_FILE: rule(['text/csv'], 10 * MIB),
   INVOICE: rule(['application/pdf'], 5 * MIB),

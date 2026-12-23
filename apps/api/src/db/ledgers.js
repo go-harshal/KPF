@@ -4,7 +4,15 @@ const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 
 export const LEDGER_ACCOUNTS = 'ledgerAccounts';
 export const LEDGER_ENTRIES = 'ledgerEntries';
-export const ENTRY_TYPES = Object.freeze(['OPENING_BALANCE', 'SALE', 'PAYMENT_CASH', 'PAYMENT_ONLINE', 'REFUND', 'ADJUSTMENT']);
+export const ENTRY_TYPES = Object.freeze([
+  'OPENING_BALANCE',
+  'SALE',
+  'PAYMENT_CASH',
+  'PAYMENT_ONLINE',
+  'REFUND',
+  'ADJUSTMENT',
+  'CASH_REVERSAL',
+]);
 export const SIDES = Object.freeze(['DEBIT', 'CREDIT']);
 
 export const ledgerAccountsSpec = Object.freeze({
