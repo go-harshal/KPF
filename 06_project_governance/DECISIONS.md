@@ -1453,3 +1453,7 @@ The requirement has the Super Admin configure "enable/disable, advance window" w
 - **App order editing.** The app shows the date on the order; it has no screen to change only the date.
 
 **Wording.** The new Hindi strings are unreviewed.
+
+## D-0327 (2026-12-23) The account-deletion page no longer promises automatic removal
+
+The public page said records kept by law are kept "and then removed". The software has no retention periods and removes nothing by age (PRD 7.6 asks for configurable periods; counsel has to set them). The sentence now says they are kept for as long as the law requires, in English and Hindi. Deciding the periods, and whether a removal job is needed, stays with the owner and counsel.

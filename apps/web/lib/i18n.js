@@ -3277,7 +3277,7 @@ export const messages = {
       'In the app, open Account, then "Privacy and my data", and choose "Delete my account". We check the request and tell you the result.',
     pub_deleteEmail: 'You can also ask by email from the address of your account:',
     pub_deleteKept:
-      'Records that the law requires us to keep, such as tax and payment records, are kept for the required period and then removed.',
+      'Records that the law requires us to keep, such as tax and payment records, are kept for as long as the law requires.',
     pub_err_network: 'No connection. Check your internet and try again.',
     pub_err_slow: 'Too many attempts. Wait a few minutes and try again.',
     pub_err_dead: 'This link has expired or was already used. Ask for a new one.',
@@ -6524,7 +6524,7 @@ export const messages = {
     pub_deleteTitle: 'अपना खाता हटाएँ',
     pub_deleteApp: 'ऐप में खाता खोलें, फिर "गोपनीयता और मेरा डेटा", और "मेरा खाता हटाएँ" चुनें। हम अनुरोध जाँचकर आपको नतीजा बताते हैं।',
     pub_deleteEmail: 'आप अपने खाते के ईमेल पते से भी अनुरोध कर सकते हैं:',
-    pub_deleteKept: 'कानून के अनुसार रखे जाने वाले रिकॉर्ड, जैसे कर और भुगतान के रिकॉर्ड, ज़रूरी अवधि तक रखे जाते हैं और फिर हटा दिए जाते हैं।',
+    pub_deleteKept: 'कानून के अनुसार रखे जाने वाले रिकॉर्ड, जैसे कर और भुगतान के रिकॉर्ड, ज़रूरी अवधि तक रखे जाते हैं।',
     pub_err_network: 'कनेक्शन नहीं है। इंटरनेट जाँचकर फिर कोशिश करें।',
     pub_err_slow: 'बहुत अधिक कोशिशें। कुछ मिनट बाद फिर कोशिश करें।',
     pub_err_dead: 'यह लिंक पुराना हो गया है या पहले ही इस्तेमाल हो चुका है। नया लिंक माँगें।',
