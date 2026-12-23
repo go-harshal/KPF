@@ -23,9 +23,15 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
     openssl rand -base64 32        # paste into MFA_SECRET_ENCRYPTION_KEY
     nano .env                      # fill every REQUIRED line
     chmod 600 .env
+    docker compose build
+    docker compose run --rm --no-deps api node apps/api/scripts/preflight.js --send-to you@your-domain
     docker compose up -d --build
     docker compose ps              # api and web must say "healthy"
     curl https://YOUR-DOMAIN/api/v1/health
+
+The `preflight.js` line checks `.env` before anything is started: it names a missing or badly written setting, tries the database
+and the e-mail login, sends you one test message and prints no password. Fix every line that says `FAIL` and run it again. The one
+exception is the file scanner, which does not answer until the site has been started.
 
 Keep a copy of `.env` in a password manager. If `MFA_SECRET_ENCRYPTION_KEY` is lost, every management account must set up its
 authenticator again.
@@ -193,6 +199,7 @@ For the clock, set `NTP=time.nplindia.org` in `/etc/systemd/timesyncd.conf` (con
 
 - `docker compose ps` shows what is down. `docker compose logs --tail 100 api` (or `web`, `worker`, `proxy`) shows why.
 - "Invalid environment" lists the settings to fix in `.env`; then `docker compose up -d`.
+- To test the settings, database and e-mail login again: `docker compose run --rm --no-deps api node apps/api/scripts/preflight.js`.
 - No e-mail arrives: check `docker compose logs worker` for "smtp server check failed", then the provider's own log.
 - No certificate: the domain must point to this server and ports 80 and 443 must be open. See `docker compose logs proxy`.
 - A lost authenticator: `docs/MFA_RECOVERY_RUNBOOK.md`.

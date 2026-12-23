@@ -58,6 +58,13 @@ dc exec -T api node apps/api/scripts/create-bootstrap-claim.js --email owner@kpf
 echo 'bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
 echo 'worker: running'
+# The pre-deployment check of the runbook, in the production image. The CI mail server does not exist, so that line must fail.
+dc run --rm --no-deps -T api node apps/api/scripts/preflight.js </dev/null > ci/certs/preflight.log && exit 1
+cat ci/certs/preflight.log
+grep -q '^ok    database' ci/certs/preflight.log
+grep -q '^ok    folder for uploaded files' ci/certs/preflight.log
+grep -q '^FAIL  e-mail' ci/certs/preflight.log
+grep -q '^1 check(s) failed' ci/certs/preflight.log
 
 # Loading the served places, with the runbook's commands. Made-up places, in the throwaway database only.
 cat > ci/certs/served-places.csv <<'CSV'
