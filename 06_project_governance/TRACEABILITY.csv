@@ -8,7 +8,7 @@ PRD-3,Business profile and operating context,PRD v2.0 §3,,,Information,Operatin
 PRD-3.1,Farm and stock-location baseline,PRD v2.0 §3.1,,,Built,One central stock location; the physical farm and opening stock are for the owner to verify and load.
 PRD-3.2,Business operating schedule,PRD v2.0 §3.2,,,Partial,Orders accepted at any hour; closed days and collection hours are settings. An optional same-day cut-off time is shown to customers (D-0320, P1-736). Staff set a collection date on an approved order (D-0323, P1-739). The Super Admin can let customers ask for a date within a set number of days (D-0326, P1-747 to P1-752); off until switched on.
 PRD-4,Release 1 scope,PRD v2.0 §4,,,Partial,See the rows below.
-PRD-4.1,Included,PRD v2.0 §4.1,,,Partial,"Online payment, invoices, refunds, and push, SMS and e-mail notification delivery are not built (credentials awaited)."
+PRD-4.1,Included,PRD v2.0 §4.1,,,Partial,"Online payment, refunds, GST invoices, e-mail and push are built (D-0333 to D-0342) and tested against stand-ins. They need the owner's Razorpay, e-mail and Firebase values. SMS was dropped (D-0041)."
 PRD-4.2,Excluded from Release 1,PRD v2.0 §4.2,,,Built,The excluded items are not built.
 PRD-5,"User types, hierarchy and account model",PRD v2.0 §5,,,Built,Four management roles and four customer types.
 PRD-5.1,Management hierarchy,PRD v2.0 §5.1,,,Built,Fixed hierarchy.
@@ -16,11 +16,11 @@ PRD-5.2,End-user types,PRD v2.0 §5.2,,,Built,Four fixed customer types.
 PRD-5.3,Reporting relationships,PRD v2.0 §5.3,,,Built,Reporting relationship is set when staff are invited or edited.
 PRD-6,Role-based access control (RBAC),PRD v2.0 §6,,,Partial,See the rows below.
 PRD-6.1,RBAC principles,PRD v2.0 §6.1,,,Partial,"Server-side checks and masking are built. A staff member can be restricted (view only or no access per area), not given more than the role (D-0268). Field and geography rules are not configurable."
-PRD-6.2,Super Admin,PRD v2.0 §6.2,,,Partial,No editable permission matrix (D-0268); refunds wait for payments.
+PRD-6.2,Super Admin,PRD v2.0 §6.2,,,Partial,No editable permission matrix (D-0268). Refunds are built and are the Super Admin's (D-0334).
 PRD-6.3,General Manager,PRD v2.0 §6.3,,,Built,Delete stays with the Super Admin.
 PRD-6.4,Assistant Manager,PRD v2.0 §6.4,,,Built,Read access with optional masking; creates and handles tickets.
-PRD-6.5,Marketing Team,PRD v2.0 §6.5,,,Partial,"Assisted sign-up, own customers, offers built. Cash collection against an invoice waits for invoices."
-PRD-6.6,Permission and approval matrix,PRD v2.0 §6.6,,,Partial,Built for what exists; refunds and cash approval wait for payments and invoices.
+PRD-6.5,Marketing Team,PRD v2.0 §6.5,,,Built,"Assisted sign-up, own customers, offers, and cash collection against an invoice (D-0336)."
+PRD-6.6,Permission and approval matrix,PRD v2.0 §6.6,,,Partial,"Built, including refunds and cash approval. No editable permission matrix (D-0268)."
 PRD-7,"Customer onboarding, verification and account lifecycle",PRD v2.0 §7,,,Built,See the rows below.
 PRD-7.1,Customer registration fields,PRD v2.0 §7.1,apps/api/src/services/customer-self-service.js; apps/mobile/src/components/ProfilePhoto.js,P1-691; P1-692,Built,"Fields, duplicate checks, editable additional information and an optional profile photograph in the app (D-0294). Staff do not see the photograph."
 PRD-7.2,Verification and login constraints,PRD v2.0 §7.2,,,Partial,"No OTP; e-mail verification, resets, MFA and sessions are built. Real e-mail delivery needs the sender account."
@@ -29,7 +29,7 @@ PRD-7.4,Customer statuses,PRD v2.0 §7.4,,,Built,"Statuses, rejection and re-sub
 PRD-7.5,"Multiple user types, locations and profile updates",PRD v2.0 §7.5,,,Built,"Several types and addresses, one statement per address and an optional combined view (D-0293). Profile photograph is under PRD-7.1."
 PRD-7.6,"Deactivation, deletion and retention",PRD v2.0 §7.6,,,Partial,Deactivate and delete built. Retention periods are not configurable and nothing is purged by age; counsel must set them.
 PRD-8,Geography and service-area management,PRD v2.0 §8,,,Built,See the rows below.
-PRD-8.1,Geography master,PRD v2.0 §8.1,,,Built,Five-level master. The served PIN list is empty by owner instruction.
+PRD-8.1,Geography master,PRD v2.0 §8.1,,,Built,Five-level master. One PIN code is served: 455001 (D-0333).
 PRD-8.2,Serviceability and sales coverage,PRD v2.0 §8.2,,,Built,"Visibility by customer type and PIN, a separate can-be-ordered setting per product (D-0297), price rules and stock status; Marketing assignments. Orderability is per product, not per PIN or type."
 PRD-8.3,Location deactivation guard,PRD v2.0 §8.3,,,Built,"Guard, cascade and reactivation."
 PRD-9,"Product catalogue, variants and publishing",PRD v2.0 §9,,,Built,See the rows below.
@@ -43,43 +43,43 @@ PRD-10.2,Currency and price examples,PRD v2.0 §10.2,,,Built,Integer paise.
 PRD-10.3,Quantity and price slabs,PRD v2.0 §10.3,,,Built,Explicit slabs.
 PRD-10.4,Per-gram / actual-weight calculation,PRD v2.0 §10.4,,,Built,Actual quantity entry and customer acceptance. No scale hardware.
 PRD-10.5,Cart and unpaid-order repricing,PRD v2.0 §10.5,,,Built,Repricing and acceptance. Payment after acceptance waits for the gateway.
-PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Partial,"Tax code and rate on products, GST-inclusive. The CGST/SGST/IGST split appears on invoices, which are not built."
-PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Blocked,Invoices wait for the legal details and are excluded from the current task.
+PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Partial,"Tax code and rate on products, GST-inclusive. Invoices show CGST and SGST (collection is at the farm, D-0335). No IGST. An accountant must check a sample invoice."
+PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Partial,"GST invoices are built (D-0335) and are issued only once the company details are typed in Settings and switched on. Credit notes, signature, UQC codes and e-invoicing are not built. An accountant must check a sample."
 PRD-11,Finished-product inventory,PRD v2.0 §11,,,Partial,See the rows below.
 PRD-11.1,Inventory model,PRD v2.0 §11.1,,,Partial,One central location. A further location cannot be added by configuration.
 PRD-11.2,Inventory operations,PRD v2.0 §11.2,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js,P1-676; P1-677,Partial,"Opening balance, receipt, issue, wastage, adjustment, count. No transfer (one location)."
 PRD-11.3,Stock deduction trigger and concurrency protection,PRD v2.0 §11.3,,,Partial,Atomic deduction is built into the paid path (counter cash and the tested gateway path). The stock-problem queue is read-only by owner ruling D-0177.
 PRD-11.4,"Adjustments, alerts and approvals",PRD v2.0 §11.4,,,Built,Approval of others' adjustments and low-stock alerts.
 PRD-12,"Cart, order lifecycle and fulfilment",PRD v2.0 §12,,,Built,See the rows below.
-PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Partial,"Cart, coupons, address, contact person, GSTIN. No separate billing address (deferred with invoices)."
-PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Partial,Review and approval built; online payment is not switched on without credentials.
+PRD-12.1,Cart and checkout,PRD v2.0 §12.1,,,Partial,"Cart, coupons, address, contact person, GSTIN. No separate billing address."
+PRD-12.2,Order approval and after-hours processing,PRD v2.0 §12.2,,,Partial,"Review, approval and online payment built; payment works only once the Razorpay keys are set."
 PRD-12.3,Release 1 order statuses,PRD v2.0 §12.3,,,Built,Statuses.
 PRD-12.4,"Order edits, partial fulfilment and backorders",PRD v2.0 §12.4,,,Partial,Edits and partial fulfilment before payment; no backorder (D-0119).
 PRD-12.5,Fulfilment mode and location,PRD v2.0 §12.5,,,Partial,Pickup place and hours shown. Staff set a collection date (D-0323); customers can ask for one in advance when switched on (D-0326).
 PRD-13,"Payments, cash collection and refunds",PRD v2.0 §13,,,Partial,See the rows below.
-PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Blocked,Built and tested against a stand-in gateway only; needs Razorpay credentials.
-PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Blocked,Webhook verification and idempotency built; reconciliation and scheduled status checks are not.
-PRD-13.3,Cash collection by Marketing Team,PRD v2.0 §13.3,"apps/api/src/services/{cash-service.js,paid-order.js,bank-number-service.js}; apps/web/components/{OrderCash.js,CashList.js,CounterCashSetting.js}; apps/mobile/src/screens/OrderScreen.js",P1-655; P1-656; P1-657; P1-658; P1-659; P1-660,Partial,"Counter cash by the Super Admin is built, off until switched on. Marketing collection waits for invoices."
-PRD-13.4,Refunds,PRD v2.0 §13.4,,,Blocked,Refunds are not built.
+PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Partial,"Built and tested against a stand-in gateway only (D-0334). Needs Razorpay test keys, the webhook secret and a phone."
+PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Partial,"Webhook verification, idempotency, reconciliation and scheduled status checks built (D-0334); tested against a stand-in gateway only."
+PRD-13.3,Cash collection by Marketing Team,PRD v2.0 §13.3,"apps/api/src/services/{cash-service.js,paid-order.js,bank-number-service.js}; apps/web/components/{OrderCash.js,CashList.js,CounterCashSetting.js}; apps/mobile/src/screens/OrderScreen.js",P1-655; P1-656; P1-657; P1-658; P1-659; P1-660,Built,"Counter cash and Marketing cash with customer confirmation, approval, receipt numbering and configurable approver (D-0281, D-0336, D-0340)."
+PRD-13.4,Refunds,PRD v2.0 §13.4,,,Partial,Refunds against the original payment built (D-0334); tested against a stand-in gateway only. No credit notes.
 PRD-13.5,No credit terms / no credit limits,PRD v2.0 §13.5,,,Built,No credit anywhere.
 PRD-14,Business transactions and ledgers,PRD v2.0 §14,apps/api/src/services/ledger-service.js,P1-667; P1-670,Partial,See the rows below.
-PRD-14.1,Ledger categories,PRD v2.0 §14.1,apps/api/src/services/ledger-service.js; services/book-service.js; web LedgersAdmin.js and BooksAdmin.js,P1-667; P1-685; P1-686; P1-687,Partial,"Customer, cash, bank, expense and supplier statements. Razorpay clearing waits for payments."
-PRD-14.2,Accounting depth,PRD v2.0 §14.2,apps/api/src/services/ledger-posting.js,P1-668; P1-669,Partial,"Statements, opening balances and adjustments; no gateway fees yet. Accountant to check the direction rules."
+PRD-14.1,Ledger categories,PRD v2.0 §14.1,apps/api/src/services/ledger-service.js; services/book-service.js; web LedgersAdmin.js and BooksAdmin.js,P1-667; P1-685; P1-686; P1-687,Partial,"Customer, cash, bank, expense and supplier statements. No Razorpay clearing statement."
+PRD-14.2,Accounting depth,PRD v2.0 §14.2,apps/api/src/services/ledger-posting.js,P1-668; P1-669,Partial,"Statements, opening balances and adjustments. The gateway fee is recorded on the payment but not posted to a statement. Accountant to check the direction rules."
 PRD-14.3,Customer statements and exports,PRD v2.0 §14.3,apps/api/src/services/ledger-service.js; apps/web/components/LedgersAdmin.js; apps/mobile/src/screens/StatementsScreen.js,P1-667; P1-670; P1-671; P1-672; P1-689; P1-690,Built,"One statement per address, an optional combined view switched by the Super Admin (D-0293), and Excel export of each statement for the Super Admin. The combined view has no download."
 PRD-15,Coupons and promotional offers,PRD v2.0 §15,,,Partial,See the rows below.
 PRD-15.1,Offer capability,PRD v2.0 §15.1,apps/api/src/services/coupon-rules.js;packages/shared/src/orders/coupon-apply.js,P1-662..666; P1-693; P1-694; P1-695,Built,"Percentage, fixed, product, category, bundle and free-item offers with the listed targeting. No delivery discount: there is no delivery charge (D-0295)."
 PRD-15.2,Coupon rules,PRD v2.0 §15.2,,,Built,"Limits, dates, stacking, assignment and withdrawal."
 PRD-16,"Dashboard, KPIs and reports",PRD v2.0 §16,,,Partial,See the rows below.
 PRD-16.1,Role-oriented dashboards,PRD v2.0 §16.1,,,Built,"Cards by role, switched by the Super Admin, chosen by each user."
-PRD-16.2,KPI library,PRD v2.0 §16.2,apps/api/src/reports/kpis.js; services/dashboard-service.js,P1-682; P1-683; P1-684; P1-688,Partial,"45 figures, and sales by product, variant, category, user type, customer, PIN code, Taluka, District and pricing class (D-0309). Figures needing payments or invoices are missing."
+PRD-16.2,KPI library,PRD v2.0 §16.2,apps/api/src/reports/kpis.js; services/dashboard-service.js,P1-682; P1-683; P1-684; P1-688,Partial,"57 figures including money collected, refunded, fees, invoiced and waiting for payment (D-0343), and the sales breakdowns (D-0309)."
 PRD-16.3,Date filters and visualisations,PRD v2.0 §16.3,apps/api/src/reports/periods.js; apps/api/src/services/dashboard-service.js; apps/web/components/Dashboard.js,P1-707; P1-708; P1-709,Built,"All the date filters, number tiles, a daily trend chart, tables and comparison with the period before (D-0301). The PRD leaves chart types to need; there are no pie or bar charts."
-PRD-16.4,Sales reports,PRD v2.0 §16.4,,,Partial,"Monthly and yearly reports and Excel. Invoiced and collected values wait for invoices and payments; farm, branch and warehouse do not apply."
+PRD-16.4,Sales reports,PRD v2.0 §16.4,,,Built,"Monthly and yearly reports and Excel, with invoiced, collected and refunded values (D-0344). Farm, branch and warehouse do not apply."
 PRD-17,"Advertisements, CMS, WhatsApp and communication",PRD v2.0 §17,,,Partial,See the rows below.
 PRD-17.1,Advertisement management,PRD v2.0 §17.1,,,Built,One active banner with targeting and dates.
 PRD-17.2,CMS and branding,PRD v2.0 §17.2,apps/api/src/services/settings-service.js; apps/web/components/LogoSetting.js; apps/mobile/src/components/BusinessMark.js; apps/web/components/BrandColoursSetting.js; packages/shared/src/design/brand-colours.js,P1-704; P1-705; P1-706; P1-731; P1-732; P1-733; P1-734; P1-735,Partial,Bilingual content with publish and restore; the logo is set from the portal (D-0300). The two brand colours are set from the portal and checked for contrast (D-0319).
 PRD-17.3,Language and translation,PRD v2.0 §17.3,,,Built,"Saved language, Hindi fallback and missing-translation flag. Newer Hindi text needs the owner's review."
 PRD-17.4,WhatsApp button,PRD v2.0 §17.4,,,Built,Button on app screens once a number is set.
-PRD-17.5,Transactional notifications,PRD v2.0 §17.5,,,Partial,"In-app only: the Super Admin edits wording and routing, or switches every notice on in one step (D-0296). Push, SMS and e-mail delivery wait for providers."
+PRD-17.5,Transactional notifications,PRD v2.0 §17.5,,,Partial,"In-app, e-mail (D-0337) and push built, with editable wording and routing. E-mail and push need the owner's provider values; SMS was dropped (D-0041)."
 PRD-18,Support tickets and escalation,PRD v2.0 §18,,,Built,See the rows below.
 PRD-18.1,Ticket creation and fields,PRD v2.0 §18.1,,,Built,"Tickets, categories and attachments."
 PRD-18.2,Escalation chain,PRD v2.0 §18.2,,,Built,"Three levels, reassign and reopen, ticket report."
@@ -110,7 +110,7 @@ PRD-24.1,Delivery approach,PRD v2.0 §24.1,,,Information,Delivery approach.
 PRD-24.2,Account ownership and access,PRD v2.0 §24.2,,,Blocked,Accounts must be opened by the owner.
 PRD-24.3,Required deliverables,PRD v2.0 §24.3,,,Partial,Handover documents exist; no iOS package and no signed Android release.
 PRD-24.4,Warranty and support,PRD v2.0 §24.4,,,Information,Warranty terms are a commercial agreement.
-PRD-25,Configurable management settings,PRD v2.0 §25,,,Partial,"Settings exist for most domains, including notification wording and routing. Same-day cut-off (D-0320) and advance orders (D-0326) are settings. Missing: invoice content, retention."
+PRD-25,Configurable management settings,PRD v2.0 §25,,,Partial,"Settings exist for most domains, including notification wording and routing, company details for invoices, same-day cut-off (D-0320) and advance orders (D-0326). Missing: retention."
 PRD-26,Requirements traceability and acceptance IDs,PRD v2.0 §26,,,Partial,This sheet traces sections and operations; the AUTH-01 style identifiers are not used.
 OP-post_auth_customer_register,Create customer account in Pending Email Verification / Approval workflow,OpenAPI v1.0.0: POST /auth/customer/register [Authentication],apps/api/src/handlers/public-handlers.js,accounts.integration.test.js; geography.integration.test.js; onboarding.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 OP-post_auth_email_verify,Consume one-time email verification token,OpenAPI v1.0.0: POST /auth/email/verify [Authentication],apps/api/src/handlers/public-handlers.js,accounts.integration.test.js; onboarding.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
@@ -576,7 +576,7 @@ OP-post_admin_books_id_entries,Add an entry to a statement,OpenAPI v1.1,apps/api
 OP-get_customers_me_statement,"All addresses together, own",OpenAPI v1.1,apps/api/src/handlers/ledger-handlers.js; apps/api/src/services/ledger-service.js,payments.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 OP-get_admin_customers_id_statement,"All addresses together, staff",OpenAPI v1.1,apps/api/src/handlers/ledger-handlers.js; apps/api/src/services/ledger-service.js,payments.integration.test.js,Built,A successful response was checked against the contract in the API tests (2026-12-22).
 REQ-stock-evidence,"Stock adjustments can carry photographs, and the Super Admin can require one",PRD 11.4; D-0313,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js; apps/web/components/StockEvidenceSetting.js,P1-719; P1-720,IMPLEMENTED,Hindi unreviewed
-OP-put_admin_orders_id_collection_date,Set or remove the collection date of an order,OpenAPI v1.1,apps/api/src/handlers/order-handlers.js,orders.integration.test.js,Built,"Added 2026-12-23 (D-0323); checked against the contract in the API tests."
+OP-put_admin_orders_id_collection_date,Set or remove the collection date of an order,OpenAPI v1.1,apps/api/src/handlers/order-handlers.js,orders.integration.test.js,Built,Added 2026-12-23 (D-0323); checked against the contract in the API tests.
 REQ-online-payment,"Online payment, webhook, status checks and reconciliation",PRD 13.1-13.2; D-0334,apps/api/src/services/payment-service.js; apps/mobile/src/screens/OrderScreen.js,P1-767; P1-768; P1-769; P1-776,IMPLEMENTED,Not tried with real Razorpay test keys or on a phone
 REQ-refunds,Refunds by the Super Admin,PRD 13.4; D-0334,apps/api/src/services/payment-service.js,P1-770,IMPLEMENTED,Not tried with real keys
 REQ-gst-invoices,GST invoices in English and Hindi,PRD 10.6-10.7; D-0335,apps/api/src/services/invoice-service.js; packages/shared/src/invoices/invoice-rules.js,P1-771; P1-772; P1-777,IMPLEMENTED,Accountant must check a sample; credit notes not built
