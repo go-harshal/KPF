@@ -133,6 +133,13 @@ export function loadEnv(source = process.env) {
     keySecret: razorpayKeySecret || null,
     webhookSecret: razorpayWebhookSecret || null,
   });
+  // Push messages (D-0341): a Firebase project and its service account key file. Both or neither; with neither, nothing is pushed.
+  const fcmProjectId = (source.FCM_PROJECT_ID ?? '').trim();
+  const fcmFile = (source.FCM_SERVICE_ACCOUNT_FILE ?? '').trim();
+  if (Boolean(fcmProjectId) !== Boolean(fcmFile))
+    errors.push('FCM_PROJECT_ID and FCM_SERVICE_ACCOUNT_FILE must be set together or both left empty');
+  if (fcmProjectId && !/^[a-z0-9-]{4,40}$/.test(fcmProjectId)) errors.push('FCM_PROJECT_ID is not a valid project id');
+  const fcm = fcmProjectId && fcmFile ? Object.freeze({ projectId: fcmProjectId, serviceAccountFile: fcmFile }) : null;
   // Grievance clock (D-0127). The Blueprint (section on the E-Commerce Rules 2026 amendment, in force from 1 January 2027) states an
   // acknowledgement within 48 hours and redress within one month, and says counsel confirms the values. They are therefore settings, not
   // constants: hours to acknowledge and days to resolve. Until the settings module exists they are read from the environment.
@@ -214,6 +221,7 @@ export function loadEnv(source = process.env) {
     emailFromAddress,
     smtp,
     razorpay,
+    fcm,
     passwordBreachCheck,
     grievance,
     privacyRequestDueDays,

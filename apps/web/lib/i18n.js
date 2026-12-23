@@ -2973,7 +2973,7 @@ export const messages = {
     nt_routingSaved: 'Channels saved.',
     nt_providers: 'Providers',
     nt_providersHelp:
-      'Nothing is sent by e-mail until the e-mail provider is on. Push is not available yet. Only the sender name is kept here.',
+      'Nothing is sent by e-mail or push until that provider is on; each needs its account set up on the server. Only the sender name is kept here.',
     nt_sender: 'Sender name or reference',
     nt_providerOn: 'Provider is on',
     nt_saveProvider: 'Save provider (asks for your authenticator code)',
@@ -6385,7 +6385,8 @@ export const messages = {
     nt_saveRouting: 'चैनल सहेजें',
     nt_routingSaved: 'चैनल सहेज लिए गए।',
     nt_providers: 'प्रदाता',
-    nt_providersHelp: 'ई-मेल प्रदाता चालू होने तक ई-मेल से कुछ नहीं भेजा जाता। पुश अभी उपलब्ध नहीं है। यहाँ केवल भेजने वाले का नाम रखा जाता है।',
+    nt_providersHelp:
+      'प्रदाता चालू होने तक ई-मेल या पुश से कुछ नहीं भेजा जाता; दोनों का खाता सर्वर पर सेट होना चाहिए। यहाँ केवल भेजने वाले का नाम रखा जाता है।',
     nt_sender: 'भेजने वाले का नाम या संदर्भ',
     nt_providerOn: 'प्रदाता चालू है',
     nt_saveProvider: 'प्रदाता सहेजें (ऑथेंटिकेटर कोड माँगेगा)',

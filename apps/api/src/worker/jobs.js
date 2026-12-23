@@ -395,3 +395,61 @@ export async function publishScheduled({ db, masters, products, clock = () => ne
   for (const p of await due('products')) await run(() => products.publishDue({ id: p._id }));
   return result;
 }
+
+// Sends queued push messages (D-0341), one notice at a time, to every phone of the customer whose sign-in is still alive. A token the
+// provider no longer knows is removed. A notice that keeps failing is parked as FAILED. Nothing about the message or token is logged.
+export async function sendQueuedPushes({ db, sender, clock = () => new Date(), limit = 50 }) {
+  if (!sender) return { sent: 0, failed: 0 };
+  const outbox = db.collection('pushOutbox');
+  const devices = db.collection('devices');
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < limit; i++) {
+    const t = clock();
+    const row = await outbox.findOneAndUpdate(
+      {
+        $or: [
+          { status: 'PENDING', nextAttemptAt: { $lte: t } },
+          { status: 'SENDING', lockedUntil: { $lte: t } },
+        ],
+      },
+      { $set: { status: 'SENDING', lockedUntil: new Date(t.getTime() + SENDING_LOCK_MS) }, $inc: { attempts: 1 } },
+      { sort: { nextAttemptAt: 1 }, returnDocument: 'after' },
+    );
+    if (!row) break;
+    const owned = await devices.find({ customerUserId: row.userId }).toArray();
+    const alive = await db
+      .collection('authSessions')
+      .find(
+        { _id: { $in: owned.map((d) => d.sessionId) }, revokedAt: null, idleExpiresAt: { $gt: t }, absoluteExpiresAt: { $gt: t } },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+    const live = new Set(alive.map((s) => String(s._id)));
+    let error = null;
+    for (const device of owned.filter((d) => live.has(String(d.sessionId)))) {
+      try {
+        const answer = await sender.send({ token: device.pushToken, title: row.title, body: row.body, link: row.link });
+        if (answer === 'GONE') await devices.deleteOne({ _id: device._id, pushToken: device.pushToken });
+        else sent += 1;
+      } catch (err) {
+        error = String(err?.code ?? err?.name ?? 'SEND_FAILED').slice(0, 100);
+      }
+    }
+    // a retry may repeat the message on a phone that already had it; that is preferred to losing it
+    const dead = error && row.attempts >= MAX_EMAIL_ATTEMPTS;
+    if (error) failed += 1;
+    await outbox.updateOne(
+      { _id: row._id },
+      {
+        $set: {
+          status: error ? (dead ? 'FAILED' : 'PENDING') : 'SENT',
+          nextAttemptAt: new Date(clock().getTime() + Math.min(2 ** row.attempts * 60 * 1000, 60 * 60 * 1000)),
+          lockedUntil: null,
+          lastError: error,
+        },
+      },
+    );
+  }
+  return { sent, failed };
+}

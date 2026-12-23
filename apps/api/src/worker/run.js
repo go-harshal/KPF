@@ -9,6 +9,7 @@ import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
 import { createExportService } from '../services/export-service.js';
 import { createInAppNotifier } from '../notifications/in-app-notifier.js';
+import { createFcmSender } from '../push/fcm.js';
 import { createInventoryService } from '../services/inventory-service.js';
 import { createInvoiceService } from '../services/invoice-service.js';
 import { createPaymentService } from '../services/payment-service.js';
@@ -27,6 +28,7 @@ import {
   purgeUnpostedCustomerImports,
   purgeUnverifiedRegistrations,
   sendQueuedEmails,
+  sendQueuedPushes,
   sweepCouponExpiry,
   sweepLowStock,
 } from './jobs.js';
@@ -104,8 +106,10 @@ const every = (ms, name, job) =>
   }, ms);
 
 const invoices = createInvoiceService({ client, db, log });
+const pushSender = env.fcm ? createFcmSender(env.fcm) : null;
 const timers = [
   every(15_000, 'email', () => sendQueuedEmails({ db, transport })),
+  every(15_000, 'push', () => sendQueuedPushes({ db, sender: pushSender })),
   every(30_000, 'scheduled-publishing', () =>
     publishScheduled({
       db,

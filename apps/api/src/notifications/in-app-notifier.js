@@ -117,6 +117,36 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
     }
   }
 
+  /** Queues the message for a customer's phones, if the event is switched on for push and the push provider is on. Never throws. */
+  async function push({ event, person, link, details, key }) {
+    try {
+      if (!person?._id) return false;
+      if (!(await config.findOne({ _id: 'PROVIDER:PUSH' }))?.enabled) return false;
+      const w = await wording(event, 'CUSTOMER', details, person.fullName, 'PUSH');
+      if (w.reason) return false;
+      const lang = person.language === 'hi' ? 'hi' : 'en';
+      const at = clock();
+      await db.collection('pushOutbox').insertOne({
+        userId: person._id,
+        title: clip(w.subject[lang] ?? w.body[lang], 120),
+        body: clip(w.body[lang], 500),
+        link: link ?? null,
+        dedupeKey: `${key}:${person._id}`,
+        status: 'PENDING',
+        attempts: 0,
+        nextAttemptAt: at,
+        lockedUntil: null,
+        lastError: null,
+        createdAt: at,
+        purgeAt: new Date(at.getTime() + 2 * 86_400_000),
+      });
+      return true;
+    } catch (err) {
+      if (err?.code !== 11000) log('warn', { message: 'push not queued', event, error: err?.name });
+      return false;
+    }
+  }
+
   async function insert(doc) {
     try {
       await notices.insertOne({ channel: 'IN_APP', readAt: null, createdAt: clock(), ...doc });
@@ -142,6 +172,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         name: user?.fullName,
         key: `${event}:${subjectId}:${version}`,
       });
+      await push({ event, person: user, link, details, key: `${event}:${subjectId}:${version}` });
       const w = await wording(event, 'CUSTOMER', details, user?.fullName);
       if (w.reason) return { written: false, reason: w.reason };
       const done = await insert({

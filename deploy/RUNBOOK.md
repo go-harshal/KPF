@@ -139,6 +139,20 @@ Google has announced that certified Android phones will ask for apps installed o
 verified, country by country. Check <https://developer.android.com/developer-verification> for the date that applies in India and
 register before it.
 
+## Push messages
+
+Optional. Customers' phones show a message when an order, ticket or complaint changes.
+
+1. Create a project in the Firebase console and add an Android app with the package name `com.kunalpoultryfarms.customer`.
+2. Download that app's `google-services.json` and put it in `apps/mobile/android/app/` before building the app (GitHub build: save
+   it as the secret `KPF_GOOGLE_SERVICES_JSON_BASE64`). An app built without it receives no push messages.
+3. In Project settings, "Service accounts", generate a private key. Copy the file to the server as `deploy/secrets/fcm.json`,
+   then `sudo chown 1000 deploy/secrets/fcm.json && sudo chmod 400 deploy/secrets/fcm.json`. Treat it like a password.
+4. In `deploy/.env` set `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_FILE=/run/kpf-secrets/fcm.json`, then `docker compose up -d`.
+5. In the web app, Notifications: publish the push text for each event, tick push for it, and switch the push provider on.
+
+Message text passes through Google's service. The Privacy Notice must say so.
+
 ## When someone asks to delete their account
 
 The request appears in the web app under Privacy requests. Check who is asking, then:

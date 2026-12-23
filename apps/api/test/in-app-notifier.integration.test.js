@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { createInAppNotifier } from '../src/notifications/in-app-notifier.js';
-import { sendQueuedEmails, sweepCouponExpiry, sweepLowStock } from '../src/worker/jobs.js';
+import { sendQueuedEmails, sendQueuedPushes, sweepCouponExpiry, sweepLowStock } from '../src/worker/jobs.js';
 import { createCaptureTransport } from '../src/email/outbox.js';
 import { createNotificationService } from '../src/services/notification-service.js';
 
@@ -299,5 +299,79 @@ describe('in-app notifier on a real replica set', { skip: URI ? false : 'MONGODB
     const mail = sent.sent.find((m) => m.to === 'meena@example.test');
     assert.equal(mail.subject, 'Kunal Poultry Farms: hi KPF-9');
     assert.match(mail.text, /^hi ₹123\.45\n\nKunal Poultry Farms/);
+  });
+
+  test('P1-783 a push is queued once and sent to the phones still signed in; a removed app loses its token', async () => {
+    const db = ctx.db;
+    const at = new Date();
+    const [customer, orderId, live, ended] = [0, 1, 2, 3].map(() => new ObjectId());
+    await db
+      .collection('users')
+      .insertOne({ _id: customer, fullName: 'Lata', email: 'lata@example.test', language: 'en' }, { bypassDocumentValidation: true });
+    await db
+      .collection('orders')
+      .insertOne(
+        {
+          _id: orderId,
+          quoteId: new ObjectId(),
+          customerUserId: customer,
+          orderNumber: 'KPF-11',
+          status: 'CONFIRMED',
+          totalPaise: 100,
+          version: 1,
+        },
+        { bypassDocumentValidation: true },
+      );
+    const later = new Date(at.getTime() + 3_600_000);
+    await db.collection('authSessions').insertMany(
+      [
+        { _id: live, userId: customer, accessHash: 'p1', revokedAt: null, idleExpiresAt: later, absoluteExpiresAt: later },
+        { _id: ended, userId: customer, accessHash: 'p2', revokedAt: at, idleExpiresAt: later, absoluteExpiresAt: later },
+      ],
+      { bypassDocumentValidation: true },
+    );
+    const phone = (sessionId, pushToken) => ({ customerUserId: customer, sessionId, pushToken, tokenHash: pushToken.padEnd(64, '0') });
+    await db
+      .collection('devices')
+      .insertMany([phone(live, 'token-live-phone'), phone(live, 'token-removed-app'), phone(ended, 'token-signed-out')], {
+        bypassDocumentValidation: true,
+      });
+    await db
+      .collection('notificationConfig')
+      .updateOne(
+        { _id: 'ROUTING' },
+        { $set: { routes: [{ event: 'ORDER_PLACED', channels: ['PUSH'], enabled: true }], version: 11, updatedAt: at } },
+      );
+    await db
+      .collection('notificationConfig')
+      .insertOne({ _id: 'PROVIDER:PUSH', channel: 'PUSH', enabled: true }, { bypassDocumentValidation: true });
+    await db.collection('notificationTemplates').insertMany(
+      ['en', 'hi'].map((language) => ({
+        key: 'ORDER_PLACED',
+        channel: 'PUSH',
+        language,
+        body: 'x',
+        status: 'PUBLISHED',
+        publishedSnapshot: { subject: null, body: `${language} {{orderNumber}}`, version: 1, publishedAt: at },
+        version: 1,
+        createdAt: at,
+        updatedAt: at,
+      })),
+      { bypassDocumentValidation: true },
+    );
+    const notifier = createInAppNotifier({ db });
+    await notifier.order('ORDER_PLACED', String(orderId));
+    await notifier.order('ORDER_PLACED', String(orderId));
+    assert.equal(await db.collection('pushOutbox').countDocuments({ userId: customer }), 1);
+
+    const sent = [];
+    const sender = {
+      send: async (m) => (m.token === 'token-removed-app' ? 'GONE' : (sent.push(m), 'SENT')),
+    };
+    assert.deepEqual(await sendQueuedPushes({ db, sender }), { sent: 1, failed: 0 });
+    assert.deepEqual(sent, [{ token: 'token-live-phone', title: 'en KPF-11', body: 'en KPF-11', link: `app:/orders/${orderId}` }]);
+    assert.equal(await db.collection('devices').countDocuments({ pushToken: 'token-removed-app' }), 0);
+    assert.equal((await db.collection('pushOutbox').findOne({ userId: customer })).status, 'SENT');
+    assert.deepEqual(await sendQueuedPushes({ db, sender }), { sent: 0, failed: 0 });
   });
 });

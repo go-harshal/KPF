@@ -203,11 +203,11 @@ export function buildApp({
   // What this person does not see of customers' personal details (D-0259).
   const hiddenFrom = async (principal) => (principal?.role === 'ASSISTANT_MANAGER' ? settingsService.maskedFields() : []);
   const notificationService = createNotificationService({ db, clock });
-  // e-mail can be switched on only where a real mail server is set up (staging and production require one at start-up)
+  // a channel can be switched on only where its account is set up: a real mail server, or a Firebase project (D-0341)
   const notificationConfigService = createNotificationConfigService({
     db,
     clock,
-    credentialsPresent: (channel) => channel === 'EMAIL' && env.emailTransport === 'smtp',
+    credentialsPresent: (channel) => (channel === 'EMAIL' && env.emailTransport === 'smtp') || (channel === 'PUSH' && Boolean(env.fcm)),
   });
   const ledgerService = createLedgerService({
     client,

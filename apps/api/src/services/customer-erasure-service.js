@@ -110,6 +110,7 @@ export function createCustomerErasureService({ client, db, storage, clock = () =
         for (const name of BY_CUSTOMER) await db.collection(name).deleteMany({ customerUserId: userId }, { session });
         for (const name of BY_USER) await db.collection(name).deleteMany({ userId }, { session });
         await db.collection('onboardingHandoffs').deleteMany({ draftUserId: userId }, { session });
+        await db.collection('pushOutbox').deleteMany({ userId }, { session });
         if (user.email) await db.collection('emailOutbox').deleteMany({ to: user.email }, { session });
         await db.collection('privacyRequests').updateMany({ customerUserId: userId }, { $set: { details: null } }, { session });
 

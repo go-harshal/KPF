@@ -61,4 +61,36 @@ export const notificationsSpec = Object.freeze({
     },
   ],
 });
-export const NOTIFICATION_SPECS = Object.freeze([notificationsSpec]);
+// Push messages waiting to be sent by the worker (D-0341). One row per customer and notice; removed after two days.
+export const PUSH_OUTBOX = 'pushOutbox';
+export const pushOutboxSpec = Object.freeze({
+  name: PUSH_OUTBOX,
+  validator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['userId', 'title', 'body', 'dedupeKey', 'status', 'attempts', 'nextAttemptAt', 'createdAt', 'purgeAt'],
+      properties: {
+        userId: { bsonType: 'objectId' },
+        title: { bsonType: 'string', maxLength: 500 },
+        body: { bsonType: 'string', maxLength: 500 },
+        link: { bsonType: ['string', 'null'], maxLength: 200 },
+        dedupeKey: { bsonType: 'string', maxLength: 200 },
+        status: { enum: ['PENDING', 'SENDING', 'SENT', 'FAILED'] },
+        attempts: { bsonType: 'int' },
+        nextAttemptAt: { bsonType: 'date' },
+        lockedUntil: { bsonType: ['date', 'null'] },
+        lastError: { bsonType: ['string', 'null'], maxLength: 100 },
+        createdAt: { bsonType: 'date' },
+        purgeAt: { bsonType: 'date' },
+      },
+    },
+  },
+  indexes: [
+    { key: { dedupeKey: 1 }, options: { name: 'uniq_dedupeKey', unique: true } },
+    { key: { status: 1, nextAttemptAt: 1 }, options: { name: 'queue_status_next' } },
+    { key: { userId: 1 }, options: { name: 'by_user' } },
+    { key: { purgeAt: 1 }, options: { name: 'ttl_purgeAt', expireAfterSeconds: 0 } },
+  ],
+});
+
+export const NOTIFICATION_SPECS = Object.freeze([notificationsSpec, pushOutboxSpec]);

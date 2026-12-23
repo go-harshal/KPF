@@ -22,3 +22,6 @@ deploy/*.csv
 apps/mobile/release.env
 __pycache__/
 deploy/download/*.apk
+deploy/secrets/*
+!deploy/secrets/README.md
+apps/mobile/android/app/google-services.json

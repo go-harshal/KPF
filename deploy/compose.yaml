@@ -52,6 +52,10 @@ services:
   worker:
     <<: *api
     command: ['node', 'apps/api/src/worker/run.js']
+    # the worker alone reads the push key file (RUNBOOK.md, "Push messages")
+    volumes:
+      - assets:/data/assets
+      - ./secrets:/run/kpf-secrets:ro
     environment:
       <<: *api-env
       MONGODB_MIGRATE_URI: ''
