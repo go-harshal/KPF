@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-67 collections.
+68 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -859,6 +859,32 @@ Indexes:
 - `uniq_provider_refund`: providerRefundId — unique; only rows that have the value
 - `by_payment`: paymentId
 - `by_time`: createdAt (newest first), _id (newest first)
+
+### invoices
+
+Issued invoices, as printed. Written once, never changed.
+
+| Field | Type | Required |
+|---|---|---|
+| invoiceNumber | string | yes |
+| financialYear | string | yes |
+| sequence | int or long | yes |
+| kind | `TAX_INVOICE`, `BILL_OF_SUPPLY`, `INVOICE` | yes |
+| orderId | objectId | yes |
+| orderNumber | string | yes |
+| customerUserId | objectId | yes |
+| addressId | objectId or null |  |
+| supplier | object | yes |
+| recipient | object | yes |
+| lines | array of object | yes |
+| totals | object | yes |
+| issuedAt | date | yes |
+
+Indexes:
+
+- `one_per_order`: orderId — unique
+- `number`: invoiceNumber — unique
+- `customer_time`: customerUserId, issuedAt (newest first)
 
 ### paymentEvents
 

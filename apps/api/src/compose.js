@@ -14,6 +14,8 @@ import { createCmsHandlers } from './handlers/cms-handlers.js';
 import { createCouponHandlers } from './handlers/coupon-handlers.js';
 import { createOrderHandlers } from './handlers/order-handlers.js';
 import { createPaymentHandlers } from './handlers/payment-handlers.js';
+import { createInvoiceHandlers } from './handlers/invoice-handlers.js';
+import { createInvoiceService } from './services/invoice-service.js';
 import { createInventoryHandlers } from './handlers/inventory-handlers.js';
 import { createCatalogueReadHandlers } from './handlers/catalogue-read-handlers.js';
 import { createPriceRuleHandlers } from './handlers/price-rule-handlers.js';
@@ -245,7 +247,15 @@ export function buildApp({
   });
   const privacy = createPrivacyRequestService({ client, db, config: env, clock });
   const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });
-  const baseCash = createCashService({ client, db, clock, inventory, enabled: () => settingsService.counterCashEnabled() });
+  const invoices = createInvoiceService({ client, db, clock, log });
+  const baseCash = createCashService({
+    client,
+    db,
+    clock,
+    inventory,
+    enabled: () => settingsService.counterCashEnabled(),
+    onPaid: (orderId) => invoices.ensureForOrder(orderId),
+  });
   // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).
   const notifier = createInAppNotifier({ db, clock, log });
   const {
@@ -266,7 +276,11 @@ export function buildApp({
     grievances: baseGrievances,
     notifier,
   });
-  tellPaid = (orderId) => notifier.order('PAYMENT_CONFIRMED', orderId);
+  tellPaid = async (orderId) => {
+    // A failure here never undoes the payment; the worker issues any missing invoice.
+    await invoices.ensureForOrder(orderId).catch((err) => log('warn', { message: 'invoice not issued at payment', name: err?.name }));
+    await notifier.order('PAYMENT_CONFIRMED', orderId);
+  };
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
@@ -308,6 +322,7 @@ export function buildApp({
     ...createInventoryHandlers({ inventory }),
     ...createOrderHandlers({ orders }),
     ...createPaymentHandlers({ payments, orders }),
+    ...createInvoiceHandlers({ invoices, orders }),
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),
     ...createAdHandlers({ adService }),

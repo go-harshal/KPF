@@ -49,6 +49,7 @@ const GROUPS = [
     counters: 'Running numbers (order and reference numbers).',
     payments: 'Online payment attempts and what the provider reported for each.',
     refunds: 'Money sent back through the provider, and whether it went through.',
+    invoices: 'Issued invoices, as printed. Written once, never changed.',
     paymentEvents: 'Provider notifications already processed, so none is applied twice.',
     cashCollectionRequests: 'Cash received against an order, the customer answer to it, and the bank transaction number.',
     ledgerAccounts: 'One statement for each customer delivery address.',

@@ -102,7 +102,7 @@ N85 draft.94: POST /admin/orders/{id}/set-actual-quantity is for the Super Admin
 N86 draft.95: upload purpose STOCK_EVIDENCE, the setting of the same name, and evidenceAssetIds on adjustments (D-0313)
 N87 draft.96: AuditEventResource gains actorUsername and application (D-0317)
 N88 draft.97: GET /contact also answers theme; the BRAND_COLOURS setting (D-0319)
-M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 193 management, 56 customer, 11 self, 24 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 92 operations; x-self-approval-policy:false on 16 operations
+M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); 194 management, 56 customer, 11 self, 24 public, 4 hand-off, 1 deprecated operations mapped; x-required-roles re-derived from the policy on 93 operations; x-self-approval-policy:false on 16 operations
 M02b deprecated admin onboarding submit no longer advertised as public (v1.0 had security: [] and all four roles)
 D21 public routes: 5 operations now answer identically whether or not an account exists (404, 409, 410, 423 and other revealing statuses removed; RegistrationAcknowledgement and ActionResult replaced by PublicAcknowledgement on these routes); x-rate-limit and x-public-route-policy derived from packages/shared (recommended defaults, not owner values)
 M03 x-field-policy NOT YET ADDED
@@ -123,8 +123,9 @@ N89 draft.98: optional same-day cut-off time on PICKUP_HOURS and GET /contact (D
 N94 draft.103: attributesHi on product variants (D-0333)
 N95 draft.104: PaymentResource gains orderNumber, refundRequired, refundedPaise, checkoutKeyId; exception resolve limited (D-0334)
 N96 draft.105: Order.priceHash (D-0334)
+N97 draft.106: invoices carry kind and order number; new get_admin_orders_id_invoice; language on invoice reads (D-0335)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
-added operations: 102
+added operations: 103
 post_handoff_redeem
 get_handoff_draft
 patch_handoff_draft
@@ -227,3 +228,4 @@ get_customers_me_statement
 get_admin_customers_id_statement
 get_brand_logo
 post_admin_geo_nodes_id_remove
+get_admin_orders_id_invoice

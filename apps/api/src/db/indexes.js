@@ -22,6 +22,7 @@ import { grievancesSpec } from './grievances.js';
 import { privacyRequestsSpec } from './privacy-requests.js';
 import { TICKET_SPECS } from './tickets.js';
 import { PAYMENT_SPECS } from './payments.js';
+import { invoicesSpec } from './invoices.js';
 import { ORDER_SPECS } from './orders.js';
 import { INVENTORY_SPECS } from './inventory.js';
 import { geoNodesSpec } from './geo.js';
@@ -48,6 +49,7 @@ export const COLLECTION_SPECS = Object.freeze([
   ...INVENTORY_SPECS,
   ...ORDER_SPECS,
   ...PAYMENT_SPECS,
+  invoicesSpec,
   ...COUPON_SPECS,
   ...AD_SPECS,
   ...CMS_SPECS,

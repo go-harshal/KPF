@@ -10,6 +10,7 @@ import { createLogger } from '../logging/logger.js';
 import { createExportService } from '../services/export-service.js';
 import { createInAppNotifier } from '../notifications/in-app-notifier.js';
 import { createInventoryService } from '../services/inventory-service.js';
+import { createInvoiceService } from '../services/invoice-service.js';
 import { createPaymentService } from '../services/payment-service.js';
 import { createRazorpayGateway } from '../services/razorpay-gateway.js';
 import { createSettingsService } from '../services/settings-service.js';
@@ -102,6 +103,7 @@ const every = (ms, name, job) =>
     }
   }, ms);
 
+const invoices = createInvoiceService({ client, db, log });
 const timers = [
   every(15_000, 'email', () => sendQueuedEmails({ db, transport })),
   every(30_000, 'scheduled-publishing', () =>
@@ -120,6 +122,7 @@ const timers = [
     }),
   ),
   every(5 * 60 * 1000, 'payment-status', () => payments.checkPending()),
+  every(5 * 60 * 1000, 'invoices', () => invoices.issueMissing()),
   every(10_000, 'exports', () => exportService.processQueued()),
   every(60_000, 'export-expiry', () => exportService.sweepExpired()),
   every(5 * 60 * 1000, 'low-stock', async () => sweepLowStock({ db, notifier, threshold: await settings.lowStockThreshold() })),

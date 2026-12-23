@@ -2,7 +2,7 @@
 // Each key says who may read and change it, because the engine grants "settings" as one function and a later key must not inherit
 // another key's rule. Saving needs the current version (If-Match, 428 without, 412 if stale) once a value exists.
 import { ObjectId } from 'mongodb';
-import { ApiError, workingTime, brandColours, orderRules } from '@kpf/shared';
+import { ApiError, workingTime, brandColours, orderRules, invoiceRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { FILE_ASSETS } from '../db/assets.js';
 import { LOCATION_CODE } from '../db/inventory.js';
@@ -81,6 +81,12 @@ const KEYS = Object.freeze({
       if (!WHATSAPP_NUMBER.test(number)) throw 'NUMBER_NOT_VALID';
       return { number, message: cleanLine(value.message, { required: true }) };
     },
+  }),
+  // PRD 10.7 (D-0335): the company's own details as they are printed on invoices. Nothing is issued until they are complete and
+  // switched on; the application fills none of them in.
+  INVOICE_PROFILE: Object.freeze({
+    roles: Object.freeze(['SUPER_ADMIN']),
+    clean: (value) => invoiceRules.cleanInvoiceProfile(value),
   }),
   // PRD 13.3 (D-0281): whether the Super Admin records cash taken at the counter. Off until switched on.
   CONSOLIDATED_STATEMENT: Object.freeze({

@@ -12,6 +12,7 @@ import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
 import { createInventoryService } from '../src/services/inventory-service.js';
 import { createPaymentService } from '../src/services/payment-service.js';
+import { createInvoiceService } from '../src/services/invoice-service.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -1508,6 +1509,109 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(ok.json.data.status, 'RESOLVED');
       assert.equal((await orderNow(order.id)).status, 'PROCESSING');
       assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
+    });
+
+    describe('GST invoices (PRD 10.6, 10.7)', () => {
+      const PROFILE = {
+        enabled: true,
+        legalName: 'Test Supplier (not real)',
+        address: 'Test address\nDewas',
+        stateName: 'Madhya Pradesh',
+        stateCode: '23',
+        gstin: '23ABCDE1234F1Z5',
+        numberPrefix: 'KPF',
+        signatoryName: '',
+        terms: '',
+        paymentText: '',
+        phone: '',
+        email: '',
+        hi: { legalName: 'परीक्षण विक्रेता' },
+      };
+      const saveProfile = async (value) => {
+        const now = await call('GET', '/admin/settings/INVOICE_PROFILE', { token: T() });
+        return call('PATCH', '/admin/settings/INVOICE_PROFILE', {
+          token: T(),
+          body: { value },
+          headers: now.status === 200 ? { 'If-Match': now.headers.get('etag') } : {},
+        });
+      };
+      const invoiceOf = async (orderId) => ctx.db.collection('invoices').findOne({ orderId: new ObjectId(orderId) });
+      const file = async (path, token) => {
+        const res = await fetch(base + path, { headers: { Authorization: `Bearer ${token}`, 'X-Forwarded-For': newIp() } });
+        return {
+          status: res.status,
+          type: res.headers.get('content-type'),
+          name: res.headers.get('content-disposition'),
+          body: Buffer.from(await res.arrayBuffer()),
+        };
+      };
+
+      test('nothing is issued until the company details are complete and switched on', async () => {
+        assert.equal((await saveProfile({ ...PROFILE, legalName: '' })).status, 422);
+        assert.equal((await saveProfile({ ...PROFILE, gstin: '27ABCDE1234F1Z5' })).status, 422, 'the GSTIN belongs to another state');
+        const off = await saveProfile({ ...PROFILE, enabled: false });
+        assert.equal(off.status, 200, JSON.stringify(off.json));
+        assert.equal(
+          (await call('PATCH', '/admin/settings/INVOICE_PROFILE', { token: as('GENERAL_MANAGER'), body: { value: PROFILE } })).status,
+          404,
+        );
+        const { order } = await paid();
+        assert.equal(await invoiceOf(order.id), null);
+        assert.equal((await file(`/admin/orders/${order.id}/invoice`, T())).status, 404);
+      });
+
+      test('a paid order gets one invoice with tax split out, numbered in order, downloadable by its customer only', async () => {
+        assert.equal((await saveProfile(PROFILE)).status, 200);
+        const first = await paid();
+        const second = await paid();
+        const a = await invoiceOf(first.order.id);
+        const b = await invoiceOf(second.order.id);
+        assert.match(a.invoiceNumber, /^KPF\/\d\d-\d\d\/\d{6}$/);
+        assert.equal(Number(b.sequence), Number(a.sequence) + 1, 'consecutive');
+        assert.equal(a.kind, 'TAX_INVOICE');
+        assert.equal(a.lines[0].hsn, '0207');
+        assert.equal(a.totals.totalPaise, 68500);
+        assert.equal(a.totals.taxablePaise + a.totals.cgstPaise + a.totals.sgstPaise, 68500);
+        const order = await call('GET', `/orders/${first.order.id}`, { token: cust.token });
+        assert.equal(order.json.data.invoiceId, String(a._id));
+        assert.equal(order.json.data.invoiceNumber, a.invoiceNumber);
+        const meta = await call('GET', `/invoices/${a._id}`, { token: cust.token });
+        assert.equal(meta.status, 200, JSON.stringify(meta.json));
+        assert.equal(meta.json.data.invoiceNumber, a.invoiceNumber);
+        for (const lang of ['en', 'hi']) {
+          const pdf = await file(`/invoices/${a._id}/download?language=${lang}`, cust.token);
+          assert.equal(pdf.status, 200);
+          assert.equal(pdf.type, 'application/pdf');
+          assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
+          assert.match(pdf.name, lang === 'hi' ? /-hi\.pdf"$/ : /000\d+\.pdf"$/);
+        }
+        const stranger = await customer({ types: ['TRADER'] });
+        assert.equal((await file(`/invoices/${a._id}/download`, stranger.token)).status, 404);
+        assert.equal((await file(`/invoices/${new ObjectId()}/download`, cust.token)).status, 404);
+        assert.equal((await file(`/admin/orders/${first.order.id}/invoice`, as('GENERAL_MANAGER'))).status, 200);
+        assert.equal((await file(`/admin/orders/${first.order.id}/invoice`, as('MARKETING'))).status, 403, 'not their customer');
+        // the details may change later; an issued invoice does not
+        assert.equal((await saveProfile({ ...PROFILE, legalName: 'Renamed (not real)' })).status, 200);
+        assert.equal((await invoiceOf(first.order.id)).supplier.legalName, 'Test Supplier (not real)');
+      });
+
+      test('orders paid while invoicing was off are caught up; a stock shortfall is not billed until fulfilled', async () => {
+        assert.equal((await saveProfile({ ...PROFILE, enabled: false })).status, 200);
+        const early = await paid();
+        assert.equal((await saveProfile(PROFILE)).status, 200);
+        const invoices = createInvoiceService({ client: ctx.client, db: ctx.db });
+        await stockUp();
+        const short = await started();
+        await setStock(eggs, null, 'PCSO', 1);
+        const payId = `pay_${rand(7)}`;
+        know(payId, short.payment.providerOrderId, 68500);
+        await hook(evt('payment.captured', payId, short.payment.providerOrderId));
+        await invoices.issueMissing({ limit: 1000 });
+        assert.ok(await invoiceOf(early.order.id));
+        assert.equal(await invoiceOf(short.order.id), null);
+        assert.equal((await invoices.issueMissing({ limit: 1000 })).issued, 0);
+        await stockUp();
+      });
     });
   });
 });

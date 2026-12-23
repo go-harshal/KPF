@@ -288,3 +288,4 @@ GET,/customers/me/statement,get_customers_me_statement,Ledgers,All my addresses 
 GET,/admin/customers/{id}/statement,get_admin_customers_id_statement,Ledgers,All of one customer's addresses together,,ConsolidatedStatementResourceEnvelope,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"
 GET,/brand/logo,get_brand_logo,Catalogue,Read the business logo,,,Public / one-time token,
 POST,/admin/geo/nodes/{id}/remove,post_admin_geo_nodes_id_remove,Geography administration,Remove a place that was never used,GeoNodeRemoveRequest,,Admin session cookie,SUPER_ADMIN
+GET,/admin/orders/{id}/invoice,get_admin_orders_id_invoice,Invoices,Invoice PDF of a paid order (staff),,,Admin session cookie,"SUPER_ADMIN,GENERAL_MANAGER,ASSISTANT_MANAGER,MARKETING"

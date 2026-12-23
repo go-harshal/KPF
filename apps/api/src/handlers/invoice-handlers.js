@@ -1,0 +1,51 @@
+// Invoices (services/invoice-service.js): the customer's own, and the same PDF for staff who may see the order.
+import { ApiError } from '@kpf/shared';
+
+const notFoundRecord = (id) => ({ resource: { id: String(id) }, scopeRecord: { onboardedBy: '', pins: [] } });
+
+function sendPdf(res, file) {
+  res
+    .status(200)
+    .set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': String(file.buffer.length),
+      'Content-Disposition': `attachment; filename="${file.name}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'",
+    })
+    .end(file.buffer);
+}
+
+export function createInvoiceHandlers({ invoices, orders }) {
+  const owned = {
+    load: async (req, principal) => {
+      if (principal.kind !== 'customer') return {};
+      const resource = await invoices.ownerOf(req.params.id);
+      if (!resource) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+      return { resource };
+    },
+  };
+  return {
+    get_invoices_id: {
+      ...owned,
+      handle: async ({ req, user }) => invoices.get({ user, id: req.params.id, language: req.query.language }),
+    },
+    get_invoices_id_download: {
+      ...owned,
+      handle: async ({ req, res, user }) =>
+        sendPdf(res, await invoices.download({ user, id: req.params.id, language: req.query.language })),
+    },
+    get_admin_orders_id_invoice: {
+      load: async (req, principal) => {
+        if (principal.kind !== 'management' || principal.role !== 'MARKETING') return {};
+        return (await orders.scopeRecordOf(req.params.id)) ?? notFoundRecord(req.params.id);
+      },
+      handle: async ({ req, res, decision }) =>
+        sendPdf(
+          res,
+          await invoices.downloadForOrder({ orderId: req.params.id, language: req.query.language, scope: decision.filter ?? null }),
+        ),
+    },
+  };
+}

@@ -10,6 +10,8 @@ RUN npm ci --omit=dev --workspace=@kpf/api --workspace=@kpf/shared && npm cache 
 COPY packages/shared packages/shared
 COPY apps/api/src apps/api/src
 COPY apps/api/scripts apps/api/scripts
+# Fonts for invoice PDFs.
+COPY apps/api/assets apps/api/assets
 # The request bodies are checked against the contract at run time.
 COPY 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.1.json 03_api_contract/
 COPY data/geography/geo-master.csv data/geography/

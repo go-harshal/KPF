@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.105
+  version: 1.1.0-draft.106
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.105:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.106:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -3387,7 +3387,7 @@ paths:
         GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
     post:
-      tags: &a40
+      tags: &a41
         - Geography administration
       operationId: post_admin_geo_nodes
       summary: Create geo node
@@ -9801,6 +9801,15 @@ paths:
           schema:
             type: string
             minLength: 1
+        - &a7
+          name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - en
+              - hi
       x-permission-action: self:invoices:read
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -9870,6 +9879,7 @@ paths:
           schema:
             type: string
             minLength: 1
+        - *a7
       x-permission-action: self:download:list
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -10105,7 +10115,7 @@ paths:
         MARKETING: MARKETING_SCOPE
   /admin/dashboard:
     get:
-      tags: &a15
+      tags: &a16
         - Dashboard
       operationId: get_admin_dashboard
       summary: Aggregated dashboard data for current role
@@ -10117,37 +10127,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardResourceEnvelope"
-        "400": &a16
+        "400": &a17
           $ref: "#/components/responses/BadRequest"
-        "401": &a17
+        "401": &a18
           $ref: "#/components/responses/Unauthorized"
-        "403": &a18
+        "403": &a19
           $ref: "#/components/responses/Forbidden"
-        "404": &a19
+        "404": &a20
           $ref: "#/components/responses/NotFound"
-        "409": &a20
+        "409": &a21
           $ref: "#/components/responses/Conflict"
-        "410": &a21
+        "410": &a22
           $ref: "#/components/responses/Gone"
-        "413": &a22
+        "413": &a23
           $ref: "#/components/responses/PayloadTooLarge"
-        "415": &a23
+        "415": &a24
           $ref: "#/components/responses/UnsupportedMediaType"
-        "422": &a24
+        "422": &a25
           $ref: "#/components/responses/ValidationError"
-        "423": &a25
+        "423": &a26
           $ref: "#/components/responses/Locked"
-        "428": &a26
+        "428": &a27
           $ref: "#/components/responses/PreconditionRequired"
-        "429": &a27
+        "429": &a28
           $ref: "#/components/responses/RateLimited"
-        "500": &a28
+        "500": &a29
           $ref: "#/components/responses/InternalError"
-        "502": &a29
+        "502": &a30
           $ref: "#/components/responses/UpstreamError"
-        "503": &a30
+        "503": &a31
           $ref: "#/components/responses/ServiceUnavailable"
-      security: &a31
+      security: &a32
         - adminSession: []
       parameters:
         - name: range
@@ -10368,7 +10378,7 @@ paths:
         SUPER_ADMIN: ALL
   /admin/exports/{id}:
     get:
-      tags: &a32
+      tags: &a33
         - Exports
       operationId: get_admin_exports_id
       summary: Check job / fetch short-lived file
@@ -10413,7 +10423,7 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - &a33
+        - &a34
           name: id
           in: path
           required: true
@@ -15384,7 +15394,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a14 []
+      security: &a15 []
       requestBody:
         required: true
         content:
@@ -15431,7 +15441,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a7
+      security: &a8
         - handoffSession: []
       x-record-scope: handoff-session-bound
       x-permission-action: self:draft:list
@@ -15472,7 +15482,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a7
+      security: *a8
       requestBody:
         required: true
         content:
@@ -15516,7 +15526,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a7
+      security: *a8
       requestBody:
         required: true
         content:
@@ -15563,7 +15573,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a7
+      security: *a8
       requestBody:
         required: true
         content:
@@ -15679,7 +15689,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: &a8
+      security: &a9
         - bearerAuth: []
       parameters:
         - *a2
@@ -15720,7 +15730,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: productId
           in: path
@@ -15759,7 +15769,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: productId
           in: path
@@ -15803,7 +15813,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - *a2
         - *a3
@@ -15843,7 +15853,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - *a2
         - *a3
@@ -15883,7 +15893,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       requestBody:
         required: true
         content:
@@ -15926,7 +15936,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: deviceId
           in: path
@@ -15972,7 +15982,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: deviceId
           in: path
@@ -16017,7 +16027,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: id
           in: path
@@ -16062,7 +16072,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       requestBody:
         required: true
         content:
@@ -16107,7 +16117,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - *a2
         - *a3
@@ -16147,7 +16157,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: id
           in: path
@@ -16768,7 +16778,7 @@ paths:
         SUPER_ADMIN: ALL
   /assets/{id}/content:
     put:
-      tags: &a10
+      tags: &a11
         - Platform
       operationId: put_assets_id_content
       summary: Send the bytes of an upload
@@ -16806,11 +16816,11 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: &a13
+      security: &a14
         - bearerAuth: []
         - adminSession: []
       parameters:
-        - &a11
+        - &a12
           name: id
           in: path
           required: true
@@ -16823,14 +16833,14 @@ paths:
         required: true
         description: The raw file. Only the media types the intent declared are accepted; JSON is not.
         content:
-          image/jpeg: &a9
+          image/jpeg: &a10
             schema:
               type: string
               format: binary
-          image/png: *a9
-          image/webp: *a9
-          application/pdf: *a9
-          text/csv: *a9
+          image/png: *a10
+          image/webp: *a10
+          application/pdf: *a10
+          text/csv: *a10
       x-permission-action: self:content:update
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -16866,12 +16876,12 @@ paths:
           INVOICE:
             - invoices
     get:
-      tags: *a10
+      tags: *a11
       operationId: get_assets_id_content
       summary: Read a stored picture
       description: "Returns the picture itself (JPEG, PNG or WebP), served from the server own storage. Allowed: the person who uploaded it; management with catalogue read for product pictures and banners; a customer for a picture of a published product or for the banner currently shown to them. Anything else, including a file that is not a picture or not yet available, is 404. Sent with Cache-Control private, max-age=3600 and X-Content-Type-Options nosniff. A photograph behind a stock adjustment is served only to management users who may read stock. A file on a support ticket (PDF or picture) is also served: to the customer whose own ticket holds it, to Super Admin, General Manager and Assistant Manager, and to Marketing for a ticket it opened. A PDF is sent as a download."
       parameters:
-        - *a11
+        - *a12
       responses:
         "200":
           description: The picture.
@@ -16884,13 +16894,13 @@ paths:
               schema:
                 type: string
           content:
-            image/jpeg: &a12
+            image/jpeg: &a13
               schema:
                 type: string
                 format: binary
-            image/png: *a12
-            image/webp: *a12
-            application/pdf: *a12
+            image/png: *a13
+            image/webp: *a13
+            application/pdf: *a13
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -16905,7 +16915,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: *a13
+      security: *a14
       x-permission-action: self:content:list
       x-record-scope: customer-owned
       x-authz-kind: customer
@@ -18037,7 +18047,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
         - name: id
           in: path
@@ -18090,7 +18100,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a14
+      security: *a15
       x-permission-action: public:health:list
       x-record-scope: public
       x-authz-kind: public
@@ -18430,7 +18440,7 @@ paths:
         SUPER_ADMIN: ALL
   /contact:
     get:
-      tags: &a38
+      tags: &a39
         - Catalogue
       operationId: get_contact
       summary: Read the business contact channel
@@ -18458,7 +18468,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a14
+      security: *a15
       x-permission-action: public:contact:list
       x-record-scope: public
       x-authz-kind: public
@@ -18674,7 +18684,7 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       requestBody:
         required: true
         content:
@@ -18802,7 +18812,7 @@ paths:
         GENERAL_MANAGER: ALL
   /admin/customers/{id}/deactivate:
     post:
-      tags: &a34
+      tags: &a35
         - Administration
       operationId: post_admin_customers_id_deactivate
       summary: Deactivate a customer account
@@ -19121,7 +19131,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: *a14
+      security: *a15
       requestBody:
         required: true
         content:
@@ -19165,7 +19175,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: *a14
+      security: *a15
       requestBody:
         required: true
         content:
@@ -19270,7 +19280,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: *a14
+      security: *a15
       requestBody:
         required: true
         content:
@@ -19378,7 +19388,7 @@ paths:
         - ASSISTANT_MANAGER
   /admin/dashboard/trend:
     get:
-      tags: *a15
+      tags: *a16
       operationId: get_admin_dashboard_trend
       summary: Daily orders and sales for the dashboard chart
       description: One point per day (India time) for the same date range choices as the dashboard. Orders are counted by the day they were placed; cancelled and rejected orders are left out, as in the sales reports. Values are orders and net sales in whole paise (GST included). Marketing sees only orders in its own scope.
@@ -19418,22 +19428,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardTrendResourceEnvelope"
-        "400": *a16
-        "401": *a17
-        "403": *a18
-        "404": *a19
-        "409": *a20
-        "410": *a21
-        "413": *a22
-        "415": *a23
-        "422": *a24
-        "423": *a25
-        "428": *a26
-        "429": *a27
-        "500": *a28
-        "502": *a29
-        "503": *a30
-      security: *a31
+        "400": *a17
+        "401": *a18
+        "403": *a19
+        "404": *a20
+        "409": *a21
+        "410": *a22
+        "413": *a23
+        "415": *a24
+        "422": *a25
+        "423": *a26
+        "428": *a27
+        "429": *a28
+        "500": *a29
+        "502": *a30
+        "503": *a31
+      security: *a32
       x-permission-action: trend:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -19451,7 +19461,7 @@ paths:
         - MARKETING
   /admin/dashboard/action-queue:
     get:
-      tags: *a15
+      tags: *a16
       operationId: get_admin_dashboard_action_queue
       summary: Work waiting for a decision
       description: "Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only); for staff other than Marketing also customers waiting for approval, open tickets and payments needing review (money received for an order that can no longer be paid, so a refund is due, or a disputed payment). Super Admin and General Manager also get low-stock items once a low-stock threshold is saved: stock lines at or below it."
@@ -19463,22 +19473,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionQueueResourceEnvelope"
-        "400": *a16
-        "401": *a17
-        "403": *a18
-        "404": *a19
-        "409": *a20
-        "410": *a21
-        "413": *a22
-        "415": *a23
-        "422": *a24
-        "423": *a25
-        "428": *a26
-        "429": *a27
-        "500": *a28
-        "502": *a29
-        "503": *a30
-      security: *a31
+        "400": *a17
+        "401": *a18
+        "403": *a19
+        "404": *a20
+        "409": *a21
+        "410": *a22
+        "413": *a23
+        "415": *a24
+        "422": *a25
+        "423": *a26
+        "428": *a27
+        "429": *a28
+        "500": *a29
+        "502": *a30
+        "503": *a31
+      security: *a32
       x-permission-action: action_queue:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -19496,12 +19506,12 @@ paths:
         - MARKETING
   /admin/exports/{id}/download:
     get:
-      tags: *a32
+      tags: *a33
       operationId: get_admin_exports_id_download
       summary: Download an export file
       description: The Excel file of a READY export, only for the person who asked. 404 when the job is not theirs or not ready; 410 EXPORT_EXPIRED after the 15 minutes. Sent with Cache-Control no-store and as an attachment. Downloads are audited.
       parameters:
-        - *a33
+        - *a34
       responses:
         "200":
           description: The Excel file.
@@ -19817,7 +19827,7 @@ paths:
         ASSISTANT_MANAGER: ALL
   /admin/customers/{id}/delete:
     post:
-      tags: *a34
+      tags: *a35
       operationId: post_admin_customers_id_delete
       summary: Delete a customer account permanently
       description: Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use (409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and the audit log stay. Super Admin only.
@@ -20750,7 +20760,7 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a1
       parameters:
-        - &a35
+        - &a36
           $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -20877,7 +20887,7 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a35
+        - *a36
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
         required: true
@@ -20936,9 +20946,9 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
-      security: *a8
+      security: *a9
       parameters:
-        - &a36
+        - &a37
           name: limit
           in: query
           required: false
@@ -20946,7 +20956,7 @@ paths:
             type: integer
             minimum: 1
             maximum: 100
-        - &a37
+        - &a38
           name: cursor
           in: query
           required: false
@@ -20996,8 +21006,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a36
         - *a37
+        - *a38
       x-permission-action: ledgers:view
       x-authz-kind: management
       x-authz-function: ledgers
@@ -21015,7 +21025,7 @@ paths:
       x-record-scope: role-policy
   /brand/logo:
     get:
-      tags: *a38
+      tags: *a39
       operationId: get_brand_logo
       summary: Read the business logo
       description: "Public. The picture itself (JPEG, PNG or WebP) that the Super Admin chose as the logo (setting BRAND_LOGO), or 404 when none is set. GET /contact answers logo.id, which callers add as ?v= so that a new logo is fetched at once. Limit: 600 requests per minute per address."
@@ -21032,12 +21042,12 @@ paths:
               schema:
                 type: string
           content:
-            image/jpeg: &a39
+            image/jpeg: &a40
               schema:
                 type: string
                 format: binary
-            image/png: *a39
-            image/webp: *a39
+            image/png: *a40
+            image/webp: *a40
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -21048,7 +21058,7 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
-      security: *a14
+      security: *a15
       x-permission-action: public:brandLogo:read
       x-record-scope: public
       x-authz-kind: public
@@ -21059,7 +21069,7 @@ paths:
         - handoff
   /admin/geo/nodes/{id}/remove:
     post:
-      tags: *a40
+      tags: *a41
       operationId: post_admin_geo_nodes_id_remove
       summary: Remove a place that was never used
       description: "Removes a State, District, Taluka, Village/City or PIN code entered by mistake, so it can be added again under the right parent. The place must be switched off (409 GEO_PLACE_STILL_ACTIVE) and nothing may ever have used it: no place below it, customer, order, price, product, assignment, advertisement or coupon (409 GEO_PLACE_IN_USE, the uses are listed). Super Admin only."
@@ -21139,6 +21149,83 @@ paths:
       x-authz-level: delete
       x-authz-scope:
         SUPER_ADMIN: ALL
+  /admin/orders/{id}/invoice:
+    get:
+      tags:
+        - Invoices
+      operationId: get_admin_orders_id_invoice
+      summary: Invoice PDF of a paid order (staff)
+      description: The invoice of one paid order as a PDF, for staff who may see the order. Issues it first if it is due. 404 while the order is not paid or the company details are not complete.
+      responses:
+        "200":
+          description: Invoice PDF stream. The API enforces ownership/role scope and returns a private, non-cacheable document.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      x-permission-action: self:download:list
+      x-record-scope: role-policy
+      x-authz-kind: management
+      x-authz-function: orders
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+        GENERAL_MANAGER: ALL
+        ASSISTANT_MANAGER: ALL
+        MARKETING: MARKETING_SCOPE
+      x-required-roles:
+        - SUPER_ADMIN
+        - GENERAL_MANAGER
+        - ASSISTANT_MANAGER
+        - MARKETING
 components:
   securitySchemes:
     bearerAuth:
@@ -22161,7 +22248,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a44
+        category: &a45
           type: string
           enum:
             - ADJUSTMENT
@@ -22305,7 +22392,7 @@ components:
         acceptedTermsVersion:
           type: string
         requestedDate:
-          type: &a41
+          type: &a42
             - string
             - "null"
           format: date
@@ -22864,7 +22951,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a43
+          enum: &a44
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23122,7 +23209,7 @@ components:
           type: string
           maxLength: 500
         requestedDate:
-          type: *a41
+          type: *a42
           format: date
           description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date. Left out keeps it; null removes it.
       additionalProperties: false
@@ -23237,16 +23324,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a64
+        challengeId: &a65
           type: string
-        methods: &a65
+        methods: &a66
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a66
+        expiresAt: &a67
           type: string
           format: date-time
       additionalProperties: false
@@ -24121,6 +24208,10 @@ components:
         priceHash:
           type: string
           description: "Present while the order waits for payment: sent back as quoteHash when paying."
+        invoiceId:
+          type: string
+        invoiceNumber:
+          type: string
       additionalProperties: false
     OrderLineResource:
       type: object
@@ -24429,25 +24520,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a56
+        entries: &a57
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a57
+        openingBalancePaise: &a58
           type: integer
-        debitTotalPaise: &a58
+        debitTotalPaise: &a59
           type: integer
-        creditTotalPaise: &a59
+        creditTotalPaise: &a60
           type: integer
-        closingBalancePaise: &a60
+        closingBalancePaise: &a61
           type: integer
-        from: &a61
+        from: &a62
           type: string
           format: date
-        to: &a62
+        to: &a63
           type: string
           format: date
-        nextCursor: &a63
+        nextCursor: &a64
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24499,6 +24590,14 @@ components:
           enum:
             - en
             - hi
+        kind:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - BILL_OF_SUPPLY
+            - INVOICE
+        orderNumber:
+          type: string
       additionalProperties: false
     SalesReportResource:
       type: object
@@ -24597,7 +24696,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a48
+        dateRange: &a49
           type: object
           required:
             - range
@@ -24876,11 +24975,11 @@ components:
           required:
             - en
           properties:
-            en: &a42
+            en: &a43
               type: string
               minLength: 1
               maxLength: 60
-            hi: *a42
+            hi: *a43
             customerSees:
               type: boolean
               description: Staff only.
@@ -25051,7 +25150,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a43
+          enum: *a44
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26603,7 +26702,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a44
+        category: *a45
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27421,8 +27520,8 @@ components:
               - en
               - customerSees
             properties:
-              en: *a42
-              hi: *a42
+              en: *a43
+              hi: *a43
               customerSees:
                 type: boolean
             additionalProperties: false
@@ -28083,7 +28182,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a45
+        routes: &a46
           type: array
           items:
             type: object
@@ -28117,7 +28216,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a45
+        routes: *a46
         expectedVersion:
           type: integer
           minimum: 0
@@ -28596,16 +28695,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a46
+                primary: &a47
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a46
-                onPrimary: *a46
-                focus: *a46
-                accent: *a46
-                accent2: *a46
-                accentStrong: *a46
-                onAccent: *a46
+                primary2: *a47
+                onPrimary: *a47
+                focus: *a47
+                accent: *a47
+                accent2: *a47
+                accentStrong: *a47
+                onAccent: *a47
               additionalProperties: false
             dark:
               type: object
@@ -28619,16 +28718,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a47
+                primary: &a48
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a47
-                onPrimary: *a47
-                focus: *a47
-                accent: *a47
-                accent2: *a47
-                accentStrong: *a47
-                onAccent: *a47
+                primary2: *a48
+                onPrimary: *a48
+                focus: *a48
+                accent: *a48
+                accent2: *a48
+                accentStrong: *a48
+                onAccent: *a48
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -29118,7 +29217,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a48
+        dateRange: *a49
         basis:
           type: string
           const: ORDER_DATE
@@ -29252,20 +29351,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a49
+        opened: &a50
           type: integer
           minimum: 0
-        resolved: *a49
-        openNow: *a49
-        escalatedNow: *a49
-        reopenedNow: *a49
-        awaitingFirstResponse: *a49
-        averageFirstResponseHours: &a50
+        resolved: *a50
+        openNow: *a50
+        escalatedNow: *a50
+        reopenedNow: *a50
+        awaitingFirstResponse: *a50
+        averageFirstResponseHours: &a51
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a50
+        averageResolutionHours: *a51
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29285,7 +29384,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a49
+              count: *a50
         breakdown:
           type: array
           items:
@@ -29313,9 +29412,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a49
-              openNow: *a49
-              resolved: *a49
+              opened: *a50
+              openNow: *a50
+              resolved: *a50
       required:
         - from
         - to
@@ -29372,10 +29471,10 @@ components:
         - area
         - access
       properties:
-        area: &a51
+        area: &a52
           type: string
           maxLength: 40
-        access: &a52
+        access: &a53
           type: string
           enum:
             - VIEW_ONLY
@@ -29408,8 +29507,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a51
-              access: *a52
+              area: *a52
+              access: *a53
               setByRole:
                 type: string
                 enum:
@@ -29544,7 +29643,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a53
+        updatedAt: &a54
           type: string
           format: date-time
         updatedBy:
@@ -29569,7 +29668,7 @@ components:
           type: array
           items:
             type: string
-        at: *a53
+        at: *a54
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29592,7 +29691,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a53
+        publishedAt: *a54
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29741,7 +29840,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a54
+        side: &a55
           type: string
           enum:
             - DEBIT
@@ -29774,8 +29873,8 @@ components:
             - OPENING_BALANCE
             - ENTRY
             - COUNTER_CASH
-        side: *a54
-        amountPaise: &a55
+        side: *a55
+        amountPaise: &a56
           type: integer
         currency:
           type: string
@@ -29802,10 +29901,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a55
-        debitTotalPaise: *a55
-        creditTotalPaise: *a55
-        closingBalancePaise: *a55
+        openingBalancePaise: *a56
+        debitTotalPaise: *a56
+        creditTotalPaise: *a56
+        closingBalancePaise: *a56
         from:
           type: string
           format: date
@@ -29867,14 +29966,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a56
-        openingBalancePaise: *a57
-        debitTotalPaise: *a58
-        creditTotalPaise: *a59
-        closingBalancePaise: *a60
-        from: *a61
-        to: *a62
-        nextCursor: *a63
+        entries: *a57
+        openingBalancePaise: *a58
+        debitTotalPaise: *a59
+        creditTotalPaise: *a60
+        closingBalancePaise: *a61
+        from: *a62
+        to: *a63
+        nextCursor: *a64
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -29936,9 +30035,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a64
-        methods: *a65
-        expiresAt: *a66
+        challengeId: *a65
+        methods: *a66
+        expiresAt: *a67
         provisioning:
           type: object
           required:
@@ -29962,9 +30061,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a64
-        methods: *a65
-        expiresAt: *a66
+        challengeId: *a65
+        methods: *a66
+        expiresAt: *a67
         recoveryCodes:
           type: array
           minItems: 10

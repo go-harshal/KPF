@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.105';
+d.info.version = '1.1.0-draft.106';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4504,6 +4504,17 @@ note('N87 draft.96: AuditEventResource gains actorUsername and application (D-03
 }
 note('N88 draft.97: GET /contact also answers theme; the BRAND_COLOURS setting (D-0319)');
 
+// draft.106: the staff copy of an invoice (D-0335); added here so that its permissions are annotated with the rest
+if (!d.paths['/admin/orders/{id}/invoice']) {
+  const op = JSON.parse(JSON.stringify(d.paths['/invoices/{id}/download'].get));
+  op.operationId = 'get_admin_orders_id_invoice';
+  op.security = JSON.parse(JSON.stringify(d.paths['/admin/orders/{id}'].get.security));
+  op.summary = 'Invoice PDF of a paid order (staff)';
+  op.description =
+    'The invoice of one paid order as a PDF, for staff who may see the order. Issues it first if it is due. 404 while the order is not paid or the company details are not complete.';
+  d.paths['/admin/orders/{id}/invoice'] = { get: op };
+  added.push('get_admin_orders_id_invoice');
+}
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -4987,6 +4998,16 @@ S.OrderResource.properties.priceHash = {
   description: 'Present while the order waits for payment: sent back as quoteHash when paying.',
 };
 note('N96 draft.105: Order.priceHash (D-0334)');
+// ---------------------------------------------------------------- draft.106: GST invoices (PRD 10.6, 10.7; D-0335)
+{
+  S.InvoiceResource.properties.kind = { type: 'string', enum: ['TAX_INVOICE', 'BILL_OF_SUPPLY', 'INVOICE'] };
+  S.InvoiceResource.properties.orderNumber = { type: 'string' };
+  S.OrderResource.properties.invoiceId = { type: 'string' };
+  S.OrderResource.properties.invoiceNumber = { type: 'string' };
+  const language = { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: ['en', 'hi'] } };
+  for (const path of ['/invoices/{id}', '/invoices/{id}/download']) d.paths[path].get.parameters.push(language);
+}
+note('N97 draft.106: invoices carry kind and order number; new get_admin_orders_id_invoice; language on invoice reads (D-0335)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5004,7 +5025,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.105:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.106:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

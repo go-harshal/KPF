@@ -92,6 +92,7 @@ export function toOrderResource(o) {
     currency: 'INR',
     ...((o.appliedCoupons ?? []).length ? { couponCodes: o.appliedCoupons.map((c) => c.code) } : {}),
     ...(o.paymentStatus ? { paymentStatus: o.paymentStatus } : {}),
+    ...(o.invoiceId ? { invoiceId: String(o.invoiceId), invoiceNumber: o.invoiceNumber } : {}),
     // What a payment must quote (PRD 13.1): the price this order was approved at.
     ...(o.status === 'PAYMENT_PENDING' && o.priceHash ? { priceHash: o.priceHash } : {}),
     ...(o.approvedBy ? { approvedBy: actorRes(o.approvedBy) } : {}),
@@ -132,6 +133,7 @@ const storedLine = (i) => ({
   lineTotalPaise: i.lineTotalPaise,
   discountPaise: i.discountPaise ?? 0,
   gstRateBps: i.gstRateBps,
+  taxCode: i.taxCode ?? null,
   gstIncludedPaise: i.gstIncludedPaise,
   priceRuleId: i.priceRuleId,
   priceRuleVersion: i.priceRuleVersion,

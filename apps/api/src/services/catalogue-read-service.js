@@ -192,6 +192,7 @@ export function createCatalogueReadService({ db, clock = () => new Date() }) {
         unitPricePaise: hit.unitPricePaise,
         lineTotalPaise: total,
         gstRateBps,
+        taxCode: p.taxCode ?? null, // the HSN the invoice will print
         // A rule cannot be published without a GST rate, so a priced line has one; the guard keeps a bad record from crashing a cart.
         gstIncludedPaise: gstRateBps === null ? 0 : orderRules.gstIncludedPaise(total, gstRateBps),
         priceRuleId: String(hit.rule._id),

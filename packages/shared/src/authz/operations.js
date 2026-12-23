@@ -530,6 +530,7 @@ export const OPERATIONS = Object.freeze({
   post_admin_orders_id_complete: { m: 'POST', p: '/admin/orders/{id}/complete', kind: 'management', fn: 'orders', level: 'write' },
   get_admin_orders: { m: 'GET', p: '/admin/orders', kind: 'management', fn: 'orders', level: 'read' },
   get_admin_orders_id: { m: 'GET', p: '/admin/orders/{id}', kind: 'management', fn: 'orders', level: 'read' },
+  get_admin_orders_id_invoice: { m: 'GET', p: '/admin/orders/{id}/invoice', kind: 'management', fn: 'orders', level: 'read' },
   patch_admin_orders_id: { m: 'PATCH', p: '/admin/orders/{id}', kind: 'management', fn: 'orders', level: 'write' },
   post_orders_id_payments_razorpay: {
     m: 'POST',

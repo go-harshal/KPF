@@ -29,7 +29,7 @@ const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new
 const big = (v) => (typeof v === 'bigint' ? v : BigInt(Long.isLong(v) ? v.toString() : v));
 const clean = (v) => (typeof v === 'string' ? v.trim() : '');
 
-export function createCashService({ client, db, clock = () => new Date(), inventory, enabled }) {
+export function createCashService({ client, db, clock = () => new Date(), inventory, enabled, onPaid = null }) {
   const cash = db.collection(CASH);
   const orders = db.collection(ORDERS);
   const balances = db.collection(INVENTORY_BALANCES);
@@ -168,58 +168,67 @@ export function createCashService({ client, db, clock = () => new Date(), invent
       const comment = clean(body.comment) || null;
       const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
 
-      return idempotent('post_cash_collections_id_customer_confirmation', `${user._id}:${id}`, idempotencyKey, body, async (session) => {
-        const entry = await cash.findOne({ _id, customerId: user._id }, { session });
-        if (!entry) throw notFound();
-        if (entry.status !== 'PENDING_CUSTOMER_CONFIRMATION')
-          throw conflict('CASH_NOT_AWAITING', 'This cash entry is no longer waiting for your answer.');
-        if (body.amountPaise !== Number(entry.amountPaise)) throw validation('amountPaise', 'AMOUNT_MISMATCH');
-        const order = await orders.findOne({ _id: entry.orderId }, { session });
-        if (!order || order.status !== 'PAYMENT_PENDING' || order.paymentStatus !== CASH_AWAITING)
-          throw conflict('CASH_NOT_AWAITING', 'This order is no longer waiting for your answer.');
-        const at = clock();
-        const next = body.confirmed
-          ? { status: 'APPROVED', reconciliationStatus: 'AWAITING_BANK_NUMBER', customerConfirmedAt: at }
-          : { status: 'DISPUTED' };
-        const updated = await cash.findOneAndUpdate(
-          { _id, version: entry.version },
-          { $set: { ...next, customerComment: comment, updatedAt: at }, $inc: { version: 1 } },
-          { session, returnDocument: 'after' },
-        );
-        if (!updated) throw conflict('CASH_NOT_AWAITING', 'This cash entry changed. Reload and try again.');
-        if (body.confirmed) {
-          await settlePaidOrder({
-            db,
-            inventory,
-            session,
-            order,
-            at,
-            requestId,
-            note: 'cash received and confirmed',
-            receipt: { method: 'CASH', id: entry._id, amountPaise: Number(entry.amountPaise) },
-          });
-        } else {
-          await orders.updateOne(
-            { _id: order._id, version: order.version },
-            { $set: { paymentStatus: null, updatedAt: at }, $unset: { cashConfirmation: '' }, $inc: { version: 1 } },
-            { session },
+      const result = await idempotent(
+        'post_cash_collections_id_customer_confirmation',
+        `${user._id}:${id}`,
+        idempotencyKey,
+        body,
+        async (session) => {
+          const entry = await cash.findOne({ _id, customerId: user._id }, { session });
+          if (!entry) throw notFound();
+          if (entry.status !== 'PENDING_CUSTOMER_CONFIRMATION')
+            throw conflict('CASH_NOT_AWAITING', 'This cash entry is no longer waiting for your answer.');
+          if (body.amountPaise !== Number(entry.amountPaise)) throw validation('amountPaise', 'AMOUNT_MISMATCH');
+          const order = await orders.findOne({ _id: entry.orderId }, { session });
+          if (!order || order.status !== 'PAYMENT_PENDING' || order.paymentStatus !== CASH_AWAITING)
+            throw conflict('CASH_NOT_AWAITING', 'This order is no longer waiting for your answer.');
+          const at = clock();
+          const next = body.confirmed
+            ? { status: 'APPROVED', reconciliationStatus: 'AWAITING_BANK_NUMBER', customerConfirmedAt: at }
+            : { status: 'DISPUTED' };
+          const updated = await cash.findOneAndUpdate(
+            { _id, version: entry.version },
+            { $set: { ...next, customerComment: comment, updatedAt: at }, $inc: { version: 1 } },
+            { session, returnDocument: 'after' },
           );
-        }
-        await audit(
-          body.confirmed ? 'CASH_CONFIRMED_BY_CUSTOMER' : 'CASH_DISPUTED_BY_CUSTOMER',
-          entry,
-          { status: entry.status },
-          { status: updated.status, ...(body.confirmed ? { approvalWaived: true } : {}) },
-          actor,
-          { ip, requestId },
-          session,
-          comment,
-        );
-        // the customer is not told the farm's bank reconciliation state
-        const seen = toCashResource(updated);
-        delete seen.reconciliationStatus;
-        return { status: 200, body: seen };
-      });
+          if (!updated) throw conflict('CASH_NOT_AWAITING', 'This cash entry changed. Reload and try again.');
+          if (body.confirmed) {
+            await settlePaidOrder({
+              db,
+              inventory,
+              session,
+              order,
+              at,
+              requestId,
+              note: 'cash received and confirmed',
+              receipt: { method: 'CASH', id: entry._id, amountPaise: Number(entry.amountPaise) },
+            });
+          } else {
+            await orders.updateOne(
+              { _id: order._id, version: order.version },
+              { $set: { paymentStatus: null, updatedAt: at }, $unset: { cashConfirmation: '' }, $inc: { version: 1 } },
+              { session },
+            );
+          }
+          await audit(
+            body.confirmed ? 'CASH_CONFIRMED_BY_CUSTOMER' : 'CASH_DISPUTED_BY_CUSTOMER',
+            entry,
+            { status: entry.status },
+            { status: updated.status, ...(body.confirmed ? { approvalWaived: true } : {}) },
+            actor,
+            { ip, requestId },
+            session,
+            comment,
+          );
+          // the customer is not told the farm's bank reconciliation state
+          const seen = toCashResource(updated);
+          delete seen.reconciliationStatus;
+          return { status: 200, body: seen };
+        },
+      );
+      // Follow-up work (the invoice) never undoes a confirmed payment; the worker retries it.
+      if (body.confirmed && onPaid) await onPaid(result.data.orderId).catch(() => {});
+      return result;
     },
 
     async withdraw({ actor, id, body, idempotencyKey, ip, requestId }) {
