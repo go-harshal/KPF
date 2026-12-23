@@ -88,11 +88,13 @@ jobs:
         if: failure()
         run: docker logs kpf-mongo 2>&1 | tail -60
   deploy:
-    # The production images are built and the whole stack is started once, against a throwaway database.
+    # The production images are built, the whole stack is started against a throwaway database, and it is attack-scanned.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: deploy/ci/smoke.sh
+        env:
+          KPF_DAST: '1' # then the running stack is attack-scanned (deploy/ci/dast.sh)
   scanner:
     # The malware scanner client against a real ClamAV daemon with real signatures (the image the server uses).
     runs-on: ubuntu-latest

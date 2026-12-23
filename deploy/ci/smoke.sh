@@ -101,3 +101,6 @@ dc run --rm --no-deps -T -e MONGODB_DB=kpf_restored -v "$PWD/ci/certs/restore:/r
   node apps/api/scripts/restore-database.js --from /restore/database --yes </dev/null | tee ci/certs/restore.log
 grep -q '^restored into the database kpf_restored' ci/certs/restore.log
 echo 'database: restored from the backup'
+
+# set by the CI build: attack-scan the stack while it is still up
+if [ "${KPF_DAST:-}" = 1 ]; then ci/dast.sh; fi
