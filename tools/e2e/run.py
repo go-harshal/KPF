@@ -88,6 +88,13 @@ LAYOUT_SHIFT = """() => !PerformanceObserver.supportedEntryTypes.includes('layou
     setTimeout(() => done(sum), 100);
 })"""
 
+LARGEST_PAINT = """() => !PerformanceObserver.supportedEntryTypes.includes('largest-contentful-paint') ? null : new Promise((done) => {
+    let at = null;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) at = e.startTime; })
+        .observe({ type: 'largest-contentful-paint', buffered: true });
+    setTimeout(() => done(at), 100);
+})"""
+
 def tour(page, watch, lang='en', web=None):
     """Opens every menu entry and reports what looks broken."""
     web = web or WEB
@@ -96,6 +103,7 @@ def tour(page, watch, lang='en', web=None):
     hrefs = sorted({a.get_attribute('href') for a in page.query_selector_all('nav a[href^="/portal"]')})
     found = []
     shifts = []
+    paints = []
     for href in hrefs:
         watch.take()
         page.goto(f'{web}{href}')
@@ -108,6 +116,13 @@ def tour(page, watch, lang='en', web=None):
         if shift is not None and shift > 0.1:
             problems.append(f'the page jumps while loading (layout shift {shift:.2f}, target 0.1)')
         shifts.append(shift or 0)
+        # PRD 22: the largest thing on the page is drawn within 2.5 s. Measured with the server on the same machine, so it catches a
+        # slow page or a slow request behind it, not what a slow connection adds.
+        paint = page.evaluate(LARGEST_PAINT)
+        if paint is not None:
+            paints.append(paint / 1000)
+            if paint > 2500:
+                problems.append(f'the page is slow to show (largest paint after {paint / 1000:.1f} s, target 2.5)')
         SHOTS.mkdir(parents=True, exist_ok=True)
         # In Safari's engine the screenshot itself adds a stylesheet, which the content policy refuses and logs.
         page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
@@ -119,6 +134,8 @@ def tour(page, watch, lang='en', web=None):
             print('    !', p)
             found.append(f'{href}: {p}')
     print(f'largest layout shift on {len(shifts)} pages: {max(shifts, default=0):.3f}')
+    if paints:
+        print(f'slowest largest paint on {len(paints)} pages: {max(paints):.2f} s')
     return found
 
 AXE = ROOT / 'node_modules' / 'axe-core' / 'axe.min.js'
