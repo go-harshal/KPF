@@ -22,7 +22,7 @@ function parseEnvFile(text) {
 function problems(env, fileExists) {
   const out = REQUIRED.filter(k => !env[k]).map(k => `${k} is empty.`);
   const url = env.KPF_API_BASE_URL;
-  if (url && !/^https:\/\/[^/\s]+\/api\/v1$/.test(url)) out.push('KPF_API_BASE_URL must look like https://<your-domain>/api/v1');
+  if (url && !/^https:\/\/[^/\s]+\/api\/v1$/.test(url)) out.push('KPF_API_BASE_URL must look like https://kunalpoultryfarms.in/api/v1');
   if (env.KPF_APP_VERSION && !/^\d+\.\d+\.\d+$/.test(env.KPF_APP_VERSION)) out.push('KPF_APP_VERSION must look like 1.0.0');
   if (env.KPF_VERSION_CODE && !/^[1-9]\d{0,8}$/.test(env.KPF_VERSION_CODE)) out.push('KPF_VERSION_CODE must be a whole number from 1');
   if (env.KPF_UPLOAD_STORE_FILE && !fileExists(env.KPF_UPLOAD_STORE_FILE)) out.push('KPF_UPLOAD_STORE_FILE does not point to a file.');

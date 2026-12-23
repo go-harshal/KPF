@@ -40,7 +40,7 @@ In order of urgency. "By" is the last safe day, leaving time to test before 5 Ja
 | 1 | Invoice details (typed into Settings in the web app) and payment gateway keys; the accountant checks a sample invoice | 30 Dec | Invoices and online payment are built and need these. |
 | 2 | Decided 23 Dec: no Google Play. Customers download the app from your own site (`deploy/RUNBOOK.md`, "Give customers the Android app"). | done | Also check Google's developer-verification date for India. |
 | 3 | Email account: SMTP host, user, password, sender address on your domain, with SPF and DKIM | 26 Dec | The server refuses to start without it. Sign-up, activation and password reset all need it. |
-| 4 | Server, domain name, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
+| 4 | Server, DNS for kunalpoultryfarms.in, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
 | 5 | Android upload key, in `apps/mobile/release.env` or as GitHub secrets (`apps/mobile/README.md`, "Signed build on GitHub") | 27 Dec | Needed to build the release app. |
 | 6 | Served PIN 455001 is prepared in `data/geography/geo-master.csv`; load it on the server (runbook, "Load the served places") | 28 Dec | **Until it is loaded nobody can register.** |
 | 7 | Terms, Privacy Notice (its `[Insert …]` blanks), Contact and complaints text | 29 Dec | Sign-up cannot go on without Terms and Privacy Notice. Published in the portal. |
@@ -87,7 +87,7 @@ These dates depend on the accounts and details above arriving on time.
 
 ## 7. Go / no-go check
 
-1. `https://<domain>/api/v1/health` answers, and both containers are "healthy".
+1. `https://kunalpoultryfarms.in/api/v1/health` answers, and both containers are "healthy".
 2. A sign-up email, an activation email and a password reset arrive in a real inbox (not spam).
 3. One customer registers on a real phone, is approved, orders, pays at the counter and collects; you have issued the invoice the way
    your adviser told you to.

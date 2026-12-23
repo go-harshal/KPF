@@ -129,6 +129,7 @@ N99 draft.108: CASH_POLICY setting; receiptReference optional while receipts are
 N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refundPaise is real (D-0344)
 N101 draft.110: the Razorpay clearing statement, with gateway fees as their own lines (D-0345)
 N102 draft.111: OrderQuoteRequest and OrderResource gain an optional billingAddress (D-0347)
+N103 draft.112: the server host is kunalpoultryfarms.in instead of the reserved placeholder (D-0349)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 104
 post_handoff_redeem

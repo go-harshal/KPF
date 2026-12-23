@@ -8,7 +8,7 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
 | Item | Notes |
 |---|---|
 | Server | Ubuntu LTS in Mumbai (ap-south-1), 2 vCPU. 4 GB RAM without the file scanner, 8 GB with it. Disk 40 GB or more. |
-| Domain | An A record pointing to the server's public address. |
+| Domain | `kunalpoultryfarms.in`: an A record pointing to the server's public address. |
 | Open ports | 80 and 443 only, plus SSH from your own address. |
 | MongoDB | Managed replica set (for example MongoDB Atlas, Mumbai) with backups switched on. Allow only the server's address. |
 | E-mail | An SMTP account and a sender address on your domain, with SPF and DKIM set up as the provider describes. |
@@ -24,10 +24,10 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
     nano .env                      # fill every REQUIRED line
     chmod 600 .env
     docker compose build
-    docker compose run --rm --no-deps api node apps/api/scripts/preflight.js --send-to you@your-domain
+    docker compose run --rm --no-deps api node apps/api/scripts/preflight.js --send-to your-email-address
     docker compose up -d --build
     docker compose ps              # api and web must say "healthy"
-    curl https://YOUR-DOMAIN/api/v1/health
+    curl https://kunalpoultryfarms.in/api/v1/health
 
 The `preflight.js` line checks `.env` before anything is started: it names a missing or badly written setting, tries the database
 and the e-mail login, sends you one test message and prints no password. Fix every line that says `FAIL` and run it again. The one
@@ -45,9 +45,9 @@ It must end with "The scanner works."
 
 ## Create the Super Admin (once)
 
-    docker compose exec api node apps/api/scripts/create-bootstrap-claim.js --email you@your-domain --name "Your Name"
+    docker compose exec api node apps/api/scripts/create-bootstrap-claim.js --email your-email-address --name "Your Name"
 
-The setup token is printed once and expires in one hour. Open `https://YOUR-DOMAIN/setup`, enter it, set the password and add the
+The setup token is printed once and expires in one hour. Open `https://kunalpoultryfarms.in/setup`, enter it, set the password and add the
 authenticator app.
 
 ## Limit what the application may change (recommended)
@@ -81,8 +81,8 @@ If lines are refused, fetch the file that says why: `docker compose cp api:/app/
 
 ## Publish Terms, Privacy Notice and Contact
 
-In the web app open Content, fill in the final text and publish. The app and `https://YOUR-DOMAIN/legal/privacy` show the published
-version. `https://YOUR-DOMAIN/legal/account-deletion` explains account deletion (Google Play would ask for both addresses, if ever used).
+In the web app open Content, fill in the final text and publish. The app and `https://kunalpoultryfarms.in/legal/privacy` show the published
+version. `https://kunalpoultryfarms.in/legal/account-deletion` explains account deletion (Google Play would ask for both addresses, if ever used).
 
 In **Contact** put the legal name of the business, its addresses, the customer-care contact, and the grievance officer's name, e-mail,
 telephone and mobile. A change to the e-commerce consumer rules takes effect on 1 January 2027 and asks for these to be shown
@@ -99,7 +99,7 @@ you wish. `preflight.js` prints a note while nothing is switched on.
 1. Settings: collection hours, WhatsApp number, low-stock threshold, and the company details for invoices (legal name, address,
    state, GSTIN, number prefix), exactly as registered; then switch invoices on. Have your accountant check the first one.
    Online payment also needs the three `RAZORPAY_` lines in `.env` and, in Razorpay, a webhook to
-   `https://<your-domain>/api/v1/webhooks/razorpay` with the same secret, for the events `payment.captured`, `order.paid`,
+   `https://kunalpoultryfarms.in/api/v1/webhooks/razorpay` with the same secret, for the events `payment.captured`, `order.paid`,
    `payment.failed`, `refund.processed` and `refund.failed`.
 2. Inventory > Opening: enter the farm's name and address and mark it validated. Customers see it only after this.
 3. Units, categories, then products. Many products can be loaded from one file ("Products" on the Imports page; columns in
@@ -127,9 +127,9 @@ databases. Do not run it while customers are using the system: it takes a large 
 The app is not on Google Play (owner, 23 December 2026). Customers download it from your own site.
 
 1. Build the signed app (`apps/mobile/README.md`, "Release build for Android" or "Signed build on GitHub") with
-   `KPF_API_BASE_URL=https://<your-domain>/api/v1`.
+   `KPF_API_BASE_URL=https://kunalpoultryfarms.in/api/v1`.
 2. Copy the `.apk` to the server as `deploy/download/kpf.apk`. No restart is needed.
-3. Give customers the address `https://<your-domain>/download/kpf.apk`. Only give it out from your own messages and premises, so
+3. Give customers the address `https://kunalpoultryfarms.in/download/kpf.apk`. Only give it out from your own messages and premises, so
    nobody is led to a copy from somewhere else.
 
 For a new version, raise `KPF_VERSION_CODE`, build with the **same key** and replace the file. Phones do not update by themselves:

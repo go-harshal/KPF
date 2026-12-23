@@ -16,7 +16,7 @@ Do this on a computer with the Android SDK and JDK 17 or newer.
 
 1. `npm ci` in this folder.
 2. Create the upload key once (the command is in `release.env.example`). Keep the file and its passwords outside the repository and back them up.
-3. Copy `release.env.example` to `release.env` and fill it in. `KPF_API_BASE_URL` is `https://<your-domain>/api/v1`.
+3. Copy `release.env.example` to `release.env` and fill it in. `KPF_API_BASE_URL` is `https://kunalpoultryfarms.in/api/v1`.
 4. `node scripts/build-release.js`. It refuses to start if a value is missing, and prints where the `.aab` (Google Play) and `.apk` (direct install) are.
 
 ### Signed build on GitHub (no Android tools needed on your computer)
@@ -28,7 +28,7 @@ Do this on a computer with the Android SDK and JDK 17 or newer.
 | Secret | `KPF_UPLOAD_STORE_PASSWORD` | the key file's password |
 | Secret | `KPF_UPLOAD_KEY_ALIAS` | `upload` |
 | Secret | `KPF_UPLOAD_KEY_PASSWORD` | the key's password |
-| Variable | `KPF_API_BASE_URL` | `https://<your-domain>/api/v1` |
+| Variable | `KPF_API_BASE_URL` | `https://kunalpoultryfarms.in/api/v1` |
 | Variable | `KPF_APP_VERSION` | for example `1.0.0` |
 | Variable | `KPF_VERSION_CODE` | a whole number |
 
@@ -58,4 +58,4 @@ CI builds the app for a simulated iPhone, opens it and reads the first screen (`
 ## Open items
 - `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046). Once customers have installed the app it cannot change without everyone installing afresh. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first copy is handed out.
 - `android/app/debug.keystore` is the public React Native debug key shipped by the template. Never commit a release keystore.
-- `src/release-config.json` is committed with no server address, because no domain exists yet. A build made without `scripts/build-release.js` says it is not connected to a server and makes no network call.
+- `src/release-config.json` is committed with no server address, so a development or test build never reaches the live server (`https://kunalpoultryfarms.in/api/v1`). A build made without `scripts/build-release.js` says it is not connected to a server and makes no network call.

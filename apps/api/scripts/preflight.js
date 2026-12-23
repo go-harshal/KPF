@@ -1,6 +1,6 @@
 // Checks deploy/.env before (or after) a deployment. On the server, from the deploy folder:
 //   docker compose run --rm --no-deps api node apps/api/scripts/preflight.js
-// Add  --send-to you@your-domain  to also send one test message.
+// Add  --send-to your-email-address  to also send one test message.
 import { runPreflight } from '../src/ops/preflight.js';
 
 const at = process.argv.indexOf('--send-to');

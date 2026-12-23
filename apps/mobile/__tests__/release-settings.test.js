@@ -16,7 +16,9 @@ test('P1-571 a release is refused while a setting is missing or wrong, and no va
   expect(problems(good, () => true)).toEqual([]);
   const template = parseEnvFile(fs.readFileSync(path.join(__dirname, '..', 'release.env.example'), 'utf8'));
   expect(Object.keys(template).sort()).toEqual([...REQUIRED].sort());
-  expect(problems(template, () => true).length).toBeGreaterThan(3);
+  // The template names the owner's server; the upload key and its two passwords are still to be filled in.
+  expect(template.KPF_API_BASE_URL).toBe('https://kunalpoultryfarms.in/api/v1');
+  expect(problems(template, () => true)).toHaveLength(3);
   const bad = problems(
     { ...good, KPF_API_BASE_URL: 'http://secret-host/api/v1', KPF_VERSION_CODE: '0', KPF_APP_VERSION: 'v1' },
     () => false,

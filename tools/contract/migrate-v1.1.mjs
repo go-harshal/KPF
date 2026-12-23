@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.111';
+d.info.version = '1.1.0-draft.112';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -5128,6 +5128,14 @@ note('N101 draft.110: the Razorpay clearing statement, with gateway fees as thei
   must(!quote.description.includes('NOT_SUPPORTED'), 'the old billing address sentence is gone');
 }
 note('N102 draft.111: OrderQuoteRequest and OrderResource gain an optional billingAddress (D-0347)');
+// ---------------------------------------------------------------- draft.112: the owner named the domain (2026-12-23; D-0349)
+d.info.description = d.info.description.replace(
+  'Actual domain is a placeholder and must be configured by the owner.',
+  'The domain is kunalpoultryfarms.in (owner 2026-12-23).',
+);
+d.servers[0].description = 'Production. A staging or local server overrides the apiHost variable.';
+d.servers[0].variables.apiHost = { default: 'kunalpoultryfarms.in', description: 'The host that serves /api/v1.' };
+note('N103 draft.112: the server host is kunalpoultryfarms.in instead of the reserved placeholder (D-0349)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5145,7 +5153,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.111:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.112:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

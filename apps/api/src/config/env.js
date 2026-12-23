@@ -75,7 +75,7 @@ export function loadEnv(source = process.env) {
   } catch {
     errors.push('MFA_SECRET_ENCRYPTION_KEY must be 32 bytes, base64 encoded (required in staging and production)');
   }
-  // Where one-time links point. The owner has not named a domain, so none is assumed: development uses localhost only.
+  // Where one-time links point. Production gets it from KPF_DOMAIN (deploy/compose.yaml); development uses localhost.
   const webBaseRaw = source.PUBLIC_WEB_BASE_URL ?? (protectedEnv ? '' : 'http://localhost:3001');
   let publicWebBaseUrl = '';
   try {

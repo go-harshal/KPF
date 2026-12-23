@@ -1623,3 +1623,7 @@ PRD 20.2 requires Android and iOS for the first release.
 - Both phones showed "KpfMobile", the project's name. They now show **KPF**. The owner may choose another name before the first copy is given out.
 - iPhone only: tablets are not required (PRD 20.2), so the iPad target is removed.
 - CI builds it for a simulated iPhone and reads the first screen (run 51331470204). This is not a real iPhone and not a copy customers can install: that needs the owner's Apple Developer account and Apple's review. No push messages on iPhone.
+
+## D-0349 (2026-12-23) The domain: kunalpoultryfarms.in
+
+**Domain (owner 22:10 IST): `kunalpoultryfarms.in`.** Set as KPF_DOMAIN in the server settings template, as the server address in the Android release template (`https://kunalpoultryfarms.in/api/v1`), in the guides and as the contract's server host (draft.112, N103). Not changed: the committed `release-config.json` stays empty so development and test builds never reach the live server; CI keeps its test names; the v1.0 contract is history. No sender mailbox name is assumed, so EMAIL_FROM_ADDRESS stays empty. Part of OPEN-19 is closed; the server, database and e-mail account are still open. Not checked: registration and DNS of the domain. The app identifier stays `com.kunalpoultryfarms.customer` (D-0046), which does not have to match the domain.
