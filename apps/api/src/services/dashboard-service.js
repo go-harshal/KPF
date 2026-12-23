@@ -10,7 +10,9 @@ import { INVENTORY_BALANCES, INVENTORY_MOVEMENTS, LOCATION_CODE } from '../db/in
 import { PRODUCTS } from '../db/catalogue.js';
 import { COUPON_ASSIGNMENTS } from '../db/coupons.js';
 import { ORDERS } from '../db/orders.js';
-import { PAYMENTS, STOCK_EXCEPTIONS } from '../db/payments.js';
+import { INVOICES } from '../db/invoices.js';
+import { LEDGER_ENTRIES } from '../db/ledgers.js';
+import { PAYMENTS, REFUNDS, STOCK_EXCEPTIONS } from '../db/payments.js';
 import { TICKETS, TICKET_MESSAGES, OPEN_TICKET_STATUSES } from '../db/tickets.js';
 import { USERS_COLLECTION } from '../db/users.js';
 import { salesBreakdown } from '../reports/sales-breakdown.js';
@@ -43,6 +45,7 @@ const AREA_OF_GROUP = Object.freeze({
   customers: 'endUsers',
   support: 'tickets',
   inventory: 'inventory',
+  payments: 'payments',
 });
 const AREA_OF_QUEUE_ITEM = Object.freeze({
   ORDERS_AWAITING_APPROVAL: 'orders',
@@ -299,6 +302,55 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
     return row ? Math.floor(row.ms / 3_600_000) : 0;
   }
 
+  // Money received and returned is read from the statement entries, which are written in the same transaction as the money event.
+  async function paymentFigures(range) {
+    const within = { $gte: range.from, $lt: range.to };
+    const sum = async (name, match, field) => {
+      const [row] = await db
+        .collection(name)
+        .aggregate([{ $match: match }, { $group: { _id: null, total: { $sum: field }, n: { $sum: 1 } } }])
+        .toArray();
+      return { total: num(row?.total), n: row?.n ?? 0 };
+    };
+    const entries = (entryType) => sum(LEDGER_ENTRIES, { entryType, txnAt: within }, '$amountPaise');
+    const ordersOf = async (entryType) => {
+      const [row] = await db
+        .collection(LEDGER_ENTRIES)
+        .aggregate([{ $match: { entryType, txnAt: within } }, { $group: { _id: '$referenceId' } }, { $count: 'n' }])
+        .toArray();
+      return row?.n ?? 0;
+    };
+    const [online, cash, reversed, refunded, onlineOrders, cashOrders, refunds, fees, failed, invoiced, unpaid, waiting] =
+      await Promise.all([
+        entries('PAYMENT_ONLINE'),
+        entries('PAYMENT_CASH'),
+        entries('CASH_REVERSAL'),
+        entries('REFUND'),
+        ordersOf('PAYMENT_ONLINE'),
+        ordersOf('PAYMENT_CASH'),
+        db.collection(REFUNDS).countDocuments({ status: 'PROCESSED', processedAt: within }),
+        sum(PAYMENTS, { capturedAt: within }, '$providerFeePaise'),
+        payments.countDocuments({ status: 'FAILED', createdAt: within }),
+        sum(INVOICES, { issuedAt: within, cancelledAt: null }, '$totals.totalPaise'),
+        sum(ORDERS, { status: 'PAYMENT_PENDING' }, '$totalPaise'),
+        db.collection('cashCollectionRequests').countDocuments({ status: { $in: ['PENDING_APPROVAL', 'DISPUTED'] } }),
+      ]);
+    return {
+      collected_amount: online.total + cash.total - reversed.total,
+      online_collected: online.total,
+      cash_collected: cash.total - reversed.total,
+      online_paid_orders: onlineOrders,
+      cash_paid_orders: cashOrders,
+      refund_count: refunds,
+      refund_amount: refunded.total,
+      gateway_fees: fees.total,
+      failed_payments: failed,
+      invoiced_sales: invoiced.total,
+      unpaid_amount: unpaid.total,
+      cash_awaiting_decision: waiting,
+    };
+  }
+
   // Available means what the customer app shows (PRD 9.3): stock on hand for the product, or for any option still on sale.
   async function inventoryFigures(range) {
     const movements = db.collection(INVENTORY_MOVEMENTS);
@@ -363,6 +415,7 @@ export function createDashboardService({ db, clock = () => new Date(), settings 
         ? await managerFigures(range)
         : {}),
       ...(role !== 'MARKETING' && widgets.some((k) => k.permissionKey === 'dashboard.inventory') ? await inventoryFigures(range) : {}),
+      ...(role !== 'MARKETING' && widgets.some((k) => k.permissionKey === 'dashboard.payments') ? await paymentFigures(range) : {}),
       ...(widgets.some((k) => k.id === 'onboarded_customers') ? await onboardingFigures(range, scope) : {}),
     };
   }

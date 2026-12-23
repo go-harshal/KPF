@@ -275,6 +275,11 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
   let chickenVariant;
   let cust;
   let other;
+  const moneyCards = async () => {
+    const r = await call('GET', '/admin/dashboard', { token: T() });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return Object.fromEntries(r.json.data.widgets.map((w) => [w.id, w.value]));
+  };
   const ordersCol = () => ctx.db.collection('orders');
 
   before(async () => {
@@ -1039,6 +1044,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         403,
       );
       assert.equal((await confirm(entry, true, cust, idem(), entry.amountPaise + 1)).status, 422);
+      const moneyBefore = await moneyCards();
       const yes = idem();
       const done = await confirm(entry, true, cust, yes);
       assert.equal(done.status, 200, JSON.stringify(done.json));
@@ -1054,6 +1060,12 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(paid.paymentStatus, 'CAPTURED');
       assert.equal(paid.cashConfirmation, undefined);
       assert.equal((await cashRow(entry.id)).reconciliationStatus, 'AWAITING_BANK_NUMBER');
+      // P1-787: the dashboard counts the cash once it is approved
+      const moneyAfter = await moneyCards();
+      assert.equal(moneyAfter.cash_collected - moneyBefore.cash_collected, entry.amountPaise);
+      assert.equal(moneyAfter.collected_amount - moneyBefore.collected_amount, entry.amountPaise);
+      assert.equal(moneyAfter.cash_paid_orders - moneyBefore.cash_paid_orders, 1);
+      assert.equal(moneyAfter.online_collected, moneyBefore.online_collected);
       const actions = (await ctx.db.collection('auditEvents').find({ targetId: entry.id }).toArray()).map((a) => a.action).sort();
       assert.deepEqual(actions, ['CASH_CONFIRMED_BY_CUSTOMER', 'CASH_COUNTER_RECORDED']);
 
@@ -1714,6 +1726,31 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       );
       await ctx.db.collection('notificationConfig').deleteOne({ _id: 'ROUTING' });
       await ctx.db.collection('notificationTemplates').deleteMany({ key: 'PAYMENT_REFUNDED' });
+    });
+
+    test('P1-787 the dashboard shows money received, refunded, fees and what still waits for payment', async () => {
+      await stockUp();
+      const before = await moneyCards();
+      const { order, payment } = await paid();
+      await paymentsCol().updateOne({ _id: new ObjectId(payment.id) }, { $set: { providerFeePaise: 1618 } });
+      assert.equal((await refund(payment.id, 8500)).status, 201);
+      const waiting = await started();
+      const after = await moneyCards();
+      const rise = (id) => after[id] - before[id];
+      assert.deepEqual(
+        ['online_collected', 'collected_amount', 'online_paid_orders', 'refund_count', 'refund_amount', 'gateway_fees'].map(rise),
+        [68500, 68500, 1, 1, 8500, 1618],
+      );
+      assert.equal(rise('unpaid_amount'), waiting.order.totalPaise);
+      assert.equal(rise('cash_collected'), 0);
+      const invoices = await ctx.db.collection('invoices').find({ cancelledAt: null }).toArray();
+      assert.equal(
+        after.invoiced_sales,
+        invoices.reduce((n, i) => n + Number(i.totals.totalPaise), 0),
+      );
+      assert.equal((await orderNow(order.id)).paymentStatus, 'PARTIALLY_REFUNDED');
+      const marketing = await call('GET', '/admin/dashboard', { token: as('MARKETING') });
+      assert.ok(!marketing.json.data.widgets.some((w) => w.permissionKey === 'dashboard.payments'));
     });
 
     test('money sent back after collection does not stop the order being closed', async () => {

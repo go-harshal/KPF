@@ -1580,3 +1580,11 @@ PRD 17.5. Android only. Built without any Firebase account: nothing is sent or c
 ## D-0342 (2026-12-23) Customers are told when a refund is made
 
 PRD 17.5 (payment status). A new event, `PAYMENT_REFUNDED`, with the order number and that refund's own amount. Sent once per refund, only after the payment provider records it as processed, on whichever channels the Super Admin has switched on. A failed refund tells the customer nothing. Hindi suggested wording not reviewed.
+
+## D-0343 (2026-12-23) Money figures on the dashboard
+
+PRD 16.2. Twelve cards for the Super Admin, General Manager and Assistant Manager (not Marketing): money collected (online, cash), orders paid online and in cash, refunds made and their amount, gateway fees, failed online payments, invoiced sales, amount waiting for payment and cash entries to decide.
+
+- Money received and returned comes from the statement entries, by the day it happened. A refund does not reduce "collected"; it has its own card.
+- Gateway fees are what the provider reported on the payment. They are not posted to a statement.
+- Card names are in English and Hindi; the Hindi is not reviewed.

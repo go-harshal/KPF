@@ -232,7 +232,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       assert.equal(r.json.nextCursor, null);
       assert.ok(r.json.items.every((k) => k.roles.includes(role)));
     }
-    assert.deepEqual(counts, { SUPER_ADMIN: 45, GENERAL_MANAGER: 45, ASSISTANT_MANAGER: 45, MARKETING: 19 });
+    assert.deepEqual(counts, { SUPER_ADMIN: 57, GENERAL_MANAGER: 57, ASSISTANT_MANAGER: 57, MARKETING: 19 });
     const who = await customer({ types: ['TRADER'], address: false });
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue', { token: who.token })).status, 403);
     assert.equal((await call('GET', '/admin/reports/kpi-catalogue')).status, 401);
@@ -265,7 +265,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       repeat_customers: 0,
     };
     for (const [id, v] of Object.entries(want)) assert.equal(kpi(r, id), v, id);
-    assert.equal(r.json.data.widgets.length, 45);
+    assert.equal(r.json.data.widgets.length, 57);
     const wide = await dash('GENERAL_MANAGER', '?range=FINANCIAL_YEAR');
     assert.equal(wide.status, 200);
     assert.doesNotMatch(r.headers.get('etag') ?? '', /^"\d+"$/, 'no saved choice yet, so no version');
@@ -784,7 +784,7 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
       ['orders_placed'],
     );
     assert.equal(read.headers.get('etag'), '"2"');
-    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 45, 'another user keeps the defaults');
+    assert.equal((await dash('GENERAL_MANAGER')).json.data.widgets.length, 57, 'another user keeps the defaults');
     assert.equal((await put('SUPER_ADMIN', { selectedKpiIds: [] }, { 'If-Match': '"2"' })).status, 200);
   });
 
@@ -1076,12 +1076,12 @@ describe('dashboard and sales reports on a real replica set', { skip: URI ? fals
     // only roles with something switched off are kept, in the library's order
     assert.deepEqual(first.json.data.value, { hidden: { ASSISTANT_MANAGER: ['gross_order_value', 'net_order_value'] } });
     const am = await list('ASSISTANT_MANAGER');
-    assert.equal(am.length, 43);
+    assert.equal(am.length, 55);
     assert.ok(!am.includes('net_order_value') && !am.includes('gross_order_value'));
-    assert.equal((await list('GENERAL_MANAGER')).length, 45);
-    assert.equal((await list('SUPER_ADMIN')).length, 45);
+    assert.equal((await list('GENERAL_MANAGER')).length, 57);
+    assert.equal((await list('SUPER_ADMIN')).length, 57);
     const shown = (await dash('ASSISTANT_MANAGER')).json.data.widgets.map((w) => w.id);
-    assert.equal(shown.length, 43);
+    assert.equal(shown.length, 55);
     assert.ok(!shown.includes('net_order_value'));
     const put = await call('PUT', '/admin/dashboard/preferences', {
       token: as('ASSISTANT_MANAGER'),
