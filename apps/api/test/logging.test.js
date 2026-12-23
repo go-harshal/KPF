@@ -308,3 +308,12 @@ test('a 500 is logged by error name and code, never with the stored value a data
     },
   );
 });
+
+test('P1-764 a long operation name stays readable in the operationId field, and a token there or elsewhere does not', () => {
+  const name = 'post_admin_assets_upload_intents';
+  const token = 'a'.repeat(43);
+  const out = redact({ operationId: name, other: name, nested: { operationId: token } });
+  assert.equal(out.operationId, name);
+  assert.equal(out.other, '[token]');
+  assert.equal(out.nested.operationId, '[token]');
+});

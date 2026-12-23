@@ -1484,3 +1484,7 @@ With the deployment date near and a signed build never tried, `.github/workflows
 The deployment check now runs OWASP ZAP against the throwaway stack, as a stranger: the web pages are crawled and checked, and every contract operation is attacked. It fails on a finding rated medium or high that is not accepted with a reason in `deploy/ci/zap-report.mjs`. It is not a penetration test and reaches nothing behind a sign-in.
 
 The first scan (CI run 51240575386) showed that a form sent by the browser before the page's script had loaded went as GET, putting e-mail and password into the address. Every form now says `method="post"` (test P1-762). `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy` headers were added. `Cross-Origin-Embedder-Policy` is left out: nothing here needs cross-origin isolation.
+
+## D-0332 (2026-12-23) Signed-in attack scan and malformed requests
+
+The scan of D-0331 also runs with a throwaway Super Admin signed in, then sends malformed requests to every operation, and fails on any server error (500). Run locally first, the malformed requests found one: a file upload whose `purpose` was the name of a built-in object property (`constructor`, `__proto__`) crashed the permission check. The request was refused either way; it is now refused properly (test P1-763). Long operation names were hidden as `[token]` in the logs; they are now readable in the `operationId` field (test P1-764).

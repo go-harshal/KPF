@@ -812,3 +812,5 @@ P1-759,D-0330,Deployment,The release script builds a signed APK and bundle with 
 P1-760,D-0322,Deployment,Uploaded files removed from the file store come back with the runbook's restore command,passed in GitHub Actions run 51237336489,deployment,PASS,deploy/ci/smoke.sh
 P1-761,PRD-22,Performance,Every staff page shows its largest part within 2.5 seconds on the test machine (no network delay),passed in GitHub Actions run 51242970462,e2e,PASS,tools/e2e/run.py
 P1-762,D-0331,Security,Every form in the portal is sent as POST when the browser sends it by itself,passed in GitHub Actions run 51242970462,unit,PASS,apps/web/test/forms.test.js
+P1-763,D-0332,Security,An upload purpose that is only the name of a built-in object property is refused and not an error,awaiting the CI run,unit,NOT RUN,packages/shared/test/authz-engine.test.js
+P1-764,D-0332,Logging,A long operation name stays readable in the operationId field and a token does not,awaiting the CI run,unit,NOT RUN,apps/api/test/logging.test.js

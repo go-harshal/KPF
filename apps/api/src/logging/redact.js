@@ -17,6 +17,9 @@ const EMAIL = /([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,}
 const MOBILE = /(?<![0-9])(?:\+?91)?([0-9]{6})([0-9]{4})(?![0-9])/g;
 const BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi;
 const OPAQUE = /[A-Za-z0-9_-]{32,}/g;
+// An operation's name from the contract, such as post_admin_assets_upload_intents, is long enough to look like a token. Kept readable
+// in the operationId field only, so that a log line says which operation failed or was refused.
+const OPERATION_ID = /^(get|post|put|patch|delete)(_[a-z]{1,20})+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -75,7 +78,8 @@ function walk(value, depth) {
       continue;
     }
     try {
-      out[key] = walk(value[key], depth + 1);
+      const item = value[key];
+      out[key] = key === 'operationId' && typeof item === 'string' && OPERATION_ID.test(item) ? item : walk(item, depth + 1);
     } catch {
       out[key] = '[unreadable]';
     }

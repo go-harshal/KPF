@@ -977,3 +977,9 @@ test('a ticket file is read with ticket permission, any other stored file with c
   no(az.authorize(MK, 'get_assets_id_content', { resource: { purpose: 'PRODUCT_IMAGE' } }), 'NO_GRANT');
   no(az.authorize(MK, 'get_assets_id_content'), 'NO_GRANT');
 });
+
+test('P1-763 an upload purpose that is only the name of a built-in object property is refused, not an error', () => {
+  for (const purpose of ['constructor', '__proto__', 'toString', 'hasOwnProperty', '', 'NOT_A_PURPOSE', ['PRODUCT_IMAGE'], null]) {
+    no(az.authorize(GM, 'post_admin_assets_upload_intents', { purpose }), 'PURPOSE_UNMAPPED');
+  }
+});

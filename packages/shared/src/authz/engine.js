@@ -19,6 +19,11 @@ import { ROLES, LEVELS, SCOPES, LEVEL_IMPLIES, DENY } from './constants.js';
 import { POLICY, NON_GRANTABLE, UPLOAD_PURPOSE_FUNCTIONS } from './policy.js';
 import { OPERATIONS, getOperation } from './operations.js';
 
+// The purpose comes from the request. Only a purpose listed in the policy counts: a name every object has, such as "constructor" or
+// "__proto__", is not one.
+const uploadFunctions = (purpose) =>
+  typeof purpose === 'string' && Object.hasOwn(UPLOAD_PURPOSE_FUNCTIONS, purpose) ? UPLOAD_PURPOSE_FUNCTIONS[purpose] : null;
+
 // Which operation gates a customer account status may use. Names match the OpenAPI AccountStatus enum.
 //   profile  read own profile / status tag      session  own sessions and logout
 //   rights   own grievances and privacy requests (owner answer Q-07, 2026-12-08: grievance handling stays available)
@@ -371,7 +376,7 @@ export function createAuthorizer({
       const own = ownership(mp, { owned: true }, ctx);
       if (own) return wrap(own);
       const purpose = ctx.resource.purpose;
-      const fns = UPLOAD_PURPOSE_FUNCTIONS[purpose];
+      const fns = uploadFunctions(purpose);
       if (!fns) return wrap(deny(DENY.PURPOSE_UNMAPPED, 'This upload purpose is not available to management users.'));
       const fn = fns.find((f) => !explicitlyDenied(mp, f, 'create') && candidateGrants(mp, f, 'create').length > 0);
       if (!fn) return wrap(deny(DENY.NO_GRANT, `Role ${mp.role} may not upload for purpose ${purpose}.`));
@@ -379,7 +384,7 @@ export function createAuthorizer({
     }
 
     if (op.byPurpose) {
-      const fns = UPLOAD_PURPOSE_FUNCTIONS[ctx.purpose];
+      const fns = uploadFunctions(ctx.purpose);
       if (!fns) return wrap(deny(DENY.PURPOSE_UNMAPPED, 'This upload purpose is not available to management users.'));
       // Capability only: the intent has no record yet. Record scope is enforced when the asset is attached to a record
       // (for example a draft or a ticket), by that record's own operation.
