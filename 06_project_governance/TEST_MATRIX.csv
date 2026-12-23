@@ -809,3 +809,4 @@ P1-756,D-0328,Support,The Super Admin saves stages and staff set one from the po
 P1-757,D-0329,Deployment,The pre-deployment check names a bad setting and each failing service and prints no secret,awaiting the CI run,unit,NOT RUN,apps/api/test/preflight.test.js
 P1-758,D-0329,Deployment,The folder check removes its own file and a test message goes only when asked for,awaiting the CI run,unit,NOT RUN,apps/api/test/preflight.test.js
 P1-759,D-0330,Deployment,The release script builds a signed APK and bundle with a given key and leaves the settings file as it was,awaiting the CI run,build,NOT RUN,.github/workflows/ci.yml
+P1-760,D-0322,Deployment,Uploaded files removed from the file store come back with the runbook's restore command,awaiting the CI run,deployment,NOT RUN,deploy/ci/smoke.sh

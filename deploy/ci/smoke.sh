@@ -92,6 +92,11 @@ gpg --batch --quiet --pinentry-mode loopback --passphrase-file backup.passphrase
 rm -f backup.passphrase
 [ "$(tar xzf ci/certs/restore/assets.tar.gz -O ./assets/smoke.txt)" = 'smoke test file' ]
 echo 'uploaded files: in the backup'
+# step 4 of the runbook's restore, into the file store after the file has gone
+dc exec -T api rm /data/assets/assets/smoke.txt
+dc run --rm --no-deps -T --entrypoint tar migrate xzf - -C /data/assets < ci/certs/restore/assets.tar.gz
+[ "$(dc exec -T api cat /data/assets/assets/smoke.txt)" = 'smoke test file' ]
+echo 'uploaded files: restored from the backup'
 dc run --rm --no-deps -T -e MONGODB_DB=kpf_restored -v "$PWD/ci/certs/restore:/restore:ro" --user "$(id -u):$(id -g)" migrate \
   node apps/api/scripts/restore-database.js --from /restore/database --yes </dev/null | tee ci/certs/restore.log
 grep -q '^restored into the database kpf_restored' ci/certs/restore.log
