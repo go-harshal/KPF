@@ -792,10 +792,10 @@ P1-739,D-0323,Orders,"Only Super Admin and General Manager set or remove a colle
 P1-740,D-0323,Orders,"A collection date set or removed is told to the customer in the order notice, in English and Hindi",passed in GitHub Actions run 51214826375,unit,PASS,apps/api/test/in-app-notifier.test.js
 P1-741,D-0323,Orders,The customer app shows the collection date and hides it once the order is over,passed in GitHub Actions run 51214826375,unit,PASS,apps/mobile/__tests__/cart-flow.test.js
 P1-742,D-0323,Orders,The portal sets a collection date after approval and the page passes the accessibility checks,passed in GitHub Actions run 51214826375,e2e,PASS,tools/e2e/run.py
-P1-743,D-0324,Portal,No portal page in the browser tour shifts more than 0.1 while it loads,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
-P1-744,D-0325,Data import,Undoing a product import removes only untouched unused drafts and can be run again; other roles are refused,awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
-P1-745,D-0325,Data import,Undoing price and customer imports ends or cancels prices and removes only unfinished drafts; stock imports are refused,awaiting the CI run,integration,NOT RUN,apps/api/test/import.integration.test.js
-P1-746,D-0325,Data import,The Super Admin undoes a customer import from the portal with a reason and the page passes the accessibility checks,awaiting the CI run,e2e,NOT RUN,tools/e2e/run.py
+P1-743,D-0324,Portal,No portal page in the browser tour shifts more than 0.1 while it loads,passed in GitHub Actions run 51222132166,e2e,PASS,tools/e2e/run.py
+P1-744,D-0325,Data import,Undoing a product import removes only untouched unused drafts and can be run again; other roles are refused,passed in GitHub Actions run 51226636180,integration,PASS,apps/api/test/import.integration.test.js
+P1-745,D-0325,Data import,Undoing price and customer imports ends or cancels prices and removes only unfinished drafts; stock imports are refused,passed in GitHub Actions run 51226636180,integration,PASS,apps/api/test/import.integration.test.js
+P1-746,D-0325,Data import,The Super Admin undoes a customer import from the portal with a reason and the page passes the accessibility checks,passed in GitHub Actions run 51226636180,e2e,PASS,tools/e2e/run.py
 P1-747,D-0326,Customer app,While advance orders are on the app offers a date; it is sent with the order and a refused day is explained,awaiting the CI run,component,NOT RUN,apps/mobile/__tests__/cart-flow.test.js
 P1-748,D-0326,Customer app,The days offered are India today to the end of the window without closed days or a late today,awaiting the CI run,unit,NOT RUN,apps/mobile/__tests__/cart-rules.test.js
 P1-749,D-0326,Orders,A requested date is accepted only when switched on and within the window and open and before the cut-off,awaiting the CI run,unit,NOT RUN,packages/shared/test/order-rules.test.js
