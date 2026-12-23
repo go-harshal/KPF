@@ -1564,3 +1564,15 @@ PRD 13.3 asks the General Manager or Super Admin to configure receipt numbering 
 - **Numbering:** typed from the farm's receipt book (default), or given by the system as `prefix/FY/000001` without gaps. In automatic mode a typed number is refused.
 - **Approval:** either manager (default), Super Admin only, or General Manager only. Assignment is by role, not by named person. The waiting-cash notice goes to the same role. Nobody approves their own entry, as before.
 - Dispute, reversal and correction keep their earlier rules.
+
+## D-0341 (2026-12-23) Push messages through Firebase Cloud Messaging
+
+PRD 17.5. Android only. Built without any Firebase account: nothing is sent or contacted until the owner supplies both the app's `google-services.json` and the server's service-account file.
+
+- A push goes only to customers, only for events the Super Admin has switched on for push with published wording, and only while the push provider is on. Account events keep their e-mails.
+- Messages are queued (`pushOutbox`, one per event and device owner, removed after two days) and sent by the worker to devices whose sign-in session is still live. A token Google reports gone is deleted.
+- The server calls Google's HTTP v1 API directly with a signed token; no server SDK was added.
+- The app uses `@react-native-firebase/app` and `messaging` 27.2.0. Their web dependency brought a `@grpc/grpc-js` release with two high-severity advisories; it is overridden to 1.14.7. The Android bundle does not contain it.
+- Firebase auto-start is off: the phone contacts Google only after an approved customer signs in and allows notifications. Signing out deletes the token.
+- iOS has no push (it needs an Apple key).
+- **Owner to do:** the Privacy Notice must say that message text passes through Google. **Not tried** with a real Firebase project or phone.

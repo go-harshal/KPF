@@ -584,3 +584,4 @@ REQ-marketing-cash,Cash collected by the Marketing team with approval,PRD 13.3; 
 REQ-notice-email,Notices by e-mail,PRD 17.5; D-0337,apps/api/src/notifications/in-app-notifier.js,P1-766,IMPLEMENTED,Push and SMS not built
 REQ-app-download,The Android app is given out from the farm site,D-0338,deploy/Caddyfile; deploy/RUNBOOK.md,P1-780,IMPLEMENTED,Developer verification date for India to be checked
 REQ-cash-policy,Receipt numbering and approver assignment for collected cash,PRD 13.3; D-0340,apps/api/src/services/cash-service.js; apps/web/components/CashPolicySetting.js,P1-781,IMPLEMENTED,Assignment is by role; Hindi wording not reviewed
+REQ-push,Customers are told of order and ticket changes by push message,PRD 17.5; D-0341,apps/api/src/push/fcm.js; apps/api/src/worker/jobs.js; apps/mobile/src/push,P1-782..P1-785,IMPLEMENTED,Needs the owner Firebase project; not tried on a phone
