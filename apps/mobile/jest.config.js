@@ -10,5 +10,6 @@ module.exports = {
     '^react-native-keychain$': '<rootDir>/jest/keychain.js',
     '^react-native-image-picker$': '<rootDir>/jest/image-picker.js',
     '^react-native-razorpay$': '<rootDir>/jest/razorpay.js',
+    '^react-native-blob-util$': '<rootDir>/jest/blob-util.js',
   },
 };

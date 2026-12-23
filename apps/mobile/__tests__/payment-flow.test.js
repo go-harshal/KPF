@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import RazorpayCheckout from 'react-native-razorpay';
+import RNBlobUtil from 'react-native-blob-util';
+import { clearInvoices } from '../src/files/invoice.js';
 import { CHECK_DELAYS } from '../src/screens/PaymentScreen.js';
 import { byTestId, jsonResponse, memoryStore, press, renderApp, textOf } from '../test-utils/harness.js';
 
@@ -93,4 +95,36 @@ test('money already with the bank is only checked: the window is not opened agai
   });
   expect(RazorpayCheckout.open).not.toHaveBeenCalled();
   expect(textOf(renderer)).toContain('Payment still being checked');
+});
+
+test('a paid order offers its invoice; it is fetched with the sign-in and opened, and a phone without a viewer is told', async () => {
+  const paid = { ...order, status: 'PROCESSING', paymentStatus: 'CAPTURED', invoiceId: 'i1', invoiceNumber: 'KPF/26-27/000001' };
+  const app = await renderApp({
+    store: memoryStore('REF-0'),
+    routes: {
+      'POST /auth/refresh': { data: { user, accessToken: 'ACC', refreshToken: 'REF-1', expiresInSeconds: 600 } },
+      'GET /customers/me': { data: { ...user, requestedCustomerTypes: ['TRADER'], approvedCustomerTypes: ['TRADER'], addresses: [] } },
+      'GET /catalogue/categories': { items: [], nextCursor: null, requestId: 'r' },
+      'GET /catalogue/products': { items: [], nextCursor: null, requestId: 'r' },
+      'GET /orders': { items: [paid], nextCursor: null, requestId: 'r' },
+      'GET /orders/o1': { data: paid },
+      'GET /invoices/i1': { data: { id: 'i1' } },
+    },
+  });
+  await press(app.renderer, 'home-orders');
+  await press(app.renderer, 'orders-row-o1');
+  await press(app.renderer, 'invoice-hi');
+  const [method, uri, headers] = RNBlobUtil.fetch.mock.calls[0];
+  expect([method, headers.authorization]).toEqual(['GET', 'Bearer ACC']);
+  expect(uri).toContain('/invoices/i1/download?language=hi');
+  expect(RNBlobUtil.open.file).toHaveBeenCalledWith('/cache/invoices/KPF-26-27-000001-hi.pdf', { mime: 'application/pdf' });
+  expect(byTestId(app.renderer, 'invoice-problem')).toHaveLength(0);
+  RNBlobUtil.open.file.mockRejectedValueOnce(new Error('none'));
+  await press(app.renderer, 'invoice-en');
+  expect(textOf(app.renderer)).toContain('no app that opens PDF files');
+});
+
+test('signing out removes the invoices kept on the phone', async () => {
+  await clearInvoices();
+  expect(RNBlobUtil.fs.unlink).toHaveBeenCalledWith('/cache/invoices');
 });

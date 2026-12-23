@@ -730,6 +730,10 @@ export const messages = {
     pay_notSetUp: 'Online payment is not set up yet. Please contact the farm to pay.',
     pay_notPayable: 'This order is not waiting for online payment. Go back and check its status.',
     pay_priceMoved: 'The price of this order changed. Go back and look at the order again.',
+    inv_title: 'GST invoice',
+    inv_openEn: 'Open invoice (English)',
+    inv_openHi: 'Open invoice (Hindi)',
+    inv_noViewer: 'This phone has no app that opens PDF files. Install a PDF viewer and try again.',
   },
   hi: {
     appName: 'कुणाल पोल्ट्री फार्म्स',
@@ -1448,5 +1452,9 @@ export const messages = {
     pay_notSetUp: 'ऑनलाइन भुगतान अभी चालू नहीं हुआ है। भुगतान के लिए कृपया फार्म से संपर्क करें।',
     pay_notPayable: 'यह ऑर्डर ऑनलाइन भुगतान की प्रतीक्षा में नहीं है। वापस जाकर उसकी स्थिति देखें।',
     pay_priceMoved: 'इस ऑर्डर का मूल्य बदल गया है। वापस जाकर ऑर्डर फिर देखें।',
+    inv_title: 'GST बीजक',
+    inv_openEn: 'बीजक खोलें (अंग्रेज़ी)',
+    inv_openHi: 'बीजक खोलें (हिन्दी)',
+    inv_noViewer: 'इस फ़ोन में PDF खोलने वाला ऐप नहीं है। PDF देखने वाला ऐप लगाकर फिर कोशिश करें।',
   },
 };

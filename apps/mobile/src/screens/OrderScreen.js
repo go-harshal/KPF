@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../app/AuthProvider.js';
 import AppText from '../components/AppText.js';
 import Brand from '../components/Brand.js';
+import InvoiceCard from '../components/InvoiceCard.js';
 import Button from '../components/Button.js';
 import MoneyRow from '../components/MoneyRow.js';
 import Notice from '../components/Notice.js';
@@ -339,6 +340,7 @@ export default function OrderScreen({ navigation, route }) {
           {['COLLECTED', 'COMPLETED', 'REJECTED', 'CANCELLED'].includes(order.status) && order.lines?.length > 0 ? (
             <Button kind="secondary" label={t('od_again')} onPress={orderAgain} busy={busy} testID="order-again" />
           ) : null}
+          <InvoiceCard order={order} />
           <Button kind="secondary" label={t('od_help')} onPress={() => navigation.navigate('SupportForm', { orderId: order.id, orderNumber: order.orderNumber })} testID="order-help" />
           <Button kind="secondary" label={t('od_toCatalogue')} onPress={() => navigation.navigate('Catalogue')} testID="order-catalogue" />
         </>

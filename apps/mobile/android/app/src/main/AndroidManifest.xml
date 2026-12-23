@@ -1,6 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- The invoice download library asks for these; the app keeps files in its own private cache and needs none of them. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" tools:node="remove" />
 
     <application
       android:name=".MainApplication"
@@ -11,6 +17,8 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
+      <!-- The same library's receiver for background downloads is open to other apps and is not used here. -->
+      <receiver android:name="com.ReactNativeBlobUtil.ReactNativeBlobUtilBackgroundReceiver" tools:node="remove" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

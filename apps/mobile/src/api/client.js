@@ -149,7 +149,15 @@ export function createApiClient({
   const publicSource = path =>
     isUsableBaseUrl(baseUrl) ? { uri: `${baseUrl.replace(/\/+$/, '')}${path}` } : null;
 
+  /** Where a signed-in file (an invoice) is fetched from, and the header that goes with it; null while no server is configured. */
+  const fileSource = path => {
+    if (!isUsableBaseUrl(baseUrl)) return null;
+    const token = getAccessToken();
+    return { uri: `${baseUrl.replace(/\/+$/, '')}${path}`, headers: token ? { authorization: `Bearer ${token}` } : {} };
+  };
+
   return Object.freeze({
+    fileSource,
     assetSource,
     publicSource,
     get: (path, options) => request('GET', path, options),
