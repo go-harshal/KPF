@@ -4,8 +4,8 @@ Release 1, Slice B (D-0103). Read this before you prepare the list of places the
 
 ## Where things stand
 
-- **The master is empty.** The file shipped in the project, `data/geography/geo-master.csv`, holds the column header and no rows. The owner has supplied no PIN codes, and the PRD forbids placeholder PIN coverage (PRD 20.5), so none is made up.
-- **Until at least one full chain of active places exists, nobody can register.** Registration answers `422 PIN_NOT_SERVICEABLE`. That is correct for an empty master, not a fault.
+- **The shipped file holds the one place the owner serves:** PIN 455001 under Dewas town, Dewas tehsil, Dewas district, Madhya Pradesh (owner, 23 December 2026; PRD 8.1). Load it at installation (see "Running it"); until then registration answers `422 PIN_NOT_SERVICEABLE`.
+- Every customer picks Dewas as the village or town, including those in other villages that share the PIN (see the limit below).
 - Places are added in two ways: a Super Admin on the portal's Geography screen (one at a time), or this import tool.
 
 ## The five levels

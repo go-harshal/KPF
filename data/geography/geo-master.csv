@@ -1,1 +1,6 @@
 level,code,parent_code,name_en,name_hi,status,sort_order
+STATE,MP,,Madhya Pradesh,मध्य प्रदेश,ACTIVE,
+DISTRICT,MP-DEWAS,MP,Dewas,देवास,ACTIVE,
+TALUKA,MP-DEWAS-T,MP-DEWAS,Dewas,देवास,ACTIVE,
+VILLAGE_CITY,MP-DEWAS-C,MP-DEWAS-T,Dewas,देवास,ACTIVE,
+PIN_CODE,455001,MP-DEWAS-C,455001,पिन 455001,ACTIVE,

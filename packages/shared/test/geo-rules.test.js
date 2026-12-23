@@ -178,21 +178,25 @@ test('csv: a cell that looks like a formula is written with an apostrophe in fro
 // ---------------------------------------------------------------- list files
 const HEADER = 'level,code,parent_code,name_en,name_hi,status,sort_order';
 
-test('the list shipped with the project is an EMPTY list: the header and no rows (the owner has supplied no PIN coverage)', () => {
+test('the list shipped with the project holds exactly the one place the owner serves: PIN 455001, Dewas (owner, 2026-12-23)', () => {
   const text = fs.readFileSync(new URL('../../../data/geography/geo-master.csv', import.meta.url), 'utf8');
   const parsed = g.parseGeoCsv(text);
   assert.equal(parsed.fileError, undefined);
-  assert.deepEqual(parsed.rows, []);
   assert.deepEqual(parsed.rejected, []);
-  assert.equal(text.trim(), g.GEO_CSV_HEADER);
-  assert.deepEqual(g.planImport(parsed.rows, []), {
-    creates: [],
-    updates: [],
-    unchanged: 0,
-    statusNotApplied: [],
-    rejected: [],
-    warnings: [],
-  });
+  const plan = g.planImport(parsed.rows, []);
+  assert.deepEqual(plan.rejected, []);
+  assert.deepEqual(plan.warnings, []);
+  assert.deepEqual(
+    parsed.rows.map((r) => [r.by.level, r.by.code]),
+    [
+      ['STATE', 'MP'],
+      ['DISTRICT', 'MP-DEWAS'],
+      ['TALUKA', 'MP-DEWAS-T'],
+      ['VILLAGE_CITY', 'MP-DEWAS-C'],
+      ['PIN_CODE', '455001'],
+    ],
+  );
+  assert.equal(plan.creates.length, 5);
 });
 
 test('a list file: a header-only file is valid; columns may be in any order and in any case; blank lines are skipped', () => {

@@ -249,11 +249,11 @@ describe('location master on a real replica set', { skip: URI ? false : 'MONGODB
       );
     });
 
-    test('the file shipped with the project is the header and no rows, and importing it does nothing', async () => {
+    test('the file shipped with the project holds the one served place, and a preview writes nothing', async () => {
       const text = await fsp.readFile(SHIPPED_LIST, 'utf8');
       const preview = await service.previewImport(text);
       assert.equal(preview.fileError, undefined);
-      assert.deepEqual(preview.counts, { rows: 0, creates: 0, updates: 0, unchanged: 0, statusNotApplied: 0, rejected: 0, warnings: 0 });
+      assert.deepEqual(preview.counts, { rows: 5, creates: 5, updates: 0, unchanged: 0, statusNotApplied: 0, rejected: 0, warnings: 0 });
       assert.equal(await nodes().countDocuments(), 0);
     });
   });
@@ -965,17 +965,17 @@ describe('location master on a real replica set', { skip: URI ? false : 'MONGODB
     const files = async (pattern) => (await fsp.readdir(reports()).catch(() => [])).filter((f) => pattern.test(f));
     const good = `${HEADER}\r\nSTATE,SCLI1,,State CLI1,राज्य,ACTIVE,\r\nDISTRICT,DCLI1,SCLI1,District CLI1,जिला,ACTIVE,\r\n`;
 
-    test('a dry run of the shipped empty list says so, writes no place and leaves a run log; the connection string is never printed', async () => {
+    test('a dry run of the shipped list says what it would create, writes no place and leaves a run log; the connection string is never printed', async () => {
       const before = await nodes().countDocuments();
       const r = await runCli(['--file', SHIPPED_LIST]);
       assert.equal(r.code, 0, r.stderr);
-      assert.match(r.stdout, /The list is empty: there is nothing to import\./);
+      assert.match(r.stdout, /Would create 5, update 0, leave 0 as they are; 0 refused/);
       assert.match(r.stdout, /Dry run: nothing was written/);
       assert.equal(await nodes().countDocuments(), before);
       const logs = await files(/^geo-import-.*\.json$/);
       assert.equal(logs.length, 1);
       const log = JSON.parse(await fsp.readFile(path.join(reports(), logs[0]), 'utf8'));
-      assert.deepEqual([log.mode, log.counts.rows, log.operator], ['DRY_RUN', 0, 'Test Operator']);
+      assert.deepEqual([log.mode, log.counts.rows, log.operator], ['DRY_RUN', 5, 'Test Operator']);
       assert.ok(!(r.stdout + r.stderr).includes(URI), 'the connection string must not appear in the output');
     });
 

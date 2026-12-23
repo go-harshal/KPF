@@ -69,13 +69,15 @@ server this happens by itself when the stack starts. On Atlas, run the printed c
 
 ## Load the served places
 
-Registration refuses every address until the location list is loaded. Prepare the CSV as `docs/GEOGRAPHY_IMPORT.md` describes, then:
+Registration refuses every address until the location list is loaded. The list shipped with the application holds the one place
+served today, PIN 455001 in Dewas:
 
-    docker compose cp served-places.csv api:/tmp/served-places.csv
-    docker compose exec api node apps/api/scripts/import-geography.js --file /tmp/served-places.csv --operator "Your Name"
+    docker compose exec api node apps/api/scripts/import-geography.js --file /app/data/geography/geo-master.csv --operator "Your Name"
     # read the report, then run the same line again with --yes at the end
-    # if lines were refused, fetch the file that says why:
-    docker compose cp api:/app/data/geography/reports ./geo-reports
+
+To serve more places later, add them on the web app's Geography screen, or prepare a CSV as `docs/GEOGRAPHY_IMPORT.md`
+describes, copy it in (`docker compose cp served-places.csv api:/tmp/served-places.csv`) and import that file the same way.
+If lines are refused, fetch the file that says why: `docker compose cp api:/app/data/geography/reports ./geo-reports`.
 
 ## Publish Terms, Privacy Notice and Contact
 
