@@ -96,7 +96,8 @@ def tour(page, watch, lang='en', web=None):
         alerts = [a for a in alerts if a]
         heading = page.query_selector('main h1, h1')
         SHOTS.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
+        # caret='initial': hiding the caret adds a stylesheet to the page, which Safari's engine refuses under the content policy
+        page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True, caret='initial')
         problems = watch.take() + a11y(page, href)
         if page.viewport_size['width'] < 500 and page.evaluate('document.documentElement.scrollWidth > window.innerWidth'):
             problems.append('the page is wider than the phone screen')
@@ -1019,8 +1020,7 @@ def signed_in_pages(browser, state, engine):
     # A setting that was never saved answers 404, which the screen treats as "not set".
     found = [f for f in found if '404' not in f or ('/admin/settings/' not in f and 'Failed to load' not in f)]
     print(f'signed-in pages in {engine}: {"ok" if not found else f"{len(found)} problems"}')
-    if found:
-        raise SystemExit('signed-in pages have problems')
+    return not found
 
 def public_pages(browser, engine='chrome'):
     """Pages a person can open without signing in, on a phone-sized screen: accessibility and no page errors."""
@@ -1106,12 +1106,16 @@ def main(step):
                     finally:
                         other.close()
             if step == 'other-engines':
+                failed = []  # every engine is tried, so one run shows everything that is wrong
                 for name in os.environ.get('E2E_ENGINES', '').split():
                     other = engine(p, name)
                     try:
-                        signed_in_pages(other, state, name)
+                        if not signed_in_pages(other, state, name):
+                            failed.append(name)
                     finally:
                         other.close()
+                if failed:
+                    raise SystemExit(f'signed-in pages have problems in {", ".join(failed)}')
             if step == 'content':
                 content(page, watch, state)
             if step == 'notices-on':
