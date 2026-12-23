@@ -20,7 +20,7 @@ const ref = (x) =>
     : x;
 const LONG = 'a'.repeat(3000);
 const ID = '000000000000000000000000';
-const ODD = ['', 'x', null, true, -1, 0, 1e308, 9007199254740993, [], {}, [null], [{}], { $gt: '' }, LONG, '\u0000'].concat([
+const ODD = ['', 'x', null, true, -1, 0, 1e308, Number.MAX_SAFE_INTEGER + 2, [], {}, [null], [{}], { $gt: '' }, LONG, '\u0000'].concat([
   '__proto__',
   'constructor',
   'toString',
