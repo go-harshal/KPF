@@ -60,7 +60,11 @@ export default function SettingsForm({ lang }) {
     <section aria-labelledby="settings-h">
       <h1 id="settings-h">{t.set_title}</h1>
       <p>{t.set_intro}</p>
-      {state === 'loading' && <p role="status">{t.users_loading}</p>}
+      {state === 'loading' && (
+        <p role="status" className="card-loading">
+          {t.users_loading}
+        </p>
+      )}
       {state === 'denied' && (
         <p role="alert" className="form-error">
           {t.set_denied}

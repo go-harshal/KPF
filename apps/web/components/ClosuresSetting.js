@@ -59,7 +59,12 @@ export default function ClosuresSetting({ lang }) {
     return setNote(res.status === 412 || res.status === 409 ? 'changed' : 'failed');
   }
 
-  if (form === undefined) return <p role="status">{t.users_loading}</p>;
+  if (form === undefined)
+    return (
+      <p role="status" className="card-loading">
+        {t.users_loading}
+      </p>
+    );
   if (form === false)
     return (
       <p role="alert" className="form-error">

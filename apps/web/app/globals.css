@@ -743,3 +743,9 @@ select {
   display: block;
   font-size: 0.875rem;
 }
+
+/* Cards that load one by one: hide what comes after a card still loading, so nothing on screen is pushed down. */
+.card-stack > .card-loading ~ *,
+.card-stack > :has(.card-loading) ~ * {
+  visibility: hidden;
+}

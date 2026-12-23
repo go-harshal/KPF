@@ -99,7 +99,7 @@ PRD-21,Security requirements and acceptance,PRD v2.0 §21,,,Partial,See the rows
 PRD-21.1,Standards and verification basis,PRD v2.0 §21.1,,,Partial,Internal checks against the standards; no independent review.
 PRD-21.2,Minimum security controls,PRD v2.0 §21.2,,,Partial,See docs/handover/SECURITY_CHECKLIST.md for open items.
 PRD-21.3,Security score and release gate,PRD v2.0 §21.3,,,Not built,The self-score is 8.15 against a gate of 9.0.
-PRD-22,Performance and reliability acceptance targets,PRD v2.0 §22,,,Partial,Load test run on a development machine only (docs/PERFORMANCE_TEST.md).
+PRD-22,Performance and reliability acceptance targets,PRD v2.0 §22,,,Partial,Load test run on a development machine only (docs/PERFORMANCE_TEST.md). The portal tour checks layout shift on each page (P1-743); largest paint and interaction delay are not measured.
 PRD-23,"Testing, acceptance and release",PRD v2.0 §23,,,Partial,See the rows below.
 PRD-23.1,Required testing,PRD v2.0 §23.1,,,Partial,"Automated unit, API and end-to-end tests. No real-device test."
 PRD-23.2,Test execution and sign-off,PRD v2.0 §23.2,,,Not built,User acceptance and sign-off are the owner's.

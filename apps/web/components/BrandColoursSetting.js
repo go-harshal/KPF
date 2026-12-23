@@ -64,7 +64,12 @@ export default function BrandColoursSetting({ lang }) {
     return send({ primary: colourOf(picked.primary), accent: colourOf(picked.accent) }, 'saved');
   }
 
-  if (saved === undefined) return <p role="status">{t.users_loading}</p>;
+  if (saved === undefined)
+    return (
+      <p role="status" className="card-loading">
+        {t.users_loading}
+      </p>
+    );
   if (saved === false)
     return (
       <p role="alert" className="form-error">

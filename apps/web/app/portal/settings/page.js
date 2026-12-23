@@ -21,8 +21,9 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage() {
   const lang = await currentLanguage();
   const role = await currentRole();
+  // Cards load one by one; those below a loading one stay hidden, so nothing already on screen jumps (PRD 22).
   return (
-    <div lang={lang}>
+    <div lang={lang} className="card-stack">
       <SettingsForm lang={lang} />
       {role === 'SUPER_ADMIN' && <ContactSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <PickupHoursSetting lang={lang} />}

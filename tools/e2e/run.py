@@ -81,6 +81,13 @@ def sign_in(page, state, web=None):
     page.click('button[type=submit]')
     page.wait_for_url('**/portal')
 
+LAYOUT_SHIFT = """() => !PerformanceObserver.supportedEntryTypes.includes('layout-shift') ? null : new Promise((done) => {
+    let sum = 0;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) if (!e.hadRecentInput) sum += e.value; })
+        .observe({ type: 'layout-shift', buffered: true });
+    setTimeout(() => done(sum), 100);
+})"""
+
 def tour(page, watch, lang='en', web=None):
     """Opens every menu entry and reports what looks broken."""
     web = web or WEB
@@ -88,6 +95,7 @@ def tour(page, watch, lang='en', web=None):
     page.wait_for_load_state('networkidle')
     hrefs = sorted({a.get_attribute('href') for a in page.query_selector_all('nav a[href^="/portal"]')})
     found = []
+    shifts = []
     for href in hrefs:
         watch.take()
         page.goto(f'{web}{href}')
@@ -96,6 +104,10 @@ def tour(page, watch, lang='en', web=None):
         alerts = [a for a in alerts if a]
         heading = page.query_selector('main h1, h1')
         problems = watch.take()  # what loading the page logged, before this script touches it
+        shift = page.evaluate(LAYOUT_SHIFT)  # PRD 22: how much the page jumps while loading (0.1 or less); Chromium only
+        if shift is not None and shift > 0.1:
+            problems.append(f'the page jumps while loading (layout shift {shift:.2f}, target 0.1)')
+        shifts.append(shift or 0)
         SHOTS.mkdir(parents=True, exist_ok=True)
         # In Safari's engine the screenshot itself adds a stylesheet, which the content policy refuses and logs.
         page.screenshot(path=str(SHOTS / (href.strip('/').replace('/', '_') + f'-{lang}.png')), full_page=True)
@@ -106,6 +118,7 @@ def tour(page, watch, lang='en', web=None):
         for p in problems + [f'alert: {a}' for a in alerts]:
             print('    !', p)
             found.append(f'{href}: {p}')
+    print(f'largest layout shift on {len(shifts)} pages: {max(shifts, default=0):.3f}')
     return found
 
 AXE = ROOT / 'node_modules' / 'axe-core' / 'axe.min.js'

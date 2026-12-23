@@ -1421,3 +1421,10 @@ place at a time, lowest level first.
 **Not decided.** Whether customers may ask for a date in advance (the "advance-order window" of PRD 3.2 and 12.5) is left to the owner.
 
 **Wording.** The new Hindi strings are unreviewed.
+
+## D-0324 (2026-12-23) Portal pages must not jump while they load
+
+PRD 22 asks for a layout shift of 0.1 or less. The browser test now measures it on every page of the portal tour. The Settings page measured 0.17 because its cards load one by one and pushed each other down. Cards below a card that is still loading are now hidden until it arrives; after the change the largest value on 24 pages was 0.009 on a development machine.
+
+**Limits.** Measured in Chrome on a development machine at one window size, not on a real network or device. The other PRD 22 web targets (largest paint, interaction delay) are not measured.
+
