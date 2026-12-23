@@ -36,7 +36,7 @@ Then create a tag whose name begins with `app-v` (for example `app-v1.0.0`) on t
 
 You still create the key yourself (step 2) and keep the only copy of it safe: without it you cannot publish an update.
 
-Raise `KPF_VERSION_CODE` by one for every new upload to Google Play. The store icon is `store/play-icon-512.png`; the launcher icon is an interim one until a logo is supplied.
+The app is **not** published on Google Play (owner, 23 December 2026): customers install the `.apk` from your own site (`deploy/RUNBOOK.md`, "Give customers the Android app"). Ignore the `.aab`. Raise `KPF_VERSION_CODE` by one for every new version and always sign with the same key. The launcher icon is an interim one until a logo is supplied; `store/play-icon-512.png` is only needed if the app is ever published on Play.
 
 ## What has and has not been verified
 - Jest, ESLint and the Android and iOS Metro bundles run in CI (job `mobile`).
@@ -53,6 +53,6 @@ Raise `KPF_VERSION_CODE` by one for every new upload to Google Play. The store i
 - English and Hindi, light and dark. Noto Sans and Noto Sans Devanagari are bundled for Android; iOS still uses the system font.
 
 ## Open items
-- `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046). It is permanent once the first Play or App Store Connect record exists. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first store upload.
+- `com.kunalpoultryfarms.customer` is the Android applicationId and iOS bundle id (D-0046). Once customers have installed the app it cannot change without everyone installing afresh. Ownership of the `kunalpoultryfarms.in` domain it is derived from is not verified. Change it only before the first copy is handed out.
 - `android/app/debug.keystore` is the public React Native debug key shipped by the template. Never commit a release keystore.
 - `src/release-config.json` is committed with no server address, because no domain exists yet. A build made without `scripts/build-release.js` says it is not connected to a server and makes no network call.

@@ -7,6 +7,14 @@
 	request_body {
 		max_size 30MB
 	}
+	# The Android app file for customers: the app is not on Google Play, so it is downloaded from here (RUNBOOK.md, "Give customers
+	# the Android app"). Nothing else in that folder is reachable, and with no file in it the address answers 404.
+	handle /download/kpf.apk {
+		root * /srv
+		header Content-Type application/vnd.android.package-archive
+		header Content-Disposition "attachment; filename=kpf.apk"
+		file_server
+	}
 	handle /api/v1/* {
 		reverse_proxy api:3000
 	}

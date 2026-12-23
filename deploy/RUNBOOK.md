@@ -82,7 +82,7 @@ If lines are refused, fetch the file that says why: `docker compose cp api:/app/
 ## Publish Terms, Privacy Notice and Contact
 
 In the web app open Content, fill in the final text and publish. The app and `https://YOUR-DOMAIN/legal/privacy` show the published
-version. Google Play asks for that address and for `https://YOUR-DOMAIN/legal/account-deletion`.
+version. `https://YOUR-DOMAIN/legal/account-deletion` explains account deletion (Google Play would ask for both addresses, if ever used).
 
 In **Contact** put the legal name of the business, its addresses, the customer-care contact, and the grievance officer's name, e-mail,
 telephone and mobile. A change to the e-commerce consumer rules takes effect on 1 January 2027 and asks for these to be shown
@@ -117,6 +117,23 @@ with Node.js 22, from the repository folder:
 
 It fills a new database of its own with made-up data and drops it at the end, so the database user must be allowed to create and drop
 databases. Do not run it while customers are using the system: it takes a large share of the server.
+
+## Give customers the Android app
+
+The app is not on Google Play (owner, 23 December 2026). Customers download it from your own site.
+
+1. Build the signed app (`apps/mobile/README.md`, "Release build for Android" or "Signed build on GitHub") with
+   `KPF_API_BASE_URL=https://<your-domain>/api/v1`.
+2. Copy the `.apk` to the server as `deploy/download/kpf.apk`. No restart is needed.
+3. Give customers the address `https://<your-domain>/download/kpf.apk`. Only give it out from your own messages and premises, so
+   nobody is led to a copy from somewhere else.
+
+For a new version, raise `KPF_VERSION_CODE`, build with the **same key** and replace the file. Phones do not update by themselves:
+tell customers to download it again. A build signed with a different key will not install over the old one.
+
+Google has announced that certified Android phones will ask for apps installed outside Play to come from a developer it has
+verified, country by country. Check <https://developer.android.com/developer-verification> for the date that applies in India and
+register before it.
 
 ## When someone asks to delete their account
 

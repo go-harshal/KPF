@@ -26,6 +26,7 @@ ENV
 dc() { docker compose -f compose.yaml -f ci/compose.ci.yaml "$@"; }
 trap 'dc ps -a || true; dc logs --tail 40 || true; dc down -v >/dev/null 2>&1 || true' EXIT
 
+printf 'not a real app file' > download/kpf.apk
 dc build
 dc up -d mongo
 for _ in $(seq 1 30); do
@@ -51,6 +52,8 @@ expect 200 'API health through the proxy' "$base/api/v1/health"
 expect 200 'management sign-in page' "$base/login"
 expect 200 'privacy policy page' "$base/legal/privacy"
 expect 200 'account deletion page' "$base/legal/account-deletion"
+expect 200 'Android app download' "$base/download/kpf.apk"
+site -D - -o /dev/null "$base/download/kpf.apk" | grep -qi '^content-type: application/vnd.android.package-archive'
 # 401 (not 503) shows the web app reaches the API over the private network.
 expect 401 'wrong password, web to API' -H "origin: $base" -H 'content-type: application/json' \
   --data '{"email":"nobody@kpf.test","password":"not-a-real-password"}' "$base/bff/auth/login"

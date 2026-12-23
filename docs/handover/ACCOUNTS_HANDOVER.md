@@ -9,7 +9,7 @@ owner and where the password is kept (a password manager). Never write passwords
 | Server or cloud (AWS Mumbai or similar) | running the application | first deployment | | |
 | MongoDB managed service | database and its backups | first deployment | | |
 | E-mail sending (SMTP) | confirmation, activation and password links | first deployment | | |
-| Google Play Console | publishing the Android app | before launch | | |
+| Google developer verification | installing the app outside Google Play (see `deploy/RUNBOOK.md`) | before Google's date for India | | |
 | Android signing key and its passwords | every app update; if lost, updates may be impossible | first release build | | |
 | Source code (GitHub) | code and automated checks | now | | |
 | Razorpay | online payment (not connected yet) | when payments are built | | |

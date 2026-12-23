@@ -89,6 +89,7 @@ services:
       KPF_TLS_DIRECTIVE: ${KPF_TLS_DIRECTIVE:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./download:/srv/download:ro
       - caddy_data:/data
       - caddy_config:/config
     restart: unless-stopped

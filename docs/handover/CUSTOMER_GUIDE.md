@@ -1,5 +1,12 @@
 # Customer guide (Android app)
 
+## Install
+
+1. On your Android phone, open the download address the farm gave you (it ends in `/download/kpf.apk`).
+2. Open the downloaded file. The phone asks once to allow installing apps from your browser; allow it, install, and you may switch
+   it off again afterwards.
+3. Install only from the farm's own address. To update, download from the same address again; your account stays signed in.
+
 ## Register
 
 1. Open the app, choose your language, and create an account with your name, business (if any), mobile number, e-mail, address and the
@@ -16,8 +23,9 @@
 4. The farm checks the order. If a price changed, you are asked to accept the new one.
 5. **Orders** shows each step. You can cancel before payment.
 
-Online payment is not available in the app yet. The farm will tell you how to pay. If you pay cash at the farm, open the order in the
-app and answer the question it asks: did you pay this amount? Your order goes ahead only after you answer yes.
+After the farm approves your order you can **pay online** from the order page. The GST invoice (PDF, English or Hindi) is on the
+same page once the farm has issued it. If you pay cash, open the order in the app and answer the question it asks: did you pay this
+amount? Cash taken by the farm's representative is also checked by the farm before your order goes ahead.
 
 ## Help
 

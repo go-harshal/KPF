@@ -21,3 +21,4 @@ deploy/restore/
 deploy/*.csv
 apps/mobile/release.env
 __pycache__/
+deploy/download/*.apk
