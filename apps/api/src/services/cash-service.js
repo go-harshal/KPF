@@ -9,13 +9,13 @@
 //  - A disputed or reversed entry can be corrected by the Super Admin and goes to approval again; the old statement entries stay.
 //  - Every change writes the entry, the order, the audit event (and any stored answer) in one transaction.
 import { Long, ObjectId } from 'mongodb';
-import { ApiError } from '@kpf/shared';
+import { ApiError, invoiceRules } from '@kpf/shared';
 import { FILE_ASSETS } from '../db/assets.js';
 import { appendAuditEvent } from '../db/audit.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { INVENTORY_BALANCES, LOCATION_CODE } from '../db/inventory.js';
 import { INVOICES } from '../db/invoices.js';
-import { ORDERS } from '../db/orders.js';
+import { COUNTERS, ORDERS } from '../db/orders.js';
 import { CASH_AWAITING, CASH_DISPUTED, CASH_PENDING_APPROVAL } from '../db/payments.js';
 import { parseIfMatch } from '../db/version.js';
 import { toCashResource } from './bank-number-service.js';
@@ -51,7 +51,15 @@ const textBetween = (value, path, min = 3, max = 500) => {
   return text;
 };
 
-export function createCashService({ client, db, clock = () => new Date(), inventory, enabled, onPaid = null }) {
+export function createCashService({
+  client,
+  db,
+  clock = () => new Date(),
+  inventory,
+  enabled,
+  onPaid = null,
+  policy = async () => ({ approvers: 'ANY', receiptNumbering: 'BOOK', prefix: '' }),
+}) {
   const cash = db.collection(CASH);
   const orders = db.collection(ORDERS);
   const balances = db.collection(INVENTORY_BALANCES);
@@ -154,6 +162,33 @@ export function createCashService({ client, db, clock = () => new Date(), invent
   }
 
   /** One staff decision on an entry: idempotent, in a transaction, answering with the entry. */
+  /** The receipt number of a new entry: the one typed from the farm's receipt book, or the next one of the financial year (D-0340). */
+  async function receiptFor(typed, at, session) {
+    const { receiptNumbering, prefix } = await policy();
+    if (receiptNumbering !== 'AUTO') {
+      if (!typed) throw validation('receiptReference', 'RECEIPT_REFERENCE_LENGTH');
+      return typed;
+    }
+    if (typed) throw conflict('RECEIPT_NUMBER_AUTOMATIC', 'Receipts are numbered automatically. Leave the receipt number empty.');
+    const year = invoiceRules.financialYear(at);
+    // the counter moves inside this transaction, so a refused entry leaves no gap
+    const counter = await db
+      .collection(COUNTERS)
+      .findOneAndUpdate(
+        { _id: `cash-receipt:${prefix}:${year}` },
+        { $inc: { seq: 1 } },
+        { upsert: true, returnDocument: 'after', session },
+      );
+    return invoiceRules.invoiceNumberOf(prefix, year, Number(counter.seq));
+  }
+
+  /** Who may approve or reject collected cash: either manager unless the policy names one role (PRD 13.3). */
+  async function assertApprover(actor) {
+    const { approvers } = await policy();
+    if (approvers !== 'ANY' && actor.role !== approvers)
+      throw new ApiError(403, 'NOT_ASSIGNED_APPROVER', 'Not allowed', 'Cash approvals are assigned to another role.');
+  }
+
   async function decide(operationId, { actor, id, body, idempotencyKey }, work) {
     const _id = oidOf(id);
     if (!_id) throw notFound();
@@ -216,8 +251,8 @@ export function createCashService({ client, db, clock = () => new Date(), invent
       let orderId = body.orderId === undefined ? null : oidOf(body.orderId);
       if (body.orderId !== undefined && !orderId) throw validation('orderId', 'ID_NOT_VALID');
       if (!orderId && !invoiceId) throw validation('orderId', 'ID_NOT_VALID');
-      const receiptReference = clean(body.receiptReference);
-      if (!receiptReference || receiptReference.length > 60) throw validation('receiptReference', 'RECEIPT_REFERENCE_LENGTH');
+      const typed = clean(body.receiptReference);
+      if (typed.length > 60) throw validation('receiptReference', 'RECEIPT_REFERENCE_LENGTH');
       const collectedAt = new Date(body.collectedAt);
       // five minutes of difference between clocks is let through
       if (Number.isNaN(collectedAt.getTime()) || collectedAt.getTime() > clock().getTime() + 5 * 60_000)
@@ -241,6 +276,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
         await assertStock(session, order);
         const evidence = await evidenceOf(session, actor, body.evidenceAssetIds);
         const at = clock();
+        const receiptReference = await receiptFor(typed, at, session);
         const customer = await db
           .collection('customerProfiles')
           .findOne({ userId: order.customerUserId }, { session, projection: { fullName: 1 } });
@@ -389,6 +425,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
     },
 
     async approve({ actor, id, body, ifMatch, idempotencyKey, ip, requestId }) {
+      await assertApprover(actor);
       if (body.decision !== 'APPROVE') throw validation('decision', 'MUST_BE_APPROVE');
       const expected = parseIfMatch(ifMatch);
       const result = await decide(
@@ -448,6 +485,7 @@ export function createCashService({ client, db, clock = () => new Date(), invent
     },
 
     async reject({ actor, id, body, idempotencyKey, ip, requestId }) {
+      await assertApprover(actor);
       if (body.decision !== 'REJECT') throw validation('decision', 'MUST_BE_REJECT');
       const reason = textBetween(body.reason, 'reason');
       return decide('post_admin_cash_collections_id_reject', { actor, id, body, idempotencyKey }, async (session, _id, at) => {
@@ -532,6 +570,8 @@ export function createCashService({ client, db, clock = () => new Date(), invent
           throw validation('amountPaise', 'AMOUNT_MISMATCH');
         if (Number(order.totalPaise) !== Number(entry.amountPaise)) set.amountPaise = Number(order.totalPaise);
         if (body.receiptReference !== undefined) set.receiptReference = textBetween(body.receiptReference, 'receiptReference', 1, 60);
+        if (set.receiptReference && set.receiptReference !== entry.receiptReference && (await policy()).receiptNumbering === 'AUTO')
+          throw conflict('RECEIPT_NUMBER_AUTOMATIC', 'Receipts are numbered automatically. The number cannot be changed.');
         if (body.note !== undefined) set.note = clean(body.note).slice(0, 500) || null;
         const evidence = await evidenceOf(session, actor, body.evidenceAssetIds, entry);
         if (evidence !== undefined) set.evidenceAssetIds = evidence;

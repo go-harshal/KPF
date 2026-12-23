@@ -1,4 +1,5 @@
 import BrandColoursSetting from '../../../components/BrandColoursSetting.js';
+import CashPolicySetting from '../../../components/CashPolicySetting.js';
 import CategoriesSetting from '../../../components/CategoriesSetting.js';
 import AdvanceOrdersSetting from '../../../components/AdvanceOrdersSetting.js';
 import ClosuresSetting from '../../../components/ClosuresSetting.js';
@@ -38,6 +39,7 @@ export default async function SettingsPage() {
       {role === 'SUPER_ADMIN' && <TicketStagesSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <TicketPolicySetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <CounterCashSetting lang={lang} />}
+      {(role === 'SUPER_ADMIN' || role === 'GENERAL_MANAGER') && <CashPolicySetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <LogoSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <BrandColoursSetting lang={lang} />}
       {role === 'SUPER_ADMIN' && <ConsolidatedSetting lang={lang} />}

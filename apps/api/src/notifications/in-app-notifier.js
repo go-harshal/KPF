@@ -159,7 +159,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
   }
 
   /** Writes one notice for every active Super Admin and General Manager (the staff audience, PRD 11.4 and 17.5). Never throws. */
-  async function deliverStaff({ event, link, subjectId, version, details, customerName, only = null }) {
+  async function deliverStaff({ event, link, subjectId, version, details, customerName, only = null, roles = STAFF }) {
     try {
       if (eventOf(event)?.audience !== 'STAFF') return { written: 0, reason: 'NOT_APPLICABLE' };
       const people = await db
@@ -168,7 +168,7 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
           {
             principalType: 'MANAGEMENT',
             accountStatus: 'ACTIVE',
-            managementRole: { $in: STAFF },
+            managementRole: { $in: roles },
             ...(only ? { _id: { $in: only } } : {}),
           },
           { projection: { _id: 1, email: 1 } },
@@ -221,7 +221,9 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
         : null;
       if (!o) return { written: 0, reason: 'NOT_FOUND' };
       const c = await db.collection('users').findOne({ _id: o.customerUserId }, { projection: { fullName: 1 } });
+      const approvers = (await db.collection('settings').findOne({ key: 'CASH_POLICY' }))?.value.approvers;
       return deliverStaff({
+        ...(approvers && approvers !== 'ANY' ? { roles: [approvers] } : {}),
         event: 'CASH_REQUEST_PENDING',
         link: WEB.order(String(_id)),
         subjectId: String(_id),

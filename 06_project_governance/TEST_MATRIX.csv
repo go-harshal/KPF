@@ -830,3 +830,4 @@ P1-777,PRD-10.6,Customer app,"The invoice PDF is fetched signed in, opened, and 
 P1-778,PRD-13.3,Customer app,"Cash waiting for approval or being checked is said plainly, with no paying or cancelling",passed in GitHub Actions run 51286261715,unit,PASS,apps/mobile/__tests__/orders-list.test.js
 P1-779,D-0339,Deployment,The pre-deployment check notes when no customer notice is switched on,waiting for its build run,unit,NOT RUN,apps/api/test/preflight.test.js
 P1-780,D-0338,Deployment,The app file is served from the site as an Android package,waiting for its build run,system,NOT RUN,deploy/ci/smoke.sh
+P1-781,D-0340,Cash,"Receipts are numbered automatically when set, and approval can be limited to one role",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js

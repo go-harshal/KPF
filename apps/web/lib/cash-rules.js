@@ -8,7 +8,8 @@ export const canRecordCash = (order, { canCash }) =>
 
 export function cashBody(order, { receipt, note }, now = new Date()) {
   const receiptReference = (receipt ?? '').trim();
-  if (!receiptReference || receiptReference.length > 60) return { problem: 'receipt' };
+  // empty is let through: the server asks for a number only while receipts are not numbered automatically
+  if (receiptReference.length > 60) return { problem: 'receipt' };
   const text = (note ?? '').trim();
   if (text.length > 500) return { problem: 'note' };
   return {
@@ -16,7 +17,7 @@ export function cashBody(order, { receipt, note }, now = new Date()) {
       orderId: order.id,
       amountPaise: order.totalPaise,
       currency: 'INR',
-      receiptReference,
+      ...(receiptReference ? { receiptReference } : {}),
       collectedAt: now.toISOString(),
       ...(text ? { note: text } : {}),
     },
@@ -57,8 +58,8 @@ export function decisionRequest(kind, entry, { text = '', receipt = '' } = {}) {
   if (kind === 'reject') return { body: { decision: 'REJECT', reason } };
   if (kind !== 'correct') return { body: { reason, expectedVersion: entry.version } };
   const receiptReference = String(receipt).trim();
-  if (!receiptReference || receiptReference.length > 60) return { problem: 'receipt' };
-  return { body: { reason, expectedVersion: entry.version, receiptReference } };
+  if (receiptReference.length > 60) return { problem: 'receipt' };
+  return { body: { reason, expectedVersion: entry.version, ...(receiptReference ? { receiptReference } : {}) } };
 }
 
 export function withdrawBody(reason) {
@@ -80,6 +81,9 @@ export function cashFailure(res) {
   if (res.code === 'COUNTER_CASH_OFF') return 'off';
   if (res.code === 'INSUFFICIENT_STOCK') return 'stock';
   if (res.code === 'SELF_APPROVAL') return 'self';
+  if (res.code === 'NOT_ASSIGNED_APPROVER') return 'approver';
+  if (res.code === 'RECEIPT_NUMBER_AUTOMATIC') return 'auto';
+  if (res.errors?.some((e) => e.path === 'receiptReference')) return 'receipt';
   if (res.code === 'INVOICE_NOT_READY') return 'invoice';
   if (res.status === 409 || res.status === 412) return 'changed';
   if (res.status === 403) return 'denied';

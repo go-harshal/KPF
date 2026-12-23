@@ -259,6 +259,7 @@ export function buildApp({
     clock,
     inventory,
     enabled: () => settingsService.counterCashEnabled(),
+    policy: () => settingsService.cashPolicy(),
     onPaid: (orderId) => invoices.ensureForOrder(orderId),
   });
   // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).

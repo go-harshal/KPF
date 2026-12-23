@@ -84,6 +84,7 @@ export default function OrderCollect({ lang, order, onChanged }) {
           <label>
             {t.cash_receipt}
             <input name="receipt" maxLength={60} autoComplete="off" />
+            <span className="table-note">{t.cash_receiptHint}</span>
           </label>
           <label>
             {t.cash_note}

@@ -36,7 +36,7 @@ test('the amount sent is the order total, the time is now, and a receipt number 
     collectedAt: '2026-12-22T10:00:00.000Z',
   });
   assert.equal(cashBody(order, { receipt: 'CB-1', note: ' paid by son ' }, now).body.note, 'paid by son');
-  assert.equal(cashBody(order, { receipt: '  ' }, now).problem, 'receipt');
+  assert.equal('receiptReference' in cashBody(order, { receipt: '  ' }, now).body, false); // the server decides if one is needed
   assert.equal(cashBody(order, { receipt: 'x'.repeat(61) }, now).problem, 'receipt');
   assert.equal(cashBody(order, { receipt: 'x', note: 'n'.repeat(501) }, now).problem, 'note');
 });
@@ -62,13 +62,13 @@ test('collected cash names the invoice; decisions carry what the server needs', 
   const o = { id: 'o1', totalPaise: 5000, invoiceId: 'i1' };
   const made = collectBody(o, { receipt: 'MK-1', note: '', evidence: ['a1'], location: { latitude: 22.9, longitude: 76 } }).body;
   assert.deepEqual([made.invoiceId, made.amountPaise, made.evidenceAssetIds], ['i1', 5000, ['a1']]);
-  assert.equal(collectBody(o, { receipt: ' ' }).problem, 'receipt');
+  assert.equal('receiptReference' in collectBody(o, { receipt: ' ' }).body, false);
   const row = { status: 'PENDING_APPROVAL', version: 3, approvalMode: 'APPROVER_REQUIRED' };
   assert.deepEqual(decisionRequest('approve', row), { body: { decision: 'APPROVE' }, ifMatch: '"3"' });
   assert.deepEqual(decisionRequest('reject', row, { text: ' not in ' }).body, { decision: 'REJECT', reason: 'not in' });
   assert.deepEqual(decisionRequest('reverse', row, { text: 'fake' }).body, { reason: 'fake', expectedVersion: 3 });
   assert.equal(decisionRequest('dispute', row, { text: 'no' }).problem, 'reason');
-  assert.equal(decisionRequest('correct', row, { text: 'fixed', receipt: '' }).problem, 'receipt');
+  assert.equal('receiptReference' in decisionRequest('correct', row, { text: 'fixed', receipt: '' }).body, false);
 });
 
 test('each role is offered only its own steps on an entry', () => {

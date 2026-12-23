@@ -1556,3 +1556,11 @@ With no Google Play (D-0333), the reverse proxy serves one file, `deploy/downloa
 
 The owner left this to me. D-0202 and D-0296 stand: nothing is switched on by itself. So that it is not forgotten, the runbook's set-up steps start with it and `preflight.js` prints a note while no notice is switched on.
 
+
+## D-0340 (2026-12-23) Cash receipt numbering and who approves
+
+PRD 13.3 asks the General Manager or Super Admin to configure receipt numbering and approver assignment. One setting, `CASH_POLICY`:
+
+- **Numbering:** typed from the farm's receipt book (default), or given by the system as `prefix/FY/000001` without gaps. In automatic mode a typed number is refused.
+- **Approval:** either manager (default), Super Admin only, or General Manager only. Assignment is by role, not by named person. The waiting-cash notice goes to the same role. Nobody approves their own entry, as before.
+- Dispute, reversal and correction keep their earlier rules.

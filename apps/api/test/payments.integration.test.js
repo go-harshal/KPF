@@ -1484,6 +1484,42 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await approveCash(entry, as('GENERAL_MANAGER'))).status, 200);
     });
 
+    test('P1-781 receipts can be numbered automatically, and approval can be given to one role', async () => {
+      const setPolicy = async (value, token = as('GENERAL_MANAGER')) => {
+        const now = await call('GET', '/admin/settings/CASH_POLICY', { token: T() });
+        return call('PATCH', '/admin/settings/CASH_POLICY', {
+          token,
+          body: { value },
+          headers: now.status === 200 ? { 'If-Match': now.headers.get('etag') } : {},
+        });
+      };
+      assert.equal((await setPolicy({ approvers: 'ANY', receiptNumbering: 'AUTO', prefix: '' })).status, 422);
+      assert.equal((await setPolicy({ approvers: 'ANY', receiptNumbering: 'BOOK', prefix: '' }, M())).status, 403);
+      const saved = await setPolicy({ approvers: 'SUPER_ADMIN', receiptNumbering: 'AUTO', prefix: 'rc' });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+      try {
+        await stockUp();
+        const { order } = await payable(mine);
+        const inv = (await invoiceFor(order)).json.data;
+        const typed = await record(order, inv.id);
+        assert.equal(typed.json.code, 'RECEIPT_NUMBER_AUTOMATIC', JSON.stringify(typed.json));
+        const made = await record(order, inv.id, { receiptReference: undefined });
+        assert.equal(made.status, 201, JSON.stringify(made.json));
+        assert.match(made.json.data.receiptReference, /^RC\/\d{2}-\d{2}\/000001$/);
+        const said = (await confirm(made.json.data)).json.data;
+        const no = await approveCash(said, as('GENERAL_MANAGER'));
+        assert.equal(no.json.code, 'NOT_ASSIGNED_APPROVER', JSON.stringify(no.json));
+        assert.equal((await approveCash(said, T())).status, 200);
+      } finally {
+        await setPolicy({ approvers: 'ANY', receiptNumbering: 'BOOK', prefix: '' });
+      }
+      await stockUp();
+      const { order } = await payable(mine);
+      const inv = (await invoiceFor(order)).json.data;
+      const missing = await record(order, inv.id, { receiptReference: undefined });
+      assert.equal(missing.status, 422, JSON.stringify(missing.json));
+    });
+
     test('rejected with a reason: the order waits for payment again; a correction goes back to approval', async () => {
       const { order, entry } = await collected();
       assert.equal((await act(entry, 'reject', as('GENERAL_MANAGER'), { decision: 'REJECT' })).status, 422);

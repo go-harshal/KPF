@@ -111,6 +111,20 @@ const KEYS = Object.freeze({
       return { enabled: value.enabled };
     },
   }),
+  // PRD 13.3 (D-0340): how cash receipts are numbered (typed from the farm's receipt book, or given by the system) and who may
+  // approve cash that the Marketing team collected.
+  CASH_POLICY: Object.freeze({
+    roles: MANAGERS,
+    clean(value) {
+      if (Object.keys(value).sort().join() !== 'approvers,prefix,receiptNumbering') throw 'FIELDS_NOT_ALLOWED';
+      const { approvers, receiptNumbering } = value;
+      if (!['ANY', 'SUPER_ADMIN', 'GENERAL_MANAGER'].includes(approvers)) throw 'APPROVERS_NOT_VALID';
+      if (!['BOOK', 'AUTO'].includes(receiptNumbering)) throw 'NUMBERING_NOT_VALID';
+      const prefix = typeof value.prefix === 'string' ? value.prefix.trim().toUpperCase() : '';
+      if (!/^([A-Z0-9-]{1,8})?$/.test(prefix) || (receiptNumbering === 'AUTO' && !prefix)) throw 'PREFIX_NOT_VALID';
+      return { approvers, receiptNumbering, prefix };
+    },
+  }),
   // PRD 12.5: when an order can be collected, shown to customers.
   PICKUP_HOURS: Object.freeze({
     roles: Object.freeze(['SUPER_ADMIN']),
@@ -329,6 +343,11 @@ export function createSettingsService({ storage, db, clock = () => new Date() })
     async consolidatedStatementEnabled() {
       const row = await rows.findOne({ key: 'CONSOLIDATED_STATEMENT' });
       return row?.value.enabled === true;
+    },
+    /** How cash receipts are numbered and who approves; typed numbers and either manager until saved. */
+    async cashPolicy() {
+      const row = await rows.findOne({ key: 'CASH_POLICY' });
+      return row?.value ?? { approvers: 'ANY', receiptNumbering: 'BOOK', prefix: '' };
     },
     async counterCashEnabled() {
       const row = await rows.findOne({ key: 'COUNTER_CASH' });
