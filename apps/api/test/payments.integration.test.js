@@ -1688,6 +1688,39 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(cancel.json.data.status, 'CANCELLED');
     });
 
+    test('P1-788 the Razorpay statement adds online payments, takes off each fee and refund, and takes a payout by hand', async () => {
+      const clearing = async () => {
+        const list = await call('GET', '/admin/books', { token: T() });
+        const account = list.json.items.find((a) => a.kind === 'GATEWAY');
+        const st = await call('GET', `/admin/books/${account.id}/statement?limit=100`, { token: T() });
+        assert.equal(st.status, 200, JSON.stringify(st.json));
+        return { account, lines: st.json.data.entries };
+      };
+      const before = await clearing();
+      const { payment, payId } = await paid();
+      const afterPay = await clearing();
+      assert.equal(afterPay.account.balancePaise - before.account.balancePaise, 68500 - 118);
+      const fee = afterPay.lines.find((e) => e.entryType === 'GATEWAY_FEE' && e.description === payId);
+      assert.deepEqual([fee.side, fee.amountPaise], ['CREDIT', 118]);
+      assert.equal((await refund(payment.id, 8500)).status, 201);
+      const out = await call('POST', `/admin/books/${before.account.id}/entries`, {
+        token: T(),
+        headers: idem(),
+        body: {
+          entryType: 'ENTRY',
+          side: 'CREDIT',
+          amountPaise: 50000,
+          effectiveDate: new Date().toISOString().slice(0, 10),
+          note: 'paid into the bank',
+        },
+      });
+      assert.equal(out.status, 201, JSON.stringify(out.json));
+      const after = await clearing();
+      assert.equal(after.account.balancePaise - before.account.balancePaise, 68500 - 118 - 8500 - 50000);
+      assert.equal(after.lines.filter((e) => e.entryType === 'ONLINE_REFUND' && e.amountPaise === 8500).length >= 1, true);
+      assert.equal((await call('GET', '/admin/books', { token: as('GENERAL_MANAGER') })).status, 403);
+    });
+
     test('P1-786 the customer is told of each refund the provider has made, with its own amount, and of none that failed', async () => {
       const at = new Date();
       await ctx.db.collection('notificationConfig').updateOne(

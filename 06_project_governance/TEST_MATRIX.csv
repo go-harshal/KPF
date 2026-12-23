@@ -837,3 +837,4 @@ P1-784,D-0341,Mobile,The app registers for push only with a Firebase file and pe
 P1-785,D-0341,Mobile,A tapped message opens what it is about and signing out drops the token,passed in GitHub Actions run 51304155859,unit,PASS,apps/mobile/__tests__/push.test.js
 P1-786,D-0342,Notifications,"The customer is told of each processed refund with its own amount, and of none that failed",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js
 P1-787,D-0343; D-0344,Dashboard,"Money received, refunded, fees, invoiced and waiting amounts are shown to managers and not to Marketing, and the sales report carries the same money",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js
+P1-788,D-0345,Ledgers,"The Razorpay statement adds online payments, takes off each fee and refund and a hand-entered payout",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js

@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.109';
+d.info.version = '1.1.0-draft.110';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -5086,6 +5086,18 @@ S.SalesReportResource.properties.collectedPaise = {
   description: 'Received so far for the orders counted, less cash receipts reversed. Refunds are not taken off.',
 };
 note('N100 draft.109: SalesReportResource.invoicedPaise and collectedPaise; refundPaise is real (D-0344)');
+// ---------------------------------------------------------------- draft.110: the Razorpay clearing statement (PRD 14.1, 14.2; D-0345)
+{
+  const push = (list, ...values) => values.forEach((v) => list.includes(v) || list.push(v));
+  push(S.BookAccountResource.properties.kind.enum, 'GATEWAY');
+  push(S.BookEntryResource.properties.entryType.enum, 'ONLINE_PAYMENT', 'ONLINE_REFUND', 'GATEWAY_FEE');
+  d.paths['/admin/books'].get.summary = "The business's cash, bank, expense, supplier and Razorpay clearing statements";
+  d.paths['/admin/books'].get.description =
+    'Super Admin only. All statements in one page, each with its balance. The cash and Razorpay statements are made on first use.';
+  d.paths['/admin/books/{id}/statement'].get.description +=
+    ' The Razorpay statement (GATEWAY) includes online payments (debit), refunds and the fee kept from each payment (credit); a payout to the bank is entered by hand as a credit.';
+}
+note('N101 draft.110: the Razorpay clearing statement, with gateway fees as their own lines (D-0345)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5103,7 +5115,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.109:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.110:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

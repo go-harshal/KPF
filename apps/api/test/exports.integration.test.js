@@ -408,10 +408,13 @@ describe('Excel exports on a real replica set', { skip: URI ? false : 'MONGODB_U
     assert.equal((await call('GET', '/admin/books')).status, 401);
     const first = await call('GET', '/admin/books', { token: T() });
     assert.equal(first.status, 200, JSON.stringify(first.json));
-    assert.equal(first.json.items.length, 1);
+    assert.deepEqual(
+      first.json.items.map((a) => a.kind),
+      ['CASH', 'GATEWAY'],
+    );
     const cash = first.json.items[0];
     assert.deepEqual([cash.kind, cash.name, cash.balancePaise], ['CASH', 'Cash', 0]);
-    assert.equal((await call('GET', '/admin/books', { token: T() })).json.items.length, 1, 'made once');
+    assert.equal((await call('GET', '/admin/books', { token: T() })).json.items.length, 2, 'made once');
 
     const add = (body, headers = idem(), token = T()) => call('POST', '/admin/books', { token, body, headers });
     assert.equal((await add({ kind: 'CASH', name: 'Second till' })).status, 422);

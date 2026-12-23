@@ -1,14 +1,16 @@
-// The business's own transaction statements (PRD 14.1; D-0290): cash, bank, expense and supplier. Separate from the customer
+// The business's own transaction statements (PRD 14.1; D-0290): cash, bank, expense, supplier and Razorpay clearing. Separate from the customer
 // statements (db/ledgers.js). Entries are only ever added; a mistake is put right with another entry. A balance is always the sum
 // of the entries. Counter cash is not copied here: the cash statement reads it from the customer statements, so it cannot be
-// entered twice or drift.
+// entered twice or drift. The Razorpay statement likewise reads online payments, their fees and refunds.
 const bson = (type, extra = {}) => ({ bsonType: type, ...extra });
 
 export const BOOK_ACCOUNTS = 'bookAccounts';
 export const BOOK_ENTRIES = 'bookEntries';
-export const BOOK_KINDS = Object.freeze(['CASH', 'BANK', 'EXPENSE', 'SUPPLIER']);
+export const BOOK_KINDS = Object.freeze(['CASH', 'BANK', 'EXPENSE', 'SUPPLIER', 'GATEWAY']);
 /** There is one cash statement; its fixed name key makes a second one impossible. */
 export const CASH_NAME_KEY = 'cash';
+/** Likewise one Razorpay clearing statement: money Razorpay holds for the farm. */
+export const GATEWAY_NAME_KEY = 'razorpay';
 
 const who = bson('object', { required: ['id', 'fullName'], properties: { id: bson('string'), fullName: bson('string') } });
 

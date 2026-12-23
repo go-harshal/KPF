@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.109
+  version: 1.1.0-draft.110
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.109:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.110:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -20699,8 +20699,8 @@ paths:
       tags:
         - Ledgers
       operationId: get_admin_books
-      summary: The business's cash, bank, expense and supplier statements
-      description: Super Admin only. All statements in one page, each with its balance. The cash statement is made on first use.
+      summary: The business's cash, bank, expense, supplier and Razorpay clearing statements
+      description: Super Admin only. All statements in one page, each with its balance. The cash and Razorpay statements are made on first use.
       responses:
         "200":
           description: Filtered, permission-scoped page.
@@ -20804,7 +20804,7 @@ paths:
         - Ledgers
       operationId: get_admin_books_id_statement
       summary: Entries of one statement
-      description: The latest entries, oldest first. The cash statement includes counter cash from the customer statements, as money in.
+      description: The latest entries, oldest first. The cash statement includes counter cash from the customer statements, as money in. The Razorpay statement (GATEWAY) includes online payments (debit), refunds and the fee kept from each payment (credit); a payout to the bank is entered by hand as a credit.
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -29890,6 +29890,7 @@ components:
             - BANK
             - EXPENSE
             - SUPPLIER
+            - GATEWAY
         name:
           type: string
         balancePaise:
@@ -29968,6 +29969,9 @@ components:
             - ENTRY
             - COUNTER_CASH
             - CASH_REVERSAL
+            - ONLINE_PAYMENT
+            - ONLINE_REFUND
+            - GATEWAY_FEE
         side: *a72
         amountPaise: &a73
           type: integer

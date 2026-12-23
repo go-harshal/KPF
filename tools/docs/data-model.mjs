@@ -53,7 +53,7 @@ const GROUPS = [
     paymentEvents: 'Provider notifications already processed, so none is applied twice.',
     cashCollectionRequests: 'Cash received against an order, the customer answer to it, and the bank transaction number.',
     ledgerAccounts: 'One statement for each customer delivery address.',
-    bookAccounts: "The business's cash, bank, expense and supplier statements.",
+    bookAccounts: "The business's cash, bank, expense, supplier and Razorpay clearing statements.",
     bookEntries: 'Entries on those statements. Only added, never changed.',
     ledgerEntries: 'Append-only statement entries: opening balance, sale, money received and correction. The balance is worked out from them.',
     bankNumberReservations: 'Keeps a bank transaction number from being used twice.',

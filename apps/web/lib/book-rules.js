@@ -1,11 +1,14 @@
-// Cash, bank, expense and supplier statements (D-0290): the pure parts. The balance is debits less credits, and what that means
+// Cash, bank, expense, supplier and Razorpay statements (D-0290, D-0345): the pure parts. The balance is debits less credits, and what that means
 // depends on the kind of statement.
 import { formatPaise } from './format.js';
 import { rupeesToPaise } from './price-form.js';
 
 export const NEW_KINDS = Object.freeze(['BANK', 'EXPENSE', 'SUPPLIER']);
-const family = (kind) => (kind === 'CASH' || kind === 'BANK' ? 'money' : kind === 'EXPENSE' ? 'expense' : 'supplier');
+const family = (kind) => (['CASH', 'BANK', 'GATEWAY'].includes(kind) ? 'money' : kind === 'EXPENSE' ? 'expense' : 'supplier');
 const trim = (v) => String(v ?? '').trim();
+
+/** There is one cash and one Razorpay statement: they go by the kind's name, not a typed one. */
+export const isFixed = (kind) => kind === 'CASH' || kind === 'GATEWAY';
 
 /** The text keys for the two directions of an entry on this kind of statement: [value, key]. */
 export function sideChoices(kind) {

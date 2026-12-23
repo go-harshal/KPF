@@ -1,14 +1,16 @@
-// Cash, bank, expense and supplier statements (PRD 14.1, 14.2; D-0290). Super Admin only (the policy decides). A transaction
+// Cash, bank, expense, supplier and Razorpay clearing statements (PRD 14.1, 14.2; D-0290, D-0345). Super Admin only (the policy decides). A transaction
 // statement, not double-entry bookkeeping. balance = debits less credits:
 //   cash, bank   debit = money in, credit = money out; the balance is the money held
 //   expense      debit = money spent, credit = money got back; the balance is what has been spent
 //   supplier     credit = we owe them more, debit = we paid them; a negative balance is what is still owed
+//   gateway      debit = a customer paid online, credit = refunded, kept as fee, or paid to the bank; the balance is what Razorpay holds
 import { ObjectId } from 'mongodb';
 import { ApiError } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
-import { BOOK_ACCOUNTS, BOOK_ENTRIES, CASH_NAME_KEY } from '../db/books.js';
+import { BOOK_ACCOUNTS, BOOK_ENTRIES, CASH_NAME_KEY, GATEWAY_NAME_KEY } from '../db/books.js';
 import { executeIdempotent, parseIdempotencyKey, requestHash } from '../db/idempotency.js';
 import { LEDGER_ENTRIES, SIDES } from '../db/ledgers.js';
+import { PAYMENTS } from '../db/payments.js';
 import { indiaDay } from './ledger-service.js';
 import { decodeCursor, encodeCursor } from './onboarding-service.js';
 import { parseLimit } from './session-service.js';
@@ -29,9 +31,48 @@ export function createBookService({ client, db, clock = () => new Date() }) {
   const accounts = db.collection(BOOK_ACCOUNTS);
   const entries = db.collection(BOOK_ENTRIES);
 
-  // Every entry of one statement. For cash this includes the counter cash already on the customer statements (money in).
+  const gatewayEntries = [
+    {
+      $unionWith: {
+        coll: LEDGER_ENTRIES,
+        pipeline: [
+          { $match: { entryType: { $in: ['PAYMENT_ONLINE', 'REFUND'] } } },
+          {
+            $set: {
+              side: { $cond: [{ $eq: ['$entryType', 'PAYMENT_ONLINE'] }, 'DEBIT', 'CREDIT'] },
+              entryType: { $cond: [{ $eq: ['$entryType', 'PAYMENT_ONLINE'] }, 'ONLINE_PAYMENT', 'ONLINE_REFUND'] },
+              createdBy: null,
+            },
+          },
+        ],
+      },
+    },
+    {
+      $unionWith: {
+        coll: PAYMENTS,
+        // the provider's charge, tax included, as it reported it with the payment
+        pipeline: [
+          { $match: { providerFeePaise: { $gt: 0 }, capturedAt: { $type: 'date' } } },
+          {
+            $project: {
+              entryType: 'GATEWAY_FEE',
+              side: 'CREDIT',
+              amountPaise: '$providerFeePaise',
+              txnAt: '$capturedAt',
+              description: '$providerPaymentId',
+              createdBy: null,
+            },
+          },
+        ],
+      },
+    },
+  ];
+
+  // Every entry of one statement. For cash this includes the counter cash already on the customer statements (money in); for
+  // Razorpay, the online payments and refunds on the customer statements and the fee kept from each payment.
   function entriesOf(account) {
     const own = [{ $match: { accountId: account._id } }];
+    if (account.kind === 'GATEWAY') return [...own, ...gatewayEntries];
     if (account.kind !== 'CASH') return own;
     return [
       ...own,
@@ -71,12 +112,13 @@ export function createBookService({ client, db, clock = () => new Date() }) {
     createdAt: iso(a.createdAt),
   });
 
-  async function ensureCash() {
-    await accounts.updateOne(
-      { kind: 'CASH', nameKey: CASH_NAME_KEY },
-      { $setOnInsert: { name: 'Cash', createdBy: null, createdAt: clock() } },
-      { upsert: true },
-    );
+  // The two statements there is exactly one of are made when the list is first opened.
+  async function ensureFixed() {
+    for (const [kind, nameKey, name] of [
+      ['CASH', CASH_NAME_KEY, 'Cash'],
+      ['GATEWAY', GATEWAY_NAME_KEY, 'Razorpay'],
+    ])
+      await accounts.updateOne({ kind, nameKey }, { $setOnInsert: { name, createdBy: null, createdAt: clock() } }, { upsert: true });
   }
 
   const accountById = async (id, session) => {
@@ -116,7 +158,7 @@ export function createBookService({ client, db, clock = () => new Date() }) {
 
   return Object.freeze({
     async list() {
-      await ensureCash();
+      await ensureFixed();
       const rows = await accounts.find({}).sort({ kind: 1, nameKey: 1 }).limit(MAX_BOOK_ACCOUNTS).toArray();
       return { items: await Promise.all(rows.map(toResource)), nextCursor: null };
     },

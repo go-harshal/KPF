@@ -959,11 +959,11 @@ Indexes:
 
 ### bookAccounts
 
-The business's cash, bank, expense and supplier statements.
+The business's cash, bank, expense, supplier and Razorpay clearing statements.
 
 | Field | Type | Required |
 |---|---|---|
-| kind | `CASH`, `BANK`, `EXPENSE`, `SUPPLIER` | yes |
+| kind | `CASH`, `BANK`, `EXPENSE`, `SUPPLIER`, `GATEWAY` | yes |
 | name | string | yes |
 | nameKey | string | yes |
 | createdBy | null or object |  |

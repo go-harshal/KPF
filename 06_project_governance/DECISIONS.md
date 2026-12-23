@@ -1592,3 +1592,12 @@ PRD 16.2. Twelve cards for the Super Admin, General Manager and Assistant Manage
 ## D-0344 (2026-12-23) Invoiced, collected and refunded values in the sales reports
 
 PRD 16.4. The monthly and yearly reports stay reports of orders by the day they were placed. For those orders they now also show what has been invoiced, collected (less reversed cash) and refunded so far, whenever that happened. Cancelled and rejected orders stay out, so money on a cancelled order appears only on the dashboard cards, the statements and the refund list. `refundPaise` was a fixed 0 and is now real. The totals only; the breakdown rows do not carry these values. Contract draft.109.
+
+## D-0345 (2026-12-23) The Razorpay clearing statement
+
+PRD 14.1 lists Razorpay clearing; PRD 14.2 wants gateway fees as their own records.
+
+- One statement, made on first use, Super Admin only. Its balance is the money Razorpay holds for the farm.
+- Online payments (in), processed refunds (out) and the fee reported with each payment (out, tax included) are read from the records that already exist. Nothing is copied, so they cannot be entered twice or drift.
+- A payout to the bank is entered by hand on this statement and on the bank statement. Settlements are **not** read from Razorpay.
+- If Razorpay returns or adds a fee (for example on a refund), it is corrected with a hand entry. Check the statement against Razorpay's settlement report before relying on it.

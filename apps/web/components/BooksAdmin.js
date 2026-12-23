@@ -3,7 +3,7 @@
 // the cash statement by itself. A statement can be downloaded as an Excel file.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, newKey, query } from '../lib/api-client.js';
-import { bookBalance, bookEntryBody, bookFailure, NEW_KINDS, newStatementBody, sideChoices } from '../lib/book-rules.js';
+import { bookBalance, bookEntryBody, bookFailure, isFixed, NEW_KINDS, newStatementBody, sideChoices } from '../lib/book-rules.js';
 import { fetchExportFile, saveBlob } from '../lib/export-download.js';
 import { exportFailure, exportFileName, isFinal } from '../lib/export-rules.js';
 import { formatDay, formatPaise } from '../lib/format.js';
@@ -164,7 +164,7 @@ export default function BooksAdmin({ lang }) {
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id}>
-                  <th scope="row">{a.kind === 'CASH' ? t.bk_kind_CASH : a.name}</th>
+                  <th scope="row">{isFixed(a.kind) ? t[`bk_kind_${a.kind}`] : a.name}</th>
                   <td>{t[`bk_kind_${a.kind}`]}</td>
                   <td>{bookBalance(t, a.kind, a.balancePaise, lang)}</td>
                   <td>
@@ -213,7 +213,7 @@ export default function BooksAdmin({ lang }) {
 
       {open && (
         <section className="panel" aria-labelledby="bk-st-h">
-          <h2 id="bk-st-h">{kind === 'CASH' ? t.bk_kind_CASH : `${t[`bk_kind_${kind}`]} - ${open.account.name}`}</h2>
+          <h2 id="bk-st-h">{isFixed(kind) ? t[`bk_kind_${kind}`] : `${t[`bk_kind_${kind}`]} - ${open.account.name}`}</h2>
           <dl className="facts">
             <div className="fact">
               <dt>{t.led_opening}</dt>
@@ -270,6 +270,7 @@ export default function BooksAdmin({ lang }) {
               </table>
             </div>
           )}
+          {kind === 'GATEWAY' && <p className="table-note">{t.bk_gatewayNote}</p>}
           <p className="table-note">{t.bk_note}</p>
           <div className="actions">
             <button type="button" className="button--secondary" onClick={() => setForm({ ...NEW_ENTRY, side: choices[0][0] })}>

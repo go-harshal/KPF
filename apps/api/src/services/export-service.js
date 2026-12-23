@@ -34,8 +34,16 @@ const LEDGER_WORDS = {
   REFUND: 'Refund',
   ADJUSTMENT: 'Correction',
 };
-const BOOK_WORDS = { OPENING_BALANCE: 'Opening balance', ENTRY: 'Entry', COUNTER_CASH: 'Counter cash received' };
-const BOOK_KIND_WORDS = { CASH: 'Cash', BANK: 'Bank', EXPENSE: 'Expense', SUPPLIER: 'Supplier' };
+const BOOK_WORDS = {
+  OPENING_BALANCE: 'Opening balance',
+  ENTRY: 'Entry',
+  COUNTER_CASH: 'Counter cash received',
+  CASH_REVERSAL: 'Cash entry reversed',
+  ONLINE_PAYMENT: 'Online payment received',
+  ONLINE_REFUND: 'Online refund',
+  GATEWAY_FEE: 'Razorpay fee',
+};
+const BOOK_KIND_WORDS = { CASH: 'Cash', BANK: 'Bank', EXPENSE: 'Expense', SUPPLIER: 'Supplier', GATEWAY: 'Razorpay clearing' };
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 const validation = (path, message) =>
   new ApiError(422, 'VALIDATION_ERROR', 'Validation failed', 'The request does not match the contract.', {
