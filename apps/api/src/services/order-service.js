@@ -652,6 +652,38 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
       const o = _id ? await orders.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
       return o ? { ownerId: String(o.customerUserId) } : null;
     },
+    // PRD 11.3 as amended (owner, D-0177): a paid order short of stock is fulfilled once stock is back, never in part. A refund is the
+    // other way out, made from Refunds, after which the order can be cancelled.
+    async resolveStockException({ exceptionId, body, actor, idempotencyKey, ip, requestId }) {
+      if (body.resolution !== 'ADJUST_AND_FULFIL')
+        throw conflict(
+          'RESOLUTION_NOT_OFFERED',
+          'A paid order is fulfilled in full once stock is back, or refunded. Add the stock, then choose "adjust and fulfil".',
+        );
+      const row = await exceptionsCol.findOne({ _id: oidOf(exceptionId) });
+      if (!row) throw notFound();
+      if (row.status === 'OPEN' && row.version !== body.expectedVersion) throw stale();
+      const order = await orders.findOne({ _id: row.orderId }, { projection: { version: 1 } });
+      if (!order) throw notFound();
+      // The key is scoped to the exception, so a repeat after success is answered from the stored result.
+      return this.staffMove(
+        {
+          op: `post_admin_inventory_exceptions_id_resolve:${exceptionId}`,
+          from: ['STOCK_EXCEPTION'],
+          to: 'PROCESSING',
+          resumes: true,
+          deducts: true,
+        },
+        {
+          id: String(row.orderId),
+          body: { expectedVersion: order.version, ...(body.note ? { notes: body.note } : {}) },
+          actor,
+          idempotencyKey,
+          ip,
+          requestId,
+        },
+      );
+    },
     // What the engine needs to judge a Marketing caller (and the self-approval check): the onboarder and PIN code, and the creator.
     async scopeRecordOf(id) {
       const _id = oidOf(id);
@@ -956,6 +988,7 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           if (!o) throw notFound();
           if (o.status !== 'READY_FOR_PICKUP')
             throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
+          if (o.paymentStatus === 'REFUNDED') throw conflict('ORDER_REFUNDED', 'This order has been refunded.');
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();
           const actor = { id: user._id, role: 'CUSTOMER', fullName: user.fullName ?? 'Customer' };
@@ -1003,16 +1036,17 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
         async (session) => {
           const o = await orders.findOne({ _id }, { session });
           if (!o) throw notFound();
-          if (!rule.from.includes(o.status))
+          const refunded = o.paymentStatus === 'REFUNDED';
+          if (!rule.from.includes(o.status) && !(refunded && rule.refundedFrom?.includes(o.status)))
             throw conflict('ORDER_STATUS_NOT_ALLOWED', `This step is not allowed while the order is ${o.status}.`);
-          if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus))
-            throw conflict(
-              'PAID_ORDER_NEEDS_REFUND',
-              'A paid order cannot be cancelled here. It needs the refund path, which is not available yet.',
-            );
+          const to = typeof rule.to === 'function' ? rule.to(o) : rule.to;
+          if (rule.unpaidOnly && !NOT_PAID.includes(o.paymentStatus) && o.paymentStatus !== 'REFUNDED')
+            throw conflict('PAID_ORDER_NEEDS_REFUND', 'Refund the whole payment first (Refunds), then cancel the order.');
+          // Money that has all gone back: the order is not prepared or handed over any more.
+          if (o.paymentStatus === 'REFUNDED' && to !== 'CANCELLED')
+            throw conflict('ORDER_REFUNDED', 'This order has been refunded. Cancel it.');
           if (o.version !== body.expectedVersion) throw stale();
           const at = clock();
-          const to = typeof rule.to === 'function' ? rule.to(o) : rule.to;
           const set = { status: to, updatedAt: at };
           if (rule.holds) set.heldFrom = o.status;
           if (rule.resumes) {
@@ -1046,7 +1080,14 @@ export function createOrderService({ client, db, clock = () => new Date(), catal
           );
           if (!done) throw stale();
           // A cancelled unpaid order gives its coupon uses back (PRD 15.2 keeps them only after payment).
-          if (to === 'CANCELLED') await coupons.release(session, { orderId: _id, at });
+          if (to === 'CANCELLED') {
+            await coupons.release(session, { orderId: _id, at });
+            await exceptionsCol.updateMany(
+              { orderId: _id, status: 'OPEN' },
+              { $set: { status: 'RESOLVED', resolution: 'CANCEL_LINE', resolvedAt: at, updatedAt: at }, $inc: { version: 1 } },
+              { session },
+            );
+          }
           await audit(
             `ORDER_${to}`,
             o,

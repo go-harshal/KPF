@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { Long, ObjectId } from 'mongodb';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
-import { totp } from '@kpf/shared';
+import { ApiError, totp } from '@kpf/shared';
 import { loadEnv } from '../src/config/env.js';
 import { connect } from '../src/db/client.js';
 import { ensureCollections } from '../src/db/indexes.js';
 import { buildApp } from '../src/compose.js';
+import { createInventoryService } from '../src/services/inventory-service.js';
+import { createPaymentService } from '../src/services/payment-service.js';
 import { createConformanceMiddleware } from '../src/http/response-conformance.js';
 import { createLogger } from '../src/logging/logger.js';
 import { hashPassword } from '../src/security/passwords.js';
@@ -24,8 +26,27 @@ const WEBHOOK_SECRET = 'whsec_test_only_value_1';
 // The provider is replaced by a fake with the same two methods; what it "knows" about a payment is set by each test.
 const provider = new Map();
 let providerOrderCalls = 0;
+// What the provider knows of refunds, and how it behaves when one is asked for.
+const providerRefunds = new Map();
+let refundMode = 'processed';
+let refundCalls = 0;
 const gateway = {
   keyId: 'rzp_test_fake01',
+  async fetchOrderPayments(orderId) {
+    if (refundMode === 'down') throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR', 'x', 'x');
+    return [...provider.values()].filter((p) => p.orderId === orderId);
+  },
+  async fetchRefunds(paymentId) {
+    return providerRefunds.get(paymentId) ?? [];
+  },
+  async createRefund({ paymentId, amountPaise, ourId }) {
+    refundCalls += 1;
+    if (refundMode === 'down') throw new ApiError(502, 'PAYMENT_GATEWAY_ERROR', 'x', 'x');
+    if (refundMode === 'refused') throw Object.assign(new ApiError(502, 'PAYMENT_GATEWAY_ERROR', 'x', 'x'), { refused: true });
+    const made = { id: `rfnd_${crypto.randomBytes(7).toString('hex')}`, paymentId, status: refundMode, amountPaise, ourId };
+    providerRefunds.set(paymentId, [...(providerRefunds.get(paymentId) ?? []), made]);
+    return made;
+  },
   async createOrder({ amountPaise }) {
     providerOrderCalls += 1;
     return { id: `order_${crypto.randomBytes(7).toString('hex')}`, amountPaise };
@@ -44,6 +65,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
   let base;
   let env;
   let ipCounter = 10;
+  let inventory;
   const conformance = createConformanceMiddleware();
   const staff = {};
   const logLines = [];
@@ -54,6 +76,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     dbName = `kpf_test_${crypto.randomBytes(6).toString('hex')}`;
     ctx = await connect({ uri: URI, dbName, appName: 'kpf-test-payments' });
     await ensureCollections(ctx.db);
+    inventory = createInventoryService({ client: ctx.client, db: ctx.db });
     env = loadEnv({
       NODE_ENV: 'test',
       TRUST_PROXY_HOPS: '1',
@@ -1300,6 +1323,173 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         assert.equal((await set(T(), { enabled: false }, hdr(on))).status, 200);
         assert.equal((await mineAll(other.token)).status, 404);
       });
+    });
+  });
+
+  describe('when the webhook does not arrive, and money back', () => {
+    const paid = async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      assert.equal((await hook(evt('payment.captured', payId, payment.providerOrderId))).status, 202);
+      return { order, payment, payId };
+    };
+    const refund = (paymentId, amountPaise, headers = idem(), token = T(), reason = 'customer could not collect') =>
+      call('POST', '/admin/refunds', { token, body: { paymentId, amountPaise, reason }, headers });
+    const payRow = (id) => paymentsCol().findOne({ _id: new ObjectId(id) });
+    const entries = (orderId) => ctx.db.collection('ledgerEntries').find({ referenceId: orderId }).sort({ _id: 1 }).toArray();
+
+    test("reading an open payment asks the provider and settles it; the checkout key is the customer's and only while payable", async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      assert.equal(payment.checkoutKeyId, 'rzp_test_fake01');
+      const still = await call('GET', `/payments/${payment.id}`, { token: cust.token });
+      assert.equal(still.json.data.status, 'CREATED');
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await paymentsCol().updateOne({ _id: new ObjectId(payment.id) }, { $set: { lastCheckedAt: null } });
+      const done = await call('GET', `/payments/${payment.id}`, { token: cust.token });
+      assert.equal(done.json.data.status, 'CAPTURED', JSON.stringify(done.json));
+      assert.equal(done.json.data.checkoutKeyId, undefined);
+      assert.equal((await orderNow(order.id)).status, 'PROCESSING');
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
+      // the webhook arriving afterwards changes nothing
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
+    });
+
+    test('a provider that is away leaves the stored state showing', async () => {
+      const { payment } = await started();
+      refundMode = 'down';
+      const r = await call('GET', `/payments/${payment.id}`, { token: cust.token });
+      refundMode = 'processed';
+      assert.equal(r.status, 200);
+      assert.equal(r.json.data.status, 'CREATED');
+    });
+
+    test('only the Super Admin refunds, never more than was received, and the statement shows it once confirmed', async () => {
+      const { order, payment } = await paid();
+      for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+        assert.equal((await refund(payment.id, 1000, idem(), as(role))).status, 403, role);
+      assert.equal((await refund(payment.id, 1000, idem(), cust.token)).status, 403);
+      assert.equal((await refund(payment.id, 99)).status, 422);
+      assert.equal((await refund(payment.id, 68501)).json.code, 'REFUND_TOO_LARGE');
+      const key = idem();
+      const part = await refund(payment.id, 8500, key);
+      assert.equal(part.status, 201, JSON.stringify(part.json));
+      assert.equal(part.json.data.status, 'PROCESSED');
+      const calls = refundCalls;
+      assert.equal((await refund(payment.id, 8500, key)).json.data.id, part.json.data.id);
+      assert.equal(refundCalls, calls, 'a repeat asks for nothing more');
+      assert.equal((await payRow(payment.id)).status, 'PARTIALLY_REFUNDED');
+      assert.equal((await orderNow(order.id)).paymentStatus, 'PARTIALLY_REFUNDED');
+      assert.equal((await refund(payment.id, 60001)).json.code, 'REFUND_TOO_LARGE');
+      assert.equal((await refund(payment.id, 60000)).status, 201);
+      assert.equal((await payRow(payment.id)).status, 'REFUNDED');
+      assert.equal((await refund(payment.id, 100)).json.code, 'PAYMENT_NOT_REFUNDABLE');
+      const backs = (await entries(order.id)).filter((e) => e.entryType === 'REFUND');
+      assert.deepEqual(
+        backs.map((e) => [e.side, e.amountPaise]),
+        [
+          ['DEBIT', 8500],
+          ['DEBIT', 60000],
+        ],
+      );
+      // the list, for the Super Admin only
+      const list = await call('GET', '/admin/refunds?status=PROCESSED&limit=1', { token: T() });
+      assert.equal(list.status, 200, JSON.stringify(list.json));
+      assert.equal(list.json.items.length, 1);
+      assert.ok(list.json.nextCursor);
+      assert.equal((await call('GET', '/admin/refunds', { token: as('GENERAL_MANAGER') })).status, 403);
+      const audits = await ctx.db.collection('auditEvents').countDocuments({ targetId: payment.id, action: 'REFUND_REQUESTED' });
+      assert.equal(audits, 2);
+      // nothing left to prepare: it cannot be handed over, and can now be cancelled
+      const o = await orderNow(order.id);
+      const move = (path, body) =>
+        call('POST', `/admin/orders/${order.id}/${path}`, { token: T(), body: { expectedVersion: o.version, ...body }, headers: idem() });
+      assert.equal((await move('ready-for-pickup', {})).json.code, 'ORDER_REFUNDED');
+      const cancel = await move('cancel', { reason: 'refunded in full' });
+      assert.equal(cancel.status, 200, JSON.stringify(cancel.json));
+      assert.equal(cancel.json.data.status, 'CANCELLED');
+    });
+
+    test('a refund the provider has not finished, refused, or could not be reached about', async () => {
+      const { order, payment, payId } = await paid();
+      refundMode = 'refused';
+      const no = await refund(payment.id, 1000);
+      assert.equal(no.json.data.status, 'FAILED');
+      assert.equal((await payRow(payment.id)).status, 'CAPTURED');
+      refundMode = 'down';
+      const unknown = await refund(payment.id, 68500);
+      assert.equal(unknown.status, 201);
+      assert.equal(unknown.json.data.status, 'PENDING');
+      assert.equal((await payRow(payment.id)).status, 'REFUND_PENDING');
+      assert.equal((await refund(payment.id, 100)).json.code, 'REFUND_TOO_LARGE', 'the amount is held while unknown');
+      assert.equal((await entries(order.id)).filter((e) => e.entryType === 'REFUND').length, 0);
+      // reconcile sends the same refund again, then the provider's message finishes it
+      refundMode = 'pending';
+      const p = await payRow(payment.id);
+      const rec = await call('POST', `/admin/payments/${payment.id}/reconcile`, {
+        token: T(),
+        body: { expectedVersion: p.version },
+        headers: { ...idem(), 'If-Match': `"${p.version}"` },
+      });
+      assert.equal(rec.status, 200, JSON.stringify(rec.json));
+      assert.equal(rec.json.data.status, 'REFUND_PENDING');
+      const made = providerRefunds.get(payId);
+      assert.equal(made.length, 1);
+      made[0].status = 'processed';
+      const told = await hook({ event: 'refund.processed', payload: { refund: { entity: { id: made[0].id, payment_id: payId } } } });
+      assert.equal(told.status, 202, JSON.stringify(told.json));
+      refundMode = 'processed';
+      assert.equal((await payRow(payment.id)).status, 'REFUNDED');
+      assert.equal((await entries(order.id)).filter((e) => e.entryType === 'REFUND').length, 1);
+    });
+
+    test('the reconciliation list and the scheduled check', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      const payments = createPaymentService({ client: ctx.client, db: ctx.db, gateway, webhookSecret: WEBHOOK_SECRET, inventory });
+      know(`pay_${rand(7)}`, payment.providerOrderId, 68500, 'authorized');
+      await payments.checkPending({ olderThanMs: -1000, everyMs: -1000, limit: 1000 });
+      assert.equal((await payRow(payment.id)).status, 'AUTHORIZED');
+      const list = await call('GET', '/admin/payments/reconciliation?status=AUTHORIZED', { token: as('GENERAL_MANAGER') });
+      assert.equal(list.status, 200, JSON.stringify(list.json));
+      assert.equal(list.json.items.find((x) => x.id === payment.id).orderNumber, (await orderNow(order.id)).orderNumber);
+      assert.ok(list.json.items.every((x) => x.status === 'AUTHORIZED'));
+      assert.equal((await call('GET', '/admin/payments/reconciliation', { token: as('MARKETING') })).status, 403);
+      for (const [k, v] of provider) if (v.orderId === payment.providerOrderId) provider.set(k, { ...v, status: 'captured' });
+      await payments.checkPending({ olderThanMs: -1000, everyMs: -1000, limit: 1000 });
+      assert.equal((await payRow(payment.id)).status, 'CAPTURED');
+      assert.equal((await orderNow(order.id)).status, 'PROCESSING');
+    });
+
+    test('a stock exception is closed only by fulfilling it once stock is back', async () => {
+      await stockUp();
+      const { order, payment } = await started();
+      await setStock(eggs, null, 'PCSO', 1);
+      const payId = `pay_${rand(7)}`;
+      know(payId, payment.providerOrderId, 68500);
+      await hook(evt('payment.captured', payId, payment.providerOrderId));
+      assert.equal((await orderNow(order.id)).status, 'STOCK_EXCEPTION');
+      const row = await ctx.db.collection('stockExceptions').findOne({ orderId: new ObjectId(order.id) });
+      const resolve = (resolution, token = T()) =>
+        call('POST', `/admin/inventory/exceptions/${row._id}/resolve`, {
+          token,
+          body: { resolution, expectedVersion: row.version },
+          headers: idem(),
+        });
+      assert.equal((await resolve('CANCEL_LINE')).json.code, 'RESOLUTION_NOT_OFFERED');
+      assert.equal((await resolve('ADJUST_AND_FULFIL', as('ASSISTANT_MANAGER'))).status, 403);
+      const short = await resolve('ADJUST_AND_FULFIL');
+      assert.equal(short.status, 409, JSON.stringify(short.json));
+      await stockUp();
+      const ok = await resolve('ADJUST_AND_FULFIL');
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.data.status, 'RESOLVED');
+      assert.equal((await orderNow(order.id)).status, 'PROCESSING');
+      assert.equal(Number((await balance(eggs)).onHandMicro), 90_000_000);
     });
   });
 });

@@ -59,6 +59,10 @@ export const postReceipt = (db, session, order, { method, receiptId, amountPaise
     at,
   });
 
+/** Money given back for an order, once the provider confirms it (PRD 13.4). The receipt it returns stays as it was. */
+export const postRefund = (db, session, order, { refundId, amountPaise, at }) =>
+  post(db, session, order, { entryType: 'REFUND', side: 'DEBIT', amountPaise, sourceType: 'REFUND', sourceId: String(refundId), at });
+
 /** The sale of an order, when its stock leaves. */
 export const postSale = (db, session, order, { at }) =>
   post(db, session, order, {

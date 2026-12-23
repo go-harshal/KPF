@@ -9,6 +9,9 @@ import { createSmtpTransport } from '../email/smtp-transport.js';
 import { createLogger } from '../logging/logger.js';
 import { createExportService } from '../services/export-service.js';
 import { createInAppNotifier } from '../notifications/in-app-notifier.js';
+import { createInventoryService } from '../services/inventory-service.js';
+import { createPaymentService } from '../services/payment-service.js';
+import { createRazorpayGateway } from '../services/razorpay-gateway.js';
 import { createSettingsService } from '../services/settings-service.js';
 import { createDashboardService } from '../services/dashboard-service.js';
 import { createFileStorage } from '../uploads/storage.js';
@@ -73,6 +76,17 @@ const tickets = createTicketService({
   policy: () => settings.ticketPolicy(),
 });
 
+// Payments still open are asked about again for a few days (PRD 13.2), and refunds still waiting are sent again.
+const { keyId, keySecret, webhookSecret } = env.razorpay ?? {};
+const payments = createPaymentService({
+  client,
+  db,
+  gateway: keyId && keySecret ? createRazorpayGateway({ keyId, keySecret }) : null,
+  webhookSecret,
+  inventory: createInventoryService({ client, db }),
+  onPaid: (orderId) => notifier.order('PAYMENT_CONFIRMED', orderId),
+});
+
 const running = new Set();
 const every = (ms, name, job) =>
   setInterval(async () => {
@@ -105,6 +119,7 @@ const timers = [
       onError: (err) => log('error', { message: 'an escalation notice failed', code: err?.code ?? err?.name }),
     }),
   ),
+  every(5 * 60 * 1000, 'payment-status', () => payments.checkPending()),
   every(10_000, 'exports', () => exportService.processQueued()),
   every(60_000, 'export-expiry', () => exportService.sweepExpired()),
   every(5 * 60 * 1000, 'low-stock', async () => sweepLowStock({ db, notifier, threshold: await settings.lowStockThreshold() })),

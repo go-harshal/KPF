@@ -160,7 +160,9 @@ export const variantsToRows = (list) =>
     existing: true,
     details: detailsText(v.attributes),
     detailsHi: detailsText(
-      Object.fromEntries(Object.keys(v.attributes ?? {}).flatMap((k) => (v.attributesHi?.[k] ? [[v.attributesHi[k].name, v.attributesHi[k].value]] : []))),
+      Object.fromEntries(
+        Object.keys(v.attributes ?? {}).flatMap((k) => (v.attributesHi?.[k] ? [[v.attributesHi[k].name, v.attributesHi[k].value]] : [])),
+      ),
     ),
   }));
 

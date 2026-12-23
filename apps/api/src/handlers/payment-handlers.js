@@ -4,7 +4,37 @@ import { ApiError } from '@kpf/shared';
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 
 export function createPaymentHandlers({ payments, orders }) {
+  const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
   return {
+    get_admin_payments_reconciliation: {
+      handle: async ({ req }) => ({ status: 200, page: await payments.list({ query: req.query }) }),
+    },
+    post_admin_payments_id_reconcile: {
+      load: async (req) => {
+        const resource = await payments.recordOf(req.params.id);
+        if (!resource) throw notFound();
+        return { resource };
+      },
+      handle: async ({ req, user, ip }) => {
+        const r = await payments.reconcile({ actor: actorOf(user), id: req.params.id, body: req.body, ip, requestId: req.id });
+        return { status: r.status, data: r.data };
+      },
+    },
+    post_admin_refunds: {
+      handle: async ({ req, user, ip }) => {
+        const r = await payments.refund({
+          actor: actorOf(user),
+          body: req.body,
+          idempotencyKey: req.get('Idempotency-Key'),
+          ip,
+          requestId: req.id,
+        });
+        return { status: r.status, data: r.data };
+      },
+    },
+    get_admin_refunds: {
+      handle: async ({ req }) => ({ status: 200, page: await payments.listRefunds({ query: req.query }) }),
+    },
     post_orders_id_payments_razorpay: {
       load: async (req, principal) => {
         if (principal.kind !== 'customer') return {};
@@ -32,7 +62,7 @@ export function createPaymentHandlers({ payments, orders }) {
         return { resource };
       },
       handle: async ({ req, user }) => {
-        const r = await payments.get({ user, id: req.params.id });
+        const r = await payments.get({ user, id: req.params.id, requestId: req.id });
         return { status: 200, data: r.data };
       },
     },

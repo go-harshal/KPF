@@ -48,6 +48,8 @@ export function createOrderHandlers({ orders }) {
       to: 'CANCELLED',
       reasonRequired: true,
       unpaidOnly: true,
+      // A paid order whose money has all been refunded can be closed. Stock already taken is not put back automatically.
+      refundedFrom: ['PROCESSING', 'STOCK_EXCEPTION', 'ON_HOLD', 'READY_FOR_PICKUP'],
     },
   };
   const staffMoves = Object.fromEntries(

@@ -126,7 +126,13 @@ test('product form: an existing product round-trips unchanged (so an edit cannot
 
 test('variants: rows check like the server list, existing variants keep their attributes, a bad row is named', () => {
   const rows = variantsToRows([
-    { code: 'STD', name: { en: 'Standard', hi: 'मानक' }, isActive: true, attributes: { weight: '2 kg' }, attributesHi: { weight: { name: 'वज़न', value: '2 किलो' } } },
+    {
+      code: 'STD',
+      name: { en: 'Standard', hi: 'मानक' },
+      isActive: true,
+      attributes: { weight: '2 kg' },
+      attributesHi: { weight: { name: 'वज़न', value: '2 किलो' } },
+    },
     { code: 'BIG', name: { en: 'Large', hi: 'बड़ा' }, isActive: false },
   ]);
   const ok = checkVariantRows(rows);

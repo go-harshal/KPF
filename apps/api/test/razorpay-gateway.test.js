@@ -71,3 +71,40 @@ test('Razorpay settings are optional, but a partial key pair is an error that ne
   );
   assert.throws(() => loadEnv({ NODE_ENV: 'test', RAZORPAY_WEBHOOK_SECRET: 'short' }), /at least 8/);
 });
+
+test('order attempts and refunds: the paths, the idempotency header, and which failures mean nothing happened', async () => {
+  const seen = [];
+  let answer = { ok: true, status: 200, body: { items: [{ id: 'pay_1', order_id: 'order_1', status: 'captured', amount: 500 }] } };
+  const gw = createRazorpayGateway({
+    keyId: 'rzp_test_x',
+    keySecret: 'y',
+    fetchImpl: async (url, init) => {
+      seen.push({ url, init });
+      return { ok: answer.ok, status: answer.status, json: async () => answer.body };
+    },
+  });
+  assert.equal((await gw.fetchOrderPayments('order_1'))[0].amountPaise, 500);
+  assert.match(seen[0].url, /\/orders\/order_1\/payments$/);
+  answer = {
+    ok: true,
+    status: 200,
+    body: { id: 'rfnd_1', payment_id: 'pay_1', status: 'pending', amount: 100, notes: { kpfRefundId: 'abc' } },
+  };
+  const made = await gw.createRefund({ paymentId: 'pay_1', amountPaise: 100, ourId: 'abcdef123456' });
+  assert.deepEqual([made.id, made.status, made.ourId], ['rfnd_1', 'pending', 'abc']);
+  assert.match(seen[1].url, /\/payments\/pay_1\/refund$/);
+  assert.equal(seen[1].init.headers['X-Refund-Idempotency'], 'kpf-refund-abcdef123456');
+  assert.deepEqual(JSON.parse(seen[1].init.body), { amount: 100, notes: { kpfRefundId: 'abcdef123456' } });
+  answer = { ok: true, status: 200, body: { items: [] } };
+  assert.deepEqual(await gw.fetchRefunds('pay_1'), []);
+  for (const [status, refused] of [
+    [400, true],
+    [401, true],
+    [409, false],
+    [429, false],
+    [500, false],
+  ]) {
+    answer = { ok: false, status, body: {} };
+    await assert.rejects(gw.createRefund({ paymentId: 'pay_1', amountPaise: 100, ourId: 'abcdef123456' }), (e) => e.refused === refused);
+  }
+});

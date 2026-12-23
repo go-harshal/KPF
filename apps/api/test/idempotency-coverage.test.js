@@ -72,9 +72,6 @@ const NOT_BUILT = [
   'post_admin_cash_collections_id_dispute',
   'post_admin_cash_collections_id_reverse',
   'post_admin_cash_collections_id_correct',
-  'post_admin_payments_id_reconcile',
-  'post_admin_refunds',
-  'post_admin_inventory_exceptions_id_resolve',
   'post_admin_onboarding_drafts_id_submit',
 ];
 // A repeat of these does no harm without a stored answer, so their services are not given the key.
@@ -83,6 +80,7 @@ const SAFE_TO_REPEAT = {
   post_admin_onboarding_drafts_id_handoff: 'a second link is refused (409) while one is waiting; the link is shown once and never stored',
   post_admin_onboarding_drafts_id_handoff_revoke: 'a second revoke is refused (409) and changes nothing',
   post_handoff_submit: 'a successful submit ends the session, so a repeat is refused (401)',
+  post_admin_payments_id_reconcile: 'it only records what the provider says now; a repeat changes nothing more',
   post_admin_imports_id_validate: 'validating again only rewrites the staged result and adds nothing to the data',
 };
 

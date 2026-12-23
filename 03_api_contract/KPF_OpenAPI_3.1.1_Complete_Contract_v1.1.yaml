@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.103
+  version: 1.1.0-draft.104
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.103:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.104:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Replace with approved staging/production API hostname before use.
@@ -16274,7 +16274,7 @@ paths:
         - Inventory
       operationId: post_admin_inventory_exceptions_id_resolve
       summary: Resolve a stock exception
-      description: Partial fulfilment, backorder, line cancellation or adjust-and-fulfil. Atomic stock effect; audited. Requires Idempotency-Key.
+      description: "Only ADJUST_AND_FULFIL is offered (PRD 11.3, owner amendment D-0177): add the stock first. Other values answer 409 RESOLUTION_NOT_OFFERED."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -24225,6 +24225,19 @@ components:
         createdAt:
           type: string
           format: date-time
+        orderNumber:
+          type: string
+          description: Staff reconciliation list only.
+        refundRequired:
+          type: boolean
+          description: Money that has nothing to pay for and should be returned.
+        refundedPaise:
+          type: integer
+          minimum: 0
+          description: Refunds the provider has confirmed.
+        checkoutKeyId:
+          type: string
+          description: The provider's public key id for its checkout. Sent only to the paying customer while the payment can still be made.
       additionalProperties: false
     CashCollectionResource:
       type: object

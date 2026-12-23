@@ -9,6 +9,8 @@ const paise = () => bson(['int', 'long', 'double'], { minimum: 0 });
 export const PAYMENTS = 'payments';
 export const PAYMENT_EVENTS = 'paymentEvents';
 export const STOCK_EXCEPTIONS = 'stockExceptions';
+export const REFUNDS = 'refunds';
+export const REFUND_STATUSES = Object.freeze(['PENDING', 'PROCESSED', 'FAILED']);
 export const PAYMENT_STATUSES = Object.freeze([
   'CREATED',
   'PENDING',
@@ -65,6 +67,8 @@ export const paymentsSpec = spec(
       options: { name: 'uniq_provider_payment', unique: true, partialFilterExpression: { providerPaymentId: { $type: 'string' } } },
     },
     { key: { orderId: 1, createdAt: -1 }, options: { name: 'by_order_time' } },
+    { key: { createdAt: -1, _id: -1 }, options: { name: 'by_time' } },
+    { key: { status: 1, createdAt: -1 }, options: { name: 'by_status_time' } },
   ],
 );
 
@@ -106,4 +110,45 @@ export const stockExceptionsSpec = spec(
   ],
 );
 
-export const PAYMENT_SPECS = Object.freeze([paymentsSpec, paymentEventsSpec, stockExceptionsSpec]);
+// Money given back through the provider (PRD 13.4, D-0334). PENDING until the provider's own record says otherwise.
+export const refundsSpec = spec(
+  REFUNDS,
+  [
+    'paymentId',
+    'orderId',
+    'customerUserId',
+    'amountPaise',
+    'currency',
+    'reason',
+    'status',
+    'approvedBy',
+    'version',
+    'createdAt',
+    'updatedAt',
+  ],
+  {
+    paymentId: bson('objectId'),
+    orderId: bson('objectId'),
+    customerUserId: bson('objectId'),
+    amountPaise: paise(),
+    currency: { enum: ['INR'] },
+    reason: bson('string', { minLength: 5, maxLength: 1000 }),
+    status: { enum: [...REFUND_STATUSES] },
+    providerRefundId: nullable('string'),
+    approvedBy: bson('object'),
+    processedAt: nullable('date'),
+    version: bson('int', { minimum: 1 }),
+    createdAt: bson('date'),
+    updatedAt: bson('date'),
+  },
+  [
+    {
+      key: { providerRefundId: 1 },
+      options: { name: 'uniq_provider_refund', unique: true, partialFilterExpression: { providerRefundId: { $type: 'string' } } },
+    },
+    { key: { paymentId: 1 }, options: { name: 'by_payment' } },
+    { key: { createdAt: -1, _id: -1 }, options: { name: 'by_time' } },
+  ],
+);
+
+export const PAYMENT_SPECS = Object.freeze([paymentsSpec, paymentEventsSpec, stockExceptionsSpec, refundsSpec]);

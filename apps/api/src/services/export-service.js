@@ -31,6 +31,7 @@ const LEDGER_WORDS = {
   SALE: 'Sale',
   PAYMENT_CASH: 'Cash received',
   PAYMENT_ONLINE: 'Online payment',
+  REFUND: 'Refund',
   ADJUSTMENT: 'Correction',
 };
 const BOOK_WORDS = { OPENING_BALANCE: 'Opening balance', ENTRY: 'Entry', COUNTER_CASH: 'Counter cash received' };

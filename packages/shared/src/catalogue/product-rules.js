@@ -37,7 +37,8 @@ export function checkVariant(v, path = 'variants') {
   const attributesHi = {};
   const names = Object.keys(attributes);
   const hindi = v.attributesHi;
-  if (hindi !== undefined && (!hindi || typeof hindi !== 'object' || Array.isArray(hindi))) return bad(`${path}.attributesHi`, 'NOT_AN_OBJECT');
+  if (hindi !== undefined && (!hindi || typeof hindi !== 'object' || Array.isArray(hindi)))
+    return bad(`${path}.attributesHi`, 'NOT_AN_OBJECT');
   if (Object.keys(hindi ?? {}).length !== names.length) return bad(`${path}.attributesHi`, 'ATTRIBUTE_HINDI');
   for (const k of names) {
     const pair = hindi && Object.hasOwn(hindi, k) ? hindi[k] : null;
@@ -135,7 +136,8 @@ export function mergeVariants(current, incoming, newId) {
     if (byCode.has(v.code)) {
       const i = out.findIndex((x) => x.code === v.code);
       out[i] = { ...out[i], name: v.name, attributes: v.attributes, attributesHi: v.attributesHi, isActive: v.isActive };
-    } else out.push({ _id: newId(), code: v.code, name: v.name, attributes: v.attributes, attributesHi: v.attributesHi, isActive: v.isActive });
+    } else
+      out.push({ _id: newId(), code: v.code, name: v.name, attributes: v.attributes, attributesHi: v.attributesHi, isActive: v.isActive });
   }
   return out.length > MAX_VARIANTS ? null : out;
 }

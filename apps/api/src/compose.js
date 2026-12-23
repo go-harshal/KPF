@@ -182,7 +182,10 @@ export function buildApp({
   const rz = env.razorpay;
   const paymentGateway =
     gateway ?? (rz?.keyId && rz?.keySecret ? createRazorpayGateway({ keyId: rz.keyId, keySecret: rz.keySecret }) : null);
+  // The notifier is made further down; a payment is only ever confirmed long after start-up.
+  let tellPaid = null;
   const payments = createPaymentService({
+    onPaid: (orderId) => tellPaid?.(orderId),
     client,
     db,
     clock,
@@ -244,6 +247,7 @@ export function buildApp({
   const baseGrievances = createGrievanceService({ client, db, config: env, outbox, clock });
   const baseCash = createCashService({ client, db, clock, inventory, enabled: () => settingsService.counterCashEnabled() });
   // The same services, but a change to an order, ticket or complaint also writes the customer's in-app notice (D-0204).
+  const notifier = createInAppNotifier({ db, clock, log });
   const {
     orders,
     tickets: ticketService,
@@ -260,8 +264,9 @@ export function buildApp({
     orders: baseOrders,
     tickets: baseTickets,
     grievances: baseGrievances,
-    notifier: createInAppNotifier({ db, clock, log }),
+    notifier,
   });
+  tellPaid = (orderId) => notifier.order('PAYMENT_CONFIRMED', orderId);
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });
@@ -319,7 +324,7 @@ export function buildApp({
     ...createGrievanceHandlers({ grievances }),
     ...createPrivacyRequestHandlers({ privacy }),
     ...createTicketHandlers({ ticketService }),
-    ...createStockExceptionHandlers({ stockExceptions }),
+    ...createStockExceptionHandlers({ stockExceptions, orders }),
   };
   const authorizer = authz.createAuthorizer({
     stepUpMaxAgeSeconds: env.stepUpMaxAgeSeconds,
