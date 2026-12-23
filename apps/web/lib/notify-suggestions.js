@@ -64,6 +64,12 @@ export const SUGGESTIONS = {
     'भुगतान मिल गया है',
     'नमस्ते {{customerName}}, ऑर्डर {{orderNumber}} के लिए आपका {{amount}} का भुगतान हमें मिल गया है।',
   ),
+  PAYMENT_REFUNDED: S(
+    'Refund made',
+    'Hello {{customerName}}, we have refunded {{amount}} for order {{orderNumber}}.',
+    'पैसा वापस किया गया',
+    'नमस्ते {{customerName}}, ऑर्डर {{orderNumber}} के लिए {{amount}} वापस कर दिए गए हैं।',
+  ),
   CASH_REQUEST_DECIDED: S(
     'Update on your cash payment',
     'Hello {{customerName}}, your cash payment request for order {{orderNumber}} is now: {{status}}.',

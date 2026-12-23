@@ -21,6 +21,7 @@ export const EVENTS = Object.freeze([
   ev('ORDER_CANCELLED', 'CUSTOMER', ['customerName', 'orderNumber']),
   ev('ORDER_STATUS_CHANGED', 'CUSTOMER', ['customerName', 'orderNumber', 'status']),
   ev('PAYMENT_CONFIRMED', 'CUSTOMER', ['customerName', 'orderNumber', 'amount']),
+  ev('PAYMENT_REFUNDED', 'CUSTOMER', ['customerName', 'orderNumber', 'amount']),
   ev('CASH_REQUEST_DECIDED', 'CUSTOMER', ['customerName', 'orderNumber', 'status']),
   ev('COUPON_ASSIGNED', 'CUSTOMER', ['customerName', 'couponCode', 'expiryDate']),
   ev('COUPON_EXPIRING', 'CUSTOMER', ['customerName', 'couponCode', 'expiryDate']),

@@ -76,6 +76,7 @@ export function createPaymentService({
   webhookSecret = null,
   inventory,
   onPaid = null,
+  onRefunded = null,
 }) {
   const payments = db.collection(PAYMENTS);
   const refunds = db.collection(REFUNDS);
@@ -549,7 +550,9 @@ export function createPaymentService({
   }
 
   async function finishRefund(refund, remote, { requestId }) {
+    let processed = false;
     await runInTransaction(client, async (session) => {
+      processed = false; // the transaction may be tried again
       const at = clock();
       const r = await refunds.findOne({ _id: refund._id }, { session });
       if (r.status !== 'PENDING') return;
@@ -587,11 +590,14 @@ export function createPaymentService({
       const o = await orders.findOne({ _id: r.orderId }, { session });
       if (!o) return;
       await postRefund(db, session, o, { refundId: r._id, amountPaise: Number(r.amountPaise), at });
+      processed = true;
       // The order's own payment state follows only the money that paid for it, not a second payment made by mistake.
       const secondPayment = p.refundRequired === true && o.paymentStatus === 'CAPTURED';
       if (!secondPayment && (next === 'REFUNDED' || next === 'PARTIALLY_REFUNDED'))
         await orders.updateOne({ _id: o._id }, { $set: { paymentStatus: next, updatedAt: at }, $inc: { version: 1 } }, { session });
     });
+    // told only once the refund is on record; a notice that fails does not touch it
+    if (processed && onRefunded) await Promise.resolve(onRefunded(String(refund._id))).catch(() => {});
   }
 
   async function applyCapture(session, { payment, providerPaymentId, fee, record, requestId }) {

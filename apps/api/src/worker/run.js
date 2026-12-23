@@ -88,6 +88,7 @@ const payments = createPaymentService({
   webhookSecret,
   inventory: createInventoryService({ client, db }),
   onPaid: (orderId) => notifier.order('PAYMENT_CONFIRMED', orderId),
+  onRefunded: (refundId) => notifier.refunded(refundId),
 });
 
 const running = new Set();

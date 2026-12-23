@@ -186,8 +186,10 @@ export function buildApp({
     gateway ?? (rz?.keyId && rz?.keySecret ? createRazorpayGateway({ keyId: rz.keyId, keySecret: rz.keySecret }) : null);
   // The notifier is made further down; a payment is only ever confirmed long after start-up.
   let tellPaid = null;
+  let tellRefunded = null;
   const payments = createPaymentService({
     onPaid: (orderId) => tellPaid?.(orderId),
+    onRefunded: (refundId) => tellRefunded?.(refundId),
     client,
     db,
     clock,
@@ -287,6 +289,7 @@ export function buildApp({
     await invoices.ensureForOrder(orderId).catch((err) => log('warn', { message: 'invoice not issued at payment', name: err?.name }));
     await notifier.order('PAYMENT_CONFIRMED', orderId);
   };
+  tellRefunded = (refundId) => notifier.refunded(refundId);
   const stockExceptions = createStockExceptionReadService({ db });
   const auditRead = createAuditReadService({ db });
   const bankNumbers = createBankNumberService({ client, db, clock });

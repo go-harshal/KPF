@@ -1576,3 +1576,7 @@ PRD 17.5. Android only. Built without any Firebase account: nothing is sent or c
 - Firebase auto-start is off: the phone contacts Google only after an approved customer signs in and allows notifications. Signing out deletes the token.
 - iOS has no push (it needs an Apple key).
 - **Owner to do:** the Privacy Notice must say that message text passes through Google. **Not tried** with a real Firebase project or phone.
+
+## D-0342 (2026-12-23) Customers are told when a refund is made
+
+PRD 17.5 (payment status). A new event, `PAYMENT_REFUNDED`, with the order number and that refund's own amount. Sent once per refund, only after the payment provider records it as processed, on whichever channels the Super Admin has switched on. A failed refund tells the customer nothing. Hindi suggested wording not reviewed.

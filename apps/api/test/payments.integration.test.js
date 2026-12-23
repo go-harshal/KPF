@@ -1676,6 +1676,46 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(cancel.json.data.status, 'CANCELLED');
     });
 
+    test('P1-786 the customer is told of each refund the provider has made, with its own amount, and of none that failed', async () => {
+      const at = new Date();
+      await ctx.db.collection('notificationConfig').updateOne(
+        { _id: 'ROUTING' },
+        {
+          $set: { routes: [{ event: 'PAYMENT_REFUNDED', channels: ['IN_APP'], enabled: true }], version: 2, updatedAt: at },
+          $setOnInsert: { createdAt: at },
+        },
+        { upsert: true },
+      );
+      await ctx.db.collection('notificationTemplates').insertMany(
+        ['en', 'hi'].map((language) => ({
+          key: 'PAYMENT_REFUNDED',
+          channel: 'IN_APP',
+          language,
+          body: '{{orderNumber}} {{amount}}',
+          status: 'PUBLISHED',
+          version: 1,
+          publishedSnapshot: { subject: null, body: '{{orderNumber}} {{amount}}', version: 1, publishedAt: at },
+          createdAt: at,
+          updatedAt: at,
+        })),
+      );
+      const { order, payment } = await paid();
+      const told = () => ctx.db.collection('notifications').find({ event: 'PAYMENT_REFUNDED' }).sort({ _id: 1 }).toArray();
+      refundMode = 'failed';
+      assert.equal((await refund(payment.id, 500)).status, 201);
+      refundMode = 'processed';
+      assert.deepEqual(await told(), []);
+      assert.equal((await refund(payment.id, 8500)).status, 201);
+      assert.equal((await refund(payment.id, 1000)).status, 201);
+      const number = (await orderNow(order.id)).orderNumber;
+      assert.deepEqual(
+        (await told()).map((n) => n.body.en),
+        [`${number} ₹85.00`, `${number} ₹10.00`],
+      );
+      await ctx.db.collection('notificationConfig').deleteOne({ _id: 'ROUTING' });
+      await ctx.db.collection('notificationTemplates').deleteMany({ key: 'PAYMENT_REFUNDED' });
+    });
+
     test('money sent back after collection does not stop the order being closed', async () => {
       const { order, payment } = await paid();
       const step = async (path, body = {}) => {

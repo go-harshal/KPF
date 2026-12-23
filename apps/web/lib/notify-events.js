@@ -14,6 +14,7 @@ export const NOTIFY_EVENTS = [
   { key: 'ORDER_CANCELLED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber'] },
   { key: 'ORDER_STATUS_CHANGED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber', 'status'] },
   { key: 'PAYMENT_CONFIRMED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber', 'amount'] },
+  { key: 'PAYMENT_REFUNDED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber', 'amount'] },
   { key: 'CASH_REQUEST_DECIDED', audience: 'CUSTOMER', placeholders: ['customerName', 'orderNumber', 'status'] },
   { key: 'COUPON_ASSIGNED', audience: 'CUSTOMER', placeholders: ['customerName', 'couponCode', 'expiryDate'] },
   { key: 'COUPON_EXPIRING', audience: 'CUSTOMER', placeholders: ['customerName', 'couponCode', 'expiryDate'] },

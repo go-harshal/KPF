@@ -389,6 +389,23 @@ export function createInAppNotifier({ db, clock = () => new Date(), log = () => 
       });
     },
 
+    /** A refund the provider has made. Keyed by the refund, so each one is told once; the amount is the refund's own. */
+    async refunded(refundId) {
+      const _id = oid(refundId);
+      const r = _id ? await db.collection('refunds').findOne({ _id }, { projection: { orderId: 1, amountPaise: 1, status: 1 } }) : null;
+      if (r?.status !== 'PROCESSED') return { written: false, reason: 'NOT_FOUND' };
+      const o = await db.collection('orders').findOne({ _id: r.orderId }, { projection: { customerUserId: 1, orderNumber: 1 } });
+      if (!o) return { written: false, reason: 'NOT_FOUND' };
+      return deliver({
+        event: 'PAYMENT_REFUNDED',
+        customerUserId: o.customerUserId,
+        link: LINK.order(String(o._id)),
+        subjectId: String(r._id),
+        version: 1,
+        details: () => ({ orderNumber: o.orderNumber, amount: rupees(r.amountPaise) }),
+      });
+    },
+
     /** `statusKey` names the words for {{status}} (see STATUS_WORDS); defaults to the order's own status. */
     async order(event, id, { version, statusKey, statusText } = {}) {
       const _id = oid(id);

@@ -835,3 +835,4 @@ P1-782,D-0341,Notifications,"The server signs its request to Google, sends queue
 P1-783,D-0341,Notifications,A push is queued only when the event and provider are switched on and wording is published,passed in GitHub Actions run 51304155859,integration,PASS,apps/api/test/in-app-notifier.integration.test.js
 P1-784,D-0341,Mobile,The app registers for push only with a Firebase file and permission and does nothing otherwise,passed in GitHub Actions run 51304155859,unit,PASS,apps/mobile/__tests__/push.test.js
 P1-785,D-0341,Mobile,A tapped message opens what it is about and signing out drops the token,passed in GitHub Actions run 51304155859,unit,PASS,apps/mobile/__tests__/push.test.js
+P1-786,D-0342,Notifications,"The customer is told of each processed refund with its own amount, and of none that failed",waiting for its build run,integration,NOT RUN,apps/api/test/payments.integration.test.js
