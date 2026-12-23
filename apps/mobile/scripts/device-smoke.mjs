@@ -11,7 +11,13 @@ if (!apk || !out) throw new Error('usage: device-smoke.mjs <apk> <screenshot fol
 mkdirSync(out, { recursive: true });
 
 // a command that hangs (a start that never finishes) has to end as a failure that prints the device log, not as the CI step's time limit
-const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
+const adb = (...args) => {
+  try {
+    return execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
+  } catch (error) {
+    throw new Error(`adb ${args.join(' ')}: ${error.message}`, { cause: error });
+  }
+};
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const alive = () => {
   try {
@@ -61,6 +67,20 @@ async function back() {
 
 const open = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 
+/**
+ * Back to a first start. Clearing the data is the emulator's own work, not the app's, and it has been seen to hang there
+ * (run 51309701157): it gets a second try, and the log says so.
+ */
+function clearData() {
+  adb('shell', 'am', 'force-stop', APP);
+  try {
+    adb('shell', 'pm', 'clear', APP);
+  } catch (error) {
+    console.log(`clearing the app's data did not finish, trying once more: ${error.message}`);
+    adb('shell', 'pm', 'clear', APP);
+  }
+}
+
 async function journey() {
   adb('install', '-r', apk);
   adb('logcat', '-G', '16M'); // room for the whole run, so that a crash report is not pushed out
@@ -100,7 +120,7 @@ async function journey() {
   // A first start is where an app most often dies, and one that dies only now and then would pass a single try.
   for (let start = 1; start <= FRESH_STARTS; start += 1) {
     const began = Date.now();
-    adb('shell', 'pm', 'clear', APP);
+    clearData();
     open();
     await find('welcome-sign-in');
     console.log(`start ${start} of ${FRESH_STARTS}: ${Math.round((Date.now() - began) / 1000)} s`);
