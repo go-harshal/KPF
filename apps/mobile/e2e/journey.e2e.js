@@ -54,8 +54,12 @@ async function until(renderer, what, check) {
 }
 const shown = (renderer, id) => until(renderer, id, () => byTestId(renderer, id).length > 0);
 
+// A button still greyed out ignores the tap, as it would a finger: wait until it can be pressed.
 async function press(renderer, id) {
-  await shown(renderer, id);
+  await until(renderer, `${id} to be pressable`, () => {
+    const [box] = pressable(renderer, p => p.testID === id);
+    return box && !box.props.disabled;
+  });
   const [node] = pressable(renderer, p => p.testID === id);
   await ReactTestRenderer.act(async () => node.props.onPress());
   await pause(50);
