@@ -1,0 +1,112 @@
+// Installs a release APK on the Android device or emulator that adb sees, opens the first screens, and fails if the app crashes or a
+// screen does not appear. Saves a screenshot of each screen. The server address built into the APK need not exist: the screens tried
+// here are the ones before signing in. Use: node scripts/device-smoke.mjs <apk> <folder for screenshots>
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const APP = 'com.kunalpoultryfarms.customer';
+const [apk, out] = process.argv.slice(2);
+if (!apk || !out) throw new Error('usage: device-smoke.mjs <apk> <screenshot folder>');
+mkdirSync(out, { recursive: true });
+
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024 });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const alive = () => {
+  try {
+    return adb('shell', 'pidof', APP).toString().trim() !== '';
+  } catch {
+    return false; // pidof ends with 1 when there is no such process
+  }
+};
+
+/** The screen as the device describes it to a screen reader. */
+function screen() {
+  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
+  return adb('exec-out', 'cat', '/sdcard/ui.xml').toString();
+}
+
+/** Waits for a part of the screen whose identifier, text or description contains `wanted`, and returns where its middle is. */
+async function find(wanted) {
+  for (let tries = 0; tries < 20; tries += 1) {
+    for (const [node] of screen().matchAll(/<node [^>]*>/g)) {
+      const attribute = (name) => new RegExp(`${name}="([^"]*)"`).exec(node)?.[1] ?? '';
+      if (![attribute('resource-id'), attribute('text'), attribute('content-desc')].some((v) => v.includes(wanted))) continue;
+      const [x1, y1, x2, y2] = attribute('bounds')
+        .match(/\d+/g)
+        .map(Number);
+      return [Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)];
+    }
+    await sleep(1000);
+  }
+  throw new Error(`not on the screen: ${wanted}`);
+}
+
+const shot = (name) => writeFileSync(`${out}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+async function tap(wanted) {
+  const [x, y] = await find(wanted);
+  adb('shell', 'input', 'tap', String(x), String(y));
+  await sleep(2000);
+}
+async function back() {
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  await sleep(2000);
+}
+
+const open = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
+
+async function journey() {
+  adb('install', '-r', apk);
+  adb('logcat', '-c');
+  open();
+  await find('welcome-sign-in');
+  shot('1-welcome');
+  await tap('welcome-create');
+  await find('profile-name');
+  shot('2-create-account');
+  await back();
+  await tap('welcome-sign-in');
+  await find('login-identifier');
+  shot('3-sign-in');
+  // signing in cannot succeed (there is no server): the app has to say so and stay up
+  await tap('login-identifier');
+  adb('shell', 'input', 'text', 'someone@kpf.test');
+  await tap('login-password');
+  adb('shell', 'input', 'text', 'not-a-real-password');
+  await back(); // closes the keyboard
+  await tap('login-submit');
+  await find('login-error');
+  shot('4-sign-in-no-server');
+  await back();
+  await tap('हिन्दी');
+  await find('welcome-sign-in');
+  shot('5-welcome-hindi');
+  adb('shell', 'cmd', 'uimode', 'night', 'yes');
+  await sleep(3000);
+  await find('welcome-sign-in');
+  shot('6-welcome-hindi-dark');
+  // closed and opened again: the chosen language is still there
+  adb('shell', 'am', 'force-stop', APP);
+  open();
+  await find('साइन');
+  shot('7-reopened');
+}
+
+let failure = null;
+try {
+  await journey();
+  if (!alive()) failure = new Error('the app is no longer running');
+} catch (error) {
+  failure = error;
+  try {
+    shot('failed');
+  } catch {
+    // the device itself is gone
+  }
+}
+const log = adb('logcat', '-d').toString();
+writeFileSync(`${out}/logcat.txt`, log);
+const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|Fatal signal|E ReactNativeJS/.test(line));
+if (crashes.length) console.log(crashes.slice(0, 40).join('\n'));
+if (failure) console.log(String(failure));
+if (failure || crashes.some((line) => /FATAL EXCEPTION|Fatal signal/.test(line))) process.exit(1);
+console.log('the app installed, opened and showed every screen tried');

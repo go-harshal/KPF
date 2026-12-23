@@ -112,7 +112,7 @@ jobs:
       - run: node apps/api/scripts/check-scanner.js
   android:
     # Builds a signed release exactly as app-release.yml does, but with a throwaway key made here and an address that does not
-    # exist, so the output is of no use to anyone and is not kept.
+    # exist, so the output is of no use to anyone and is not kept. It is then opened on an emulator; only the screenshots are kept.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -146,6 +146,36 @@ jobs:
           "$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep 'CN=ci-throwaway'
           test -s android/app/build/outputs/bundle/release/app-release.aab
           git diff --exit-code src/release-config.json
+      # the same APK on an Android 14 emulator (PRD 23.3): it must install, open and get through the screens before sign-in
+      - name: Start an Android emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;google_apis;x86_64'
+          "$sdk/sdkmanager" "$image" emulator platform-tools > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n kpf -k "$image" -d pixel_5
+          nohup "$ANDROID_HOME/emulator/emulator" -avd kpf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for _ in $(seq 1 90); do
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && exit 0
+            sleep 5
+          done
+          tail -40 "$RUNNER_TEMP/emulator.log"
+          exit 1
+      - name: Open the app on it
+        working-directory: apps/mobile
+        run: node scripts/device-smoke.mjs android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 14
   e2e:
     # The whole system on a throwaway database: first set-up, catalogue, price, stock, sign-up, approval and an order, driving the
     # real portal in Chrome and the real customer-app screens (tools/e2e/README.md). Test data only.
