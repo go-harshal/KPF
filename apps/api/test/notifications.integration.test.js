@@ -213,7 +213,7 @@ describe('notification inbox on a real replica set', { skip: URI ? false : 'MONG
     const b = await customer({ types: ['TRADER'], address: false });
     const ids = [];
     for (let i = 0; i < 5; i++)
-      ids.push(await mine(a, { title: bi(`n${i}`), ...(i === 4 ? { body: bi('Details'), actionUrl: '/orders/1' } : {}) }, 50 - i));
+      ids.push(await mine(a, { title: bi(`n${i}`), ...(i === 4 ? { body: bi('Details'), actionUrl: 'app:/orders/1' } : {}) }, 50 - i));
     await mine(b, { title: bi('not yours') });
     const all = await list(a, '?limit=100');
     assert.equal(all.status, 200, JSON.stringify(all.json));
@@ -228,7 +228,7 @@ describe('notification inbox on a real replica set', { skip: URI ? false : 'MONG
       channel: 'IN_APP',
       read: false,
       createdAt: all.json.items[0].createdAt,
-      actionUrl: '/orders/1',
+      actionUrl: 'app:/orders/1',
     });
     assert.equal(all.json.nextCursor, null);
     const first = await list(a, '?limit=2');

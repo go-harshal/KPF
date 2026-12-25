@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --import ./test/helpers/check-every-response.mjs --test \"test/*.test.js\"",
     "db:ensure": "node scripts/ensure-collections.js",
     "worker": "node src/worker/run.js",
     "bootstrap:claim": "node scripts/create-bootstrap-claim.js",

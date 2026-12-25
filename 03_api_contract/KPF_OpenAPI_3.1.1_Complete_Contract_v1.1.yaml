@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.112
+  version: 1.1.0-draft.113
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.112:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.113:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Production. A staging or local server overrides the apiHost variable.
@@ -3387,7 +3387,7 @@ paths:
         GENERAL_MANAGER: ALL
         ASSISTANT_MANAGER: ALL
     post:
-      tags: &a41
+      tags: &a42
         - Geography administration
       operationId: post_admin_geo_nodes
       summary: Create geo node
@@ -7234,41 +7234,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OrderResourceEnvelope"
-        "400": &a43
+        "400": &a44
           $ref: "#/components/responses/BadRequest"
-        "401": &a44
+        "401": &a45
           $ref: "#/components/responses/Unauthorized"
-        "403": &a45
+        "403": &a46
           $ref: "#/components/responses/Forbidden"
-        "404": &a46
+        "404": &a47
           $ref: "#/components/responses/NotFound"
-        "409": &a47
+        "409": &a48
           $ref: "#/components/responses/Conflict"
-        "410": &a48
+        "410": &a49
           $ref: "#/components/responses/Gone"
-        "412": &a49
+        "412": &a50
           description: Precondition failed; `If-Match` version does not match current record.
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
-        "413": &a50
+        "413": &a51
           $ref: "#/components/responses/PayloadTooLarge"
-        "415": &a51
+        "415": &a52
           $ref: "#/components/responses/UnsupportedMediaType"
-        "422": &a52
+        "422": &a53
           $ref: "#/components/responses/ValidationError"
-        "423": &a53
+        "423": &a54
           $ref: "#/components/responses/Locked"
-        "428": &a54
+        "428": &a55
           $ref: "#/components/responses/PreconditionRequired"
-        "429": &a55
+        "429": &a56
           $ref: "#/components/responses/RateLimited"
-        "500": &a56
+        "500": &a57
           $ref: "#/components/responses/InternalError"
-        "502": &a57
+        "502": &a58
           $ref: "#/components/responses/UpstreamError"
-        "503": &a58
+        "503": &a59
           $ref: "#/components/responses/ServiceUnavailable"
       security:
         - adminSession: []
@@ -8248,7 +8248,7 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412": &a6
           description: Precondition failed; `If-Match` version does not match current record.
-          content:
+          content: &a16
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
@@ -10115,7 +10115,7 @@ paths:
         MARKETING: MARKETING_SCOPE
   /admin/dashboard:
     get:
-      tags: &a16
+      tags: &a17
         - Dashboard
       operationId: get_admin_dashboard
       summary: Aggregated dashboard data for current role
@@ -10127,37 +10127,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardResourceEnvelope"
-        "400": &a17
+        "400": &a18
           $ref: "#/components/responses/BadRequest"
-        "401": &a18
+        "401": &a19
           $ref: "#/components/responses/Unauthorized"
-        "403": &a19
+        "403": &a20
           $ref: "#/components/responses/Forbidden"
-        "404": &a20
+        "404": &a21
           $ref: "#/components/responses/NotFound"
-        "409": &a21
+        "409": &a22
           $ref: "#/components/responses/Conflict"
-        "410": &a22
+        "410": &a23
           $ref: "#/components/responses/Gone"
-        "413": &a23
+        "413": &a24
           $ref: "#/components/responses/PayloadTooLarge"
-        "415": &a24
+        "415": &a25
           $ref: "#/components/responses/UnsupportedMediaType"
-        "422": &a25
+        "422": &a26
           $ref: "#/components/responses/ValidationError"
-        "423": &a26
+        "423": &a27
           $ref: "#/components/responses/Locked"
-        "428": &a27
+        "428": &a28
           $ref: "#/components/responses/PreconditionRequired"
-        "429": &a28
+        "429": &a29
           $ref: "#/components/responses/RateLimited"
-        "500": &a29
+        "500": &a30
           $ref: "#/components/responses/InternalError"
-        "502": &a30
+        "502": &a31
           $ref: "#/components/responses/UpstreamError"
-        "503": &a31
+        "503": &a32
           $ref: "#/components/responses/ServiceUnavailable"
-      security: &a32
+      security: &a33
         - adminSession: []
       parameters:
         - name: range
@@ -10378,7 +10378,7 @@ paths:
         SUPER_ADMIN: ALL
   /admin/exports/{id}:
     get:
-      tags: &a33
+      tags: &a34
         - Exports
       operationId: get_admin_exports_id
       summary: Check job / fetch short-lived file
@@ -10423,7 +10423,7 @@ paths:
       security:
         - adminSession: []
       parameters:
-        - &a34
+        - &a35
           name: id
           in: path
           required: true
@@ -18300,6 +18300,9 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412":
+          description: The record changed since it was read.
+          content: *a16
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -18448,7 +18451,7 @@ paths:
         SUPER_ADMIN: ALL
   /contact:
     get:
-      tags: &a39
+      tags: &a40
         - Catalogue
       operationId: get_contact
       summary: Read the business contact channel
@@ -18820,7 +18823,7 @@ paths:
         GENERAL_MANAGER: ALL
   /admin/customers/{id}/deactivate:
     post:
-      tags: &a35
+      tags: &a36
         - Administration
       operationId: post_admin_customers_id_deactivate
       summary: Deactivate a customer account
@@ -19396,7 +19399,7 @@ paths:
         - ASSISTANT_MANAGER
   /admin/dashboard/trend:
     get:
-      tags: *a16
+      tags: *a17
       operationId: get_admin_dashboard_trend
       summary: Daily orders and sales for the dashboard chart
       description: One point per day (India time) for the same date range choices as the dashboard. Orders are counted by the day they were placed; cancelled and rejected orders are left out, as in the sales reports. Values are orders and net sales in whole paise (GST included). Marketing sees only orders in its own scope.
@@ -19436,22 +19439,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardTrendResourceEnvelope"
-        "400": *a17
-        "401": *a18
-        "403": *a19
-        "404": *a20
-        "409": *a21
-        "410": *a22
-        "413": *a23
-        "415": *a24
-        "422": *a25
-        "423": *a26
-        "428": *a27
-        "429": *a28
-        "500": *a29
-        "502": *a30
-        "503": *a31
-      security: *a32
+        "400": *a18
+        "401": *a19
+        "403": *a20
+        "404": *a21
+        "409": *a22
+        "410": *a23
+        "413": *a24
+        "415": *a25
+        "422": *a26
+        "423": *a27
+        "428": *a28
+        "429": *a29
+        "500": *a30
+        "502": *a31
+        "503": *a32
+      security: *a33
       x-permission-action: trend:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -19469,7 +19472,7 @@ paths:
         - MARKETING
   /admin/dashboard/action-queue:
     get:
-      tags: *a16
+      tags: *a17
       operationId: get_admin_dashboard_action_queue
       summary: Work waiting for a decision
       description: "Counts of work waiting right now, whatever the date: orders waiting for approval (Marketing: its own scope only); for staff other than Marketing also customers waiting for approval, open tickets and payments needing review (money received for an order that can no longer be paid, so a refund is due, or a disputed payment). Super Admin and General Manager also get low-stock items once a low-stock threshold is saved: stock lines at or below it."
@@ -19481,22 +19484,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActionQueueResourceEnvelope"
-        "400": *a17
-        "401": *a18
-        "403": *a19
-        "404": *a20
-        "409": *a21
-        "410": *a22
-        "413": *a23
-        "415": *a24
-        "422": *a25
-        "423": *a26
-        "428": *a27
-        "429": *a28
-        "500": *a29
-        "502": *a30
-        "503": *a31
-      security: *a32
+        "400": *a18
+        "401": *a19
+        "403": *a20
+        "404": *a21
+        "409": *a22
+        "410": *a23
+        "413": *a24
+        "415": *a25
+        "422": *a26
+        "423": *a27
+        "428": *a28
+        "429": *a29
+        "500": *a30
+        "502": *a31
+        "503": *a32
+      security: *a33
       x-permission-action: action_queue:list
       x-record-scope: role-policy
       x-authz-kind: management
@@ -19514,12 +19517,12 @@ paths:
         - MARKETING
   /admin/exports/{id}/download:
     get:
-      tags: *a33
+      tags: *a34
       operationId: get_admin_exports_id_download
       summary: Download an export file
       description: The Excel file of a READY export, only for the person who asked. 404 when the job is not theirs or not ready; 410 EXPORT_EXPIRED after the 15 minutes. Sent with Cache-Control no-store and as an attachment. Downloads are audited.
       parameters:
-        - *a34
+        - *a35
       responses:
         "200":
           description: The Excel file.
@@ -19581,6 +19584,9 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "412":
+          description: The order changed since it was read.
+          content: *a16
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -19835,7 +19841,7 @@ paths:
         ASSISTANT_MANAGER: ALL
   /admin/customers/{id}/delete:
     post:
-      tags: *a35
+      tags: *a36
       operationId: post_admin_customers_id_delete
       summary: Delete a customer account permanently
       description: Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use (409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and the audit log stay. Super Admin only.
@@ -20768,7 +20774,7 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a1
       parameters:
-        - &a36
+        - &a37
           $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -20895,7 +20901,7 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a36
+        - *a37
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
         required: true
@@ -20956,7 +20962,7 @@ paths:
           $ref: "#/components/responses/InternalError"
       security: *a9
       parameters:
-        - &a37
+        - &a38
           name: limit
           in: query
           required: false
@@ -20964,7 +20970,7 @@ paths:
             type: integer
             minimum: 1
             maximum: 100
-        - &a38
+        - &a39
           name: cursor
           in: query
           required: false
@@ -21014,8 +21020,8 @@ paths:
           schema:
             type: string
             minLength: 1
-        - *a37
         - *a38
+        - *a39
       x-permission-action: ledgers:view
       x-authz-kind: management
       x-authz-function: ledgers
@@ -21033,7 +21039,7 @@ paths:
       x-record-scope: role-policy
   /brand/logo:
     get:
-      tags: *a39
+      tags: *a40
       operationId: get_brand_logo
       summary: Read the business logo
       description: "Public. The picture itself (JPEG, PNG or WebP) that the Super Admin chose as the logo (setting BRAND_LOGO), or 404 when none is set. GET /contact answers logo.id, which callers add as ?v= so that a new logo is fetched at once. Limit: 600 requests per minute per address."
@@ -21050,12 +21056,12 @@ paths:
               schema:
                 type: string
           content:
-            image/jpeg: &a40
+            image/jpeg: &a41
               schema:
                 type: string
                 format: binary
-            image/png: *a40
-            image/webp: *a40
+            image/png: *a41
+            image/webp: *a41
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -21077,7 +21083,7 @@ paths:
         - handoff
   /admin/geo/nodes/{id}/remove:
     post:
-      tags: *a41
+      tags: *a42
       operationId: post_admin_geo_nodes_id_remove
       summary: Remove a place that was never used
       description: "Removes a State, District, Taluka, Village/City or PIN code entered by mistake, so it can be added again under the right parent. The place must be switched off (409 GEO_PLACE_STILL_ACTIVE) and nothing may ever have used it: no place below it, customer, order, price, product, assignment, advertisement or coupon (409 GEO_PLACE_IN_USE, the uses are listed). Super Admin only."
@@ -21159,7 +21165,7 @@ paths:
         SUPER_ADMIN: ALL
   /admin/orders/{id}/invoice:
     get:
-      tags: &a42
+      tags: &a43
         - Invoices
       operationId: get_admin_orders_id_invoice
       summary: Invoice PDF of a paid order (staff)
@@ -21235,7 +21241,7 @@ paths:
         - ASSISTANT_MANAGER
         - MARKETING
     post:
-      tags: *a42
+      tags: *a43
       operationId: post_admin_orders_id_invoice
       summary: Issue the invoice for an order about to be paid in cash
       description: Marketing (own customers) and Super Admin. Issues the invoice of an approved, unpaid order so that cash can be collected against it (PRD 13.3); asking again returns the same invoice. The order can then no longer be changed; cancelling it cancels the invoice. 409 ORDER_NOT_PAYABLE; 409 INVOICE_NOT_READY with the reasons while the company details or a product code are missing.
@@ -21258,22 +21264,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceResourceEnvelope"
-        "400": *a43
-        "401": *a44
-        "403": *a45
-        "404": *a46
-        "409": *a47
-        "410": *a48
-        "412": *a49
-        "413": *a50
-        "415": *a51
-        "422": *a52
-        "423": *a53
-        "428": *a54
-        "429": *a55
-        "500": *a56
-        "502": *a57
-        "503": *a58
+        "400": *a44
+        "401": *a45
+        "403": *a46
+        "404": *a47
+        "409": *a48
+        "410": *a49
+        "412": *a50
+        "413": *a51
+        "415": *a52
+        "422": *a53
+        "423": *a54
+        "428": *a55
+        "429": *a56
+        "500": *a57
+        "502": *a58
+        "503": *a59
       x-authz-kind: management
       x-authz-function: cashCollection
       x-authz-level: create
@@ -22305,7 +22311,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a62
+        category: &a63
           type: string
           enum:
             - ADJUSTMENT
@@ -22450,7 +22456,7 @@ components:
         acceptedTermsVersion:
           type: string
         requestedDate:
-          type: &a59
+          type: &a60
             - string
             - "null"
           format: date
@@ -23009,7 +23015,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a61
+          enum: &a62
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23268,7 +23274,7 @@ components:
           type: string
           maxLength: 500
         requestedDate:
-          type: *a59
+          type: *a60
           format: date
           description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date. Left out keeps it; null removes it.
       additionalProperties: false
@@ -23383,16 +23389,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a82
+        challengeId: &a83
           type: string
-        methods: &a83
+        methods: &a84
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a84
+        expiresAt: &a85
           type: string
           format: date-time
       additionalProperties: false
@@ -24393,6 +24399,9 @@ components:
         checkoutKeyId:
           type: string
           description: The provider's public key id for its checkout. Sent only to the paying customer while the payment can still be made.
+        version:
+          type: integer
+          description: Sent back as expectedVersion when staff ask the gateway again.
       additionalProperties: false
     CashCollectionResource:
       type: object
@@ -24605,25 +24614,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a74
+        entries: &a75
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a75
+        openingBalancePaise: &a76
           type: integer
-        debitTotalPaise: &a76
+        debitTotalPaise: &a77
           type: integer
-        creditTotalPaise: &a77
+        creditTotalPaise: &a78
           type: integer
-        closingBalancePaise: &a78
+        closingBalancePaise: &a79
           type: integer
-        from: &a79
+        from: &a80
           type: string
           format: date
-        to: &a80
+        to: &a81
           type: string
           format: date
-        nextCursor: &a81
+        nextCursor: &a82
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24790,7 +24799,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a66
+        dateRange: &a67
           type: object
           required:
             - range
@@ -25069,11 +25078,11 @@ components:
           required:
             - en
           properties:
-            en: &a60
+            en: &a61
               type: string
               minLength: 1
               maxLength: 60
-            hi: *a60
+            hi: *a61
             customerSees:
               type: boolean
               description: Staff only.
@@ -25107,6 +25116,12 @@ components:
           items:
             type: string
           description: Files added when the ticket was opened.
+        customerName:
+          type: string
+          description: The customer's full name. Sent only to staff (the staff ticket list and detail).
+        customerBusinessName:
+          type: string
+          description: The customer's business name. Sent only to staff (the staff ticket list and detail).
       additionalProperties: false
     NotificationResource:
       type: object
@@ -25137,8 +25152,8 @@ components:
         actionUrl:
           type: string
           maxLength: 300
-          pattern: ^app:/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^app:/(orders|offers|favourites|support)$
-          description: "Where the app goes when the notice is opened: app:/orders/{id}, app:/tickets/{id}, app:/grievances/{id}, or the lists app:/orders, app:/offers, app:/favourites, app:/support. The id is the subject the notice is about and belongs to the recipient. Absent when the notice has no subject. The app follows only these forms."
+          pattern: ^app:/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^app:/(orders|offers|favourites|support)$|^/portal/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$
+          description: "Where the app goes when the notice is opened: app:/orders/{id}, app:/tickets/{id}, app:/grievances/{id}, or the lists app:/orders, app:/offers, app:/favourites, app:/support. The id is the subject the notice is about and belongs to the recipient. Absent when the notice has no subject. The app follows only these forms. Staff notices point into the management portal instead: /portal/orders/{id}, /portal/tickets/{id}, /portal/grievances/{id} or /portal/inventory."
       additionalProperties: false
     AuditEventResource:
       type: object
@@ -25244,7 +25259,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a61
+          enum: *a62
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26796,7 +26811,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a62
+        category: *a63
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27614,8 +27629,8 @@ components:
               - en
               - customerSees
             properties:
-              en: *a60
-              hi: *a60
+              en: *a61
+              hi: *a61
               customerSees:
                 type: boolean
             additionalProperties: false
@@ -28276,7 +28291,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a63
+        routes: &a64
           type: array
           items:
             type: object
@@ -28310,7 +28325,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a63
+        routes: *a64
         expectedVersion:
           type: integer
           minimum: 0
@@ -28789,16 +28804,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a64
+                primary: &a65
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a64
-                onPrimary: *a64
-                focus: *a64
-                accent: *a64
-                accent2: *a64
-                accentStrong: *a64
-                onAccent: *a64
+                primary2: *a65
+                onPrimary: *a65
+                focus: *a65
+                accent: *a65
+                accent2: *a65
+                accentStrong: *a65
+                onAccent: *a65
               additionalProperties: false
             dark:
               type: object
@@ -28812,16 +28827,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a65
+                primary: &a66
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a65
-                onPrimary: *a65
-                focus: *a65
-                accent: *a65
-                accent2: *a65
-                accentStrong: *a65
-                onAccent: *a65
+                primary2: *a66
+                onPrimary: *a66
+                focus: *a66
+                accent: *a66
+                accent2: *a66
+                accentStrong: *a66
+                onAccent: *a66
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -29311,7 +29326,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a66
+        dateRange: *a67
         basis:
           type: string
           const: ORDER_DATE
@@ -29445,20 +29460,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a67
+        opened: &a68
           type: integer
           minimum: 0
-        resolved: *a67
-        openNow: *a67
-        escalatedNow: *a67
-        reopenedNow: *a67
-        awaitingFirstResponse: *a67
-        averageFirstResponseHours: &a68
+        resolved: *a68
+        openNow: *a68
+        escalatedNow: *a68
+        reopenedNow: *a68
+        awaitingFirstResponse: *a68
+        averageFirstResponseHours: &a69
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a68
+        averageResolutionHours: *a69
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29478,7 +29493,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a67
+              count: *a68
         breakdown:
           type: array
           items:
@@ -29506,9 +29521,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a67
-              openNow: *a67
-              resolved: *a67
+              opened: *a68
+              openNow: *a68
+              resolved: *a68
       required:
         - from
         - to
@@ -29565,10 +29580,10 @@ components:
         - area
         - access
       properties:
-        area: &a69
+        area: &a70
           type: string
           maxLength: 40
-        access: &a70
+        access: &a71
           type: string
           enum:
             - VIEW_ONLY
@@ -29601,8 +29616,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a69
-              access: *a70
+              area: *a70
+              access: *a71
               setByRole:
                 type: string
                 enum:
@@ -29737,7 +29752,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a71
+        updatedAt: &a72
           type: string
           format: date-time
         updatedBy:
@@ -29762,7 +29777,7 @@ components:
           type: array
           items:
             type: string
-        at: *a71
+        at: *a72
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29785,7 +29800,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a71
+        publishedAt: *a72
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29938,7 +29953,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a72
+        side: &a73
           type: string
           enum:
             - DEBIT
@@ -29975,8 +29990,8 @@ components:
             - ONLINE_PAYMENT
             - ONLINE_REFUND
             - GATEWAY_FEE
-        side: *a72
-        amountPaise: &a73
+        side: *a73
+        amountPaise: &a74
           type: integer
         currency:
           type: string
@@ -30003,10 +30018,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a73
-        debitTotalPaise: *a73
-        creditTotalPaise: *a73
-        closingBalancePaise: *a73
+        openingBalancePaise: *a74
+        debitTotalPaise: *a74
+        creditTotalPaise: *a74
+        closingBalancePaise: *a74
         from:
           type: string
           format: date
@@ -30068,14 +30083,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a74
-        openingBalancePaise: *a75
-        debitTotalPaise: *a76
-        creditTotalPaise: *a77
-        closingBalancePaise: *a78
-        from: *a79
-        to: *a80
-        nextCursor: *a81
+        entries: *a75
+        openingBalancePaise: *a76
+        debitTotalPaise: *a77
+        creditTotalPaise: *a78
+        closingBalancePaise: *a79
+        from: *a80
+        to: *a81
+        nextCursor: *a82
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -30137,9 +30152,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a82
-        methods: *a83
-        expiresAt: *a84
+        challengeId: *a83
+        methods: *a84
+        expiresAt: *a85
         provisioning:
           type: object
           required:
@@ -30163,9 +30178,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a82
-        methods: *a83
-        expiresAt: *a84
+        challengeId: *a83
+        methods: *a84
+        expiresAt: *a85
         recoveryCodes:
           type: array
           minItems: 10

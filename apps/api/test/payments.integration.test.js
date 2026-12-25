@@ -400,7 +400,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
   async function started(who = cust) {
     const { order, hash } = await payable(who);
     const r = await pay(who, order.id, hash);
-    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.status, 200, JSON.stringify(r.json));
     return { order, hash, payment: r.json.data };
   }
   const know = (payId, providerOrderId, amountPaise, status = 'captured') =>
@@ -421,7 +421,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await pay(cust, placed.json.data.id, 'nothex')).status, 422);
       const key = idem();
       const ok = await pay(cust, placed.json.data.id, q.quoteHash, key);
-      assert.equal(ok.status, 201, JSON.stringify(ok.json));
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
       assert.equal(ok.json.data.status, 'CREATED');
       assert.equal(ok.json.data.amountPaise, 68500);
       assert.equal(ok.json.data.currency, 'INR');
@@ -529,7 +529,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       const ap = await approve(T(), placed.json.data);
       assert.equal(ap.json.data.status, 'PAYMENT_PENDING');
       const r = await pay(cust, ap.json.data.id, quote.quoteHash);
-      assert.equal(r.status, 201, JSON.stringify(r.json));
+      assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.data.amountPaise, 63500, 'the customer pays the discounted total');
       const redemptions = () =>
         ctx.db
@@ -604,7 +604,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await paymentsCol().findOne({ _id: new ObjectId(payment.id) })).status, 'FAILED');
       assert.equal((await orderNow(order.id)).status, 'PAYMENT_PENDING');
       const retry = await pay(cust, order.id, hash);
-      assert.equal(retry.status, 201);
+      assert.equal(retry.status, 200);
       assert.notEqual(retry.json.data.id, payment.id);
     });
 
@@ -797,7 +797,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
     test('reprice: nothing changes without a price change; a new price waits for the customer, cancels the open payment, then is paid at the new hash', async () => {
       const { order, hash } = await payable();
       const open = await pay(cust, order.id, hash);
-      assert.equal(open.status, 201);
+      assert.equal(open.status, 200);
       assert.equal((await step(T(), 'reprice', order, { expectedVersion: order.version, reason: 'Check' })).status, 409, 'same price');
       assert.equal(
         (await step(as('ASSISTANT_MANAGER'), 'reprice', order, { expectedVersion: order.version, reason: 'Check' })).status,
@@ -820,7 +820,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         assert.equal(acc.json.data.totalPaise, 69500);
         assert.equal(acc.json.data.status, 'PAYMENT_PENDING');
         const np = await pay(cust, order.id, r.json.data.pendingPrice.quoteHash);
-        assert.equal(np.status, 201);
+        assert.equal(np.status, 200);
         assert.equal(np.json.data.amountPaise, 69500);
       } finally {
         await setEggPrice(600);
@@ -1651,7 +1651,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await refund(payment.id, 68501)).json.code, 'REFUND_TOO_LARGE');
       const key = idem();
       const part = await refund(payment.id, 8500, key);
-      assert.equal(part.status, 201, JSON.stringify(part.json));
+      assert.equal(part.status, 200, JSON.stringify(part.json));
       assert.equal(part.json.data.status, 'PROCESSED');
       const calls = refundCalls;
       assert.equal((await refund(payment.id, 8500, key)).json.data.id, part.json.data.id);
@@ -1659,7 +1659,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await payRow(payment.id)).status, 'PARTIALLY_REFUNDED');
       assert.equal((await orderNow(order.id)).paymentStatus, 'PARTIALLY_REFUNDED');
       assert.equal((await refund(payment.id, 60001)).json.code, 'REFUND_TOO_LARGE');
-      assert.equal((await refund(payment.id, 60000)).status, 201);
+      assert.equal((await refund(payment.id, 60000)).status, 200);
       assert.equal((await payRow(payment.id)).status, 'REFUNDED');
       assert.equal((await refund(payment.id, 100)).json.code, 'PAYMENT_NOT_REFUNDABLE');
       const backs = (await entries(order.id)).filter((e) => e.entryType === 'REFUND');
@@ -1702,7 +1702,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal(afterPay.account.balancePaise - before.account.balancePaise, 68500 - 118);
       const fee = afterPay.lines.find((e) => e.entryType === 'GATEWAY_FEE' && e.description === payId);
       assert.deepEqual([fee.side, fee.amountPaise], ['CREDIT', 118]);
-      assert.equal((await refund(payment.id, 8500)).status, 201);
+      assert.equal((await refund(payment.id, 8500)).status, 200);
       const out = await call('POST', `/admin/books/${before.account.id}/entries`, {
         token: T(),
         headers: idem(),
@@ -1747,11 +1747,11 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       const { order, payment } = await paid();
       const told = () => ctx.db.collection('notifications').find({ event: 'PAYMENT_REFUNDED' }).sort({ _id: 1 }).toArray();
       refundMode = 'failed';
-      assert.equal((await refund(payment.id, 500)).status, 201);
+      assert.equal((await refund(payment.id, 500)).status, 200);
       refundMode = 'processed';
       assert.deepEqual(await told(), []);
-      assert.equal((await refund(payment.id, 8500)).status, 201);
-      assert.equal((await refund(payment.id, 1000)).status, 201);
+      assert.equal((await refund(payment.id, 8500)).status, 200);
+      assert.equal((await refund(payment.id, 1000)).status, 200);
       const number = (await orderNow(order.id)).orderNumber;
       assert.deepEqual(
         (await told()).map((n) => n.body.en),
@@ -1766,7 +1766,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       const before = await moneyCards();
       const { order, payment } = await paid();
       await paymentsCol().updateOne({ _id: new ObjectId(payment.id) }, { $set: { providerFeePaise: 1618 } });
-      assert.equal((await refund(payment.id, 8500)).status, 201);
+      assert.equal((await refund(payment.id, 8500)).status, 200);
       const waiting = await started();
       const after = await moneyCards();
       const rise = (id) => after[id] - before[id];
@@ -1820,7 +1820,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       };
       assert.equal((await step('ready-for-pickup')).status, 200);
       assert.equal((await step('collected')).status, 200);
-      assert.equal((await refund(payment.id, 68500)).status, 201);
+      assert.equal((await refund(payment.id, 68500)).status, 200);
       const done = await step('complete');
       assert.equal(done.status, 200, JSON.stringify(done.json));
       assert.equal(done.json.data.status, 'COMPLETED');
@@ -1834,7 +1834,7 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
       assert.equal((await payRow(payment.id)).status, 'CAPTURED');
       refundMode = 'down';
       const unknown = await refund(payment.id, 68500);
-      assert.equal(unknown.status, 201);
+      assert.equal(unknown.status, 200);
       assert.equal(unknown.json.data.status, 'PENDING');
       assert.equal((await payRow(payment.id)).status, 'REFUND_PENDING');
       assert.equal((await refund(payment.id, 100)).json.code, 'REFUND_TOO_LARGE', 'the amount is held while unknown');

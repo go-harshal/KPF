@@ -277,7 +277,7 @@ export function createPaymentService({
             session,
             reason,
           );
-          return { status: 201, body: toRefundResource(doc) };
+          return { status: 200, body: toRefundResource(doc) };
         },
         { clock },
       );
@@ -373,7 +373,7 @@ export function createPaymentService({
             { ip, requestId },
             session,
           );
-          return { status: 201, body: toPaymentResource({ _id: insertedId, ...doc }, { keyId: gateway.keyId }) };
+          return { status: 200, body: toPaymentResource({ _id: insertedId, ...doc }, { keyId: gateway.keyId }) };
         },
         { clock },
       );

@@ -13,7 +13,7 @@
     "contract:lint": "spectral lint 03_api_contract/KPF_OpenAPI_3.1.1_Complete_Contract_v1.0.yaml",
     "policy:js-only": "node tools/policy/check-js-only.mjs",
     "policy:test-matrix": "node tools/policy/check-test-matrix.mjs",
-    "test": "node --test \"tools/tests/*.test.mjs\" \"apps/api/test/*.test.js\" \"packages/shared/test/*.test.js\" \"apps/web/test/*.test.js\"",
+    "test": "node --import ./apps/api/test/helpers/check-every-response.mjs --test \"tools/tests/*.test.mjs\" \"apps/api/test/*.test.js\" \"packages/shared/test/*.test.js\" \"apps/web/test/*.test.js\"",
     "verify": "npm run contract:check && npm run contract:check:v1.1 && npm run authz:review:check && npm run policy:js-only && npm run policy:test-matrix && npm run design:check",
     "contract:check:v1.1": "node tools/contract/check.mjs --v=1.1",
     "authz:review": "node tools/authz/generate-review.mjs --write",

@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.112';
+d.info.version = '1.1.0-draft.113';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -5136,6 +5136,25 @@ d.info.description = d.info.description.replace(
 d.servers[0].description = 'Production. A staging or local server overrides the apiHost variable.';
 d.servers[0].variables.apiHost = { default: 'kunalpoultryfarms.in', description: 'The host that serves /api/v1.' };
 note('N103 draft.112: the server host is kunalpoultryfarms.in instead of the reserved placeholder (D-0349)');
+// ---------------------------------------------------------------- draft.113: what the server already sends (D-0350)
+// Found by checking every response of the API test suite against this contract.
+{
+  const link = d.components.schemas.NotificationResource.properties.actionUrl;
+  link.pattern += '|^/portal/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$';
+  link.description += ' Staff notices point into the management portal instead: /portal/orders/{id}, /portal/tickets/{id}, /portal/grievances/{id} or /portal/inventory.';
+  d.components.schemas.PaymentResource.properties.version = {
+    type: 'integer',
+    description: 'Sent back as expectedVersion when staff ask the gateway again.',
+  };
+  Object.assign(d.components.schemas.TicketResource.properties, {
+    customerName: { type: 'string', description: "The customer's full name. Sent only to staff (the staff ticket list and detail)." },
+    customerBusinessName: { type: 'string', description: "The customer's business name. Sent only to staff (the staff ticket list and detail)." },
+  });
+  const stale = d.paths['/admin/cash-collections/{id}/reject'].post.responses['412'];
+  d.paths['/admin/inventory/location'].put.responses['412'] = { ...stale, description: 'The record changed since it was read.' };
+  d.paths['/admin/orders/{id}/collection-date'].put.responses['412'] = { ...stale, description: 'The order changed since it was read.' };
+}
+note('N104 draft.113: staff notice links, PaymentResource.version, staff names on tickets, two 412 answers (D-0350)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5153,7 +5172,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.112:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.113:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

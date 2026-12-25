@@ -6,7 +6,10 @@ import { healthRouter } from './routes/health.js';
 import { buildOperationRouter } from './http/operation-router.js';
 
 // responseCheck is a test aid (see http/response-conformance.js): a middleware that compares every response with the contract.
-// It is only ever passed in by a test; nothing in the environment or config switches it on.
+// It is only ever passed in by a test, or set on testHooks by test code loaded before the tests; nothing in the environment or
+// config switches it on.
+export const testHooks = { responseCheck: null };
+
 export function createApp({ version = '0.0.0', log = () => {}, operations, trustProxyHops = 0, responseCheck } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -14,6 +17,7 @@ export function createApp({ version = '0.0.0', log = () => {}, operations, trust
   app.set('trust proxy', trustProxyHops);
   app.use(requestId);
   app.use(accessLog(log));
+  if (testHooks.responseCheck) app.use(testHooks.responseCheck);
   if (responseCheck) app.use(responseCheck);
   app.use((req, res, next) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
