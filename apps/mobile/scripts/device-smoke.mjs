@@ -170,6 +170,9 @@ if (failure || crashes.length) console.log(report.slice(0, 80).join('\n'));
 // what the system itself said about the app: not answering, died, or restarted
 const system = log.split('\n').filter((line) => /ANR in|am_anr|am_crash|has died|Force finishing|Timeout executing|Slow (dispatch|delivery)/.test(line) && line.includes(APP));
 if (failure || crashes.length) console.log(system.slice(-40).join('\n'));
+// A screen that never appeared can leave no crash at all (run 51773496656: the fourth fresh start showed the home screen), so
+// what the system did with the app last is printed too.
+if (failure) console.log(log.split('\n').filter((line) => line.includes(APP)).slice(-60).join('\n'));
 if (failure) console.log(String(failure));
 if (failure || crashes.some((line) => /FATAL EXCEPTION|Fatal signal/.test(line))) process.exit(1);
 console.log('the app installed, opened and showed every screen tried');
