@@ -5141,14 +5141,18 @@ note('N103 draft.112: the server host is kunalpoultryfarms.in instead of the res
 {
   const link = d.components.schemas.NotificationResource.properties.actionUrl;
   link.pattern += '|^/portal/(orders|tickets|grievances)/[A-Za-z0-9_-]{1,64}$|^/portal/inventory$';
-  link.description += ' Staff notices point into the management portal instead: /portal/orders/{id}, /portal/tickets/{id}, /portal/grievances/{id} or /portal/inventory.';
+  link.description +=
+    ' Staff notices point into the management portal instead: /portal/orders/{id}, /portal/tickets/{id}, /portal/grievances/{id} or /portal/inventory.';
   d.components.schemas.PaymentResource.properties.version = {
     type: 'integer',
     description: 'Sent back as expectedVersion when staff ask the gateway again.',
   };
   Object.assign(d.components.schemas.TicketResource.properties, {
     customerName: { type: 'string', description: "The customer's full name. Sent only to staff (the staff ticket list and detail)." },
-    customerBusinessName: { type: 'string', description: "The customer's business name. Sent only to staff (the staff ticket list and detail)." },
+    customerBusinessName: {
+      type: 'string',
+      description: "The customer's business name. Sent only to staff (the staff ticket list and detail).",
+    },
   });
   const stale = d.paths['/admin/cash-collections/{id}/reject'].post.responses['412'];
   d.paths['/admin/inventory/location'].put.responses['412'] = { ...stale, description: 'The record changed since it was read.' };
