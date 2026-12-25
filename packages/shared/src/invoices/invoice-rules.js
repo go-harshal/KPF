@@ -66,6 +66,18 @@ export function invoiceNumberOf(prefix, fy, sequence) {
 }
 
 /**
+ * The buyer's State and, when it is the supplier's own State, its code (CGST Rule 46(e), (f)). Only the code the Super Admin typed for
+ * the company is ever printed: no table of other States' codes is assumed.
+ */
+export function recipientState(stateName, supplier) {
+  const name = text(stateName);
+  if (!name) return {};
+  const same = (v) => text(v).replace(/\s+/g, ' ').toLowerCase();
+  const own = same(name) === same(supplier?.stateName) || (supplier?.hi?.stateName && same(name) === same(supplier.hi.stateName));
+  return { stateName: name, ...(own && supplier.stateCode ? { stateCode: supplier.stateCode } : {}) };
+}
+
+/**
  * The lines and totals of an invoice from the order's frozen lines. Prices include GST, so taxable value = what was charged minus the
  * GST inside it. Goods are handed over at the farm, so the supply is within the supplier's state: CGST + SGST (D-0335). An odd paisa
  * goes to SGST so the two always add up to the GST inside the price.

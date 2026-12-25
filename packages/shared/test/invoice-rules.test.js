@@ -73,3 +73,11 @@ test('what the document is called, and what stops it', () => {
   assert.equal(r.invoiceReadiness({ ...on, gstin: '' }, [{ gstRateBps: 0, hsn: null }]).kind, 'INVOICE');
   assert.deepEqual(r.invoiceReadiness(null, [taxed]).problems, ['COMPANY_DETAILS_MISSING']);
 });
+
+test('P1-796 the buyer State is printed, with a code only for the supplier own State', () => {
+  const supplier = { stateName: 'Madhya Pradesh', stateCode: '23', hi: { stateName: 'मध्य प्रदेश' } };
+  assert.deepEqual(r.recipientState('  madhya  pradesh ', supplier), { stateName: 'madhya  pradesh', stateCode: '23' });
+  assert.deepEqual(r.recipientState('मध्य प्रदेश', supplier), { stateName: 'मध्य प्रदेश', stateCode: '23' });
+  assert.deepEqual(r.recipientState('Gujarat', supplier), { stateName: 'Gujarat' });
+  assert.deepEqual(r.recipientState(undefined, supplier), {});
+});

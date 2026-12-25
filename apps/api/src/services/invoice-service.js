@@ -68,7 +68,7 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     return { lines, ...invoiceRules.invoiceReadiness(company, lines) };
   }
 
-  async function recipientOf(session, order) {
+  async function recipientOf(session, order, company) {
     const [person, address] = await Promise.all([
       db.collection(CUSTOMER_PROFILES).findOne({ userId: order.customerUserId }, { session }),
       db.collection(CUSTOMER_ADDRESSES).findOne({ _id: order.addressId }, { session }),
@@ -85,6 +85,7 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
               .join(', ')
           : null,
       gstin: order.buyerGstin ?? null,
+      ...invoiceRules.recipientState(order.billingAddress ? order.billingAddress.state : address?.stateName, company),
     };
   }
 
@@ -127,7 +128,7 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
       customerUserId: order.customerUserId,
       addressId: order.addressId ?? null,
       supplier,
-      recipient: await recipientOf(session, order),
+      recipient: await recipientOf(session, order, company),
       lines,
       totals: invoiceRules.invoiceTotals(lines),
       issuedAt: at,

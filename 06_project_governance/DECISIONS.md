@@ -1634,3 +1634,9 @@ PRD 20.2 requires Android and iOS for the first release.
 - Found and fixed (contract draft.113, N104): staff notice links (`/portal/...`), `PaymentResource.version` and the staff customer names on tickets were sent but not declared; two stale-version 412 answers were not declared.
 - Creating a payment or a refund answered 201; the contract says 200, so the code now answers 200.
 - Not covered: operations and error paths that no test calls.
+
+## D-0351 (2026-12-25) Buyer State and separate CGST and SGST rates on the invoice
+
+- Compared with CGST Rule 46 as published by CBIC (rules copy dated 3 April 2020, so later amendments must be checked by the accountant): the rates of central and State tax are now printed under each amount, and the buyer's State is printed in the buyer block.
+- A State code is printed only when the buyer's State is the company's own (the code the Super Admin typed). No table of other codes is assumed, so an out-of-State billing address prints the State name alone. For an unregistered buyer at 50,000 rupees or more the rule asks for the code too: for the accountant.
+- Invoices already issued are not changed.

@@ -106,6 +106,9 @@ const rupees = (paise) => money.format(paise / 100);
 const day = (date) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }).format(date);
 
+// The central and State rates are each half of the product's GST rate, and Rule 46(l) asks for them as well as the amounts.
+export const halfTax = (paise, gstRateBps) => (gstRateBps > 0 ? `${rupees(paise)}\n@ ${gstRateBps / 200}%` : rupees(paise));
+
 /** A PDF (Buffer) of one stored invoice. `language` is 'en' or 'hi'. */
 export function renderInvoicePdf(invoice, language = 'en') {
   const t = WORDS[language] ?? WORDS.en;
@@ -164,6 +167,7 @@ export function renderInvoicePdf(invoice, language = 'en') {
   y = write(t.billTo, LEFT, y, { width: 440, bold: true });
   y = write([r.name, r.businessName].filter(Boolean).join(' · '), LEFT, y, { width: 440 });
   if (r.address) y = write(r.address, LEFT, y, { width: 440 });
+  if (r.stateName) y = write(`${t.state}: ${r.stateName}${r.stateCode ? ` (${r.stateCode})` : ''}`, LEFT, y, { width: 440 });
   if (r.gstin) y = write(`${t.gstin}: ${r.gstin}`, LEFT, y, { width: 440, bold: true });
   y += 10;
 
@@ -198,8 +202,8 @@ export function renderInvoicePdf(invoice, language = 'en') {
       discount: rupees(l.discountPaise),
       taxable: rupees(l.taxablePaise),
       gst: `${l.gstRateBps / 100}`,
-      cgst: rupees(l.cgstPaise),
-      sgst: rupees(l.sgstPaise),
+      cgst: halfTax(l.cgstPaise, l.gstRateBps),
+      sgst: halfTax(l.sgstPaise, l.gstRateBps),
       total: rupees(l.totalPaise),
     };
     let x = LEFT;
