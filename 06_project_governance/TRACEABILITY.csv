@@ -44,7 +44,7 @@ PRD-10.3,Quantity and price slabs,PRD v2.0 §10.3,,,Built,Explicit slabs.
 PRD-10.4,Per-gram / actual-weight calculation,PRD v2.0 §10.4,,,Built,Actual quantity entry and customer acceptance. No scale hardware.
 PRD-10.5,Cart and unpaid-order repricing,PRD v2.0 §10.5,,,Built,Repricing and acceptance. Payment after acceptance waits for the gateway.
 PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Partial,"Tax code and rate on products, GST-inclusive. Invoices show CGST and SGST (collection is at the farm, D-0335). No IGST. An accountant must check a sample invoice."
-PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Partial,"GST invoices are built (D-0335) and are issued only once the company details are typed in Settings and switched on. Credit notes, signature, UQC codes and e-invoicing are not built. An accountant must check a sample."
+PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Partial,"GST invoices are built (D-0335) and are issued only once the company details are typed in Settings and switched on. Credit notes, signature, UQC codes and e-invoicing are not built. Buyer State and separate CGST/SGST rates are printed (D-0351). An accountant must check a sample."
 PRD-11,Finished-product inventory,PRD v2.0 §11,,,Partial,See the rows below.
 PRD-11.1,Inventory model,PRD v2.0 §11.1,,,Partial,One central location. A further location cannot be added by configuration.
 PRD-11.2,Inventory operations,PRD v2.0 §11.2,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js,P1-676; P1-677,Partial,"Opening balance, receipt, issue, wastage, adjustment, count. No transfer (one location)."
