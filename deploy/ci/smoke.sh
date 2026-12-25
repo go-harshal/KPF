@@ -61,6 +61,18 @@ dc exec -T api node apps/api/scripts/create-bootstrap-claim.js --email owner@kpf
 echo 'bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
 echo 'worker: running'
+# An invoice is drawn inside the production image in both languages: the PDF library and the Noto fonts are there. Made-up content.
+dc exec -T api sh -c 'cd /app/apps/api && node --input-type=module' <<'JS'
+import { renderInvoicePdf } from './src/services/invoice-pdf.js';
+import { invoiceRules } from '@kpf/shared';
+const lines = invoiceRules.invoiceLines([{ productName: { en: 'Example', hi: 'उदाहरण' }, taxCode: '0000', quantity: '1', unitCode: 'KG', unitPricePaise: 100, lineTotalPaise: 100, gstIncludedPaise: 0, gstRateBps: 0 }]);
+const invoice = { kind: 'BILL_OF_SUPPLY', invoiceNumber: 'EX/00-00/000001', orderNumber: 'EXAMPLE', issuedAt: new Date(), supplier: { legalName: 'Example', address: 'Example', stateName: 'Example', stateCode: '00', hi: { legalName: 'उदाहरण' } }, recipient: { name: 'Example' }, lines, totals: invoiceRules.invoiceTotals(lines) };
+for (const language of ['en', 'hi']) {
+  const pdf = await renderInvoicePdf(invoice, language);
+  if (pdf.subarray(0, 5).toString() !== '%PDF-') throw new Error(`no PDF for ${language}`);
+}
+console.log('invoice PDF: drawn in both languages');
+JS
 # The pre-deployment check of the runbook, in the production image. The CI mail server does not exist, so that line must fail.
 dc run --rm --no-deps -T api node apps/api/scripts/preflight.js </dev/null > ci/certs/preflight.log && exit 1
 cat ci/certs/preflight.log
