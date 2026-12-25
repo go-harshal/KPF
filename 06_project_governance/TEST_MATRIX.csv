@@ -846,3 +846,4 @@ P1-793,D-0348,Mobile,The iPhone project carries and lists the four Noto font fil
 P1-794,PRD-20.2,Mobile,"The app builds for a simulated iPhone, starts and shows the first screen",passed in GitHub Actions run 51331470204,device,PASS,apps/mobile/scripts/ios-smoke.sh
 P1-795,D-0350,API contract,Every response received by the API tests matches the v1.1 contract,A test file with a mismatching response fails,contract,NOT RUN,apps/api/test/helpers/check-every-response.mjs
 P1-796,D-0351,Invoices,"The invoice prints the buyer State, with a code only for the company's own State",Name printed; no other State code assumed,unit,NOT RUN,packages/shared/test/invoice-rules.test.js
+P1-797,D-0352,Mobile cart,"A cart with no priced line shows a dash for its totals, not zero rupees",No ₹0.00 is shown,integration,NOT RUN,apps/mobile/__tests__/cart-flow.test.js

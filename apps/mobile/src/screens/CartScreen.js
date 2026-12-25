@@ -129,6 +129,8 @@ export default function CartScreen({ navigation }) {
   const dropCode = c => change({ lines, couponCodes: (cart?.couponCodes ?? []).filter(x => x !== c) });
 
   const block = checkoutBlock(cart);
+  // With no priced line the server's totals are all zero, which is not a price: a dash is shown instead.
+  const total = paise => formatPaise(lines.some(l => Number.isInteger(l.unitPricePaise)) ? paise : null);
   return (
     <Screen>
       <Brand />
@@ -216,10 +218,10 @@ export default function CartScreen({ navigation }) {
           <AppText variant="heading" style={styles.section}>
             {t('cart_summary')}
           </AppText>
-          <MoneyRow testID="cart-subtotal" label={t('cart_subtotal')} value={formatPaise(cart.subtotalPaise)} />
+          <MoneyRow testID="cart-subtotal" label={t('cart_subtotal')} value={total(cart.subtotalPaise)} />
           {cart.discountPaise > 0 ? <MoneyRow testID="cart-discount" label={t('cart_discount')} value={`− ${formatPaise(cart.discountPaise)}`} /> : null}
-          <MoneyRow testID="cart-gst" label={t('cart_gstLine')} value={formatPaise(cart.gstIncludedPaise)} />
-          <MoneyRow testID="cart-total" label={t('cart_total')} value={formatPaise(cart.totalPaise)} strong />
+          <MoneyRow testID="cart-gst" label={t('cart_gstLine')} value={total(cart.gstIncludedPaise)} />
+          <MoneyRow testID="cart-total" label={t('cart_total')} value={total(cart.totalPaise)} strong />
           <AppText variant="small" tone="muted">
             {t('cart_noCharges')}
           </AppText>

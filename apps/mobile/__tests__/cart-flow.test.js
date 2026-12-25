@@ -46,7 +46,8 @@ function shop({ types = ['TRADER'], addresses = [A1], terms = { version: 7 }, qu
       lineTotalPaise: Math.round(PRICES[l.productId] * Number(l.quantity)),
     })).map(l => (st.notOrderable === l.productId ? { ...l, orderable: false, unitPricePaise: undefined, lineTotalPaise: undefined } : l));
     const applied = (c.couponCodes ?? []).filter(x => x === 'SAVE5');
-    const subtotal = lines.reduce((s, l) => s + l.lineTotalPaise, 0);
+    // like the server: an unpriced line adds nothing, so the totals are numbers even when no line has a price
+    const subtotal = lines.reduce((s, l) => s + (l.lineTotalPaise ?? 0), 0);
     const discount = applied.length ? 500 : 0;
     return {
       id: 'c1', addressId: c.addressId, selectedCustomerType: c.selectedCustomerType, lines, couponCodes: applied,
@@ -697,4 +698,7 @@ test('a saved line that can no longer be ordered says so in the cart (D-0297)', 
   await press(renderer, 'catalogue-cart');
   expect(textOf(renderer)).toContain('This product is not taking orders right now. Remove it from the cart.');
   expect(textOf(renderer)).not.toContain('There is no price for this item');
+  // P1-797: the server answers zero totals here; the screen shows a dash, not a price of nothing
+  expect(textOf(renderer)).not.toContain('₹0.00');
+  expect(textOf(renderer)).toContain('—');
 });

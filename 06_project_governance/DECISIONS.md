@@ -1640,3 +1640,9 @@ PRD 20.2 requires Android and iOS for the first release.
 - Compared with CGST Rule 46 as published by CBIC (rules copy dated 3 April 2020, so later amendments must be checked by the accountant): the rates of central and State tax are now printed under each amount, and the buyer's State is printed in the buyer block.
 - A State code is printed only when the buyer's State is the company's own (the code the Super Admin typed). No table of other codes is assumed, so an out-of-State billing address prints the State name alone. For an unregistered buyer at 50,000 rupees or more the rule asks for the code too: for the accountant.
 - Invoices already issued are not changed.
+
+## D-0352 (2026-12-25) A cart with no priced line shows a dash, not ₹0.00
+
+- Found by comparing every request and stand-in answer in the app's tests with the contract: the stand-in sent no totals for such a cart, while the server sends zeros, so the real app showed ₹0.00 as the total.
+- The app now shows a dash when no line has a price. The server is unchanged.
+- The same comparison found no request the server would refuse (the CSRF header it flagged on upload completion is required only for the web portal's cookie sessions).
