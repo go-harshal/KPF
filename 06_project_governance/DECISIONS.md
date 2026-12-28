@@ -1661,3 +1661,21 @@ PRD 20.2 requires Android and iOS for the first release.
 - `main` is 494 commits behind the working branch and does not hold the application, so the runbook now clones `phase1/slice-a-registration` by name. Merging into `main` needs the owner's approval and has not been done.
 - `deploy/setup.sh` writes `.env` with the two secrets generated on the server, then builds, checks and starts, and starts nothing while a check fails. `deploy/first-admin.sh` loads the served place and prints the one-time Super Admin code.
 - Before the first start a file scanner that does not answer is a note, because the site itself starts it.
+
+## D-0355 (2026-12-28) A customer with records can be closed while the records are kept
+
+PRD 7.6 asks for identifying data to be erased or anonymised when no lawful reason to keep it remains, and for records to be kept. The
+system could only delete an account that had no records, and the runbook left the rest to hand work.
+
+- The Super Admin's delete operation takes `keepRecords: true` (step-up as before). Without it nothing changes.
+- Refused (`CUSTOMER_HAS_OPEN_ITEMS`) while an order, ticket, complaint, refund, authorised or disputed payment, cash entry or a
+  non-zero statement balance is open. Legal hold and account state rules are the same as for deletion.
+- Erased: password, e-mail, mobile and alternate mobile numbers, delivery contact numbers, additional information, profile picture,
+  sessions and links, devices, cart, quotes, favourites, notices, coupon assignments, queued messages, privacy request details.
+- Kept: orders, payments, refunds, invoices, credit notes, statement entries, tickets and complaints with their attachments, consent
+  and audit records, and on the profile the name, business name, GSTIN and billing address.
+- A closed account is on no customer list and cannot be opened or changed. Its e-mail and mobile can be used to register again.
+
+For counsel: whether each kept item is needed, what free text in tickets and complaints may keep, and how long. No retention period is
+assumed and nothing is purged by age.
+

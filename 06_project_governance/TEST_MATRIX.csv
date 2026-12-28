@@ -852,3 +852,4 @@ P1-799,D-0353,Credit notes,A refund is spread over the invoice lines and the not
 P1-800,D-0353,Credit notes,"The Super Admin issues one credit note per completed refund; the customer downloads it; nobody else does",passed locally 2026-12-28,integration,PASS,apps/api/test/payments.integration.test.js
 P1-801,D-0353,Credit notes,"No credit note for an incomplete refund, an uninvoiced order or an extra payment",passed locally 2026-12-28,integration,PASS,apps/api/test/payments.integration.test.js
 P1-802,D-0353,Mobile order,A refunded order offers its credit note and opens it with the sign-in,passed locally 2026-12-28,integration,PASS,apps/mobile/__tests__/payment-flow.test.js
+P1-803,D-0355,Customer deletion,"A customer with records is refused plain deletion; closing is refused while anything is open, then erases sign-in and contact details and keeps the records",passed locally 2026-12-28,integration,PASS,apps/api/test/onboarding.integration.test.js

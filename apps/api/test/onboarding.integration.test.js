@@ -1986,6 +1986,88 @@ describe('onboarding review and the customer own profile on a real replica set',
     });
   });
 
+  describe('closing an account that has records (D-0355)', () => {
+    const remove = (id, extra = {}) =>
+      call('POST', `/admin/customers/${id}/delete`, {
+        token: staff.SUPER_ADMIN.token,
+        body: { reason: 'asked to be deleted', confirmed: true, ...extra },
+      });
+
+    test('P1-803 open items block it; then sign-in and contact details go and the records stay under the name', async () => {
+      const c = await newCustomer();
+      const approved = await decide('GENERAL_MANAGER', c.id, 'approve', { approvedCustomerTypes: ['TRADER'], expectedVersion: 1 });
+      assert.equal(approved.status, 200);
+      const userId = new ObjectId(c.id);
+      await users().updateOne({ _id: userId }, { $set: { accountStatus: 'DEACTIVATED' } });
+      const name = (await users().findOne({ _id: userId })).fullName;
+      // stand-in records, only as much of each as the closure reads
+      const put = (collection, doc) => ctx.db.collection(collection).insertOne(doc, { bypassDocumentValidation: true });
+      const change = (collection, filter, set) =>
+        ctx.db.collection(collection).updateMany(filter, { $set: set }, { bypassDocumentValidation: true });
+      const made = ['orders', 'tickets', 'grievances', 'payments', 'cashCollectionRequests', 'ledgerEntries'];
+      try {
+        await put('tickets', { customerUserId: userId, status: 'RESOLVED' });
+        await put('orders', { customerUserId: userId, status: 'PROCESSING' });
+        assert.equal((await remove(c.id)).json.code, 'CUSTOMER_HAS_RECORDS');
+        assert.equal((await remove(c.id, { keepRecords: false })).json.code, 'CUSTOMER_HAS_RECORDS');
+        const stillOpen = async () => {
+          const r = await remove(c.id, { keepRecords: true });
+          assert.equal(r.status, 409, JSON.stringify(r.json));
+          assert.equal(r.json.code, 'CUSTOMER_HAS_OPEN_ITEMS');
+          return JSON.stringify(r.json);
+        };
+        assert.match(await stillOpen(), /OPEN_ORDERS/);
+        await change('orders', { customerUserId: userId }, { status: 'COLLECTED' });
+        await put('grievances', { customerUserId: userId, status: 'ACKNOWLEDGED' });
+        await put('payments', { customerUserId: userId, status: 'CAPTURED', refundRequired: true });
+        await put('cashCollectionRequests', { customerId: userId, status: 'DISPUTED' });
+        const accountId = new ObjectId();
+        await put('ledgerEntries', { customerUserId: userId, accountId, side: 'DEBIT', amountPaise: 500, sourceId: 'x1' });
+        const all = await stillOpen();
+        for (const word of ['OPEN_COMPLAINTS', 'MONEY_PENDING', 'BALANCE_NOT_ZERO']) assert.match(all, new RegExp(word));
+        await change('grievances', { customerUserId: userId }, { status: 'RESOLVED' });
+        await change('payments', { customerUserId: userId }, { refundRequired: null });
+        await ctx.db.collection('cashCollectionRequests').deleteMany({ customerId: userId });
+        await put('ledgerEntries', { customerUserId: userId, accountId, side: 'CREDIT', amountPaise: 500, sourceId: 'x2' });
+        await profiles().updateOne({ userId }, { $set: { alternateMobile: '+919812345678', additionalInfo: 'note' } });
+
+        const done = await remove(c.id, { keepRecords: true });
+        assert.equal(done.status, 200, JSON.stringify(done.json));
+        assert.equal(done.json.data.recordsKept, true);
+        const row = await users().findOne({ _id: userId });
+        assert.deepEqual([row.accountStatus, row.fullName, row.passwordHash], ['DELETED', name, null]);
+        for (const key of ['email', 'emailKey', 'mobile', 'mobileKey']) assert.equal(row[key], undefined, key);
+        const profile = await profiles().findOne({ userId });
+        assert.deepEqual([profile.alternateMobile, profile.additionalInfo, profile.profilePhotoAssetId], [null, null, null]);
+        const addresses = await ctx.db.collection('customerAddresses').find({ customerUserId: userId }).toArray();
+        assert.ok(addresses.length > 0, 'the billing address stays with the records');
+        for (const a of addresses) assert.deepEqual([a.contactMobile, a.isActive], [null, false]);
+        assert.equal(await ctx.db.collection('authSessions').countDocuments({ userId }), 0);
+        assert.equal(await ctx.db.collection('orders').countDocuments({ customerUserId: userId }), 1);
+        const [event] = await audit('customer.close', c.id);
+        assert.deepEqual(event.after.recordsKept, ['ORDERS', 'TICKETS', 'GRIEVANCES', 'PAYMENTS', 'LEDGER']);
+        assert.ok(!JSON.stringify(event).includes(c.email));
+        // gone from every customer screen, and nothing can be done with it
+        const T = staff.SUPER_ADMIN.token;
+        assert.equal((await call('GET', `/admin/customers/${c.id}`, { token: T })).status, 404);
+        const listed = await call('GET', '/admin/customers?limit=100', { token: T });
+        assert.ok(!listed.json.items.some((x) => x.id === c.id));
+        const classify = await call('PUT', `/admin/customers/${c.id}/classification`, {
+          token: T,
+          headers: { 'If-Match': `"${profile.version}"` },
+          body: { approvedCustomerTypes: ['TRADER'], pricingClassId: null, reason: 'after closing', expectedVersion: profile.version },
+        });
+        assert.equal(classify.status, 404, JSON.stringify(classify.json));
+        assert.equal((await remove(c.id, { keepRecords: true })).status, 404);
+        const login = await call('POST', '/auth/login', { body: { identifier: c.email, password: PASSWORD, deviceName: 'phone' } });
+        assert.equal(login.status, 401);
+        assert.ok((await newCustomer({ email: c.email, mobile: c.body.mobile })).id, 'the address and number are free again');
+      } finally {
+        for (const name of made) await ctx.db.collection(name).deleteMany({ $or: [{ customerUserId: userId }, { customerId: userId }] });
+      }
+    });
+  });
+
   test('every response this suite provoked matches the contract', () => {
     assert.ok(conformance.stats.checked > 100, `only ${conformance.stats.checked} responses were checked`);
     const lines = conformance.violations.map((v) => `${v.method} ${v.route} -> ${v.status} ${v.kind} ${JSON.stringify(v.detail)}`);

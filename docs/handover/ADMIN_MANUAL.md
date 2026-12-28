@@ -109,8 +109,8 @@ customer can download it in English or Hindi. Cash taken at the counter is not r
 - **Customers** lists them. Open one to change details, allowed types or pricing class (Super Admin), or to **Suspend account**,
   **Deactivate account** or **Reactivate account**. A reason is asked for and recorded.
 - A Super Admin can fill in a registration for a customer; another person (General Manager) must approve it.
-- Deleting is possible only for an account with no orders, tickets, complaints or payments. See "When someone asks to delete their
-  account" in the runbook.
+- Deleting is for an account with no orders, tickets, complaints or payments. An account that has them can be closed instead, with
+  the records kept, once nothing is open. See "When someone asks to delete their account" in the runbook.
 
 ## Areas and PIN codes
 

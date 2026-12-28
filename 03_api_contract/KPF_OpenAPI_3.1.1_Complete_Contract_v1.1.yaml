@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.114
+  version: 1.1.0-draft.115
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.114:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.115:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Production. A staging or local server overrides the apiHost variable.
@@ -19844,7 +19844,7 @@ paths:
       tags: *a36
       operationId: post_admin_customers_id_delete
       summary: Delete a customer account permanently
-      description: Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use (409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and the audit log stay. Super Admin only.
+      description: "Permanently deletes a customer account that is DEACTIVATED or REJECTED and has no order, ticket, grievance, payment or coupon use (409 CUSTOMER_HAS_RECORDS) and no privacy request under legal hold (409 LEGAL_HOLD). Name, e-mail, mobile, password, profile, addresses, cart, favourites, devices, notices and files are erased. Consent records, privacy requests (without their text) and the audit log stay. Super Admin only. With keepRecords true, an account that has orders, tickets, complaints or payments is closed instead: sign-in, contact details, devices and preferences are erased and the records stay. 409 CUSTOMER_HAS_OPEN_ITEMS while an order, ticket, complaint, refund, cash entry or statement balance is open."
       responses:
         "200":
           description: Operation completed. Response contains only fields visible to the authenticated principal.
@@ -19903,7 +19903,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AdminDeleteRequest"
+              $ref: "#/components/schemas/CustomerDeleteRequest"
       x-required-roles:
         - SUPER_ADMIN
       x-authorisation: Backend deny-by-default RBAC; object-level and field-level policy checks; scope query at repository level; CSRF required for cookie session.
@@ -29755,6 +29755,9 @@ components:
         deletedAt:
           type: string
           format: date-time
+        recordsKept:
+          type: boolean
+          description: Present when the account was closed and its records kept.
     DeletedUserResourceEnvelope:
       type: object
       required:
@@ -30314,6 +30317,22 @@ components:
         confirmed:
           type: boolean
           const: true
+    CustomerDeleteRequest:
+      type: object
+      required:
+        - reason
+        - confirmed
+      properties:
+        reason:
+          type: string
+          minLength: 5
+        confirmed:
+          type: boolean
+          const: true
+        keepRecords:
+          type: boolean
+          description: "True: close an account that has records, erase contact details and sign-in, keep the records."
+      additionalProperties: false
     PublicAcknowledgement:
       type: object
       required:

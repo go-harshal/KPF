@@ -207,7 +207,8 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
 
   async function pageOf({ approval, query, scope, hidden = [] }) {
     const limit = parseLimit(query.limit);
-    const filter = { 'approval.status': approval, ...scopeQuery(scope) };
+    // a closed account (D-0355) is kept for its records only; it is on no customer list
+    const filter = { 'approval.status': approval, closedAt: null, ...scopeQuery(scope) };
     if (query.pinCodeId !== undefined) {
       const pin = objectIdOf(query.pinCodeId);
       if (!pin) throw invalid('pinCodeId', 'ID_NOT_VALID');
@@ -262,7 +263,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     async getCustomer({ id, scope = null, viewer, ip, requestId }) {
       const userId = objectIdOf(id);
       if (!userId) throw notFound();
-      const profile = await profiles.findOne({ userId, 'approval.status': { $ne: 'DRAFT' }, ...scopeQuery(scope) });
+      const profile = await profiles.findOne({ userId, 'approval.status': { $ne: 'DRAFT' }, closedAt: null, ...scopeQuery(scope) });
       if (!profile) throw notFound();
       const [resource] = await resourcesFor([profile], undefined, scope === null);
       if (!resource) throw notFound();
@@ -296,7 +297,7 @@ export function createOnboardingService({ client, db, clock = () => new Date(), 
     async get({ id, scope = null }) {
       const userId = objectIdOf(id);
       if (!userId) throw notFound();
-      const profile = await profiles.findOne({ userId, ...scopeQuery(scope) });
+      const profile = await profiles.findOne({ userId, closedAt: null, ...scopeQuery(scope) });
       if (!profile) throw notFound();
       const [resource] = await resourcesFor([profile], undefined, scope === null);
       if (!resource) throw notFound();

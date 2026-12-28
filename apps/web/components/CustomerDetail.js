@@ -28,7 +28,7 @@ export default function CustomerDetail({
   const t = messages[lang];
   const [c, setC] = useState(null);
   const [etag, setEtag] = useState(null);
-  const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed | deleted
+  const [state, setState] = useState('loading'); // loading | ready | denied | missing | failed | deleted | closed
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState(EMPTY);
   const [problems, setProblems] = useState([]);
@@ -151,9 +151,9 @@ export default function CustomerDetail({
         <Link href="/portal/customers">{t.custd_back}</Link>
       </p>
       <h1 id="custd-h">{c ? c.fullName : t.custd_title}</h1>
-      {state === 'deleted' && (
+      {(state === 'deleted' || state === 'closed') && (
         <p role="status" className="table-note">
-          {t.custdel_done}
+          {state === 'closed' ? t.custdel_closed : t.custdel_done}
         </p>
       )}
       {state === 'loading' && <p role="status">{t.users_loading}</p>}
@@ -262,7 +262,7 @@ export default function CustomerDetail({
           )}
           {canAssign && c.status === 'ACTIVE' && <CustomerOffers lang={lang} customerId={id} />}
           {canDelete && (c.status === 'DEACTIVATED' || c.status === 'REJECTED') && (
-            <CustomerDelete lang={lang} id={id} onDeleted={() => setState('deleted')} />
+            <CustomerDelete lang={lang} id={id} onDeleted={(kept) => setState(kept ? 'closed' : 'deleted')} />
           )}
           {canClassify && c.approvedAt && (
             <CustomerClassification

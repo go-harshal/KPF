@@ -153,9 +153,12 @@ Google's service. The Privacy Notice must say so.
 The request appears in the web app under Privacy requests. Check who is asking, then:
 
 - **Never ordered, and no ticket, complaint or payment:** open the customer, deactivate, then "Delete account". This cannot be undone.
-- **Has records:** the button refuses. Decide with your accountant and lawyer what must be kept and for how long. The system has no tool
-  for masking such an account, and nothing removes kept records automatically when their period ends, although the public
-  account-deletion page says they are removed then. That is work for a person until a tool exists.
+- **Has records:** the screen says so and offers "Close account and keep the records". First finish what is open (orders, tickets,
+  complaints, refunds, cash entries, the statement balance); it refuses until then and names what is left. Closing erases the sign-in,
+  e-mail, mobile numbers, devices and preferences. Orders, invoices, payments, statements, tickets and complaints stay, with the name
+  and billing address they were made under, and so does whatever people wrote or attached inside them. This cannot be undone.
+- Nothing removes the kept records automatically when their legal period ends. How long to keep them is for your accountant and
+  lawyer; removing them then is work for a person until a tool exists.
 
 Record the outcome on the privacy request. Staff accounts: deactivate, then "Delete account" under Users.
 

@@ -132,6 +132,7 @@ N102 draft.111: OrderQuoteRequest and OrderResource gain an optional billingAddr
 N103 draft.112: the server host is kunalpoultryfarms.in instead of the reserved placeholder (D-0349)
 N104 draft.113: staff notice links, PaymentResource.version, staff names on tickets, two 412 answers (D-0350)
 N105 draft.114: GST credit notes: three operations, Invoice.creditNotes, Refund credit note fields (D-0353)
+N106 draft.115: customer deletion can keep records (D-0355)
 N01 SMS removed from 4 enums (owner decision D-0041); channels are IN_APP, PUSH, EMAIL
 added operations: 107
 post_handoff_redeem

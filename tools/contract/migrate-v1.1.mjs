@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.114';
+d.info.version = '1.1.0-draft.115';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4539,6 +4539,17 @@ if (!d.paths['/admin/orders/{id}/invoice'].post) {
   };
   added.push('post_admin_orders_id_invoice');
 }
+// draft.115: a customer with records can be closed while they are kept (D-0355). Staff deletion keeps the narrower request.
+{
+  const S = d.components.schemas;
+  S.CustomerDeleteRequest = structuredClone(S.AdminDeleteRequest);
+  S.CustomerDeleteRequest.properties.keepRecords = {
+    type: 'boolean',
+    description: 'True: close an account that has records, erase contact details and sign-in, keep the records.',
+  };
+  const op = d.paths['/admin/customers/{id}/delete'].post;
+  op.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/CustomerDeleteRequest' };
+}
 // draft.114: the credit note operations (D-0353); added here so that their permissions are annotated with the rest
 {
   if (!d.paths['/admin/refunds/{id}/credit-note']) {
@@ -5250,6 +5261,18 @@ note('N104 draft.113: staff notice links, PaymentResource.version, staff names o
   });
 }
 note('N105 draft.114: GST credit notes: three operations, Invoice.creditNotes, Refund credit note fields (D-0353)');
+// ---------------------------------------------------------------- draft.115: closing an account that has records (D-0355)
+{
+  const op = d.paths['/admin/customers/{id}/delete'].post;
+  const note115 =
+    ' With keepRecords true, an account that has orders, tickets, complaints or payments is closed instead: sign-in, contact details, devices and preferences are erased and the records stay. 409 CUSTOMER_HAS_OPEN_ITEMS while an order, ticket, complaint, refund, cash entry or statement balance is open.';
+  if (!op.description.includes('keepRecords')) op.description += note115;
+  const answer = op.responses['200'].content['application/json'].schema;
+  const data = answer.$ref ? d.components.schemas[answer.$ref.split('/').pop()].properties.data : answer.properties.data;
+  const target = data.$ref ? d.components.schemas[data.$ref.split('/').pop()] : data;
+  target.properties.recordsKept = { type: 'boolean', description: 'Present when the account was closed and its records kept.' };
+}
+note('N106 draft.115: customer deletion can keep records (D-0355)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5267,7 +5290,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.114:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.115:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

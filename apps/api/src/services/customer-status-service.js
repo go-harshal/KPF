@@ -147,7 +147,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
     await runInTransaction(client, async (session) => {
       const profile = await profiles.findOne({ userId }, { session });
       const user = await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session });
-      if (!profile || !user || profile.approval?.status === 'DRAFT') throw notFound();
+      if (!profile || !user || profile.approval?.status === 'DRAFT' || profile.closedAt) throw notFound();
       if (profile.approval?.status !== 'APPROVED')
         throw new ApiError(409, 'CUSTOMER_NOT_APPROVED', 'Not allowed', 'Only an approved customer can be changed this way.');
       if (profile.version !== body.expectedVersion)
@@ -411,7 +411,7 @@ export function createCustomerStatusService({ client, db, clock = () => new Date
     const target = await runInTransaction(client, async (session) => {
       const profile = await profiles.findOne({ userId }, { session });
       const user = profile ? await users.findOne({ _id: userId, principalType: 'CUSTOMER' }, { session }) : null;
-      if (!profile || !user || profile.approval?.status === 'DRAFT') throw notFound();
+      if (!profile || !user || profile.approval?.status === 'DRAFT' || profile.closedAt) throw notFound();
       if (body.expectedVersion !== profile.version)
         throw new ApiError(412, 'VERSION_MISMATCH', 'Version mismatch', 'The customer changed since you loaded it. Reload and try again.');
       const problem = statusChangeProblem({ action, status: user.accountStatus, approval: profile.approval?.status });

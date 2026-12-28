@@ -457,3 +457,8 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.114 (2026-12-28, GST credit notes; D-0353)
 
 - `POST /admin/refunds/{id}/credit-note`, `GET /admin/credit-notes/{id}/download`, `GET /credit-notes/{id}/download`; `Invoice.creditNotes`; `Refund` gains `invoiceNumber`, `creditNoteId`, `creditNoteNumber`, `creditNoteDue`.
+
+## draft.115 (2026-12-28, closing an account with records; D-0355)
+
+- `POST /admin/customers/{id}/delete` takes `keepRecords`; 409 `CUSTOMER_HAS_OPEN_ITEMS`; the answer carries `recordsKept`.
+
