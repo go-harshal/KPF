@@ -208,6 +208,8 @@ export default function ProductScreen({ navigation, route }) {
             value={quantity}
             onChangeText={typeQuantity}
             keyboardType="decimal-pad"
+            // the field starts with a number in it: tapping it selects that number, so typing replaces it (2 does not become 12)
+            selectTextOnFocus
             error={qError ?? undefined}
             hint={t('cat_quantityHint')}
           />

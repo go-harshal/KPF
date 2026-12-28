@@ -31,6 +31,7 @@ const phases = {
     await type('product-quantity', '2');
     await tap('product-check-price', { scroll: true });
     await find('product-quote', { tries: 40, scroll: true });
+    await find('₹360.00', { scroll: true }); // two units at the test price: what was typed replaced the number already there
     shot('13-price');
     await tap('product-add', { scroll: true });
     await tap('product-view-cart', { scroll: true });

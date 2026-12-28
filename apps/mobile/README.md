@@ -45,7 +45,7 @@ CI builds the app for a simulated iPhone, opens it and reads the first screen (`
 - Jest, ESLint and the Android and iOS Metro bundles run in CI (job `mobile`).
 - CI (job `android`) runs `scripts/build-release.js` with a throwaway key and checks the signature (passed, run 51237336489).
 - CI also installs that build on an Android 14 emulator and opens the welcome, sign-up and sign-in screens, in English, Hindi and dark mode (`scripts/device-smoke.mjs`; passed in run 51258692641). The screenshots are attached to the run as `app-screens`.
-- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone, any screen after sign-in on a device, and anything on a real iPhone.
+- NOT verified: a release signed with your real upload key, the `app release` workflow with your secrets, any run on a real phone, payment on a device, and anything on a real iPhone. CI runs the app signed in on an emulator up to an approved order (`scripts/device-journey.mjs`).
 - Jest replaces `react-native-keychain`, `@react-native-async-storage/async-storage` and `react-native-image-picker` with in-memory versions (`jest/`), so storage and the photo picker on a real device are not tested.
 
 ## What is built

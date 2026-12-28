@@ -1695,7 +1695,7 @@ The scan now makes a throwaway approved customer in the CI stack and sends every
 Run here against a local API: 24,640 requests, 65 operations let the customer in, no server error. The script refuses to run on a
 production setting whose address is not `kpf.test`.
 
-The security self-score moves from 8.15 to 8.30 of 10 (permission sweep, account closure, this scan). The release gate is 9.0, so it is
+The security self-score moves from 8.15 to 8.30 of 10 (8.35 later that day, with the signed-in emulator run) (permission sweep, account closure, this scan). The release gate is 9.0, so it is
 still not met. What is left needs the real server, a real phone and provider, or a second reviewer; it cannot be scored from here.
 
 ## D-0358 (2026-12-28) A release build always rebuilds the app's bundle

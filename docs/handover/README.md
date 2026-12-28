@@ -14,6 +14,7 @@
 | Import templates and field dictionary | `docs/IMPORT_TEMPLATES.md` |
 | User manuals and training | `ADMIN_MANUAL.md`, `MARKETING_MANUAL.md`, `CUSTOMER_GUIDE.md`, `TRAINING_PLAN.md` (English only) |
 | Acceptance testing | `UAT_CHECKLIST.md` |
+| Hindi wording waiting for your review | `HINDI_REVIEW.md` |
 | Backup, restore, operations | `deploy/RUNBOOK.md` |
 | Accounts and credential handover | `ACCOUNTS_HANDOVER.md` |
 
