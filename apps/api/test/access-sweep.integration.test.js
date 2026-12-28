@@ -186,7 +186,7 @@ describe('access control over every operation', { skip: URI ? false : 'MONGODB_U
 
   test('P1-808 each staff role is refused what the contract does not give it', async () => {
     for (const role of ROLES) {
-      const refused = (op, id) => {
+      const refused = (op) => {
         if (op.kind === 'public') return null;
         if (!(op.principals ?? ['management']).includes('management')) return [401, 403, 404];
         const roles = declared(op)['x-required-roles'];
