@@ -17,10 +17,9 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
 
 ## First start
 
-The application is on the branch `phase1/slice-a-registration`. The branch `main` is older and does **not** hold it, so name the
-branch when you clone:
+The application is on the branch `main`:
 
-    git clone -b phase1/slice-a-registration https://github.com/go-harshal/KPF.git kpf && cd kpf/deploy
+    git clone https://github.com/go-harshal/KPF.git kpf && cd kpf/deploy
     ./setup.sh                                    # writes .env (the two secrets filled in) and backup.passphrase
     nano .env                                     # MONGODB_URI, EMAIL_FROM_ADDRESS, SMTP_HOST, SMTP_USER, SMTP_PASSWORD
     ./setup.sh --test-mail your-email-address     # builds, checks, starts
