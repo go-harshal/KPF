@@ -1,6 +1,6 @@
 # Deployment plan to 5 January 2027
 
-Written 22 December 2026, updated the same day. Server steps are in `deploy/RUNBOOK.md`; this page says what is ready, what is not, what only the owner can
+Written 22 December 2026, updated 28 December. Server steps are in `deploy/RUNBOOK.md`; this page says what is ready, what is not, what only the owner can
 supply, and by when.
 
 ## 1. What works today
@@ -13,41 +13,42 @@ the server images and starts them.
   opening stock and customer opening balances.
 - Customer sign-up (in the app, or started by staff and finished by the customer from a one-time link), email check, approval.
 - Order, review and approval, coupons and offers, advertisements, support tickets, grievances, published legal texts.
-- **Cash at the counter** (off until the Super Admin switches it on): record, confirm, stock goes down, ready, collected.
+- **Cash** at the counter and by Marketing staff (off until switched on), and **online payment** with refunds (tested against a
+  stand-in for Razorpay only).
+- **GST invoices** and **credit notes**, once the company details are typed in Settings.
 - Customer and business statements, dashboard, sales reports, exports, audit log.
-- In-app notices, switched on in one step under **Notifications**.
+- In-app notices, switched on in one step under **Notifications**; push messages once a Firebase project exists.
 - The WhatsApp button.
 
-Not yet run anywhere: a real hosting server, a real email provider, a real Android phone, the file scanner.
+Not yet run anywhere: a real hosting server, a real email provider, a real Razorpay account, a real Android phone, the file scanner.
 
 ## 2. What is not built
 
 | Gap | Effect at launch |
 |---|---|
-| Invoices | A counter-cash sale completes without a tax invoice from the system. **Ask your GST adviser how you will invoice until then.** |
-| Online payment (the server side of Razorpay exists; the app has no checkout step) and refunds | Cash at the counter only. |
-| Cash collected by Marketing staff | Only the Super Admin records counter cash. |
-| Push and SMS notifications | Customers see order updates in the app and, when switched on, by e-mail. |
-| iOS release | Android only. |
+| SMS notifications (dropped by the owner, D-0041) | Customers see updates in the app, by e-mail and, if set up, by push. |
+| iPhone release | Android only. |
 | WhatsApp logo | The button shows the word "WhatsApp". |
+| More than one stock location | One central store, as Release 1 is specified. |
 
 ## 3. What only the owner can supply
 
-In order of urgency. "By" is the last safe day, leaving time to test before 5 January.
+In order of urgency. Every date assumes the ones before it were met.
 
 | # | Needed | By | Why |
 |---|---|---|---|
-| 1 | Invoice details (typed into Settings in the web app) and payment gateway keys; the accountant checks a sample invoice | 30 Dec | Invoices and online payment are built and need these. |
-| 2 | Decided 23 Dec: no Google Play. Customers download the app from your own site (`deploy/RUNBOOK.md`, "Give customers the Android app"). | done | Also check Google's developer-verification date for India. |
-| 3 | Email account: SMTP host, user, password, sender address on your domain, with SPF and DKIM | 26 Dec | The server refuses to start without it. Sign-up, activation and password reset all need it. |
-| 4 | Server, DNS for kunalpoultryfarms.in, managed MongoDB (see the runbook) | 26 Dec | Nothing can be tested for real before this. |
-| 5 | Android upload key, in `apps/mobile/release.env` or as GitHub secrets (`apps/mobile/README.md`, "Signed build on GitHub") | 27 Dec | Needed to build the release app. |
-| 6 | Served PIN 455001 is prepared in `data/geography/geo-master.csv`; load it on the server (runbook, "Load the served places") | 28 Dec | **Until it is loaded nobody can register.** |
-| 7 | Terms, Privacy Notice (its `[Insert …]` blanks), Contact and complaints text | 29 Dec | Sign-up cannot go on without Terms and Privacy Notice. Published in the portal. |
-| 8 | A General Manager account for a second person | 29 Dec | Whoever fills in a sign-up cannot approve it, not even the Super Admin. |
-| 9 | Products, pictures, prices, opening stock, WhatsApp number | 31 Dec | Entered in the portal. |
-| 10 | Logo for the app icon (the current icon is temporary) | 27 Dec | Goes into the release build. |
-| 11 | Hindi review of the newer screens | 31 Dec | Parts are not yet reviewed (see `06_project_governance/DECISIONS.md`). |
+| 1 | Server, DNS record for kunalpoultryfarms.in, managed MongoDB, e-mail account: typed into `deploy/.env` on the server | **29 Dec** | Nothing can be tested for real before this. Runbook, "First start". |
+| 2 | Razorpay test keys and webhook secret, in the same file | 30 Dec | To try a real payment and refund. |
+| 3 | Invoice details, typed into Settings; your accountant checks a sample invoice and credit note | 30 Dec | Invoices are not issued without them. |
+| 4 | Android upload key, in `apps/mobile/release.env` or as GitHub secrets (`apps/mobile/README.md`) | 30 Dec | Needed to build the release app. |
+| 5 | Logo for the app icon (the current one is temporary) | 30 Dec | Goes into the release build. |
+| 6 | Terms, Privacy Notice (its `[Insert …]` blanks), Contact and complaints text | 30 Dec | Sign-up cannot go on without Terms and Privacy Notice. |
+| 7 | A General Manager account for a second person | 30 Dec | Whoever fills in a sign-up cannot approve it, not even the Super Admin. |
+| 8 | Products, pictures, prices, opening stock, WhatsApp number | 31 Dec | Entered in the portal. |
+| 9 | Hindi review of screens added after 23 December | 31 Dec | Parts are not reviewed (`06_project_governance/DECISIONS.md`). |
+
+No Google Play: customers download the app from your own site (`deploy/RUNBOOK.md`, "Give customers the Android app"). Check
+Google's developer-verification date for India.
 
 ## 4. Legal points to settle with your adviser before going live
 
@@ -65,7 +66,7 @@ Never send these by chat or email, and never commit them.
 
 | File | What is in it |
 |---|---|
-| `deploy/.env` (copy `deploy/env.production.example`) | Domain, database address, two secrets you generate, email account, file scanner choice, public contact email, the leaked-password check, Razorpay keys (leave empty for now), complaint and privacy periods |
+| `deploy/.env` (copy `deploy/env.production.example`) | Domain, database address, two secrets you generate, email account, file scanner choice, public contact email, the leaked-password check, Razorpay keys, complaint and privacy periods |
 | `apps/mobile/release.env` (copy `release.env.example`) | Server address, app version, upload key and its passwords |
 
 Entered in the web portal after the first start, not in a file: places, Terms, Privacy Notice, Contact text, WhatsApp number,
@@ -75,13 +76,12 @@ low-stock number, the counter cash switch, the notice wording, units, categories
 
 | Date | Owner | Development |
 |---|---|---|
-| 22–23 Dec | Decision 2; order server, domain, email, database | Remaining items that need nothing from you |
-| 24–27 Dec | Email, server, upload key, logo | Fix what CI and the journey show |
-| 28–29 Dec | PIN list, legal texts, second manager | First start on the real server; fix what it shows; test email delivery |
-| 30–31 Dec | Products, prices, stock; Hindi review | Release APK; test on real Android phones; backup and restore test |
+| 28–29 Dec | Server, database, e-mail; first start | Remaining items that need nothing from you; fix what the first start shows |
+| 30 Dec | Keys, legal texts, company details, upload key, logo, second manager | Release APK; e-mail delivery, payment and refund with test keys |
+| 31 Dec | Products, prices, stock; Hindi review | Test on real Android phones; backup and restore test |
 | 1–2 Jan | Trial orders with a few staff and customers | Fix faults |
 | 3–4 Jan | Go / no-go | Freeze; final backup |
-| 5 Jan | Open to customers | Watch logs and email delivery |
+| 5 Jan | Open to customers | Watch logs and e-mail delivery |
 
 These dates depend on the accounts and details above arriving on time.
 
@@ -89,8 +89,7 @@ These dates depend on the accounts and details above arriving on time.
 
 1. `https://kunalpoultryfarms.in/api/v1/health` answers, and both containers are "healthy".
 2. A sign-up email, an activation email and a password reset arrive in a real inbox (not spam).
-3. One customer registers on a real phone, is approved, orders, pays at the counter and collects; you have issued the invoice the way
-   your adviser told you to.
+3. One customer registers on a real phone, is approved, orders, pays and collects; the invoice is correct in your accountant's eyes.
 4. A database backup has been restored once into a spare database.
 5. Terms, Privacy Notice and Contact pages show the final text.
 6. The Super Admin's and General Manager's recovery codes are stored safely.

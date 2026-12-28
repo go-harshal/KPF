@@ -3,7 +3,7 @@ import { ApiError } from '@kpf/shared';
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
 
-export function createPaymentHandlers({ payments, orders }) {
+export function createPaymentHandlers({ payments, orders, creditStateOf = null }) {
   const actorOf = (user) => ({ id: user._id, role: user.managementRole, fullName: user.fullName });
   return {
     get_admin_payments_reconciliation: {
@@ -33,7 +33,7 @@ export function createPaymentHandlers({ payments, orders }) {
       },
     },
     get_admin_refunds: {
-      handle: async ({ req }) => ({ status: 200, page: await payments.listRefunds({ query: req.query }) }),
+      handle: async ({ req }) => ({ status: 200, page: await payments.listRefunds({ query: req.query, creditStateOf }) }),
     },
     post_orders_id_payments_razorpay: {
       load: async (req, principal) => {

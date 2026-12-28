@@ -19,7 +19,7 @@ const must = (c, m) => {
   if (!c) throw new Error('migration precondition failed: ' + m);
 };
 
-d.info.version = '1.1.0-draft.113';
+d.info.version = '1.1.0-draft.114';
 
 // ---------------------------------------------------------------- defect fixes (spec section 4)
 // stock-count submit DTO
@@ -4539,6 +4539,49 @@ if (!d.paths['/admin/orders/{id}/invoice'].post) {
   };
   added.push('post_admin_orders_id_invoice');
 }
+// draft.114: the credit note operations (D-0353); added here so that their permissions are annotated with the rest
+{
+  if (!d.paths['/admin/refunds/{id}/credit-note']) {
+    const sibling = d.paths['/admin/refunds'].post;
+    const idParam = { name: 'id', in: 'path', required: true, schema: { type: 'string' } };
+    d.paths['/admin/refunds/{id}/credit-note'] = {
+      post: {
+        tags: sibling.tags,
+        operationId: 'post_admin_refunds_id_credit_note',
+        summary: 'Issue the GST credit note of a completed refund',
+        description:
+          'Super Admin. One credit note per refund; asking again returns the same one. The returned amount is spread over the lines of the invoice in proportion. 409 REFUND_NOT_PROCESSED, REFUND_OF_EXTRA_PAYMENT, NO_INVOICE_TO_CREDIT, CREDIT_TOO_LARGE.',
+        security: JSON.parse(JSON.stringify(sibling.security)),
+        'x-permission-action': sibling['x-permission-action'],
+        'x-audit-event': true,
+        'x-record-scope': sibling['x-record-scope'],
+        parameters: [idParam, { $ref: '#/components/parameters/CsrfToken' }],
+        responses: {
+          201: {
+            description: 'Credit note',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/CreditNoteResourceEnvelope' } } },
+          },
+          ...Object.fromEntries(
+            Object.entries(sibling.responses).filter(([code]) => [400, 401, 403, 404, 409, 429, 500].includes(Number(code))),
+          ),
+          404: d.paths['/admin/orders/{id}/approve'].post.responses['404'],
+        },
+      },
+    };
+    for (const [path, from, id, summary] of [
+      ['/admin/credit-notes/{id}/download', '/admin/orders/{id}/invoice', 'get_admin_credit_notes_id_download', 'Credit note PDF (staff)'],
+      ['/credit-notes/{id}/download', '/invoices/{id}/download', 'get_credit_notes_id_download', 'Download own credit note PDF'],
+    ]) {
+      const op = JSON.parse(JSON.stringify(d.paths[from].get));
+      op.operationId = id;
+      op.summary = summary;
+      op.description = 'The credit note as a PDF, in English or Hindi.';
+      d.paths[path] = { get: op };
+      added.push(id);
+    }
+    added.push('post_admin_refunds_id_credit_note');
+  }
+}
 const az = annotateAuthz(d);
 note(
   `M02 x-record-scope closed: 'role-policy' means the per-role scope is in x-authz-scope and comes from rolePermissionPolicies (D-0011); ` +
@@ -5159,6 +5202,54 @@ note('N103 draft.112: the server host is kunalpoultryfarms.in instead of the res
   d.paths['/admin/orders/{id}/collection-date'].put.responses['412'] = { ...stale, description: 'The order changed since it was read.' };
 }
 note('N104 draft.113: staff notice links, PaymentResource.version, staff names on tickets, two 412 answers (D-0350)');
+// ---------------------------------------------------------------- draft.114: GST credit notes (PRD 10.7, 13.4; D-0353)
+{
+  const S = d.components.schemas;
+  S.CreditNoteResource = {
+    type: 'object',
+    required: [
+      'id',
+      'creditNoteNumber',
+      'invoiceId',
+      'invoiceNumber',
+      'orderId',
+      'refundId',
+      'taxablePaise',
+      'gstIncludedPaise',
+      'totalPaise',
+      'currency',
+      'issuedAt',
+    ],
+    properties: {
+      id: { type: 'string' },
+      creditNoteNumber: { type: 'string', maxLength: 16 },
+      invoiceId: { type: 'string' },
+      invoiceNumber: { type: 'string' },
+      orderId: { type: 'string' },
+      refundId: { type: 'string' },
+      taxablePaise: { type: 'integer', minimum: 0 },
+      gstIncludedPaise: { type: 'integer', minimum: 0 },
+      totalPaise: { type: 'integer', minimum: 1 },
+      currency: { type: 'string', enum: ['INR'] },
+      issuedAt: { type: 'string', format: 'date-time' },
+    },
+    additionalProperties: false,
+  };
+  S.CreditNoteResourceEnvelope = JSON.parse(
+    JSON.stringify(S.InvoiceResourceEnvelope).replaceAll('#/components/schemas/InvoiceResource', '#/components/schemas/CreditNoteResource'),
+  );
+  S.InvoiceResource.properties.creditNotes = { type: 'array', items: { $ref: '#/components/schemas/CreditNoteResource' } };
+  Object.assign(S.RefundResource.properties, {
+    invoiceNumber: { type: 'string', description: 'In the refund list: the invoice of the order, when it has one in force.' },
+    creditNoteId: { type: 'string' },
+    creditNoteNumber: { type: 'string' },
+    creditNoteDue: {
+      type: 'boolean',
+      description: 'In the refund list: the money that paid an invoiced order has been returned and no credit note has been issued.',
+    },
+  });
+}
+note('N105 draft.114: GST credit notes: three operations, Invoice.creditNotes, Refund credit note fields (D-0353)');
 // owner decision 2026-12-07 (D-0041): SMS notifications dropped entirely
 let smsRemoved = 0;
 (function strip(n) {
@@ -5176,7 +5267,7 @@ note(`N01 SMS removed from ${smsRemoved} enums (owner decision D-0041); channels
 // the v1.0 supersession banner (first paragraph) does not belong in v1.1
 d.info.description =
   (d.info.description || '').replace(/^\*\*SUPERSEDED BY v1\.1[\s\S]*?\n\n/, '') +
-  '\n\n**v1.1.0-draft.113:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
+  '\n\n**v1.1.0-draft.114:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.';
 fs.writeFileSync(OUT, stringify(d, { lineWidth: 0 }));
 fs.writeFileSync('docs/OPENAPI_V1.1_MIGRATION_LOG.txt', log.join('\n') + `\nadded operations: ${added.length}\n` + added.join('\n') + '\n');
 console.log(`wrote ${OUT}; added ${added.length} operations`);

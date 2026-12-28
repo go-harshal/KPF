@@ -15,6 +15,10 @@ const DEVANAGARI = /[\u0900-\u097f]/;
 const WORDS = {
   en: {
     TAX_INVOICE: 'Tax Invoice',
+    CREDIT_NOTE: 'Credit Note',
+    creditNumber: 'Credit note number',
+    against: 'Against invoice',
+    creditGrand: 'Credit note total (₹)',
     BILL_OF_SUPPLY: 'Bill of Supply',
     cancelled: 'CANCELLED',
     INVOICE: 'Invoice',
@@ -49,6 +53,10 @@ const WORDS = {
   },
   hi: {
     TAX_INVOICE: 'कर बीजक (टैक्स इनवॉइस)',
+    CREDIT_NOTE: 'क्रेडिट नोट',
+    creditNumber: 'क्रेडिट नोट संख्या',
+    against: 'मूल बीजक',
+    creditGrand: 'क्रेडिट नोट का कुल (₹)',
     BILL_OF_SUPPLY: 'आपूर्ति बिल (बिल ऑफ़ सप्लाई)',
     cancelled: 'रद्द',
     INVOICE: 'बीजक (इनवॉइस)',
@@ -97,6 +105,17 @@ const COLUMNS = [
   ['sgst', 52, 'right'],
   ['total', 68, 'right'],
 ];
+// A credit note states the value and tax given back, not quantities: there are no returns of goods.
+const CREDIT_COLUMNS = [
+  ['sno', 22, 'left'],
+  ['item', 330, 'left'],
+  ['hsn', 70, 'left'],
+  ['taxable', 100, 'right'],
+  ['gst', 50, 'right'],
+  ['cgst', 60, 'right'],
+  ['sgst', 60, 'right'],
+  ['total', 58, 'right'],
+];
 const LEFT = 36;
 const WIDTH = COLUMNS.reduce((n, c) => n + c[1], 0);
 const BOTTOM = 540;
@@ -117,12 +136,16 @@ export function renderInvoicePdf(invoice, language = 'en') {
   const r = invoice.recipient;
   const own = (key) => (hi ? (s.hi?.[key] ?? s[key]) : s[key]);
   const named = (names) => (names ? (hi ? names.hi || names.en : names.en || names.hi) : '');
+  const credit = invoice.creditNoteNumber !== undefined;
+  const columns = credit ? CREDIT_COLUMNS : COLUMNS;
+  const title = credit ? t.CREDIT_NOTE : t[invoice.kind];
+  const numberLine = credit ? `${t.creditNumber}: ${invoice.creditNoteNumber}` : `${t.number}: ${invoice.invoiceNumber}`;
 
   const doc = new PDFDocument({
     size: 'A4',
     layout: 'landscape',
     margin: LEFT,
-    info: { Title: `${t[invoice.kind]} ${invoice.invoiceNumber}`, CreationDate: invoice.issuedAt },
+    info: { Title: `${title} ${invoice.creditNoteNumber ?? invoice.invoiceNumber}`, CreationDate: invoice.issuedAt },
   });
   const chunks = [];
   const done = new Promise((resolve, reject) => {
@@ -145,7 +168,7 @@ export function renderInvoicePdf(invoice, language = 'en') {
       .lineWidth(0.5)
       .stroke();
 
-  let y = write(t[invoice.kind], LEFT, LEFT, { width: WIDTH, size: 16, bold: true });
+  let y = write(title, LEFT, LEFT, { width: WIDTH, size: 16, bold: true });
   if (invoice.cancelledAt)
     write(`${t.cancelled} · ${day(invoice.cancelledAt)}`, LEFT, LEFT, { width: WIDTH, size: 16, bold: true, align: 'right' });
   const top = y + 6;
@@ -156,12 +179,19 @@ export function renderInvoicePdf(invoice, language = 'en') {
   const contact = [s.phone, s.email].filter(Boolean).join('  ·  ');
   if (contact) left = write(contact, LEFT, left, { width: 440 });
   const rx = LEFT + 470;
-  let right = write(`${t.number}: ${invoice.invoiceNumber}`, rx, top, { width: WIDTH - 470, size: 11, bold: true });
+  let right = write(numberLine, rx, top, { width: WIDTH - 470, size: 11, bold: true });
   right = write(`${t.date}: ${day(invoice.issuedAt)}`, rx, right, { width: WIDTH - 470 });
+  if (credit)
+    right = write(`${t.against}: ${invoice.invoiceNumber}, ${day(invoice.invoiceIssuedAt)}`, rx, right, {
+      width: WIDTH - 470,
+      bold: true,
+    });
   right = write(`${t.order}: ${invoice.orderNumber}`, rx, right, { width: WIDTH - 470 });
   right = write(`${t.supply}: ${own('stateName')} (${s.stateCode})`, rx, right, { width: WIDTH - 470 });
-  right = write(t.handover, rx, right, { width: WIDTH - 470 });
-  right = write(t.reverse, rx, right, { width: WIDTH - 470 });
+  if (!credit) {
+    right = write(t.handover, rx, right, { width: WIDTH - 470 });
+    right = write(t.reverse, rx, right, { width: WIDTH - 470 });
+  }
 
   y = Math.max(left, right) + 10;
   y = write(t.billTo, LEFT, y, { width: 440, bold: true });
@@ -175,7 +205,7 @@ export function renderInvoicePdf(invoice, language = 'en') {
   const header = (at) => {
     let x = LEFT;
     let end = at;
-    for (const [key, width, align] of COLUMNS) {
+    for (const [key, width, align] of columns) {
       end = Math.max(end, write(t[key], x + 2, at + 3, { width: width - 4, size: 8, bold: true, align }));
       x += width;
     }
@@ -187,39 +217,46 @@ export function renderInvoicePdf(invoice, language = 'en') {
     write(t.page.replace('{n}', String(pages)), LEFT, BOTTOM + 4, { width: WIDTH, size: 8, align: 'right' });
     doc.addPage();
     pages += 1;
-    return write(`${t.number}: ${invoice.invoiceNumber}`, LEFT, LEFT, { width: WIDTH, size: 9, bold: true }) + 8;
+    return write(numberLine, LEFT, LEFT, { width: WIDTH, size: 9, bold: true }) + 8;
   };
   y = header(y);
-  invoice.lines.forEach((l, i) => {
-    if (y > BOTTOM - 36) y = header(nextPage());
-    const cells = {
-      sno: i + 1,
-      item: [named(l.name), named(l.variantName)].filter(Boolean).join(' – '),
-      hsn: l.hsn ?? '-',
-      qty: `${l.quantity} ${l.unitCode}`,
-      rate: rupees(l.unitPricePaise),
-      value: rupees(l.valuePaise),
-      discount: rupees(l.discountPaise),
-      taxable: rupees(l.taxablePaise),
-      gst: `${l.gstRateBps / 100}`,
-      cgst: halfTax(l.cgstPaise, l.gstRateBps),
-      sgst: halfTax(l.sgstPaise, l.gstRateBps),
-      total: rupees(l.totalPaise),
-    };
-    let x = LEFT;
-    let end = y;
-    for (const [key, width, align] of COLUMNS) {
-      end = Math.max(end, write(cells[key], x + 2, y, { width: width - 4, size: 8.5, align }));
-      x += width;
-    }
-    y = end + 4;
-  });
+  // a credit note carries every line of its invoice, so that they add up; the ones it gives nothing back for are not printed
+  invoice.lines
+    .filter((l) => l.totalPaise > 0 || !credit)
+    .forEach((l, i) => {
+      if (y > BOTTOM - 36) y = header(nextPage());
+      const sold = credit
+        ? {}
+        : {
+            qty: `${l.quantity} ${l.unitCode}`,
+            rate: rupees(l.unitPricePaise),
+            value: rupees(l.valuePaise),
+            discount: rupees(l.discountPaise),
+          };
+      const cells = {
+        sno: i + 1,
+        item: [named(l.name), named(l.variantName)].filter(Boolean).join(' – '),
+        hsn: l.hsn ?? '-',
+        ...sold,
+        taxable: rupees(l.taxablePaise),
+        gst: `${l.gstRateBps / 100}`,
+        cgst: halfTax(l.cgstPaise, l.gstRateBps),
+        sgst: halfTax(l.sgstPaise, l.gstRateBps),
+        total: rupees(l.totalPaise),
+      };
+      let x = LEFT;
+      let end = y;
+      for (const [key, width, align] of columns) {
+        end = Math.max(end, write(cells[key], x + 2, y, { width: width - 4, size: 8.5, align }));
+        x += width;
+      }
+      y = end + 4;
+    });
   rule(y);
   const totals = invoice.totals;
   const sums = {
     item: t.total,
-    value: rupees(totals.subtotalPaise),
-    discount: rupees(totals.discountPaise),
+    ...(credit ? {} : { value: rupees(totals.subtotalPaise), discount: rupees(totals.discountPaise) }),
     taxable: rupees(totals.taxablePaise),
     cgst: rupees(totals.cgstPaise),
     sgst: rupees(totals.sgstPaise),
@@ -227,7 +264,7 @@ export function renderInvoicePdf(invoice, language = 'en') {
   };
   let x = LEFT;
   let end = y + 4;
-  for (const [key, width, align] of COLUMNS) {
+  for (const [key, width, align] of columns) {
     if (sums[key] !== undefined) end = Math.max(end, write(sums[key], x + 2, y + 4, { width: width - 4, size: 8.5, bold: true, align }));
     x += width;
   }
@@ -235,14 +272,19 @@ export function renderInvoicePdf(invoice, language = 'en') {
   y = end + 10;
 
   if (y > BOTTOM - 110) y = nextPage();
-  y = write(`${t.grand}: ${rupees(totals.totalPaise)}`, LEFT, y, { width: WIDTH, size: 12, bold: true, align: 'right' });
+  y = write(`${credit ? t.creditGrand : t.grand}: ${rupees(totals.totalPaise)}`, LEFT, y, {
+    width: WIDTH,
+    size: 12,
+    bold: true,
+    align: 'right',
+  });
   y = write(t.amounts, LEFT, y, { width: WIDTH, size: 8, align: 'right' }) + 8;
   let bottomLeft = y;
-  if (own('paymentText')) {
+  if (!credit && own('paymentText')) {
     bottomLeft = write(t.payment, LEFT, bottomLeft, { width: 440, bold: true });
     bottomLeft = write(own('paymentText'), LEFT, bottomLeft, { width: 440, size: 8.5 }) + 4;
   }
-  if (own('terms')) {
+  if (!credit && own('terms')) {
     bottomLeft = write(t.terms, LEFT, bottomLeft, { width: 440, bold: true });
     write(own('terms'), LEFT, bottomLeft, { width: 440, size: 8.5 });
   }

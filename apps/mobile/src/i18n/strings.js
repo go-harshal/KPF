@@ -747,6 +747,9 @@ export const messages = {
     inv_title: 'GST invoice',
     inv_openEn: 'Open invoice (English)',
     inv_openHi: 'Open invoice (Hindi)',
+    inv_creditNote: 'GST credit note',
+    inv_noteEn: 'Open credit note (English)',
+    inv_noteHi: 'Open credit note (Hindi)',
     inv_noViewer: 'This phone has no app that opens PDF files. Install a PDF viewer and try again.',
   },
   hi: {
@@ -1483,6 +1486,9 @@ export const messages = {
     inv_title: 'GST बीजक',
     inv_openEn: 'बीजक खोलें (अंग्रेज़ी)',
     inv_openHi: 'बीजक खोलें (हिन्दी)',
+    inv_creditNote: 'GST क्रेडिट नोट',
+    inv_noteEn: 'क्रेडिट नोट खोलें (अंग्रेज़ी)',
+    inv_noteHi: 'क्रेडिट नोट खोलें (हिन्दी)',
     inv_noViewer: 'इस फ़ोन में PDF खोलने वाला ऐप नहीं है। PDF देखने वाला ऐप लगाकर फिर कोशिश करें।',
   },
 };

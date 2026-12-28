@@ -124,6 +124,31 @@ test('a paid order offers its invoice; it is fetched with the sign-in and opened
   expect(textOf(app.renderer)).toContain('no app that opens PDF files');
 });
 
+test('a refunded order also offers the credit note issued for it, and opens it with the sign-in', async () => {
+  const back = { ...order, status: 'PROCESSING', paymentStatus: 'PARTIALLY_REFUNDED', invoiceId: 'i1', invoiceNumber: 'KPF/26-27/000001' };
+  const app = await renderApp({
+    store: memoryStore('REF-0'),
+    routes: {
+      'POST /auth/refresh': { data: { user, accessToken: 'ACC', refreshToken: 'REF-1', expiresInSeconds: 600 } },
+      'GET /customers/me': { data: { ...user, requestedCustomerTypes: ['TRADER'], approvedCustomerTypes: ['TRADER'], addresses: [] } },
+      'GET /catalogue/categories': { items: [], nextCursor: null, requestId: 'r' },
+      'GET /catalogue/products': { items: [], nextCursor: null, requestId: 'r' },
+      'GET /orders': { items: [back], nextCursor: null, requestId: 'r' },
+      'GET /orders/o1': { data: back },
+      'GET /invoices/i1': { data: { id: 'i1', creditNotes: [{ id: 'n1', creditNoteNumber: 'KPF/26-27/C00001' }] } },
+    },
+  });
+  await press(app.renderer, 'home-orders');
+  await press(app.renderer, 'orders-row-o1');
+  expect(textOf(app.renderer)).toContain('KPF/26-27/C00001');
+  RNBlobUtil.fetch.mockClear();
+  await press(app.renderer, 'note-en-n1');
+  const [, uri, headers] = RNBlobUtil.fetch.mock.calls[0];
+  expect(uri).toContain('/credit-notes/n1/download?language=en');
+  expect(headers.authorization).toBe('Bearer ACC');
+  expect(RNBlobUtil.open.file).toHaveBeenLastCalledWith('/cache/invoices/KPF-26-27-C00001.pdf', { mime: 'application/pdf' });
+});
+
 test('signing out removes the invoices kept on the phone', async () => {
   await clearInvoices();
   expect(RNBlobUtil.fs.unlink).toHaveBeenCalledWith('/cache/invoices');

@@ -21,7 +21,7 @@ result, the date and your initials. A line that fails is a defect: note what you
 | 14 | Cancel an unpaid order in the app | cancelled; stock unchanged | |
 | 15 | Switch on counter cash; record it on an approved order; confirm in the app; mark ready; collect | stock drops once, at the confirmation; order ends collected | |
 | 15a | Record cash, then answer "No" in the app | entry shows Disputed; order waits for payment; stock unchanged | |
-| 15b | Online payment | **cannot be tested: Razorpay is not connected** | |
+| 15b | With Razorpay test keys: pay an approved order online, then refund part of it and issue the credit note | stock drops once; invoice and credit note download | |
 | 16 | Raise a ticket with a photo; answer; resolve; reopen if the policy allows | both sides see the conversation | |
 | 17 | File a formal complaint | reference number and dates shown | |
 | 18 | Sign in as General Manager, Assistant Manager and Marketing | each sees only their pages; Marketing only own customers | |

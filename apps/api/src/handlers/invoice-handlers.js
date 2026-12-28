@@ -37,6 +37,36 @@ export function createInvoiceHandlers({ invoices, orders, hiddenFrom }) {
       handle: async ({ req, res, user }) =>
         sendPdf(res, await invoices.download({ user, id: req.params.id, language: req.query.language })),
     },
+    post_admin_refunds_id_credit_note: {
+      handle: ({ req, user, ip }) =>
+        invoices.issueCreditNote({
+          refundId: req.params.id,
+          actor: { id: user._id, role: user.managementRole, fullName: user.fullName },
+          requestId: req.id,
+          ip,
+        }),
+    },
+    get_admin_credit_notes_id_download: {
+      handle: async ({ req, res, user }) =>
+        sendPdf(
+          res,
+          await invoices.downloadCreditNoteForStaff({
+            id: req.params.id,
+            language: req.query.language,
+            hidden: await hiddenFrom({ role: user.managementRole }),
+          }),
+        ),
+    },
+    get_credit_notes_id_download: {
+      load: async (req, principal) => {
+        if (principal.kind !== 'customer') return {};
+        const resource = await invoices.creditNoteOwnerOf(req.params.id);
+        if (!resource) throw new ApiError(404, 'NOT_FOUND', 'Not found', 'The record was not found.');
+        return { resource };
+      },
+      handle: async ({ req, res, user }) =>
+        sendPdf(res, await invoices.downloadCreditNote({ user, id: req.params.id, language: req.query.language })),
+    },
     post_admin_orders_id_invoice: {
       load: async (req) => (await orders.scopeRecordOf(req.params.id)) ?? notFoundRecord(req.params.id),
       handle: ({ req, user, decision }) =>

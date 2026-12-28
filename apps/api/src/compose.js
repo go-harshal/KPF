@@ -330,7 +330,7 @@ export function buildApp({
     ...createCatalogueReadHandlers({ catalogueRead }),
     ...createInventoryHandlers({ inventory }),
     ...createOrderHandlers({ orders }),
-    ...createPaymentHandlers({ payments, orders }),
+    ...createPaymentHandlers({ payments, orders, creditStateOf: (refunds) => invoices.creditStateOf(refunds) }),
     ...createInvoiceHandlers({ invoices, orders, hiddenFrom }),
     ...createAuditHandlers({ auditRead }),
     ...createCouponHandlers({ couponService, onboarding }),

@@ -2013,6 +2013,77 @@ describe('payments on a real replica set', { skip: URI ? false : 'MONGODB_URI no
         assert.equal((await invoices.issueMissing({ limit: 1000 })).issued, 0);
         await stockUp();
       });
+
+      test('P1-800 the Super Admin issues one credit note for a completed refund, and the customer can download it', async () => {
+        assert.equal((await saveProfile(PROFILE)).status, 200);
+        const { order, payment } = await paid();
+        const invoice = await invoiceOf(order.id);
+        const issue = (refundId, token = T()) => call('POST', `/admin/refunds/${refundId}/credit-note`, { token });
+        const listed = async (id) => (await call('GET', '/admin/refunds?limit=100', { token: T() })).json.items.find((r) => r.id === id);
+        const part = (await refund(payment.id, 8500)).json.data;
+        let row = await listed(part.id);
+        assert.deepEqual([row.creditNoteDue, row.invoiceNumber, row.creditNoteNumber], [true, invoice.invoiceNumber, undefined]);
+        for (const role of ['GENERAL_MANAGER', 'ASSISTANT_MANAGER', 'MARKETING'])
+          assert.equal((await issue(part.id, as(role))).status, 403, role);
+        assert.equal((await issue(part.id, cust.token)).status, 403);
+        assert.equal((await issue(String(new ObjectId()))).status, 404);
+        const made = await issue(part.id);
+        assert.equal(made.status, 201, JSON.stringify(made.json));
+        const note = made.json.data;
+        assert.match(note.creditNoteNumber, /^KPF\/\d\d-\d\d\/C\d{5}$/);
+        assert.ok(note.creditNoteNumber.length <= 16);
+        assert.equal(note.totalPaise, 8500);
+        assert.equal(note.taxablePaise + note.gstIncludedPaise, 8500);
+        assert.equal((await issue(part.id)).json.data.id, note.id, 'asking again gives the same note');
+        row = await listed(part.id);
+        assert.deepEqual([row.creditNoteDue, row.creditNoteNumber], [false, note.creditNoteNumber]);
+        // the rest of the money: the two notes add up to the invoice to the paisa, head by head
+        const rest = (await refund(payment.id, 60000)).json.data;
+        const second = await issue(rest.id);
+        assert.equal(second.status, 201, JSON.stringify(second.json));
+        const notes = await ctx.db.collection('creditNotes').find({ invoiceId: invoice._id }).sort({ sequence: 1 }).toArray();
+        assert.equal(Number(notes[1].sequence), Number(notes[0].sequence) + 1);
+        for (const key of ['totalPaise', 'cgstPaise', 'sgstPaise', 'taxablePaise'])
+          assert.equal(notes[0].totals[key] + notes[1].totals[key], invoice.totals[key], key);
+        // the customer sees both on the invoice and downloads them; nobody else does
+        const meta = await call('GET', `/invoices/${invoice._id}`, { token: cust.token });
+        assert.deepEqual(
+          meta.json.data.creditNotes.map((n) => n.creditNoteNumber),
+          notes.map((n) => n.creditNoteNumber),
+        );
+        for (const lang of ['en', 'hi']) {
+          const pdf = await file(`/credit-notes/${note.id}/download?language=${lang}`, cust.token);
+          assert.equal(pdf.status, 200);
+          assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
+          assert.match(pdf.name, lang === 'hi' ? /C\d{5}-hi\.pdf"$/ : /C\d{5}\.pdf"$/);
+        }
+        const stranger = await customer({ types: ['TRADER'] });
+        assert.equal((await file(`/credit-notes/${note.id}/download`, stranger.token)).status, 404);
+        assert.equal((await file(`/admin/credit-notes/${note.id}/download`, T())).status, 200);
+        assert.equal((await file(`/admin/credit-notes/${note.id}/download`, as('GENERAL_MANAGER'))).status, 403);
+        const audit = await ctx.db.collection('auditEvents').findOne({ targetId: note.id, action: 'CREDIT_NOTE_ISSUED' });
+        assert.equal(audit.actorRole, 'SUPER_ADMIN');
+      });
+
+      test('P1-801 no credit note for a refund that is not complete, has no invoice, or returns an extra payment', async () => {
+        assert.equal((await saveProfile({ ...PROFILE, enabled: false })).status, 200);
+        const issue = (refundId) => call('POST', `/admin/refunds/${refundId}/credit-note`, { token: T() });
+        const unbilled = await paid();
+        const a = (await refund(unbilled.payment.id, 1000)).json.data;
+        assert.equal((await issue(a.id)).json.code, 'NO_INVOICE_TO_CREDIT');
+        assert.equal((await saveProfile(PROFILE)).status, 200);
+        const billed = await paid();
+        refundMode = 'pending';
+        const waiting = (await refund(billed.payment.id, 1000)).json.data;
+        refundMode = 'processed';
+        assert.equal((await issue(waiting.id)).json.code, 'REFUND_NOT_PROCESSED');
+        // money that was not the payment for the order: the invoice stands
+        await paymentsCol().updateOne({ _id: new ObjectId(billed.payment.id) }, { $set: { settledOrder: false } });
+        const extra = (await refund(billed.payment.id, 1000)).json.data;
+        assert.equal((await issue(extra.id)).json.code, 'REFUND_OF_EXTRA_PAYMENT');
+        const row = (await call('GET', '/admin/refunds?limit=100', { token: T() })).json.items.find((r) => r.id === extra.id);
+        assert.equal(row.creditNoteDue, false);
+      });
     });
   });
 });

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: Kunal Poultry Farms – Complete Platform API
-  version: 1.1.0-draft.113
+  version: 1.1.0-draft.114
   summary: Complete endpoint-by-endpoint API contract for Release 1 customer mobile app and management web portal.
   description: |-
     The contract covers all public, customer, management, payment, ledger, reporting, CMS, support and administration endpoints identified in the approved technical blueprint. All endpoints use HTTPS and JSON unless a webhook raw-body signature applies.
@@ -26,7 +26,7 @@ info:
 
     **Initial Super Admin provisioning:** use the one-time bootstrap claim endpoint and a secure activation link. Do not email a reusable or plaintext password. The initial account is the only SUPER_ADMIN and must complete MFA before business access.
 
-    **v1.1.0-draft.113:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
+    **v1.1.0-draft.114:** see docs/OPENAPI_V1.1_CHANGELOG.md. Draft: typed settings and x-field-policy are open items; per-role scope is carried in x-authz-* extensions.
 servers:
   - url: https://{apiHost}/api/v1
     description: Production. A staging or local server overrides the apiHost variable.
@@ -9105,7 +9105,7 @@ paths:
         GENERAL_MANAGER: ALL
   /admin/refunds:
     post:
-      tags:
+      tags: &a60
         - Refunds
       operationId: post_admin_refunds
       summary: Create refund request/execute Razorpay refund
@@ -9117,15 +9117,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefundResourceEnvelope"
-        "400":
+        "400": &a61
           $ref: "#/components/responses/BadRequest"
-        "401":
+        "401": &a62
           $ref: "#/components/responses/Unauthorized"
-        "403":
+        "403": &a63
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
+        "409": &a64
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
@@ -9145,9 +9145,9 @@ paths:
           $ref: "#/components/responses/Locked"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
-        "429":
+        "429": &a65
           $ref: "#/components/responses/RateLimited"
-        "500":
+        "500": &a66
           $ref: "#/components/responses/InternalError"
         "502":
           $ref: "#/components/responses/UpstreamError"
@@ -21289,6 +21289,185 @@ paths:
       x-required-roles:
         - SUPER_ADMIN
         - MARKETING
+  /admin/refunds/{id}/credit-note:
+    post:
+      tags: *a60
+      operationId: post_admin_refunds_id_credit_note
+      summary: Issue the GST credit note of a completed refund
+      description: Super Admin. One credit note per refund; asking again returns the same one. The returned amount is spread over the lines of the invoice in proportion. 409 REFUND_NOT_PROCESSED, REFUND_OF_EXTRA_PAYMENT, NO_INVOICE_TO_CREDIT, CREDIT_TOO_LARGE.
+      security:
+        - adminSession: []
+      x-permission-action: refunds:create
+      x-audit-event: true
+      x-record-scope: global
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "201":
+          description: Credit note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNoteResourceEnvelope"
+        "400": *a61
+        "401": *a62
+        "403": *a63
+        "404": *a47
+        "409": *a64
+        "429": *a65
+        "500": *a66
+      x-authz-kind: management
+      x-authz-function: refunds
+      x-authz-level: decide
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-required-roles:
+        - SUPER_ADMIN
+  /admin/credit-notes/{id}/download:
+    get:
+      tags:
+        - Invoices
+      operationId: get_admin_credit_notes_id_download
+      summary: Credit note PDF (staff)
+      description: The credit note as a PDF, in English or Hindi.
+      responses:
+        "200":
+          description: Invoice PDF stream. The API enforces ownership/role scope and returns a private, non-cacheable document.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      x-permission-action: self:download:list
+      x-record-scope: global
+      x-authz-kind: management
+      x-authz-function: refunds
+      x-authz-level: read
+      x-authz-scope:
+        SUPER_ADMIN: ALL
+      x-required-roles:
+        - SUPER_ADMIN
+  /credit-notes/{id}/download:
+    get:
+      tags:
+        - Invoices
+      operationId: get_credit_notes_id_download
+      summary: Download own credit note PDF
+      description: The credit note as a PDF, in English or Hindi.
+      responses:
+        "200":
+          description: Invoice PDF stream. The API enforces ownership/role scope and returns a private, non-cacheable document.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: private, no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/Gone"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "423":
+          $ref: "#/components/responses/Locked"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      x-permission-action: self:download:list
+      x-record-scope: customer-owned
+      x-authz-kind: customer
+      x-authz-principals:
+        - customer
+      x-authz-gate: active
+      x-authz-owned-object: true
 components:
   securitySchemes:
     bearerAuth:
@@ -22311,7 +22490,7 @@ components:
             type: string
             pattern: ^[a-f0-9]{24}$
           description: Uploads of purpose STOCK_EVIDENCE that the caller sent and completed. One upload belongs to one adjustment.
-        category: &a63
+        category: &a70
           type: string
           enum:
             - ADJUSTMENT
@@ -22456,7 +22635,7 @@ components:
         acceptedTermsVersion:
           type: string
         requestedDate:
-          type: &a60
+          type: &a67
             - string
             - "null"
           format: date
@@ -23015,7 +23194,7 @@ components:
       properties:
         importType:
           type: string
-          enum: &a62
+          enum: &a69
             - CUSTOMERS
             - PRODUCTS
             - PRICES
@@ -23274,7 +23453,7 @@ components:
           type: string
           maxLength: 500
         requestedDate:
-          type: *a60
+          type: *a67
           format: date
           description: The day the customer asks to collect (India). Only while advance orders are switched on. Staff set the collection date. Left out keeps it; null removes it.
       additionalProperties: false
@@ -23389,16 +23568,16 @@ components:
         - methods
         - expiresAt
       properties:
-        challengeId: &a83
+        challengeId: &a90
           type: string
-        methods: &a84
+        methods: &a91
           type: array
           items:
             type: string
             enum:
               - TOTP
               - WEBAUTHN
-        expiresAt: &a85
+        expiresAt: &a92
           type: string
           format: date-time
       additionalProperties: false
@@ -24522,6 +24701,16 @@ components:
         processedAt:
           type: string
           format: date-time
+        invoiceNumber:
+          type: string
+          description: "In the refund list: the invoice of the order, when it has one in force."
+        creditNoteId:
+          type: string
+        creditNoteNumber:
+          type: string
+        creditNoteDue:
+          type: boolean
+          description: "In the refund list: the money that paid an invoiced order has been returned and no credit note has been issued."
       additionalProperties: false
     LedgerAccountResource:
       type: object
@@ -24614,25 +24803,25 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/LedgerAccountResource"
-        entries: &a75
+        entries: &a82
           type: array
           items:
             $ref: "#/components/schemas/LedgerEntryResource"
-        openingBalancePaise: &a76
+        openingBalancePaise: &a83
           type: integer
-        debitTotalPaise: &a77
+        debitTotalPaise: &a84
           type: integer
-        creditTotalPaise: &a78
+        creditTotalPaise: &a85
           type: integer
-        closingBalancePaise: &a79
+        closingBalancePaise: &a86
           type: integer
-        from: &a80
+        from: &a87
           type: string
           format: date
-        to: &a81
+        to: &a88
           type: string
           format: date
-        nextCursor: &a82
+        nextCursor: &a89
           type: string
           description: Present when older entries exist.
       additionalProperties: false
@@ -24695,6 +24884,10 @@ components:
         cancelledAt:
           type: string
           format: date-time
+        creditNotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNoteResource"
       additionalProperties: false
     SalesReportResource:
       type: object
@@ -24799,7 +24992,7 @@ components:
         generatedAt:
           type: string
           format: date-time
-        dateRange: &a67
+        dateRange: &a74
           type: object
           required:
             - range
@@ -25078,11 +25271,11 @@ components:
           required:
             - en
           properties:
-            en: &a61
+            en: &a68
               type: string
               minLength: 1
               maxLength: 60
-            hi: *a61
+            hi: *a68
             customerSees:
               type: boolean
               description: Staff only.
@@ -25259,7 +25452,7 @@ components:
             additionalProperties: true
         importType:
           type: string
-          enum: *a62
+          enum: *a69
           description: What the file holds.
         fileAssetId:
           type: string
@@ -26811,7 +27004,7 @@ components:
           format: date-time
         version:
           type: integer
-        category: *a63
+        category: *a70
         evidenceAssetIds:
           type: array
           maxItems: 5
@@ -27629,8 +27822,8 @@ components:
               - en
               - customerSees
             properties:
-              en: *a61
-              hi: *a61
+              en: *a68
+              hi: *a68
               customerSees:
                 type: boolean
             additionalProperties: false
@@ -28291,7 +28484,7 @@ components:
         - routes
         - version
       properties:
-        routes: &a64
+        routes: &a71
           type: array
           items:
             type: object
@@ -28325,7 +28518,7 @@ components:
         - routes
         - expectedVersion
       properties:
-        routes: *a64
+        routes: *a71
         expectedVersion:
           type: integer
           minimum: 0
@@ -28804,16 +28997,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a65
+                primary: &a72
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a65
-                onPrimary: *a65
-                focus: *a65
-                accent: *a65
-                accent2: *a65
-                accentStrong: *a65
-                onAccent: *a65
+                primary2: *a72
+                onPrimary: *a72
+                focus: *a72
+                accent: *a72
+                accent2: *a72
+                accentStrong: *a72
+                onAccent: *a72
               additionalProperties: false
             dark:
               type: object
@@ -28827,16 +29020,16 @@ components:
                 - accentStrong
                 - onAccent
               properties:
-                primary: &a66
+                primary: &a73
                   type: string
                   pattern: ^#[0-9A-F]{6}$
-                primary2: *a66
-                onPrimary: *a66
-                focus: *a66
-                accent: *a66
-                accent2: *a66
-                accentStrong: *a66
-                onAccent: *a66
+                primary2: *a73
+                onPrimary: *a73
+                focus: *a73
+                accent: *a73
+                accent2: *a73
+                accentStrong: *a73
+                onAccent: *a73
               additionalProperties: false
           additionalProperties: false
           description: The colours that replace the built-in ones, light and dark. Absent while none are chosen.
@@ -29326,7 +29519,7 @@ components:
         - currency
         - points
       properties:
-        dateRange: *a67
+        dateRange: *a74
         basis:
           type: string
           const: ORDER_DATE
@@ -29460,20 +29653,20 @@ components:
         generatedAt:
           type: string
           format: date-time
-        opened: &a68
+        opened: &a75
           type: integer
           minimum: 0
-        resolved: *a68
-        openNow: *a68
-        escalatedNow: *a68
-        reopenedNow: *a68
-        awaitingFirstResponse: *a68
-        averageFirstResponseHours: &a69
+        resolved: *a75
+        openNow: *a75
+        escalatedNow: *a75
+        reopenedNow: *a75
+        awaitingFirstResponse: *a75
+        averageFirstResponseHours: &a76
           type:
             - number
             - "null"
           minimum: 0
-        averageResolutionHours: *a69
+        averageResolutionHours: *a76
         truncated:
           type: boolean
           description: True when more than 20,000 tickets matched and only the newest were counted.
@@ -29493,7 +29686,7 @@ components:
                   - 1_TO_3_DAYS
                   - 4_TO_7_DAYS
                   - OVER_7_DAYS
-              count: *a68
+              count: *a75
         breakdown:
           type: array
           items:
@@ -29521,9 +29714,9 @@ components:
               key:
                 type: string
                 description: The name shown; empty when there is none (for example not assigned).
-              opened: *a68
-              openNow: *a68
-              resolved: *a68
+              opened: *a75
+              openNow: *a75
+              resolved: *a75
       required:
         - from
         - to
@@ -29580,10 +29773,10 @@ components:
         - area
         - access
       properties:
-        area: &a70
+        area: &a77
           type: string
           maxLength: 40
-        access: &a71
+        access: &a78
           type: string
           enum:
             - VIEW_ONLY
@@ -29616,8 +29809,8 @@ components:
               - access
               - setByRole
             properties:
-              area: *a70
-              access: *a71
+              area: *a77
+              access: *a78
               setByRole:
                 type: string
                 enum:
@@ -29752,7 +29945,7 @@ components:
           items:
             type: string
           description: The content fields that differ from what is live.
-        updatedAt: &a72
+        updatedAt: &a79
           type: string
           format: date-time
         updatedBy:
@@ -29777,7 +29970,7 @@ components:
           type: array
           items:
             type: string
-        at: *a72
+        at: *a79
     CatalogueVersionResource:
       type: object
       additionalProperties: false
@@ -29800,7 +29993,7 @@ components:
         current:
           type: boolean
           description: True for the version that is live.
-        publishedAt: *a72
+        publishedAt: *a79
         publishedBy:
           $ref: "#/components/schemas/CatalogueActorBrief"
         restoredFrom:
@@ -29953,7 +30146,7 @@ components:
           enum:
             - OPENING_BALANCE
             - ENTRY
-        side: &a73
+        side: &a80
           type: string
           enum:
             - DEBIT
@@ -29990,8 +30183,8 @@ components:
             - ONLINE_PAYMENT
             - ONLINE_REFUND
             - GATEWAY_FEE
-        side: *a73
-        amountPaise: &a74
+        side: *a80
+        amountPaise: &a81
           type: integer
         currency:
           type: string
@@ -30018,10 +30211,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BookEntryResource"
-        openingBalancePaise: *a74
-        debitTotalPaise: *a74
-        creditTotalPaise: *a74
-        closingBalancePaise: *a74
+        openingBalancePaise: *a81
+        debitTotalPaise: *a81
+        creditTotalPaise: *a81
+        closingBalancePaise: *a81
         from:
           type: string
           format: date
@@ -30083,14 +30276,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LedgerAccountResource"
-        entries: *a75
-        openingBalancePaise: *a76
-        debitTotalPaise: *a77
-        creditTotalPaise: *a78
-        closingBalancePaise: *a79
-        from: *a80
-        to: *a81
-        nextCursor: *a82
+        entries: *a82
+        openingBalancePaise: *a83
+        debitTotalPaise: *a84
+        creditTotalPaise: *a85
+        closingBalancePaise: *a86
+        from: *a87
+        to: *a88
+        nextCursor: *a89
       additionalProperties: false
     ConsolidatedStatementResourceEnvelope:
       type: object
@@ -30152,9 +30345,9 @@ components:
         - expiresAt
         - provisioning
       properties:
-        challengeId: *a83
-        methods: *a84
-        expiresAt: *a85
+        challengeId: *a90
+        methods: *a91
+        expiresAt: *a92
         provisioning:
           type: object
           required:
@@ -30178,9 +30371,9 @@ components:
         - expiresAt
         - recoveryCodes
       properties:
-        challengeId: *a83
-        methods: *a84
-        expiresAt: *a85
+        challengeId: *a90
+        methods: *a91
+        expiresAt: *a92
         recoveryCodes:
           type: array
           minItems: 10
@@ -30239,6 +30432,62 @@ components:
         pinCode:
           type: string
           pattern: ^[1-9][0-9]{5}$
+      additionalProperties: false
+    CreditNoteResource:
+      type: object
+      required:
+        - id
+        - creditNoteNumber
+        - invoiceId
+        - invoiceNumber
+        - orderId
+        - refundId
+        - taxablePaise
+        - gstIncludedPaise
+        - totalPaise
+        - currency
+        - issuedAt
+      properties:
+        id:
+          type: string
+        creditNoteNumber:
+          type: string
+          maxLength: 16
+        invoiceId:
+          type: string
+        invoiceNumber:
+          type: string
+        orderId:
+          type: string
+        refundId:
+          type: string
+        taxablePaise:
+          type: integer
+          minimum: 0
+        gstIncludedPaise:
+          type: integer
+          minimum: 0
+        totalPaise:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+          enum:
+            - INR
+        issuedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CreditNoteResourceEnvelope:
+      type: object
+      required:
+        - data
+        - requestId
+      properties:
+        data:
+          $ref: "#/components/schemas/CreditNoteResource"
+        requestId:
+          type: string
       additionalProperties: false
   responses:
     BadRequest:

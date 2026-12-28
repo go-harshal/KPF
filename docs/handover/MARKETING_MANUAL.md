@@ -31,7 +31,10 @@ the General Manager, and cannot create your own.
 - **Support tickets**: raise one to pass a customer's concern to the Assistant Manager.
 - **Dashboard** shows your figures.
 
-## Not available yet
+## Collecting cash
 
-Collecting cash and recording it in the application. Do not collect money for an order: only the Super Admin can record cash, at the
-farm counter.
+Collect money only against an issued invoice, for your own customers, and record it in the application.
+
+1. Open the approved order and, under **Cash collection**, press **Issue invoice**.
+2. Take exactly the amount shown and press **Record collected cash**.
+3. The customer confirms it in the app. The General Manager or Super Admin then approves it. You cannot approve your own entry.

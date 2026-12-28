@@ -44,7 +44,7 @@ PRD-10.3,Quantity and price slabs,PRD v2.0 §10.3,,,Built,Explicit slabs.
 PRD-10.4,Per-gram / actual-weight calculation,PRD v2.0 §10.4,,,Built,Actual quantity entry and customer acceptance. No scale hardware.
 PRD-10.5,Cart and unpaid-order repricing,PRD v2.0 §10.5,,,Built,Repricing and acceptance. Payment after acceptance waits for the gateway.
 PRD-10.6,GST and other charges,PRD v2.0 §10.6,,,Partial,"Tax code and rate on products, GST-inclusive. Invoices show CGST and SGST (collection is at the farm, D-0335). No IGST. An accountant must check a sample invoice."
-PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Partial,"GST invoices are built (D-0335) and are issued only once the company details are typed in Settings and switched on. Credit notes, signature, UQC codes and e-invoicing are not built. Buyer State and separate CGST/SGST rates are printed (D-0351). An accountant must check a sample."
+PRD-10.7,Invoice requirements,PRD v2.0 §10.7,,,Partial,"GST invoices are built (D-0335) and are issued only once the company details are typed in Settings and switched on. A credit note can be issued for a completed refund (D-0353). Digital signature, UQC codes and e-invoicing are not built. Buyer State and separate CGST/SGST rates are printed (D-0351). An accountant must check a sample."
 PRD-11,Finished-product inventory,PRD v2.0 §11,,,Partial,See the rows below.
 PRD-11.1,Inventory model,PRD v2.0 §11.1,,,Partial,One central location. A further location cannot be added by configuration.
 PRD-11.2,Inventory operations,PRD v2.0 §11.2,apps/api/src/services/inventory-service.js; apps/web/components/StockAdjustments.js,P1-676; P1-677,Partial,"Opening balance, receipt, issue, wastage, adjustment, count. No transfer (one location)."
@@ -60,7 +60,7 @@ PRD-13,"Payments, cash collection and refunds",PRD v2.0 §13,,,Partial,See the r
 PRD-13.1,Razorpay online payments,PRD v2.0 §13.1,,,Partial,"Built and tested against a stand-in gateway only (D-0334). Needs Razorpay test keys, the webhook secret and a phone."
 PRD-13.2,"Payment pending, failure, duplicate callbacks and reconciliation",PRD v2.0 §13.2,,,Partial,"Webhook verification, idempotency, reconciliation and scheduled status checks built (D-0334); tested against a stand-in gateway only."
 PRD-13.3,Cash collection by Marketing Team,PRD v2.0 §13.3,"apps/api/src/services/{cash-service.js,paid-order.js,bank-number-service.js}; apps/web/components/{OrderCash.js,CashList.js,CounterCashSetting.js}; apps/mobile/src/screens/OrderScreen.js",P1-655; P1-656; P1-657; P1-658; P1-659; P1-660,Built,"Counter cash and Marketing cash with customer confirmation, approval, receipt numbering and configurable approver (D-0281, D-0336, D-0340)."
-PRD-13.4,Refunds,PRD v2.0 §13.4,,,Partial,Refunds against the original payment built (D-0334); tested against a stand-in gateway only. No credit notes.
+PRD-13.4,Refunds,PRD v2.0 §13.4,,,Partial,Refunds against the original payment built (D-0334) with GST credit notes (D-0353); tested against a stand-in gateway only.
 PRD-13.5,No credit terms / no credit limits,PRD v2.0 §13.5,,,Built,No credit anywhere.
 PRD-14,Business transactions and ledgers,PRD v2.0 §14,apps/api/src/services/ledger-service.js,P1-667; P1-670,Partial,See the rows below.
 PRD-14.1,Ledger categories,PRD v2.0 §14.1,apps/api/src/services/ledger-service.js; services/book-service.js; web LedgersAdmin.js and BooksAdmin.js,P1-667; P1-685; P1-686; P1-687,Built,"Customer, cash, bank, expense, supplier and Razorpay clearing statements (D-0290, D-0345). Razorpay payouts are entered by hand."

@@ -16,18 +16,17 @@ export async function clearInvoices() {
   }
 }
 
-export async function openInvoice(api, { invoiceId, invoiceNumber, language }) {
+async function openPdf(api, { invoiceId, file, name, language }) {
   // An ordinary call first: it renews an expired sign-in, and says plainly when there is no connection.
   const meta = await api.get(`/invoices/${encodeURIComponent(invoiceId)}`, { auth: 'required' });
   if (!meta.ok) return meta.code === 'NETWORK' || meta.code === 'TIMEOUT' ? 'NETWORK' : 'FAILED';
-  const source = api.fileSource(`/invoices/${encodeURIComponent(invoiceId)}/download?language=${language === 'hi' ? 'hi' : 'en'}`);
+  const source = api.fileSource(`${file}?language=${language === 'hi' ? 'hi' : 'en'}`);
   if (!source) return 'FAILED';
   let path;
   let blobs;
   try {
     blobs = library();
-    const name = `${String(invoiceNumber ?? invoiceId).replace(/[^A-Za-z0-9-]/g, '-')}${language === 'hi' ? '-hi' : ''}.pdf`;
-    path = `${folder(blobs)}/${name}`;
+    path = `${folder(blobs)}/${String(name).replace(/[^A-Za-z0-9-]/g, '-')}${language === 'hi' ? '-hi' : ''}.pdf`;
     const res = await blobs.config({ path }).fetch('GET', source.uri, source.headers);
     if (res.info().status !== 200) {
       await blobs.fs.unlink(path).catch(() => {});
@@ -43,3 +42,20 @@ export async function openInvoice(api, { invoiceId, invoiceNumber, language }) {
   }
   return 'OPENED';
 }
+
+export const openInvoice = (api, { invoiceId, invoiceNumber, language }) =>
+  openPdf(api, {
+    invoiceId,
+    file: `/invoices/${encodeURIComponent(invoiceId)}/download`,
+    name: invoiceNumber ?? invoiceId,
+    language,
+  });
+
+/** The GST credit note issued when money paid for an invoiced order was returned. */
+export const openCreditNote = (api, { invoiceId, creditNoteId, creditNoteNumber, language }) =>
+  openPdf(api, {
+    invoiceId,
+    file: `/credit-notes/${encodeURIComponent(creditNoteId)}/download`,
+    name: creditNoteNumber ?? creditNoteId,
+    language,
+  });

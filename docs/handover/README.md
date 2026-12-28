@@ -3,7 +3,7 @@
 | PRD 24.3 item | Where |
 |---|---|
 | Android release | build with `apps/mobile/release.env.example` and `node scripts/build-release.js`; CI also builds a signed test package |
-| iOS package | **not built** |
+| iOS package | CI builds it for a simulator; a store or device release needs your Apple Developer account |
 | Web and API source, build instructions | this repository, `README.md` |
 | Data model, schema, indexes | `DATA_MODEL.md` |
 | API documentation | `03_api_contract/` (version 1.1 draft) |
@@ -19,7 +19,7 @@
 
 ## Read this first
 
-Online payment is not connected and the app has no payment screen. The only way to complete an order today is **counter cash**: the
-Super Admin records money received at the farm and the customer confirms it in the app. It is **switched off** until the Super Admin
-turns it on in Settings. The application raises **no invoice**; issue the GST invoice outside it. See `ADMIN_MANUAL.md`, "Cash at the
-counter".
+Two ways to take money are built. **Counter cash** (and cash collected by Marketing staff) is off until the Super Admin switches it
+on. **Online payment** works once the Razorpay keys are in `deploy/.env`; it has been tested against a stand-in gateway only, so
+make one small real payment and refund it before customers use it. The **GST invoice** and **credit note** are issued once the
+company details are typed in Settings and invoices are switched on; have your accountant check the first of each.

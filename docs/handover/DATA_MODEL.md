@@ -4,7 +4,7 @@ Generated from the code by `npm run docs:data-model`. Do not edit by hand.
 
 MongoDB replica set. Every collection has a validator (strict) and the indexes listed. `npm run db:ensure` (the `migrate` step of
 the deployment) creates or updates both and never deletes data. Money is in paise (whole numbers). Times are stored in UTC.
-69 collections.
+70 collections.
 
 Links between collections are by identifier; the database does not enforce them, the API does.
 
@@ -885,6 +885,32 @@ Indexes:
 - `one_per_order`: orderId — unique
 - `number`: invoiceNumber — unique
 - `customer_time`: customerUserId, issuedAt (newest first)
+
+### creditNotes
+
+GST credit notes against issued invoices, one per refund. Written once, never changed.
+
+| Field | Type | Required |
+|---|---|---|
+| creditNoteNumber | string | yes |
+| financialYear | string | yes |
+| sequence | int or long | yes |
+| invoiceId | objectId | yes |
+| invoiceNumber | string | yes |
+| refundId | objectId | yes |
+| orderId | objectId | yes |
+| customerUserId | objectId | yes |
+| supplier | object | yes |
+| recipient | object | yes |
+| lines | array of object | yes |
+| totals | object | yes |
+| issuedAt | date | yes |
+
+Indexes:
+
+- `one_per_refund`: refundId — unique
+- `number`: creditNoteNumber — unique
+- `by_invoice`: invoiceId, issuedAt
 
 ### paymentEvents
 

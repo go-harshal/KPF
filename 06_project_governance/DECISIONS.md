@@ -1646,3 +1646,18 @@ PRD 20.2 requires Android and iOS for the first release.
 - Found by comparing every request and stand-in answer in the app's tests with the contract: the stand-in sent no totals for such a cart, while the server sends zeros, so the real app showed ₹0.00 as the total.
 - The app now shows a dash when no line has a price. The server is unchanged.
 - The same comparison found no request the server would refuse (the CSRF header it flagged on upload completion is required only for the web portal's cookie sessions).
+
+## D-0353 (2026-12-28) GST credit note for a completed refund
+
+- PRD 10.7 and 13.4 and the Blueprint ("corrections via credit/debit document when legally needed") left the credit note unbuilt. The fields follow CGST Rule 53(1A) as published by CBIC.
+- It is issued only when the Super Admin asks for it on a completed refund. Whether a refund calls for a GST credit note (goods not supplied or deficient, against a goodwill payment) is the accountant's judgement, and an issued note cannot be removed.
+- A refund does not name goods (there are no returns), so the amount is spread over the invoice lines in proportion to what is left of each, with that line's own tax. The note that uses up the invoice takes exactly the rest. **The accountant has to confirm this method.**
+- Its own number series per financial year: the invoice prefix, the year, "C" and five digits (16 characters at most).
+- Refused for a refund that is not complete, an order without an invoice in force, and money that was not the payment for the order (a second payment sent back).
+- Not built: the time limit of CGST section 34(2) is not enforced; the sales reports do not subtract credit notes.
+
+## D-0354 (2026-12-28) First start on the server in two commands; the branch to deploy
+
+- `main` is 494 commits behind the working branch and does not hold the application, so the runbook now clones `phase1/slice-a-registration` by name. Merging into `main` needs the owner's approval and has not been done.
+- `deploy/setup.sh` writes `.env` with the two secrets generated on the server, then builds, checks and starts, and starts nothing while a check fails. `deploy/first-admin.sh` loads the served place and prints the one-time Super Admin code.
+- Before the first start a file scanner that does not answer is a note, because the site itself starts it.

@@ -453,3 +453,7 @@ Two read operations for a customer's statements viewed together (`GET /customers
 ## draft.92
 
 - `POST /admin/geo/nodes/{id}/remove`: take out a switched-off place that nothing has ever used (D-0305).
+
+## draft.114 (2026-12-28, GST credit notes; D-0353)
+
+- `POST /admin/refunds/{id}/credit-note`, `GET /admin/credit-notes/{id}/download`, `GET /credit-notes/{id}/download`; `Invoice.creditNotes`; `Refund` gains `invoiceNumber`, `creditNoteId`, `creditNoteNumber`, `creditNoteDue`.

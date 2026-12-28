@@ -293,7 +293,7 @@ export function createPaymentService({
       return { status: result.status, data: toRefundResource(await refunds.findOne({ _id: stored._id })) };
     },
 
-    async listRefunds({ query }) {
+    async listRefunds({ query, creditStateOf = null }) {
       const limit = parseLimit(query.limit);
       const where = {};
       if (query.status !== undefined) where.status = String(query.status);
@@ -307,7 +307,17 @@ export function createPaymentService({
         .limit(limit + 1)
         .toArray();
       const page = rows.slice(0, limit);
-      return { items: page.map(toRefundResource), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
+      const credit = creditStateOf ? await creditStateOf(page) : new Map();
+      const items = page.map((r) => {
+        const state = credit.get(String(r._id));
+        return {
+          ...toRefundResource(r),
+          ...(state?.invoice ? { invoiceNumber: state.invoice.invoiceNumber } : {}),
+          ...(state?.note ? { creditNoteId: String(state.note._id), creditNoteNumber: state.note.creditNoteNumber } : {}),
+          ...(state ? { creditNoteDue: state.due } : {}),
+        };
+      });
+      return { items, nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
     },
 
     async createRazorpay({ user, id, body, idempotencyKey, ip, requestId }) {
@@ -618,6 +628,8 @@ export function createPaymentService({
           capturedAt: at,
           providerFeePaise: fee === null || fee === undefined ? null : fee,
           refundRequired: payable ? null : true,
+          // whether this money is what paid the order: only its return can change what the order's invoice says was charged
+          settledOrder: Boolean(payable),
           updatedAt: at,
         },
         $inc: { version: 1 },

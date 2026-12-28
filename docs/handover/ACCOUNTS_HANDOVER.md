@@ -12,10 +12,10 @@ owner and where the password is kept (a password manager). Never write passwords
 | Google developer verification | installing the app outside Google Play (see `deploy/RUNBOOK.md`) | before Google's date for India | | |
 | Android signing key and its passwords | every app update; if lost, updates may be impossible | first release build | | |
 | Source code (GitHub) | code and automated checks | now | | |
-| Razorpay | online payment (not connected yet) | when payments are built | | |
-| Firebase | push messages (not built) | later | | |
+| Razorpay | online payment (built; needs the keys and the webhook secret) | before launch | | |
+| Firebase | push messages (built; off until set up) | optional | | |
 | SMS provider and DLT registration | SMS (not built) | later | | |
-| Apple Developer Programme | iPhone app (not built) | later | | |
+| Apple Developer Programme | releasing the iPhone app | later | | |
 
 Where each value goes: `deploy/env.production.example` (server) and `apps/mobile/release.env.example` (app release).
 

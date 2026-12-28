@@ -131,3 +131,67 @@ export function invoiceReadiness(profile, lines) {
   const kind = !profile.gstin ? 'INVOICE' : taxed ? 'TAX_INVOICE' : 'BILL_OF_SUPPLY';
   return { problems, kind };
 }
+
+// ---- credit notes (CGST section 34, Rule 53(1A); D-0353). Whether a refund calls for one is the accountant's judgement. ----
+
+export function creditNoteNumberOf(prefix, fy, sequence) {
+  if (!Number.isInteger(sequence) || sequence < 1 || sequence > 99999) throw new RangeError('credit note sequence out of range');
+  // "C" keeps the series apart from the invoices and the number within 16 characters.
+  return `${prefix}/${fy}/C${String(sequence).padStart(5, '0')}`;
+}
+
+const SPLIT = ['totalPaise', 'cgstPaise', 'sgstPaise'];
+
+/**
+ * How `amountPaise` of money returned is spread over the lines of an invoice, given the credit notes already issued against it. A
+ * return does not name goods (there are no returns), so it is spread in proportion to what is left of each line, and the tax follows
+ * the line's own. The note that uses up what is left takes exactly the rest, so the notes of a fully returned invoice add up to it to
+ * the paisa. Throws 'AMOUNT_NOT_COVERED' when more is asked than is left.
+ */
+export function creditNoteLines(invoice, earlier, amountPaise) {
+  const used = invoice.lines.map((_, i) =>
+    Object.fromEntries(SPLIT.map((k) => [k, earlier.reduce((n, note) => n + Number(note.lines[i]?.[k] ?? 0), 0)])),
+  );
+  const left = invoice.lines.map((l, i) => Object.fromEntries(SPLIT.map((k) => [k, l[k] - used[i][k]])));
+  const open = left.reduce((n, l) => n + l.totalPaise, 0);
+  if (!Number.isInteger(amountPaise) || amountPaise < 1 || amountPaise > open) throw 'AMOUNT_NOT_COVERED';
+  // BigInt: two amounts in paise multiplied together can pass the largest exact number.
+  const exact = left.map((l) => BigInt(amountPaise) * BigInt(l.totalPaise));
+  const share = exact.map((v) => Number(v / BigInt(open)));
+  const order = exact.map((v, i) => [v % BigInt(open), i]).sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] > b[0] ? -1 : 1));
+  let rest = amountPaise - share.reduce((n, v) => n + v, 0);
+  for (const [, i] of order) {
+    if (rest === 0) break;
+    share[i] += 1;
+    rest -= 1;
+  }
+  return invoice.lines.map((l, i) => {
+    const part = (key) => {
+      if (amountPaise === open) return left[i][key];
+      return l.totalPaise ? Math.min(left[i][key], Number((BigInt(share[i]) * BigInt(l[key])) / BigInt(l.totalPaise))) : 0;
+    };
+    const cgstPaise = part('cgstPaise');
+    const sgstPaise = part('sgstPaise');
+    return {
+      name: l.name,
+      variantName: l.variantName ?? null,
+      hsn: l.hsn ?? null,
+      gstRateBps: l.gstRateBps,
+      taxablePaise: share[i] - cgstPaise - sgstPaise,
+      cgstPaise,
+      sgstPaise,
+      totalPaise: share[i],
+    };
+  });
+}
+
+export function creditNoteTotals(lines) {
+  const sum = (key) => lines.reduce((n, l) => n + l[key], 0);
+  return {
+    taxablePaise: sum('taxablePaise'),
+    cgstPaise: sum('cgstPaise'),
+    sgstPaise: sum('sgstPaise'),
+    gstIncludedPaise: sum('cgstPaise') + sum('sgstPaise'),
+    totalPaise: sum('totalPaise'),
+  };
+}

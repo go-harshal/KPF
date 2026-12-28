@@ -8,8 +8,9 @@ import { ApiError, billingAddressLine, invoiceRules } from '@kpf/shared';
 import { appendAuditEvent } from '../db/audit.js';
 import { PRODUCTS } from '../db/catalogue.js';
 import { CUSTOMER_ADDRESSES, CUSTOMER_PROFILES } from '../db/customers.js';
-import { INVOICES } from '../db/invoices.js';
+import { CREDIT_NOTES, INVOICES } from '../db/invoices.js';
 import { COUNTERS, ORDERS } from '../db/orders.js';
+import { PAYMENTS, REFUNDS } from '../db/payments.js';
 import { runInTransaction } from '../db/transaction.js';
 import { renderInvoicePdf } from './invoice-pdf.js';
 import { marketingQuery } from './order-service.js';
@@ -23,7 +24,23 @@ const notFound = () => new ApiError(404, 'NOT_FOUND', 'Not found', 'The record w
 const oidOf = (v) => (typeof v === 'string' && ObjectId.isValid(v) && String(new ObjectId(v)) === v ? new ObjectId(v) : null);
 const iso = (d) => d.toISOString();
 
-export function toInvoiceResource(i, language = 'en') {
+export function toCreditNoteResource(n) {
+  return {
+    id: String(n._id),
+    creditNoteNumber: n.creditNoteNumber,
+    invoiceId: String(n.invoiceId),
+    invoiceNumber: n.invoiceNumber,
+    orderId: String(n.orderId),
+    refundId: String(n.refundId),
+    taxablePaise: n.totals.taxablePaise,
+    gstIncludedPaise: n.totals.gstIncludedPaise,
+    totalPaise: n.totals.totalPaise,
+    currency: 'INR',
+    issuedAt: iso(n.issuedAt),
+  };
+}
+
+export function toInvoiceResource(i, language = 'en', notes = []) {
   return {
     id: String(i._id),
     invoiceNumber: i.invoiceNumber,
@@ -41,6 +58,7 @@ export function toInvoiceResource(i, language = 'en') {
     currency: 'INR',
     issuedAt: iso(i.issuedAt),
     ...(i.cancelledAt ? { cancelledAt: iso(i.cancelledAt) } : {}),
+    ...(notes.length ? { creditNotes: notes.map(toCreditNoteResource) } : {}),
     language,
   };
 }
@@ -49,6 +67,9 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
   const invoices = db.collection(INVOICES);
   const orders = db.collection(ORDERS);
   const settings = db.collection('settings');
+  const creditNotes = db.collection(CREDIT_NOTES);
+  const refunds = db.collection(REFUNDS);
+  const payments = db.collection(PAYMENTS);
 
   const profile = async (session) => (await settings.findOne({ key: 'INVOICE_PROFILE' }, { session }))?.value ?? null;
 
@@ -219,9 +240,153 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     };
   };
 
+  const notesOf = (invoiceId, session) => creditNotes.find({ invoiceId }, { session }).sort({ issuedAt: 1 }).toArray();
+  const conflictNote = (code, detail) => new ApiError(409, code, 'Not allowed', detail);
+
+  /**
+   * Which of these refunds have a credit note, and which could be given one: a completed return of the money that paid an order with
+   * an invoice. A second payment sent back changes nothing that was charged.
+   */
+  async function creditStateOf(refundDocs) {
+    if (!refundDocs.length) return new Map();
+    const [notes, paid, billed] = await Promise.all([
+      creditNotes.find({ refundId: { $in: refundDocs.map((r) => r._id) } }).toArray(),
+      payments.find({ _id: { $in: refundDocs.map((r) => r.paymentId) }, settledOrder: true }, { projection: { _id: 1 } }).toArray(),
+      invoices.find({ orderId: { $in: refundDocs.map((r) => r.orderId) }, cancelledAt: { $exists: false } }).toArray(),
+    ]);
+    const noteOf = new Map(notes.map((n) => [String(n.refundId), n]));
+    const settled = new Set(paid.map((p) => String(p._id)));
+    const invoiceOf = new Map(billed.map((i) => [String(i.orderId), i]));
+    return new Map(
+      refundDocs.map((r) => {
+        const note = noteOf.get(String(r._id)) ?? null;
+        const invoice = invoiceOf.get(String(r.orderId)) ?? null;
+        const due = !note && r.status === 'PROCESSED' && settled.has(String(r.paymentId)) && Boolean(invoice);
+        return [String(r._id), { note, invoice, due }];
+      }),
+    );
+  }
+
+  async function issueCreditNote({ refundId, actor, requestId = null, ip = null }) {
+    const _id = oidOf(refundId);
+    if (!_id) throw notFound();
+    const write = () =>
+      runInTransaction(client, async (session) => {
+        const found = await creditNotes.findOne({ refundId: _id }, { session });
+        if (found) return found;
+        const refund = await refunds.findOne({ _id }, { session });
+        if (!refund) throw notFound();
+        if (refund.status !== 'PROCESSED') throw conflictNote('REFUND_NOT_PROCESSED', 'The provider has not completed this refund yet.');
+        const payment = await payments.findOne({ _id: refund.paymentId }, { session });
+        if (!payment?.settledOrder)
+          throw conflictNote('REFUND_OF_EXTRA_PAYMENT', 'This returned money that was not the payment for the order: the invoice stands.');
+        const invoice = await invoices.findOne({ orderId: refund.orderId }, { session });
+        if (!invoice || invoice.cancelledAt) throw conflictNote('NO_INVOICE_TO_CREDIT', 'The order has no invoice in force to credit.');
+        let lines;
+        try {
+          lines = invoiceRules.creditNoteLines(invoice, await notesOf(invoice._id, session), Number(refund.amountPaise));
+        } catch (err) {
+          if (err !== 'AMOUNT_NOT_COVERED') throw err;
+          throw conflictNote('CREDIT_TOO_LARGE', 'This is more than what is left of the invoice after earlier credit notes.');
+        }
+        const at = clock();
+        const financialYear = invoiceRules.financialYear(at);
+        // the invoice's own prefix, so that switching invoices off or renaming the series later changes nothing here
+        const prefix = invoice.invoiceNumber.split('/')[0];
+        const counter = await db
+          .collection(COUNTERS)
+          .findOneAndUpdate(
+            { _id: `creditNote:${prefix}:${financialYear}` },
+            { $inc: { seq: 1 } },
+            { upsert: true, returnDocument: 'after', session },
+          );
+        const sequence = Number(counter.seq);
+        const doc = {
+          _id: new ObjectId(),
+          creditNoteNumber: invoiceRules.creditNoteNumberOf(prefix, financialYear, sequence),
+          financialYear,
+          sequence,
+          kind: invoice.kind,
+          invoiceId: invoice._id,
+          invoiceNumber: invoice.invoiceNumber,
+          invoiceIssuedAt: invoice.issuedAt,
+          refundId: _id,
+          orderId: invoice.orderId,
+          orderNumber: invoice.orderNumber,
+          customerUserId: invoice.customerUserId,
+          supplier: invoice.supplier,
+          recipient: invoice.recipient,
+          lines,
+          totals: invoiceRules.creditNoteTotals(lines),
+          issuedAt: at,
+        };
+        await creditNotes.insertOne(doc, { session });
+        // two notes against one invoice at the same moment must collide, or both would pass the check of what is left
+        await invoices.updateOne({ _id: invoice._id }, { $inc: { creditNoteCount: 1 } }, { session });
+        await appendAuditEvent(
+          db,
+          {
+            actorUserId: String(actor.id),
+            actorRole: actor.role,
+            actorName: actor.fullName,
+            action: 'CREDIT_NOTE_ISSUED',
+            module: 'invoices',
+            targetType: 'creditNote',
+            targetId: String(doc._id),
+            before: null,
+            after: { creditNoteNumber: doc.creditNoteNumber, invoiceNumber: invoice.invoiceNumber, totalPaise: doc.totals.totalPaise },
+            ip,
+            requestId: requestId ?? `credit-note-${iso(at)}`,
+            reason: refund.reason ?? null,
+          },
+          { session, clock },
+        );
+        return doc;
+      });
+    let doc;
+    try {
+      doc = await write();
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+      doc = await creditNotes.findOne({ refundId: _id });
+      if (!doc) throw err;
+    }
+    return { status: 201, data: toCreditNoteResource(doc) };
+  }
+
+  const creditFileOf = async (doc, language) => {
+    const lang = language === 'hi' ? 'hi' : 'en';
+    return {
+      buffer: await renderInvoicePdf(doc, lang),
+      name: `${doc.creditNoteNumber.replaceAll('/', '-')}${lang === 'hi' ? '-hi' : ''}.pdf`,
+    };
+  };
+
   return Object.freeze({
     ensureForOrder,
     issueForCash,
+    issueCreditNote,
+    creditStateOf,
+
+    async creditNoteOwnerOf(id) {
+      const _id = oidOf(id);
+      const doc = _id ? await creditNotes.findOne({ _id }, { projection: { customerUserId: 1 } }) : null;
+      return doc ? { ownerId: String(doc.customerUserId) } : null;
+    },
+
+    async downloadCreditNote({ user, id, language }) {
+      const _id = oidOf(id);
+      const doc = _id ? await creditNotes.findOne({ _id, customerUserId: user._id }) : null;
+      if (!doc) throw notFound();
+      return creditFileOf(doc, language);
+    },
+
+    async downloadCreditNoteForStaff({ id, language, hidden = [] }) {
+      const _id = oidOf(id);
+      const doc = _id ? await creditNotes.findOne({ _id }) : null;
+      if (!doc) throw notFound();
+      return creditFileOf(hidden.length ? maskRecipient(doc, hidden) : doc, language);
+    },
 
     async ownerOf(id) {
       const _id = oidOf(id);
@@ -230,7 +395,8 @@ export function createInvoiceService({ client, db, clock = () => new Date(), log
     },
 
     async get({ user, id, language }) {
-      return { status: 200, data: toInvoiceResource(await owned(user, id), language === 'hi' ? 'hi' : 'en') };
+      const doc = await owned(user, id);
+      return { status: 200, data: toInvoiceResource(doc, language === 'hi' ? 'hi' : 'en', await notesOf(doc._id)) };
     },
 
     async download({ user, id, language }) {

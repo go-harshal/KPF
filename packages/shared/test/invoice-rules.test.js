@@ -81,3 +81,56 @@ test('P1-796 the buyer State is printed, with a code only for the supplier own S
   assert.deepEqual(r.recipientState('Gujarat', supplier), { stateName: 'Gujarat' });
   assert.deepEqual(r.recipientState(undefined, supplier), {});
 });
+
+test('P1-799 credit notes spread a refund over the invoice lines and add up to it to the paisa', () => {
+  const line = (total, rate) => {
+    const tax = Math.round((total * rate) / (10000 + rate));
+    return {
+      name: { en: 'x' },
+      hsn: '1',
+      gstRateBps: rate,
+      totalPaise: total,
+      cgstPaise: Math.floor(tax / 2),
+      sgstPaise: tax - Math.floor(tax / 2),
+    };
+  };
+  const invoice = { lines: [line(10001, 500), line(333, 0), line(79999, 1800)] };
+  const all = 10001 + 333 + 79999;
+  const notes = [];
+  for (const amount of [100, 1, 33333, 7]) notes.push({ lines: r.creditNoteLines(invoice, notes, amount) });
+  notes.push({ lines: r.creditNoteLines(invoice, notes, all - 33441) });
+  notes.forEach((n, i) => {
+    assert.equal(
+      n.lines.reduce((t, l) => t + l.totalPaise, 0),
+      [100, 1, 33333, 7, all - 33441][i],
+    );
+    for (const l of n.lines) {
+      assert.ok(l.totalPaise >= 0 && l.taxablePaise >= 0 && l.cgstPaise >= 0 && l.sgstPaise >= 0);
+      assert.equal(l.taxablePaise + l.cgstPaise + l.sgstPaise, l.totalPaise);
+    }
+  });
+  invoice.lines.forEach((l, i) => {
+    for (const key of ['totalPaise', 'cgstPaise', 'sgstPaise'])
+      assert.equal(
+        notes.reduce((t, n) => t + n.lines[i][key], 0),
+        l[key],
+        `${key} of line ${i}`,
+      );
+  });
+  assert.throws(
+    () => r.creditNoteLines(invoice, notes, 1),
+    (e) => e === 'AMOUNT_NOT_COVERED',
+  );
+  assert.throws(
+    () => r.creditNoteLines(invoice, [], all + 1),
+    (e) => e === 'AMOUNT_NOT_COVERED',
+  );
+  // large amounts stay exact
+  const big = { lines: [line(900_000_000_00, 1800), line(1, 0)] };
+  assert.equal(
+    r.creditNoteLines(big, [], 899_999_999_99).reduce((t, l) => t + l.totalPaise, 0),
+    899_999_999_99,
+  );
+  assert.equal(r.creditNoteNumberOf('KPF', '26-27', 1), 'KPF/26-27/C00001');
+  assert.throws(() => r.creditNoteNumberOf('KPF', '26-27', 100000), RangeError);
+});

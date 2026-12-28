@@ -609,6 +609,29 @@ export const OPERATIONS = Object.freeze({
   },
   post_admin_refunds: { m: 'POST', p: '/admin/refunds', kind: 'management', fn: 'refunds', level: 'decide', stepUp: 'critical' },
   get_admin_refunds: { m: 'GET', p: '/admin/refunds', kind: 'management', fn: 'refunds', level: 'read' },
+  // the GST credit note of a completed refund (D-0353)
+  post_admin_refunds_id_credit_note: {
+    m: 'POST',
+    p: '/admin/refunds/{id}/credit-note',
+    kind: 'management',
+    fn: 'refunds',
+    level: 'decide',
+  },
+  get_admin_credit_notes_id_download: {
+    m: 'GET',
+    p: '/admin/credit-notes/{id}/download',
+    kind: 'management',
+    fn: 'refunds',
+    level: 'read',
+  },
+  get_credit_notes_id_download: {
+    m: 'GET',
+    p: '/credit-notes/{id}/download',
+    kind: 'customer',
+    principals: ['customer'],
+    gate: 'active',
+    owned: true,
+  },
   get_customers_me_ledgers: { m: 'GET', p: '/customers/me/ledgers', kind: 'customer', principals: ['customer'], gate: 'active' },
   get_customers_me_ledgers_id_statement: {
     m: 'GET',

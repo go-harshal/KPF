@@ -74,9 +74,19 @@ Switch it on once: **Settings → Cash at the counter → Allow counter cash →
 - A confirmed entry cannot be undone in the application.
 - While an entry waits, the order cannot be cancelled or changed.
 - A customer who cannot use the app cannot confirm, so their cash cannot be recorded this way.
-- **No invoice is created.** Issue the GST invoice outside the application.
+- The GST invoice is issued when the order is paid, if the company details are filled in and invoices are switched on (**Settings**).
+  Until then, issue it outside the application. Have your accountant check the first one.
 - The customer gets an in-app notice only if you switched on and published the wording for "Cash request" and "Payment confirmed"
   under **Notifications**.
+
+## Refunds and credit notes (Super Admin only)
+
+Online payments are under **Payments**. To send money back, choose the payment, type the amount and the reason, and confirm with
+your authenticator code. **Refunds** lists what was sent back.
+
+For a completed refund of an order that has an invoice, **Refunds** offers **Issue credit note**. Ask your accountant which refunds
+need one: an issued credit note cannot be removed. The amount is spread over the lines of the invoice in proportion. You and the
+customer can download it in English or Hindi. Cash taken at the counter is not refunded by the application.
 
 ## Customer statements
 
