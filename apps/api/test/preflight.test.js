@@ -24,9 +24,9 @@ const source = (over = {}) => ({
   ...over,
 });
 const fine = { database: async () => {}, storage: async () => {}, mail: async () => {}, scanner: async () => {} };
-const run = async (over, checks = fine, sendTo = '') => {
+const run = async (over, checks = fine, sendTo = '', beforeStart = false) => {
   const lines = [];
-  const ok = await runPreflight({ source: source(over), print: (l) => lines.push(l), checks, sendTo });
+  const ok = await runPreflight({ source: source(over), print: (l) => lines.push(l), checks, sendTo, beforeStart });
   return { ok, text: lines.join('\n') };
 };
 
@@ -53,6 +53,17 @@ test('P1-757 the pre-deployment check names a bad setting and each service that 
   assert.match(broken.text, /FAIL {2}e-mail.*EAUTH/);
   assert.match(broken.text, /2 check\(s\) failed/);
   assert.doesNotMatch(broken.text, /not-a-real-password/);
+});
+
+test('P1-798 before the first start a silent file scanner is a note; once the site runs it is a failure', async () => {
+  const down = { ...fine, scanner: async () => Promise.reject(Object.assign(new Error('x'), { code: 'UNAVAILABLE' })) };
+  const scanned = { UPLOAD_SCANNER: 'clamd' };
+  const running = await run(scanned, down);
+  assert.equal(running.ok, false, running.text);
+  assert.match(running.text, /FAIL {2}file scanner/);
+  const before = await run(scanned, down, '', true);
+  assert.equal(before.ok, true, before.text);
+  assert.match(before.text, /note {2}file scanner answers \(UNAVAILABLE\)/);
 });
 
 test('P1-758 the real folder check writes and removes its own file, and a test message is asked for only on request', async () => {

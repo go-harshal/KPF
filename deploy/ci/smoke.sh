@@ -57,8 +57,14 @@ site -D - -o /dev/null "$base/download/kpf.apk" | grep -qi '^content-type: appli
 # 401 (not 503) shows the web app reaches the API over the private network.
 expect 401 'wrong password, web to API' -H "origin: $base" -H 'content-type: application/json' \
   --data '{"email":"nobody@kpf.test","password":"not-a-real-password"}' "$base/bff/auth/login"
-dc exec -T api node apps/api/scripts/create-bootstrap-claim.js --email owner@kpf.test --name 'CI Owner' >/dev/null
-echo 'bootstrap claim: created'
+# The runbook's scripts drive this same stack.
+export COMPOSE_FILE=compose.yaml:ci/compose.ci.yaml
+./first-admin.sh owner@kpf.test 'CI Owner' > ci/certs/first-admin.log
+grep -q '^Done: created 5' ci/certs/first-admin.log
+grep -q '^Setup token' ci/certs/first-admin.log
+grep -q '^Open https://kpf.test/setup' ci/certs/first-admin.log
+rm ci/certs/first-admin.log
+echo 'served place and bootstrap claim: created'
 [ "$(dc ps worker --format '{{.State}}')" = "running" ]
 echo 'worker: running'
 # An invoice is drawn inside the production image in both languages: the PDF library and the Noto fonts are there. Made-up content.
@@ -76,6 +82,19 @@ JS
 # The pre-deployment check of the runbook, in the production image. The CI mail server does not exist, so that line must fail.
 dc run --rm --no-deps -T api node apps/api/scripts/preflight.js </dev/null > ci/certs/preflight.log && exit 1
 cat ci/certs/preflight.log
+# ... and setup.sh stops there, without starting anything.
+./setup.sh </dev/null > ci/certs/setup.log 2>&1 && { cat ci/certs/setup.log; exit 1; }
+grep -q '^Nothing was started' ci/certs/setup.log || { cat ci/certs/setup.log; exit 1; }
+echo 'setup script: stops at a failed check'
+# a first run, in a folder of its own: the settings file is written with the two secrets, readable by its owner only
+fresh=$(mktemp -d)
+cp setup.sh env.production.example "$fresh"/
+"$fresh"/setup.sh > /dev/null
+[ "$(stat -c %a "$fresh"/.env)" = 600 ]
+grep -Eq '^SESSION_HMAC_SECRET=.{64}$' "$fresh"/.env
+grep -Eq '^MFA_SECRET_ENCRYPTION_KEY=.{44}$' "$fresh"/.env
+rm -rf "$fresh"
+echo 'setup script: writes the settings file'
 grep -q '^ok    database' ci/certs/preflight.log
 grep -q '^ok    folder for uploaded files' ci/certs/preflight.log
 grep -q '^FAIL  e-mail' ci/certs/preflight.log
@@ -97,7 +116,6 @@ places --yes
 echo 'served places: loaded'
 
 # The backup the runbook tells the owner to run, and the way back, on the production images.
-export COMPOSE_FILE=compose.yaml:ci/compose.ci.yaml
 openssl rand -base64 32 > backup.passphrase
 dc exec -T api sh -c 'mkdir -p /data/assets/assets && echo "smoke test file" > /data/assets/assets/smoke.txt'
 KPF_BACKUP_DIR="$PWD/ci/certs/backups" ./backup.sh

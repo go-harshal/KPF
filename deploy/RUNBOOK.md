@@ -17,21 +17,19 @@ replica set outside the server. The Blueprint's target is AWS ECS; the same imag
 
 ## First start
 
-    git clone https://github.com/go-harshal/KPF.git kpf && cd kpf/deploy
-    cp env.production.example .env
-    openssl rand -base64 48        # paste into SESSION_HMAC_SECRET
-    openssl rand -base64 32        # paste into MFA_SECRET_ENCRYPTION_KEY
-    nano .env                      # fill every REQUIRED line
-    chmod 600 .env
-    docker compose build
-    docker compose run --rm --no-deps api node apps/api/scripts/preflight.js --send-to your-email-address
-    docker compose up -d --build
-    docker compose ps              # api and web must say "healthy"
-    curl https://kunalpoultryfarms.in/api/v1/health
+The application is on the branch `phase1/slice-a-registration`. The branch `main` is older and does **not** hold it, so name the
+branch when you clone:
 
-The `preflight.js` line checks `.env` before anything is started: it names a missing or badly written setting, tries the database
-and the e-mail login, sends you one test message and prints no password. Fix every line that says `FAIL` and run it again. The one
-exception is the file scanner, which does not answer until the site has been started.
+    git clone -b phase1/slice-a-registration https://github.com/go-harshal/KPF.git kpf && cd kpf/deploy
+    ./setup.sh                                    # writes .env (the two secrets filled in) and backup.passphrase
+    nano .env                                     # MONGODB_URI, EMAIL_FROM_ADDRESS, SMTP_HOST, SMTP_USER, SMTP_PASSWORD
+    ./setup.sh --test-mail your-email-address     # builds, checks, starts
+    ./first-admin.sh your-email-address "Your Name"
+
+`setup.sh` starts nothing until the settings are complete, the database answers and the e-mail login is accepted. It names each
+line that says `FAIL`, sends you one test message and prints no password. `first-admin.sh` loads the served place (PIN 455001)
+and prints the one-time setup code, which expires in one hour: open `https://kunalpoultryfarms.in/setup`, enter it, set the
+password and add the authenticator app. Then check `curl https://kunalpoultryfarms.in/api/v1/health`.
 
 Keep a copy of `.env` in a password manager. If `MFA_SECRET_ENCRYPTION_KEY` is lost, every management account must set up its
 authenticator again.
@@ -45,10 +43,7 @@ It must end with "The scanner works."
 
 ## Create the Super Admin (once)
 
-    docker compose exec api node apps/api/scripts/create-bootstrap-claim.js --email your-email-address --name "Your Name"
-
-The setup token is printed once and expires in one hour. Open `https://kunalpoultryfarms.in/setup`, enter it, set the password and add the
-authenticator app.
+`first-admin.sh` above does it. If the code expired before you used it, run the script again; it gives a new one.
 
 ## Limit what the application may change (recommended)
 
@@ -67,13 +62,10 @@ database itself refuse it, so a fault or an attacker in the application cannot e
 **After an update that adds collections** the role must learn them, or the new feature answers with an error. On your own
 server this happens by itself when the stack starts. On Atlas, run the printed command again with `update` instead of `create`.
 
-## Load the served places
+## The served places
 
-Registration refuses every address until the location list is loaded. The list shipped with the application holds the one place
-served today, PIN 455001 in Dewas:
-
-    docker compose exec api node apps/api/scripts/import-geography.js --file /app/data/geography/geo-master.csv --operator "Your Name"
-    # read the report, then run the same line again with --yes at the end
+`first-admin.sh` loads the list shipped with the application, which holds the one place served today: PIN 455001 in Dewas.
+Registration refuses every other address.
 
 To serve more places later, add them on the web app's Geography screen, or prepare a CSV as `docs/GEOGRAPHY_IMPORT.md`
 describes, copy it in (`docker compose cp served-places.csv api:/tmp/served-places.csv`) and import that file the same way.

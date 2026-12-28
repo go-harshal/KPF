@@ -54,8 +54,9 @@ async function scanner(env) {
 
 /**
  * Runs every check and reports each on one line. Returns true when nothing failed. `checks` is replaced in tests.
+ * `beforeStart`: the file scanner is started by the site itself, so before the first start its silence is a note, not a failure.
  */
-export async function runPreflight({ source = process.env, sendTo = '', print = console.log, checks = {} } = {}) {
+export async function runPreflight({ source = process.env, sendTo = '', beforeStart = false, print = console.log, checks = {} } = {}) {
   const run = { database, storage, mail, scanner, ...checks };
   let env;
   try {
@@ -66,13 +67,13 @@ export async function runPreflight({ source = process.env, sendTo = '', print = 
   }
   print('ok    settings are complete and well formed');
   let failed = 0;
-  const check = async (what, help, work) => {
+  const check = async (what, help, work, { noteOnly = false } = {}) => {
     try {
       await work();
       print(`ok    ${what}`);
     } catch (err) {
-      failed += 1;
-      print(`FAIL  ${what} (${code(err)}). ${help}`);
+      if (!noteOnly) failed += 1;
+      print(`${noteOnly ? 'note ' : 'FAIL '} ${what} (${code(err)}). ${help}`);
     }
   };
   let found;
@@ -91,6 +92,7 @@ export async function runPreflight({ source = process.env, sendTo = '', print = 
       'file scanner answers',
       'Expected before the first start and for some minutes after it, while it downloads its signatures.',
       () => run.scanner(env),
+      { noteOnly: beforeStart },
     );
   else print('note  uploaded files are not scanned (UPLOAD_SCANNER=none)');
   if (!String(source.KPF_CONTACT_EMAIL ?? '').trim())
