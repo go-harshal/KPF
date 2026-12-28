@@ -1689,3 +1689,12 @@ who could never use an operation before it looks anything up.
 Not changed: a signed-in staff role without permission can still be answered "not found" for an id that does not exist.
 The sweep shows who is refused. It does not show that each permitted call returns only the right fields; the per-module tests do that.
 
+## D-0357 (2026-12-28) The attack scan also sends its malformed requests as a customer
+
+The scan now makes a throwaway approved customer in the CI stack and sends every operation the same malformed requests as that customer.
+Run here against a local API: 24,640 requests, 65 operations let the customer in, no server error. The script refuses to run on a
+production setting whose address is not `kpf.test`.
+
+The security self-score moves from 8.15 to 8.30 of 10 (permission sweep, account closure, this scan). The release gate is 9.0, so it is
+still not met. What is left needs the real server, a real phone and provider, or a second reviewer; it cannot be scored from here.
+

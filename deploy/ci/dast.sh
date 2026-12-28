@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Attack-scans the running CI stack with OWASP ZAP (PRD 21.3). Called by smoke.sh, from deploy/, while the throwaway stack is up.
 # Three scans: the web pages are crawled and checked as a stranger (nothing is attacked); every operation in the API contract is called
-# and attacked as a stranger; then again with a throwaway Super Admin signed in. Any request the API answers with a server error (500)
-# also fails the build. It is not a penetration test: the signed-in web pages, the customer's side and multi-step misuse are not tried.
+# and attacked as a stranger; then again with a throwaway Super Admin signed in. Malformed requests are then sent to every operation as
+# that Super Admin and as a throwaway approved customer. Any request the API answers with a server error (500) also fails the build.
+# It is not a penetration test: the signed-in web pages and multi-step misuse are not tried.
 set -euo pipefail
 
 work=$PWD/ci/certs/zap
@@ -43,6 +44,8 @@ zap zap-api-scan.py -t /zap/wrk/openapi-signed-in.json -f openapi -J signed-in.j
 docker compose exec -T -e TOKEN="$token" api node --input-type=module - <ci/dast-fuzz.mjs
 docker compose exec -T -e ONLY='^/auth/' api node --input-type=module - <ci/dast-fuzz.mjs # the sign-up and sign-in operations, as a stranger
 still_signed_in || { echo 'the scan lost its sign-in part of the way through' >&2; exit 1; }
+customer=$(docker compose exec -T api node --input-type=module - <ci/dast-customer.mjs)
+docker compose exec -T -e TOKEN="$customer" api node --input-type=module - <ci/dast-fuzz.mjs # the same requests as a customer
 
 failed=0
 node ci/zap-report.mjs "$work/web.json" "$work/api.json" "$work/signed-in.json" || failed=1
