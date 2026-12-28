@@ -1,72 +1,14 @@
 // Installs a release APK on the Android device or emulator that adb sees, opens the first screens, and fails if the app crashes or a
 // screen does not appear. Saves a screenshot of each screen. The server address built into the APK need not exist: the screens tried
 // here are the ones before signing in. Use: node scripts/device-smoke.mjs <apk> <folder for screenshots>
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { APP, device, open, sleep } from './device-lib.mjs';
 
-const APP = 'com.kunalpoultryfarms.customer';
 const FRESH_STARTS = 15;
 const [apk, out] = process.argv.slice(2);
 if (!apk || !out) throw new Error('usage: device-smoke.mjs <apk> <screenshot folder>');
 mkdirSync(out, { recursive: true });
-
-// a command that hangs (a start that never finishes) has to end as a failure that prints the device log, not as the CI step's time limit
-const adb = (...args) => {
-  try {
-    return execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
-  } catch (error) {
-    throw new Error(`adb ${args.join(' ')}: ${error.message}`, { cause: error });
-  }
-};
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const alive = () => {
-  try {
-    return adb('shell', 'pidof', APP).toString().trim() !== '';
-  } catch {
-    return false; // pidof ends with 1 when there is no such process
-  }
-};
-
-/** The screen as the device describes it to a screen reader. */
-function screen() {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml');
-  return adb('exec-out', 'cat', '/sdcard/ui.xml').toString();
-}
-
-/** Waits for a part of the screen whose identifier, text or description contains `wanted`, and returns where its middle is. */
-async function find(wanted) {
-  for (let tries = 0; tries < 20; tries += 1) {
-    for (const [node] of screen().matchAll(/<node [^>]*>/g)) {
-      const attribute = (name) => new RegExp(`${name}="([^"]*)"`).exec(node)?.[1] ?? '';
-      if (![attribute('resource-id'), attribute('text'), attribute('content-desc')].some((v) => v.includes(wanted))) continue;
-      const [x1, y1, x2, y2] = attribute('bounds')
-        .match(/\d+/g)
-        .map(Number);
-      return [Math.round((x1 + x2) / 2), Math.round((y1 + y2) / 2)];
-    }
-    await sleep(1000);
-  }
-  throw new Error(`not on the screen: ${wanted}`);
-}
-
-/** Keeps a picture of the screen, and prints its words so that the build log says what was there. */
-function shot(name) {
-  writeFileSync(`${out}/${name}.png`, adb('exec-out', 'screencap', '-p'));
-  const words = [...screen().matchAll(/ text="([^"]+)"/g)].map((m) => m[1]);
-  console.log(`${name}: ${words.join(' | ')}`);
-}
-async function tap(wanted) {
-  const [x, y] = await find(wanted);
-  adb('shell', 'input', 'tap', String(x), String(y));
-  await sleep(2000);
-}
-async function back() {
-  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-  await sleep(2000);
-}
-
-// Not `am start -W`: on the emulator it has hung with the screen already up (run 51318935015). `find` waits for the screen itself.
-const open = () => adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
+const { adb, alive, find, shot, tap, back } = device(out);
 
 /**
  * Back to a first start. Clearing the data is the emulator's own work, not the app's, and it has been seen to hang there

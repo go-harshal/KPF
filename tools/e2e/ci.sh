@@ -12,7 +12,8 @@ export MONGODB_URI="${MONGODB_URI:-mongodb://127.0.0.1:27017/?replicaSet=rs0&dir
 SESSION_HMAC_SECRET="$(openssl rand -hex 32)"
 MFA_SECRET_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 export SESSION_HMAC_SECRET MFA_SECRET_ENCRYPTION_KEY
-export PUBLIC_WEB_BASE_URL=http://localhost:3001 API_PUBLIC_URL=http://localhost:3000
+# E2E_API_PUBLIC_URL: the address a phone or emulator uses to reach the API (an HTTPS front started below), for the device run.
+export PUBLIC_WEB_BASE_URL=http://localhost:3001 API_PUBLIC_URL="${E2E_API_PUBLIC_URL:-http://localhost:3000}"
 export EMAIL_TRANSPORT=smtp EMAIL_FROM_ADDRESS=no-reply@kpf.test SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_TLS=none
 export ASSET_STORAGE_DIR="$WORK/assets" STATE="$WORK/state.json" SHOTS="${SHOTS:-$WORK/shots}"
 
@@ -46,6 +47,10 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext 's
   -keyout "$WORK/tls.key" -out "$WORK/tls.crt" >/dev/null 2>&1
 node tools/e2e/tls-proxy.mjs "$WORK/tls.key" "$WORK/tls.crt" 3443 3001 >"$WORK/tls.log" 2>&1 &
 pids+=($!)
+if [ -n "${E2E_DEVICE_TLS_KEY:-}" ]; then
+  node tools/e2e/tls-proxy.mjs "$E2E_DEVICE_TLS_KEY" "$E2E_DEVICE_TLS_CERT" 8443 3000 >"$WORK/device-tls.log" 2>&1 &
+  pids+=($!)
+fi
 for url in http://localhost:3000/api/v1/health http://localhost:3001/login http://localhost:8025; do
   for _ in $(seq 1 60); do curl -sf -o /dev/null "$url" && break; sleep 1; done
   curl -sf -o /dev/null "$url" || { echo "not reachable: $url"; exit 1; }
@@ -68,6 +73,14 @@ portal approve-customer
 E2E_EMAIL=second@kpf.test E2E_MOBILE='98765 00088' app register
 portal override-rejected
 portal wait-price
+# With E2E_THEN set, the system set up so far (an approved customer, a priced product in stock) is used for that command instead of the
+# rest of the journey: CI runs the Android app on an emulator against it.
+if [ -n "${E2E_THEN:-}" ]; then
+  echo "--- then: $E2E_THEN"
+  bash -euo pipefail -c "$E2E_THEN"
+  echo "Device run passed."
+  exit 0
+fi
 app order
 portal approve-order
 app track

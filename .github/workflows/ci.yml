@@ -179,6 +179,61 @@ jobs:
         timeout-minutes: 15
         working-directory: apps/mobile
         run: node scripts/device-smoke.mjs android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/screens"
+      # The same app signed in, against a real running system on this machine (test data only): the customer prices a product, orders
+      # it, and sees the farm's approval. A release app talks only https, so it is built once more trusting a certificate made for this
+      # run. The two files that add that trust are written here and are not part of the app's source.
+      - name: Build it again for a server on this machine
+        working-directory: apps/mobile
+        env:
+          KPF_API_BASE_URL: https://localhost:8443/api/v1
+          KPF_APP_VERSION: 0.0.1
+          KPF_VERSION_CODE: '1'
+          KPF_UPLOAD_KEY_ALIAS: upload
+        run: |
+          set -euo pipefail
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext 'subjectAltName=DNS:localhost' \
+            -keyout "$RUNNER_TEMP/device.key" -out "$RUNNER_TEMP/device.crt"
+          mkdir -p android/app/src/release/res/xml android/app/src/release/res/raw
+          cp "$RUNNER_TEMP/device.crt" android/app/src/release/res/raw/ci_ca.pem
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' \
+            '<network-security-config><base-config cleartextTrafficPermitted="false"><trust-anchors>' \
+            '<certificates src="system" /><certificates src="@raw/ci_ca" />' \
+            '</trust-anchors></base-config></network-security-config>' > android/app/src/release/res/xml/ci_network.xml
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' \
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android">' \
+            '<application android:networkSecurityConfig="@xml/ci_network" /></manifest>' > android/app/src/release/AndroidManifest.xml
+          export KPF_UPLOAD_STORE_FILE="$RUNNER_TEMP/device.jks"
+          KPF_UPLOAD_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export KPF_UPLOAD_STORE_PASSWORD KPF_UPLOAD_KEY_PASSWORD="$KPF_UPLOAD_STORE_PASSWORD"
+          keytool -genkeypair -keystore "$KPF_UPLOAD_STORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass:env KPF_UPLOAD_STORE_PASSWORD -keypass:env KPF_UPLOAD_KEY_PASSWORD -dname CN=ci-throwaway
+          node scripts/build-release.js || { sleep 60; node scripts/build-release.js; }
+          rm -rf android/app/src/release
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/device.apk"
+      - name: Start a single-node MongoDB replica set (test only, no real data)
+        run: |
+          set -euo pipefail
+          docker run -d --name kpf-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for _ in $(seq 1 30); do docker exec kpf-mongo mongosh --quiet --eval 'db.hello().ok' >/dev/null 2>&1 && break; sleep 2; done
+          docker exec kpf-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for _ in $(seq 1 30); do [ "$(docker exec kpf-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = "true" ] && break; sleep 2; done
+      - run: npm ci
+      - run: pip install playwright==1.63.0
+      - run: echo '127.0.0.1 kpfapi' | sudo tee -a /etc/hosts
+      - name: Order on the emulator against the running system
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          adb uninstall com.kunalpoultryfarms.customer
+          adb reverse tcp:8443 tcp:8443
+          journey="node apps/mobile/scripts/device-journey.mjs"
+          export E2E_THEN="$journey order '$RUNNER_TEMP/device.apk' '$RUNNER_TEMP/screens' && python3 tools/e2e/run.py approve-order && $journey approved '$RUNNER_TEMP/device.apk' '$RUNNER_TEMP/screens'"
+          tools/e2e/ci.sh
+        env:
+          E2E_API_PUBLIC_URL: https://localhost:8443
+          E2E_DEVICE_TLS_KEY: ${{ runner.temp }}/device.key
+          E2E_DEVICE_TLS_CERT: ${{ runner.temp }}/device.crt
+          SHOTS: ${{ runner.temp }}/screens/portal
       # The APK above is built as it is without a Firebase project. This checks that the project file, once the owner adds it, is read.
       - name: A Firebase project file is accepted by the build
         working-directory: apps/mobile/android
