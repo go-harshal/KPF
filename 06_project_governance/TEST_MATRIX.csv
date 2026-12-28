@@ -847,12 +847,12 @@ P1-794,PRD-20.2,Mobile,"The app builds for a simulated iPhone, starts and shows 
 P1-795,D-0350,API contract,Every response received by the API tests matches the v1.1 contract,passed in GitHub Actions run 51775250453,contract,PASS,apps/api/test/helpers/check-every-response.mjs
 P1-796,D-0351,Invoices,"The invoice prints the buyer State, with a code only for the company's own State",passed in GitHub Actions run 51775250453,unit,PASS,packages/shared/test/invoice-rules.test.js
 P1-797,D-0352,Mobile cart,"A cart with no priced line shows a dash for its totals, not zero rupees",passed in GitHub Actions run 51775250453,integration,PASS,apps/mobile/__tests__/cart-flow.test.js
-P1-798,D-0354,Deployment,"Before the first start a silent file scanner is a note; once the site runs it is a failure",passed locally 2026-12-28,unit,PASS,apps/api/test/preflight.test.js
-P1-799,D-0353,Credit notes,A refund is spread over the invoice lines and the notes add up to it to the paisa,passed locally 2026-12-28,unit,PASS,packages/shared/test/invoice-rules.test.js
-P1-800,D-0353,Credit notes,"The Super Admin issues one credit note per completed refund; the customer downloads it; nobody else does",passed locally 2026-12-28,integration,PASS,apps/api/test/payments.integration.test.js
-P1-801,D-0353,Credit notes,"No credit note for an incomplete refund, an uninvoiced order or an extra payment",passed locally 2026-12-28,integration,PASS,apps/api/test/payments.integration.test.js
-P1-802,D-0353,Mobile order,A refunded order offers its credit note and opens it with the sign-in,passed locally 2026-12-28,integration,PASS,apps/mobile/__tests__/payment-flow.test.js
-P1-803,D-0355,Customer deletion,"A customer with records is refused plain deletion; closing is refused while anything is open, then erases sign-in and contact details and keeps the records",passed locally 2026-12-28,integration,PASS,apps/api/test/onboarding.integration.test.js
+P1-798,D-0354,Deployment,"Before the first start a silent file scanner is a note; once the site runs it is a failure",passed in GitHub Actions run 52245989691,unit,PASS,apps/api/test/preflight.test.js
+P1-799,D-0353,Credit notes,A refund is spread over the invoice lines and the notes add up to it to the paisa,passed in GitHub Actions run 52245989691,unit,PASS,packages/shared/test/invoice-rules.test.js
+P1-800,D-0353,Credit notes,"The Super Admin issues one credit note per completed refund; the customer downloads it; nobody else does",passed in GitHub Actions run 52245989691,integration,PASS,apps/api/test/payments.integration.test.js
+P1-801,D-0353,Credit notes,"No credit note for an incomplete refund, an uninvoiced order or an extra payment",passed in GitHub Actions run 52245989691,integration,PASS,apps/api/test/payments.integration.test.js
+P1-802,D-0353,Mobile order,A refunded order offers its credit note and opens it with the sign-in,passed in GitHub Actions run 52245989691,integration,PASS,apps/mobile/__tests__/payment-flow.test.js
+P1-803,D-0355,Customer deletion,"A customer with records is refused plain deletion; closing is refused while anything is open, then erases sign-in and contact details and keeps the records",passed in GitHub Actions run 52246708895,integration,PASS,apps/api/test/onboarding.integration.test.js
 P1-804,D-0356,Access control,"The access sweep covers every operation in the contract",passed locally 2026-12-28,integration,PASS,apps/api/test/access-sweep.integration.test.js
 P1-805,D-0356,Access control,"A stranger is refused every operation that is not public, with ""sign in"" before any record lookup, and nothing fails",passed locally 2026-12-28,integration,PASS,apps/api/test/access-sweep.integration.test.js
 P1-806,D-0356,Access control,"An active customer is refused every staff and hand-off operation",passed locally 2026-12-28,integration,PASS,apps/api/test/access-sweep.integration.test.js
@@ -860,3 +860,4 @@ P1-807,D-0356,Access control,"Pending and suspended customers reach only what th
 P1-808,D-0356,Access control,"Each staff role is refused the operations the contract does not give it",passed locally 2026-12-28,integration,PASS,apps/api/test/access-sweep.integration.test.js
 P1-809,D-0356,Access control,"Another customer cannot reach a customer's records by their real ids",passed locally 2026-12-28,integration,PASS,apps/api/test/access-sweep.integration.test.js
 P1-810,D-0357,Security scan,"Malformed requests to every operation as a signed-in customer cause no server error",passed locally 2026-12-28; runs in the CI deploy job,security,PASS,deploy/ci/dast-customer.mjs
+P1-811,D-0358,Mobile release build,"A second release build takes the current server address and version",passed locally 2026-12-28,unit,PASS,apps/mobile/__tests__/release-settings.test.js

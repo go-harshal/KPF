@@ -3,7 +3,12 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { REQUIRED, parseEnvFile, problems } = require('./release-settings.js');
+const {
+  REQUIRED,
+  GRADLE_TASKS,
+  parseEnvFile,
+  problems,
+} = require('./release-settings.js');
 
 const root = path.join(__dirname, '..');
 const envFile = path.join(root, 'release.env');
@@ -24,7 +29,7 @@ let status = 1;
 try {
   fs.writeFileSync(config, `${JSON.stringify({ apiBaseUrl: env.KPF_API_BASE_URL, appVersion: env.KPF_APP_VERSION }, null, 2)}\n`);
   const windows = process.platform === 'win32';
-  status = spawnSync(windows ? 'gradlew.bat' : './gradlew', ['bundleRelease', 'assembleRelease'], {
+  status = spawnSync(windows ? 'gradlew.bat' : './gradlew', GRADLE_TASKS, {
     cwd: path.join(root, 'android'),
     env,
     stdio: 'inherit',

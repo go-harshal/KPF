@@ -1698,3 +1698,10 @@ production setting whose address is not `kpf.test`.
 The security self-score moves from 8.15 to 8.30 of 10 (permission sweep, account closure, this scan). The release gate is 9.0, so it is
 still not met. What is left needs the real server, a real phone and provider, or a second reviewer; it cannot be scored from here.
 
+## D-0358 (2026-12-28) A release build always rebuilds the app's bundle
+
+The first signed-in run on the emulator failed with "No connection": the second build of the same job, made for another server address,
+carried the first build's address. The address and version are written to `src/release-config.json`, and Gradle's bundle task watches
+only script files, so it reused the old bundle. Anyone who rebuilt on the same computer after changing `release.env` would have shipped
+the old values. `build-release.js` now always reruns the bundle task. Builds made by GitHub from a fresh copy were not affected.
+

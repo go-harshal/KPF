@@ -74,7 +74,11 @@ try {
 }
 const log = adb('logcat', '-d').toString();
 writeFileSync(`${out}/logcat-${phase}.txt`, log);
-const ours = log.split('\n').filter((line) => / E (AndroidRuntime|ReactNativeJS|ReactNative)\s*:|FATAL EXCEPTION|Fatal signal/.test(line));
+const ours = log
+  .split('\n')
+  .filter((line) =>
+    / E (AndroidRuntime|ReactNativeJS|ReactNative)\s*:|FATAL EXCEPTION|Fatal signal|SSLHandshake|Trust anchor|ConnectException/.test(line),
+  );
 if (failure) {
   console.log(ours.slice(0, 80).join('\n'));
   console.log(log.split('\n').filter((line) => line.includes(APP)).slice(-40).join('\n'));

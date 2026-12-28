@@ -29,4 +29,8 @@ function problems(env, fileExists) {
   return out;
 }
 
-module.exports = { REQUIRED, parseEnvFile, problems };
+// The server address and version reach the app through src/release-config.json, and Gradle does not watch .json files: without
+// --rerun a second build on the same machine would keep the bundle, and so the address, of the first.
+const GRADLE_TASKS = [':app:createBundleReleaseJsAndAssets', '--rerun', 'bundleRelease', 'assembleRelease'];
+
+module.exports = { REQUIRED, GRADLE_TASKS, parseEnvFile, problems };

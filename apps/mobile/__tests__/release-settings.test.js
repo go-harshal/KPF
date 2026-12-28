@@ -30,3 +30,12 @@ test('P1-571 a release is refused while a setting is missing or wrong, and no va
 test('P1-572 the committed build settings name no server', () => {
   expect(require('../src/release-config.json').apiBaseUrl).toBeNull();
 });
+
+test('P1-811 a release always rebuilds the bundle that carries the server address and version', () => {
+  const { GRADLE_TASKS } = require('../scripts/release-settings.js');
+  const at = GRADLE_TASKS.indexOf(':app:createBundleReleaseJsAndAssets');
+  expect(GRADLE_TASKS[at + 1]).toBe('--rerun');
+  expect(GRADLE_TASKS).toEqual(
+    expect.arrayContaining(['bundleRelease', 'assembleRelease']),
+  );
+});
