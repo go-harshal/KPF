@@ -1679,3 +1679,13 @@ system could only delete an account that had no records, and the runbook left th
 For counsel: whether each kept item is needed, what free text in tickets and complaints may keep, and how long. No retention period is
 assumed and nothing is purged by age.
 
+## D-0356 (2026-12-28) Access control checked over every operation at once; one gap closed
+
+A new test calls all operations as a stranger, as customers in three states and as each staff role, and tries another customer's real
+record ids. It found that a stranger calling one of 23 record addresses with an unknown id was answered "not found" rather than "sign in
+first", so the two answers told a stranger whether a record existed. No record content was exposed. The router now turns away a caller
+who could never use an operation before it looks anything up.
+
+Not changed: a signed-in staff role without permission can still be answered "not found" for an id that does not exist.
+The sweep shows who is refused. It does not show that each permitted call returns only the right fields; the per-module tests do that.
+

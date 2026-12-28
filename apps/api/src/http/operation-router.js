@@ -1,6 +1,6 @@
 // One route per contract operation, each behind the same gate (SEC-030). Order inside the gate:
 //   1. who is calling (bearer token or admin cookie), and CSRF for cookie writes;
-//   2. record loading (only if the handler needs a record to judge object scope);
+//   2. record loading (only if the handler needs a record to judge object scope, and only for a caller of a kind that may call it);
 //   3. the authorisation engine: deny by default, an unknown operation is denied;
 //   4. body checks against the contract schema (415 wrong content type, 422 invalid), then the attempt limit;
 //   5. the handler. An operation with no handler yet answers 501 AFTER authorisation, never before.
@@ -72,7 +72,10 @@ export function buildOperationRouter({
       if (handler?.purpose) ctx.purpose = handler.purpose(req);
       // A handler that knows this particular call is a sensitive change asks for the critical re-authentication window (D-0218).
       if (handler?.sensitive) ctx.sensitive = handler.sensitive(req) === true;
-      if (handler?.load) {
+      // Someone who could never call this operation is turned away before any record is looked up: "not found" against "sign in
+      // first" would tell a stranger which records exist.
+      const couldCall = op.kind === 'public' || (op.principals ?? ['management']).includes(principal?.kind);
+      if (handler?.load && couldCall) {
         const loaded = await handler.load(req, principal);
         if (loaded?.resource) ctx.resource = loaded.resource;
         if (loaded?.scopeRecord) ctx.scopeRecord = loaded.scopeRecord;
