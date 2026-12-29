@@ -1,10 +1,8 @@
 # Hindi wording added or changed since the last approval
 
-You marked the Hindi wording as approved on 23 December 2026. The lines below were added or changed after that (up to 28 December) and
-nobody who speaks Hindi has checked them. Mark any line that reads wrongly and send the file back with the wording you want.
-Words in braces, such as {name}, are filled in by the program: leave them as they are.
+**Approved by the owner on 29 December 2026.** These lines were added or changed after the approval of 23 December (up to 28 December).
 
-This list covers the screens of the management website and the customer app. It does not cover e-mail texts, notices or the invoice.
+This list covers the screens of the management website and the customer app. Other Hindi lines are in `HINDI_REVIEW_2.md`.
 
 ## Management website (179)
 

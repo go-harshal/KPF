@@ -901,3 +901,5 @@ an assisted sign-up was always refused, and the refusal shown to a person approv
 
 **Still not tried:** the live server, real payment and e-mail providers, a physical phone, a screen reader, a restore and load test on the server. **Waiting on the owner:** server, database and e-mail account, Razorpay keys, Android signing key, company details, products with prices and tax codes, legal texts, review of `docs/handover/HINDI_REVIEW.md`, and approval to merge the working branch into `main`.
 
+2026-12-29: Owner approved the Hindi screen wording (D-0359). `HINDI_REVIEW_2.md` (invoice, credit note, dashboard figure names, one notice word) is waiting for review.
+

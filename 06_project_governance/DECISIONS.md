@@ -1705,3 +1705,8 @@ carried the first build's address. The address and version are written to `src/r
 only script files, so it reused the old bundle. Anyone who rebuilt on the same computer after changing `release.env` would have shipped
 the old values. `build-release.js` now always reruns the bundle task. Builds made by GitHub from a fresh copy were not affected.
 
+## D-0359 (2026-12-29) Owner approved the Hindi screen wording added after 23 December
+
+The owner reviewed and approved `docs/handover/HINDI_REVIEW.md` (management website and customer app screens). That list did not cover
+the printed invoice and credit note, the new dashboard figure names or one notice word; those are in `HINDI_REVIEW_2.md`, not yet reviewed.
+
